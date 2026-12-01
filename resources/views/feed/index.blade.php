@@ -1,0 +1,170 @@
+@extends('layouts.app')
+@section('title', __('app.name').' — '.__('app.feed'))
+@section('content')
+
+<div class="max-w-[42rem] mx-auto px-3 py-4">
+
+    {{-- Stories --}}
+    @if(!empty($stories))
+    <div class="card mb-4 p-3 overflow-hidden">
+        <div class="flex gap-2 overflow-x-auto no-scroll pb-1 -mx-1 px-1">
+            {{-- Ajouter ma story --}}
+            <div @click="$dispatch('open-post-modal')"
+                 class="flex-shrink-0 w-24 cursor-pointer group">
+                <div class="relative">
+                    <div class="w-24 h-36 rounded-xl overflow-hidden bg-surface relative"
+                         style="background:linear-gradient(to bottom,var(--c-card),var(--c-hover))">
+                        <img src="{{ auth()->user()->avatar_url }}"
+                             class="w-full h-full object-cover opacity-70">
+                        <div class="absolute bottom-0 left-0 right-0 flex justify-center pb-2">
+                            <div class="w-9 h-9 rounded-full bg-primary text-white flex items-center justify-center text-xl font-bold shadow-md border-2 border-card">+</div>
+                        </div>
+                    </div>
+                </div>
+                <p class="text-xs font-semibold text-center mt-1.5 truncate">Créer</p>
+            </div>
+
+            {{-- Stories des amis --}}
+            @foreach($stories as $group)
+            <div class="flex-shrink-0 w-24 cursor-pointer"
+                 @click="$dispatch('open-story',{group:{{ $loop->index }},story:0})">
+                <div class="relative">
+                    <div class="w-24 h-36 rounded-xl overflow-hidden">
+                        <img src="{{ $group['latest_story']['media_url'] ?? $group['user']['avatar_url'] ?? asset('images/default-avatar.svg') }}"
+                             class="w-full h-full object-cover"
+                             loading="lazy">
+                        <div class="absolute inset-0 bg-gradient-to-b from-black/30 to-black/50"></div>
+                    </div>
+                    <div class="absolute top-2 left-2">
+                        <div class="{{ $group['has_unseen'] ? 'story-ring' : 'story-ring-seen' }}">
+                            <img src="{{ $group['user']['avatar_url'] ?? asset('images/default-avatar.svg') }}"
+                                 class="avatar avatar-sm" style="width:2rem;height:2rem">
+                        </div>
+                    </div>
+                    <p class="absolute bottom-2 left-0 right-0 text-white text-[11px] font-semibold text-center px-1 truncate">
+                        {{ $group['user']['first_name'] ?? '' }}
+                    </p>
+                </div>
+            </div>
+            @endforeach
+        </div>
+    </div>
+
+    {{-- Story viewer global --}}
+    <x-stories-viewer :stories="$stories"/>
+    @endif
+
+    {{-- Boite création publication --}}
+    <x-create-post-modal/>
+
+    {{-- Sélecteur de vue feed --}}
+    <div class="flex gap-2 mb-4">
+        <button onclick="window.location='/?view=algo'" class="btn btn-primary btn-sm flex-1">
+            ✨ Pour vous
+        </button>
+        <button onclick="window.location='/?view=chrono'" class="btn btn-ghost btn-sm flex-1">
+            🕐 Récent
+        </button>
+    </div>
+
+    {{-- Fil des publications --}}
+    <div id="feed-list" class="space-y-4">
+        @forelse($posts as $post)
+            @include('components.post-card', ['post' => $post])
+        @empty
+        <div class="card text-center py-16">
+            <div class="text-6xl mb-4">🌍</div>
+            <h3 class="text-xl font-bold mb-2">Bienvenue sur Attasa Book !</h3>
+            <p class="text-muted mb-6 max-w-xs mx-auto">{{ __('feed.no_feed') }}</p>
+            <a href="{{ route('friends.index') }}" class="btn btn-primary">👥 Trouver des amis</a>
+        </div>
+        @endforelse
+    </div>
+
+    {{-- Pagination infinie --}}
+    @if(method_exists($posts,'hasMorePages') && $posts->hasMorePages())
+    <div class="text-center mt-6" x-data="{loading:false}" x-intersect.once="loading=true;fetch('/feed/more?page={{ $posts->currentPage()+1 }}').then(r=>r.json()).then(d=>{loading=false;d.data?.forEach?.(p=>{const el=document.createElement('div');el.innerHTML=p.html||'';document.getElementById('feed-list').appendChild(el.firstElementChild)})})">
+        <div x-show="loading" class="flex justify-center py-6">
+            <div class="spinner" style="width:2rem;height:2rem;border-width:3px"></div>
+        </div>
+    </div>
+    @endif
+
+</div>
+
+{{-- Sidebar droite --}}
+@push('sidebar_right')
+{{-- Suggestions d'amis --}}
+@if(!empty($suggestions) && count($suggestions))
+<div class="card mb-4">
+    <div class="section-header">
+        <span class="section-title">Personnes à connaître</span>
+        <a href="{{ route('friends.index') }}" class="section-action">Voir tout</a>
+    </div>
+    <div class="space-y-3">
+        @foreach(array_slice($suggestions, 0, 5) as $s)
+        <div class="flex items-center gap-3">
+            <div class="avatar-online relative">
+                <img src="{{ $s['avatar_url'] ?? asset('images/default-avatar.svg') }}"
+                     class="avatar avatar-md" loading="lazy">
+                @if($s['is_online'] ?? false)<div class="online-dot"></div>@endif
+            </div>
+            <div class="flex-1 min-w-0">
+                <a href="/{{ $s['username'] ?? $s['id'] }}" class="font-semibold text-sm hover:underline truncate-1">{{ $s['full_name'] ?? '' }}</a>
+                @if(($s['mutual_count'] ?? 0) > 0)
+                <p class="text-xs text-muted">{{ $s['mutual_count'] }} {{ __('app.mutual_friends') }}</p>
+                @endif
+            </div>
+            <button onclick="fetch('/friends/{{ $s['id'] }}/send',{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}'}}).then(()=>this.textContent='✓').then(()=>this.disabled=true)"
+                    class="btn btn-ghost btn-sm text-accent border border-accent/20 hover:bg-accent/10 flex-shrink-0">
+                + Ajouter
+            </button>
+        </div>
+        @endforeach
+    </div>
+</div>
+@endif
+
+{{-- Anniversaires du jour --}}
+@if(!empty($birthdays) && count($birthdays))
+<div class="card mb-4">
+    <div class="flex items-center gap-2 mb-3">
+        <span class="text-xl">🎂</span>
+        <span class="font-bold">Anniversaires aujourd'hui</span>
+    </div>
+    @foreach($birthdays as $b)
+    <div class="flex items-center gap-2 mb-2">
+        <img src="{{ $b['avatar_url'] ?? asset('images/default-avatar.svg') }}" class="avatar avatar-sm">
+        <div class="flex-1 min-w-0">
+            <p class="text-sm font-semibold truncate-1">{{ $b['full_name'] ?? '' }}</p>
+        </div>
+        <button onclick="window.location='/messages?userId={{ $b['id'] }}'" class="btn btn-ghost btn-sm">💬</button>
+    </div>
+    @endforeach
+</div>
+@endif
+
+{{-- Événements à venir --}}
+@if(!empty($upcomingEvents) && count($upcomingEvents))
+<div class="card">
+    <div class="section-header mb-3">
+        <span class="font-bold">📅 Événements à venir</span>
+        <a href="{{ route('events.index') }}" class="section-action">Voir</a>
+    </div>
+    @foreach($upcomingEvents as $ev)
+    <a href="/events/{{ $ev['slug'] ?? $ev->slug ?? '' }}" class="flex gap-2 mb-3 hover:bg-hover p-1 rounded-lg transition">
+        <div class="w-10 h-10 bg-primary rounded-lg flex flex-col items-center justify-center text-white flex-shrink-0">
+            <span class="text-[10px] font-bold leading-tight">{{ strtoupper(substr(($ev['starts_at'] ?? now())->format('M'),0,3)) }}</span>
+            <span class="text-sm font-black leading-tight">{{ ($ev['starts_at'] ?? now())->format('d') }}</span>
+        </div>
+        <div class="min-w-0">
+            <p class="text-sm font-semibold truncate-1">{{ $ev['title'] ?? $ev->title ?? '' }}</p>
+            <p class="text-xs text-muted">{{ $ev['going_count'] ?? 0 }} participants</p>
+        </div>
+    </a>
+    @endforeach
+</div>
+@endif
+@endpush
+
+@endsection

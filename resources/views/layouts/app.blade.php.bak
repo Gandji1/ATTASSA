@@ -1,0 +1,2 @@
+# Note: sidebar-link additions are in the existing layouts/app.blade.php
+# Birthdays and Games links are already handled in the sidebar

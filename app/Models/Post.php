@@ -1,0 +1,61 @@
+<?php
+namespace App\Models;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
+
+class Post extends Model {
+    use HasFactory, SoftDeletes;
+    protected $fillable = [
+        'user_id','postable_type','postable_id','content','type','privacy',
+        'privacy_custom','background_color','feeling','feeling_emoji','activity',
+        'location_name','location_lat','location_lng','link_url','link_title',
+        'link_description','link_image','shared_post_id','shared_message',
+        'is_pinned','is_sponsored','comments_disabled','reactions_disabled',
+        'tagged_with','tagged_users','views_count','shares_count','published_at',
+    ];
+    protected $casts = [
+        'privacy_custom'=>'array','tagged_users'=>'array','is_pinned'=>'boolean',
+        'is_sponsored'=>'boolean','comments_disabled'=>'boolean','reactions_disabled'=>'boolean',
+        'published_at'=>'datetime','location_lat'=>'decimal:7','location_lng'=>'decimal:7',
+    ];
+
+    public function user()       { return $this->belongsTo(User::class); }
+    public function postable()   { return $this->morphTo(); }
+    public function media()      { return $this->hasMany(PostMedia::class)->orderBy('sort_order'); }
+    public function comments()   { return $this->hasMany(Comment::class)->whereNull('parent_id')->orderBy('created_at','desc'); }
+    public function allComments(){ return $this->hasMany(Comment::class); }
+    public function reactions()  { return $this->morphMany(Reaction::class,'reactable'); }
+    public function poll()       { return $this->hasOne(Poll::class); }
+    public function sharedPost() { return $this->belongsTo(Post::class,'shared_post_id'); }
+    public function savedBy()    { return $this->hasMany(SavedPost::class); }
+    public function boost()      { return $this->hasOne(PostBoost::class); }
+    public function hashtags()   { return $this->morphToMany(Hashtag::class,'hashtaggable'); }
+    public function reel()       { return $this->hasOne(Reel::class); }
+
+    public function reactionCountByType(): array {
+        return $this->reactions()->selectRaw('type,COUNT(*) as count')
+            ->groupBy('type')->pluck('count','type')->toArray();
+    }
+    public function userReaction(int $userId): ?string {
+        return $this->reactions()->where('user_id',$userId)->value('type');
+    }
+    public function incrementViews(): void { $this->increment('views_count'); }
+
+    public function scopeWithMyReaction($query, int $userId)
+    {
+        return $query->addSelect([
+            'my_reaction' => \App\Models\Reaction::select('type')
+                ->whereColumn('reactable_id', 'posts.id')
+                ->where('reactable_type', 'App\\Models\\Post')
+                ->where('user_id', $userId)
+                ->limit(1),
+        ]);
+    }
+
+    public function getMyReactionForUser(int $userId): ?string
+    {
+        return $this->reactions()->where('user_id', $userId)->value('type');
+    }
+
+}

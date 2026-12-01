@@ -1,0 +1,39 @@
+<?php
+namespace App\Http\Requests\Post;
+use Illuminate\Foundation\Http\FormRequest;
+
+class CreatePostRequest extends FormRequest
+{
+    public function authorize(): bool { return auth()->check(); }
+
+    public function rules(): array
+    {
+        return [
+            'content'          => 'nullable|string|max:63206',
+            'privacy'          => 'in:public,friends,only_me,custom',
+            'privacy_custom'   => 'nullable|array',
+            'background_color' => 'nullable|string|max:20',
+            'feeling'          => 'nullable|string|max:50',
+            'feeling_emoji'    => 'nullable|string|max:10',
+            'activity'         => 'nullable|string|max:100',
+            'location_name'    => 'nullable|string|max:200',
+            'location_lat'     => 'nullable|numeric',
+            'location_lng'     => 'nullable|numeric',
+            'link_url'         => 'nullable|url',
+            'postable_type'    => 'nullable|string',
+            'postable_id'      => 'nullable|integer',
+            'scheduled_at'     => 'nullable|date|after:now',
+            'attachments'      => 'nullable|array|max:10',
+            'attachments.*'    => 'file|max:102400|mimes:jpg,jpeg,png,gif,webp,mp4,mov,webm,mp3,ogg,wav,pdf',
+        ];
+    }
+
+    public function withValidator($validator): void
+    {
+        $validator->after(function ($v) {
+            if (!$this->content && !$this->hasFile('attachments') && !$this->link_url) {
+                $v->errors()->add('content', 'La publication ne peut pas être vide.');
+            }
+        });
+    }
+}

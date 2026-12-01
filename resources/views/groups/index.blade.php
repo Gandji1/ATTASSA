@@ -1,0 +1,37 @@
+@extends('layouts.app')
+@section('title','Groupes')
+@section('content')
+<div class="max-w-4xl mx-auto px-4 py-6">
+    <div class="flex items-center justify-between mb-6">
+        <h1 class="text-2xl font-bold">Groupes</h1>
+        <a href="{{ route('groups.create') }}" class="btn-primary">+ Créer un groupe</a>
+    </div>
+    @if($myGroups->count())
+    <h2 class="text-lg font-semibold mb-3">Mes groupes</h2>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
+        @foreach($myGroups as $group)
+        <a href="{{ route('groups.show', $group) }}" class="card flex items-center gap-3 hover:shadow-card-hover transition">
+            <img src="{{ $group->avatar_url }}" class="avatar avatar-md rounded-lg">
+            <div class="flex-1 min-w-0">
+                <p class="font-semibold truncate">{{ $group->name }}</p>
+                <p class="text-xs text-muted">{{ $group->privacy === 'public' ? '🌍' : '🔒' }} {{ ucfirst($group->privacy) }} · {{ number_format($group->members_count) }} membres</p>
+            </div>
+        </a>
+        @endforeach
+    </div>
+    @endif
+    <h2 class="text-lg font-semibold mb-3">Groupes suggérés</h2>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        @foreach($suggestions as $group)
+        <div class="card flex items-center gap-3">
+            <img src="{{ $group->avatar_url }}" class="avatar avatar-md rounded-lg">
+            <div class="flex-1 min-w-0">
+                <a href="{{ route('groups.show', $group) }}" class="font-semibold hover:underline block truncate">{{ $group->name }}</a>
+                <p class="text-xs text-muted">{{ number_format($group->members_count) }} membres · {{ $group->category }}</p>
+            </div>
+            <button onclick="fetch('/groups/{{ $group->id }}/join',{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}'}}).then(()=>this.textContent='✓ Rejoint')" class="btn-accent text-xs px-3 py-1 flex-shrink-0">Rejoindre</button>
+        </div>
+        @endforeach
+    </div>
+</div>
+@endsection

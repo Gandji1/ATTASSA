@@ -1,0 +1,39 @@
+<?php
+namespace App\Notifications;
+
+use App\Models\User;
+use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Notifications\Notification;
+
+class MoneyReceived extends Notification implements ShouldQueue
+{
+    use Queueable;
+
+    public function __construct(
+        public User $sender,
+        public float $amount,
+        public string $type = 'transfer', // transfer, tip, stars
+        public ?int $count = null,
+    ) {}
+
+    public function via($n): array { return ['database']; }
+
+    public function toArray($n): array
+    {
+        $msg = match($this->type) {
+            'tip'    => "💰 {$this->sender->full_name} vous a envoyé un pourboire de " . number_format($this->amount, 0, ',', ' ') . " XOF",
+            'stars'  => "⭐ {$this->sender->full_name} vous a envoyé {$this->count} étoile(s) — " . number_format($this->amount, 0, ',', ' ') . " XOF",
+            default  => "💳 {$this->sender->full_name} vous a envoyé " . number_format($this->amount, 0, ',', ' ') . " XOF",
+        };
+        return [
+            'type'          => 'money_received',
+            'message'       => $msg,
+            'sender_id'     => $this->sender->id,
+            'sender_name'   => $this->sender->full_name,
+            'sender_avatar' => $this->sender->avatar_url,
+            'amount'        => $this->amount,
+            'url'           => '/wallet',
+        ];
+    }
+}

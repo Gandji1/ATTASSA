@@ -1,0 +1,91 @@
+@extends('layouts.app')
+@section('title','Modifier le profil')
+@section('content')
+<div class="max-w-2xl mx-auto px-4 py-6" x-data="{tab:'basic'}">
+    <h1 class="text-2xl font-bold mb-6">✏️ Modifier le profil</h1>
+
+    {{-- Onglets --}}
+    <div class="tabs mb-6">
+        <button @click="tab='basic'"  :class="tab==='basic' ?'tab active':'tab'">Infos de base</button>
+        <button @click="tab='about'"  :class="tab==='about' ?'tab active':'tab'">À propos</button>
+        <button @click="tab='privacy'":class="tab==='privacy'?'tab active':'tab'">Confidentialité</button>
+        <button @click="tab='account'":class="tab==='account'?'tab active':'tab'">Compte</button>
+    </div>
+
+    {{-- Infos de base --}}
+    <div x-show="tab==='basic'" class="card space-y-4">
+        <form class="space-y-4" onsubmit="event.preventDefault();const fd=new FormData(this);fetch('/profile',{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}','X-HTTP-Method-Override':'PUT'},body:fd}).then(r=>r.json()).then(d=>d.success?window.toast('Profil mis à jour !','success'):window.toast('Erreur','error'))">
+            @csrf @method('PUT')
+            <div class="flex items-center gap-4 mb-4">
+                <div class="relative">
+                    <img src="{{ auth()->user()->avatar_url }}" id="avatar-preview" class="avatar avatar-2xl">
+                    <label class="absolute bottom-0 right-0 w-8 h-8 bg-primary rounded-full flex items-center justify-center cursor-pointer text-white text-sm">
+                        <input type="file" name="avatar_file" accept="image/*" class="hidden"
+                               onchange="const r=new FileReader();r.onload=e=>document.getElementById('avatar-preview').src=e.target.result;r.readAsDataURL(this.files[0])">
+                        📷
+                    </label>
+                </div>
+                <div class="text-sm text-muted">JPG, PNG, GIF · max 5 Mo</div>
+            </div>
+            <div class="grid grid-cols-2 gap-4">
+                <div><label class="input-label">Prénom *</label><input type="text" name="first_name" value="{{ auth()->user()->first_name }}" class="input" required></div>
+                <div><label class="input-label">Nom *</label><input type="text" name="last_name" value="{{ auth()->user()->last_name }}" class="input" required></div>
+            </div>
+            <div><label class="input-label">Nom d'utilisateur</label><input type="text" name="username" value="{{ auth()->user()->username }}" class="input" placeholder="@username"></div>
+            <div><label class="input-label">Bio <span class="text-muted font-normal">(max 101 caractères)</span></label><textarea name="bio" class="textarea" rows="3" maxlength="101">{{ auth()->user()->bio }}</textarea></div>
+            <div><label class="input-label">Site web</label><input type="url" name="website" value="{{ auth()->user()->website }}" class="input" placeholder="https://"></div>
+            <button type="submit" class="btn btn-primary">Sauvegarder</button>
+        </form>
+    </div>
+
+    {{-- À propos --}}
+    <div x-show="tab==='about'" x-cloak class="card space-y-4">
+        <form class="space-y-4" onsubmit="event.preventDefault();const fd=new FormData(this);fetch('/profile',{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}','X-HTTP-Method-Override':'PUT'},body:fd}).then(r=>r.json()).then(d=>window.toast(d.success?'Sauvegardé !':'Erreur',d.success?'success':'error'))">
+            @csrf @method('PUT')
+            <div class="grid grid-cols-2 gap-4">
+                <div><label class="input-label">Ville actuelle</label><input type="text" name="current_city" value="{{ auth()->user()->current_city }}" class="input" placeholder="Abidjan, Paris…"></div>
+                <div><label class="input-label">Ville natale</label><input type="text" name="hometown" value="{{ auth()->user()->hometown }}" class="input"></div>
+            </div>
+            <div><label class="input-label">Date de naissance</label><input type="date" name="birth_date" value="{{ auth()->user()->birth_date?->format('Y-m-d') }}" class="input"></div>
+            <div><label class="input-label">Genre</label>
+                <select name="gender" class="select">
+                    <option value="">Non précisé</option>
+                    <option value="male"   {{ auth()->user()->gender==='male'?'selected':'' }}>Homme</option>
+                    <option value="female" {{ auth()->user()->gender==='female'?'selected':'' }}>Femme</option>
+                    <option value="other"  {{ auth()->user()->gender==='other'?'selected':'' }}>Autre</option>
+                </select>
+            </div>
+            <div><label class="input-label">Situation amoureuse</label>
+                <select name="relationship_status" class="select">
+                    <option value="">Non précisé</option>
+                    @foreach(['Célibataire','En couple','Marié(e)','Fiancé(e)','C\'est compliqué','Divorcé(e)','Veuf/Veuve'] as $s)
+                    <option value="{{ $s }}" {{ auth()->user()->relationship_status===$s?'selected':'' }}>{{ $s }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <button type="submit" class="btn btn-primary">Sauvegarder</button>
+        </form>
+    </div>
+
+    {{-- Confidentialité --}}
+    <div x-show="tab==='privacy'" x-cloak class="card space-y-4">
+        <a href="{{ route('settings.index') }}" class="btn btn-ghost">
+            ⚙️ Gérer les paramètres de confidentialité
+        </a>
+    </div>
+
+    {{-- Compte --}}
+    <div x-show="tab==='account'" x-cloak class="card space-y-4">
+        <div>
+            <label class="input-label">Adresse email</label>
+            <input type="email" value="{{ auth()->user()->email }}" class="input" disabled>
+            <p class="text-xs text-muted mt-1">L'email ne peut être modifié que via les paramètres de sécurité.</p>
+        </div>
+        <div>
+            <label class="input-label">Téléphone</label>
+            <input type="tel" value="{{ auth()->user()->phone }}" class="input" disabled>
+        </div>
+        <a href="{{ route('settings.index') }}" class="btn btn-ghost">⚙️ Modifier via Paramètres</a>
+    </div>
+</div>
+@endsection

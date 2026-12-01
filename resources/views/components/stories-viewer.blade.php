@@ -1,0 +1,101 @@
+{{-- Composant : Story Viewer fullscreen --}}
+@props(['stories' => [], 'startGroupIndex' => 0])
+
+<div x-data="storyViewer({{ json_encode($stories) }})"
+     @open-story.window="open($event.detail.group, $event.detail.story || 0)"
+     x-cloak>
+
+    <div x-show="group"
+         class="story-viewer-backdrop"
+         @keydown.arrowleft.window="prev()"
+         @keydown.arrowright.window="next()"
+         @keydown.space.window.prevent="togglePause()"
+         @keydown.escape.window="close()">
+
+        {{-- Fond cliquable pour fermer --}}
+        <div class="absolute inset-0" @click.self="close()"></div>
+
+        {{-- Container story --}}
+        <div class="relative w-full max-w-sm mx-auto h-full max-h-[90dvh] flex flex-col">
+
+            {{-- Barres de progression --}}
+            <div class="flex gap-1 p-3 absolute top-0 left-0 right-0 z-20">
+                <template x-for="(s,i) in (group?.stories||[])" :key="i">
+                    <div class="progress flex-1" style="background:rgba(255,255,255,.3)">
+                        <div class="progress-bar"
+                             style="background:white;transition:width linear"
+                             :style="{
+                                 width: i < storyIdx ? '100%' : i === storyIdx ? progress+'%' : '0%',
+                                 transitionDuration: i === storyIdx && playing ? '50ms' : '0ms'
+                             }"></div>
+                    </div>
+                </template>
+            </div>
+
+            {{-- Header auteur --}}
+            <div class="flex items-center gap-3 p-3 pt-10 absolute top-0 left-0 right-0 z-20"
+                 style="background:linear-gradient(to bottom,rgba(0,0,0,.6),transparent)">
+                <img :src="group?.user?.avatar_url || '/images/default-avatar.svg'"
+                     class="avatar avatar-sm" style="border-color:white">
+                <div class="flex-1">
+                    <p class="text-white text-sm font-semibold" x-text="group?.user?.full_name"></p>
+                    <p class="text-white/70 text-xs" x-text="story?.created_at_human"></p>
+                </div>
+                <button @click="togglePause()" class="text-white/80 hover:text-white">
+                    <span x-text="playing ? '⏸' : '▶'"></span>
+                </button>
+                <button @click="close()" class="text-white/80 hover:text-white text-xl leading-none ml-1">✕</button>
+            </div>
+
+            {{-- Média --}}
+            <div class="flex-1 relative overflow-hidden rounded-2xl" style="background:#000">
+                <template x-if="story?.type==='video' && story?.media_url">
+                    <video :src="story.media_url" class="w-full h-full object-contain"
+                           autoplay playsinline
+                           @ended="next()"
+                           @loadeddata="playing=true"
+                           x-ref="videoEl"
+                           :muted="false"></video>
+                </template>
+                <template x-if="story?.type!=='video'">
+                    <div class="w-full h-full flex items-center justify-center"
+                         :style="story?.background_color ? `background:${story.background_color}` : 'background:#1c1e21'">
+                        <img x-show="story?.media_url" :src="story?.media_url"
+                             class="w-full h-full object-contain absolute inset-0">
+                        <p x-show="story?.text_content"
+                           class="relative z-10 text-white font-bold text-xl text-center px-6 leading-snug"
+                           x-text="story?.text_content"
+                           :style="story?.text_color ? `color:${story.text_color}` : ''"></p>
+                    </div>
+                </template>
+            </div>
+
+            {{-- Footer --}}
+            <div class="absolute bottom-0 left-0 right-0 p-4 z-20"
+                 style="background:linear-gradient(to top,rgba(0,0,0,.6),transparent)">
+                <div class="flex items-center gap-3">
+                    <input type="text" placeholder="Répondre…"
+                           class="flex-1 bg-white/20 border border-white/30 rounded-full px-4 py-2 text-white text-sm placeholder-white/60 outline-none focus:bg-white/30">
+                    <button class="text-white text-2xl hover:scale-110 transition-transform">❤️</button>
+                    <button class="text-white text-2xl hover:scale-110 transition-transform">↗️</button>
+                </div>
+            </div>
+
+            {{-- Navigation précédent --}}
+            <div class="story-nav prev" @click="prev()" x-show="!isFirst">
+                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
+                </svg>
+            </div>
+
+            {{-- Navigation suivant --}}
+            <div class="story-nav next" @click="next()" x-show="!isLast">
+                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
+                </svg>
+            </div>
+
+        </div>
+    </div>
+
+</div>

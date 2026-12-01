@@ -1,0 +1,24 @@
+<?php
+namespace App\Models;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
+class Group extends Model {
+    use SoftDeletes;
+    protected $fillable = ['user_id','name','slug','privacy','description','avatar','cover_photo','category','location','rules','questions','approval','is_active','is_banned','members_count','posts_count','linked_page_id'];
+    protected $casts = ['rules'=>'array','questions'=>'array','is_active'=>'boolean','is_banned'=>'boolean'];
+    public function owner()        { return $this->belongsTo(User::class,'user_id'); }
+    public function members()      { return $this->hasMany(GroupMember::class); }
+    public function approvedMembers(){ return $this->hasMany(GroupMember::class)->where('status','approved'); }
+    public function sections()     { return $this->hasMany(GroupSection::class)->orderBy('sort_order'); }
+    public function announcements(){ return $this->hasMany(GroupAnnouncement::class); }
+    public function bans()         { return $this->hasMany(GroupBan::class); }
+    public function posts()        { return $this->morphMany(Post::class,'postable'); }
+    public function events()       { return $this->morphMany(Event::class,'eventable'); }
+    public function lives()        { return $this->morphMany(Live::class,'liveable'); }
+    public function linkedPage()   { return $this->belongsTo(Page::class,'linked_page_id'); }
+    public function getAvatarUrlAttribute(): string { return $this->avatar ? asset('storage/'.$this->avatar) : asset('images/default-group.png'); }
+    public function getCoverUrlAttribute(): string  { return $this->cover_photo ? asset('storage/'.$this->cover_photo) : asset('images/default-cover.jpg'); }
+    public function getRouteKeyName(): string { return 'slug'; }
+    public function userRole(int $userId): ?string { return $this->members()->where('user_id',$userId)->where('status','approved')->value('role'); }
+    public function isMember(int $userId): bool { return $this->approvedMembers()->where('user_id',$userId)->exists(); }
+}

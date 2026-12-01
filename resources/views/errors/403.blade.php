@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="{{ app()->getLocale() }}" data-theme="{{ auth()->user()?->theme ?? 'orange' }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>403 — Accès refusé · Attasa Book</title>
+    @vite(['resources/css/app.css'])
+    <style>
+        body{min-height:100vh;display:flex;align-items:center;justify-content:center;background:var(--color-bg,#F0F2F5)}
+        .gradient-text{background:linear-gradient(135deg,#ef4444,#f97316);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+    </style>
+</head>
+<body>
+<div class="text-center px-6 max-w-lg mx-auto">
+    <div class="text-8xl mb-6">🔒</div>
+    <h1 class="text-8xl font-black gradient-text mb-4">403</h1>
+    <h2 class="text-2xl font-bold mb-3" style="color:var(--color-text,#1C1E21)">Accès refusé</h2>
+    <p class="mb-8" style="color:var(--color-muted,#65676B)">Vous n'avez pas les droits nécessaires pour accéder à cette page.</p>
+    <div class="flex gap-3 justify-center">
+        <a href="{{ url('/') }}" class="btn-primary px-6 py-3">🏠 Accueil</a>
+        <button onclick="history.back()" class="btn-ghost px-6 py-3">← Retour</button>
+    </div>
+</div>
+</body>
+</html>

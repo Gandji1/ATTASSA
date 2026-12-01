@@ -1,0 +1,62 @@
+<?php
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
+
+class Message extends Model
+{
+    use SoftDeletes;
+
+    protected $fillable = [
+        'conversation_id','sender_id','reply_to_id','forwarded_from_id',
+        'type','content','attachment','attachment_name','attachment_size',
+        'duration','gif_url','sticker_url',
+        'is_ephemeral','expires_at','scheduled_at','sent_at','is_deleted_for_all',
+    ];
+
+    protected $casts = [
+        'is_ephemeral'      => 'boolean',
+        'is_deleted_for_all'=> 'boolean',
+        'expires_at'        => 'datetime',
+        'scheduled_at'      => 'datetime',
+        'sent_at'           => 'datetime',
+    ];
+
+    // ─── Relations ────────────────────────────────────────────────────────────
+    public function conversation()  { return $this->belongsTo(Conversation::class); }
+    public function sender()        { return $this->belongsTo(User::class, 'sender_id'); }
+    public function replyTo()       { return $this->belongsTo(Message::class, 'reply_to_id'); }
+    public function forwardedFrom() { return $this->belongsTo(Message::class, 'forwarded_from_id'); }
+    public function reactions()     { return $this->hasMany(MessageReaction::class); }
+    public function reads()         { return $this->hasMany(MessageRead::class); }
+    public function deletions()     { return $this->hasMany(MessageDeletion::class); }
+    public function pinnedIn()      { return $this->hasMany(PinnedMessage::class); }
+
+    // ─── Accessors ────────────────────────────────────────────────────────────
+    public function getAttachmentUrlAttribute(): ?string
+    {
+        return $this->attachment ? asset('storage/'.$this->attachment) : null;
+    }
+
+    public function getDurationFormattedAttribute(): string
+    {
+        if (!$this->duration) return '0:00';
+        $m = floor($this->duration / 60);
+        $s = $this->duration % 60;
+        return "{$m}:" . str_pad($s, 2, '0', STR_PAD_LEFT);
+    }
+
+    // ─── Scopes ───────────────────────────────────────────────────────────────
+    public function scopeVisibleTo($query, int $userId)
+    {
+        return $query
+            ->where('is_deleted_for_all', false)
+            ->whereDoesntHave('deletions', fn($q) => $q->where('user_id', $userId));
+    }
+
+    public function scopeScheduled($query)
+    {
+        return $query->whereNotNull('scheduled_at')->where('scheduled_at', '>', now());
+    }
+}

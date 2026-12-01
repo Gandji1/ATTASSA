@@ -1,0 +1,107 @@
+<?php
+namespace App\Http\Controllers;
+
+use App\Models\User;
+use App\Services\ProfileService;
+use App\Services\FriendService;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
+
+class ProfileController extends Controller
+{
+    public function __construct(
+        private ProfileService $profileService,
+        private FriendService  $friendService,
+    ) {}
+
+    public function show(string $identifier)
+    {
+        $profile = User::where('username', $identifier)->orWhere('id', $identifier)->firstOrFail();
+        $viewer  = Auth::user();
+        abort_if($profile->hasBlockedUser($viewer) || $viewer->hasBlockedUser($profile), 404);
+        $data = $this->profileService->getProfileData($profile, $viewer);
+        return view('profile.show', $data);
+    }
+
+    public function edit()
+    {
+        return view('profile.edit', ['user' => Auth::user()]);
+    }
+
+    public function update(Request $request)
+    {
+        $user      = Auth::user();
+        $validated = $request->validate([
+            'first_name'          => 'required|string|max:50',
+            'last_name'           => 'required|string|max:50',
+            'bio'                 => 'nullable|string|max:101',
+            'gender'              => 'nullable|in:male,female,other,prefer_not_to_say',
+            'birth_date'          => 'nullable|date|before:today',
+            'relationship_status' => 'nullable|string|max:30',
+            'website'             => 'nullable|url|max:200',
+            'current_city'        => 'nullable|string|max:100',
+            'hometown'            => 'nullable|string|max:100',
+            'username'            => 'nullable|string|max:50|regex:/^[a-zA-Z0-9._]+$/|unique:users,username,'.$user->id,
+        ]);
+        $user->update($validated);
+        return response()->json(['success' => true, 'user' => $user->fresh()]);
+    }
+
+    public function updateAvatar(Request $request)
+    {
+        $request->validate(['avatar' => 'required|image|max:5120']);
+        $user = Auth::user();
+        if ($user->avatar && !str_starts_with($user->avatar, 'http')) {
+            Storage::disk('public')->delete($user->avatar);
+        }
+        $path = $request->file('avatar')->store('avatars/'.date('Y/m'), 'public');
+        $user->update(['avatar' => $path]);
+        return response()->json(['avatar_url' => $user->avatar_url]);
+    }
+
+    public function updateCover(Request $request)
+    {
+        $request->validate(['cover' => 'required|image|max:10240']);
+        $user = Auth::user();
+        if ($user->cover_photo) Storage::disk('public')->delete($user->cover_photo);
+        $path = $request->file('cover')->store('covers/'.date('Y/m'), 'public');
+        $user->update(['cover_photo' => $path]);
+        return response()->json(['cover_url' => $user->cover_url]);
+    }
+
+    public function updateTheme(Request $request)
+    {
+        $request->validate(['theme' => 'required|in:orange,blue']);
+        Auth::user()->update(['theme' => $request->theme]);
+        return response()->json(['theme' => $request->theme]);
+    }
+
+    public function friends(string $identifier)
+    {
+        $profile = User::where('username', $identifier)->orWhere('id', $identifier)->firstOrFail();
+        $friends = $this->friendService->getFriends($profile);
+        return view('profile.friends', compact('profile', 'friends'));
+    }
+
+    public function photos(string $identifier)
+    {
+        $profile = User::where('username', $identifier)->orWhere('id', $identifier)->firstOrFail();
+        $photos  = $this->profileService->getPhotos($profile, Auth::user());
+        return view('profile.photos', compact('profile', 'photos'));
+    }
+
+    public function about(string $identifier)
+    {
+        $profile    = User::where('username', $identifier)->orWhere('id', $identifier)->firstOrFail();
+        $workEdu    = $profile->workEducation()->orderByDesc('is_current')->get();
+        return view('profile.about', compact('profile', 'workEdu'));
+    }
+
+    public function activityLog()
+    {
+        $user  = Auth::user();
+        $logs  = \App\Models\ActivityLog::where('user_id', $user->id)->latest()->paginate(30);
+        return view('profile.activity', compact('logs'));
+    }
+}

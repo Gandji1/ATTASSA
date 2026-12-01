@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="400" viewBox="0 0 1200 400">
+  <defs>
+    <linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#F97316;stop-opacity:1"/>
+      <stop offset="100%" style="stop-color:#1877F2;stop-opacity:1"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="400" fill="url(#g)"/>
+  <text x="600" y="210" font-family="Arial" font-size="48" font-weight="bold" fill="rgba(255,255,255,0.3)" text-anchor="middle">Attasa Book</text>
+</svg>

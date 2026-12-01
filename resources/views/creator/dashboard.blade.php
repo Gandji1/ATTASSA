@@ -1,0 +1,100 @@
+@extends('layouts.app')
+@section('title','Tableau de bord créateur')
+@section('content')
+<div class="max-w-5xl mx-auto px-4 py-6">
+    <div class="flex items-center justify-between mb-6">
+        <div>
+            <h1 class="text-2xl font-bold">⭐ Programme Créateur</h1>
+            <p class="text-muted text-sm">Gagnez de l'argent avec votre contenu sur Attasa Book</p>
+        </div>
+        @if(!$program)
+        <button onclick="fetch('/creator/apply',{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}'}}).then(()=>location.reload())" class="btn-primary">Postuler au programme</button>
+        @else
+        <span class="badge {{ $program->status==='active'?'bg-green-500':'' }}">{{ ucfirst($program->status) }}</span>
+        @endif
+    </div>
+
+    @if($program && $program->status === 'active')
+    {{-- Statistiques revenus --}}
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+        <div class="card text-center">
+            <p class="text-3xl font-bold text-primary">{{ number_format($earnings['reels'],0,',',' ') }}</p>
+            <p class="text-xs text-muted mt-1">XOF Reels</p>
+        </div>
+        <div class="card text-center">
+            <p class="text-3xl font-bold text-accent">{{ number_format($earnings['watch'],0,',',' ') }}</p>
+            <p class="text-xs text-muted mt-1">XOF Watch</p>
+        </div>
+        <div class="card text-center">
+            <p class="text-3xl font-bold" style="color:#f59e0b">{{ number_format($earnings['badges'],0,',',' ') }}</p>
+            <p class="text-xs text-muted mt-1">XOF Badges</p>
+        </div>
+        <div class="card text-center">
+            <p class="text-3xl font-bold" style="color:#10b981">{{ number_format($earnings['tips'],0,',',' ') }}</p>
+            <p class="text-xs text-muted mt-1">XOF Pourboires</p>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+        {{-- Solde & virement --}}
+        <div class="card">
+            <h3 class="font-bold mb-4">Solde créateur</h3>
+            <div class="rounded-xl p-5 text-white mb-4" style="background:linear-gradient(135deg,var(--c-primary),var(--c-accent))">
+                <p class="text-sm opacity-80 mb-1">Disponible au virement</p>
+                <p class="text-3xl font-bold">{{ number_format($balance,0,',',' ') }} <span class="text-lg">XOF</span></p>
+                <p class="text-xs opacity-70 mt-1">Min. 5 000 XOF pour virer</p>
+            </div>
+            <button class="btn-primary w-full" onclick="alert('Fonctionnalité de virement disponible prochainement')">
+                🏦 Demander un virement
+            </button>
+        </div>
+
+        {{-- Stats performance --}}
+        <div class="card">
+            <h3 class="font-bold mb-4">Performance du contenu</h3>
+            <div class="space-y-3">
+                <div class="flex justify-between items-center text-sm py-2 border-b" style="border-color:var(--c-border)">
+                    <span class="text-muted">Vues Reels (30j)</span>
+                    <span class="font-semibold">{{ number_format($stats['reel_views']) }}</span>
+                </div>
+                <div class="flex justify-between items-center text-sm py-2 border-b" style="border-color:var(--c-border)">
+                    <span class="text-muted">Vues Watch (30j)</span>
+                    <span class="font-semibold">{{ number_format($stats['watch_views']) }}</span>
+                </div>
+                <div class="flex justify-between items-center text-sm py-2 border-b" style="border-color:var(--c-border)">
+                    <span class="text-muted">Abonnés</span>
+                    <span class="font-semibold">{{ number_format($stats['followers']) }}</span>
+                </div>
+                <div class="flex justify-between items-center text-sm py-2">
+                    <span class="text-muted">Engagement moyen</span>
+                    <span class="font-semibold">{{ number_format($stats['engagement_rate'],1) }}%</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {{-- Étoiles (Stars) --}}
+    <div class="card mb-6">
+        <h3 class="font-bold mb-3">⭐ Étoiles reçues</h3>
+        <p class="text-sm text-muted mb-4">Les étoiles sont achetées par vos abonnés et converties en revenus.</p>
+        <div class="flex items-center gap-6">
+            <div class="text-center"><p class="text-2xl font-bold">{{ number_format($stats['stars_received']) }}</p><p class="text-xs text-muted">Étoiles reçues</p></div>
+            <div class="text-center"><p class="text-2xl font-bold text-primary">{{ number_format($stats['stars_value'],0,',',' ') }}</p><p class="text-xs text-muted">XOF générés</p></div>
+        </div>
+    </div>
+    @else
+    {{-- Pas encore dans le programme --}}
+    <div class="card text-center py-12">
+        <p class="text-5xl mb-4">⭐</p>
+        <h3 class="text-xl font-bold mb-2">Devenez créateur Attasa Book</h3>
+        <p class="text-muted text-sm mb-6 max-w-md mx-auto">Monétisez votre contenu, recevez des étoiles de vos fans, et gagnez de l'argent avec vos Reels et vidéos Watch.</p>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8 text-left max-w-2xl mx-auto">
+            <div class="p-4 bg-surface rounded-xl"><div class="text-2xl mb-2">🎬</div><p class="font-semibold text-sm">Reels & Watch</p><p class="text-xs text-muted">Gagnez par vue sur vos vidéos</p></div>
+            <div class="p-4 bg-surface rounded-xl"><div class="text-2xl mb-2">⭐</div><p class="font-semibold text-sm">Étoiles</p><p class="text-xs text-muted">Recevez des étoiles de vos fans</p></div>
+            <div class="p-4 bg-surface rounded-xl"><div class="text-2xl mb-2">💰</div><p class="font-semibold text-sm">Badges Live</p><p class="text-xs text-muted">Vendez des badges pendant vos lives</p></div>
+        </div>
+        <p class="text-xs text-muted">Critères : 1 000 abonnés minimum · 10 000 vues les 60 derniers jours</p>
+    </div>
+    @endif
+</div>
+@endsection

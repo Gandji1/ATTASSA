@@ -1,0 +1,152 @@
+@extends('layouts.app')
+@section('title', $profile->full_name)
+@section('content')
+<div class="max-w-4xl mx-auto">
+    {{-- Couverture & Avatar --}}
+    <div class="relative">
+        <img src="{{ $profile->cover_url }}" alt="Photo de couverture" class="w-full h-64 object-cover rounded-b-xl">
+        @if($is_owner)
+        <label class="absolute bottom-3 right-3 btn-ghost text-sm cursor-pointer">
+            <input type="file" class="hidden" accept="image/*" onchange="const fd=new FormData();fd.append('cover',$event.target.files[0]);fetch('/profile/cover',{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}'},body:fd}).then(r=>r.json()).then(d=>this.closest('.relative').querySelector('img').src=d.cover_url)">
+            📷 Modifier
+        </label>
+        @endif
+        <div class="absolute -bottom-16 left-6">
+            <div class="relative">
+                <img src="{{ $profile->avatar_url }}" class="avatar avatar-2xl border-4 border-white shadow-lg">
+                @if($is_owner)
+                <label class="absolute bottom-1 right-1 w-8 h-8 bg-surface rounded-full flex items-center justify-center cursor-pointer border border-border shadow text-sm">
+                    <input type="file" class="hidden" accept="image/*" onchange="const fd=new FormData();fd.append('avatar',$event.target.files[0]);fetch('/profile/avatar',{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}'},body:fd}).then(r=>r.json()).then(d=>this.closest('.relative').querySelector('img').src=d.avatar_url)">
+                    📷
+                </label>
+                @endif
+            </div>
+        </div>
+    </div>
+
+    {{-- Infos & Actions --}}
+    <div class="mt-20 px-6 pb-4 card rounded-t-none border-t-0">
+        <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
+            <div>
+                <h1 class="text-2xl font-bold flex items-center gap-2">
+                    {{ $profile->full_name }}
+                    @if($profile->is_verified)<span class="text-accent text-xl">✓</span>@endif
+                </h1>
+                @if($profile->bio)<p class="text-muted text-sm mt-1">{{ $profile->bio }}</p>@endif
+                <p class="text-sm text-muted mt-1">
+                    {{ $friends_count ?? 0 }} ami{{ ($friends_count??0)>1?'s':'' }}
+                    @if($mutual_friends->count()) · {{ $mutual_friends->count() }} ami{{ $mutual_friends->count()>1?'s':'' }} en commun @endif
+                </p>
+                {{-- Avatars amis communs --}}
+                @if(isset($mutual_friends) && $mutual_friends->count())
+                <div class="flex -space-x-2 mt-2">
+                    @foreach($mutual_friends->take(5) as $mf)
+                    <img src="{{ $mf->avatar_url }}" title="{{ $mf->full_name }}" class="avatar w-7 h-7 border-2 border-white">
+                    @endforeach
+                </div>
+                @endif
+            </div>
+            {{-- Boutons d'action --}}
+            <div class="flex items-center gap-2 flex-wrap">
+                @if($is_owner)
+                    <a href="{{ route('profile.edit') }}" class="btn-ghost">✏️ Modifier le profil</a>
+                @else
+                    @if($friendship_status === 'friends')
+                        <button class="btn-ghost" onclick="fetch('/friends/{{ $profile->id }}',{method:'DELETE',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}'}}).then(()=>location.reload())">👥 Amis</button>
+                    @elseif($friendship_status === 'sent')
+                        <button class="btn-ghost" disabled>✉️ Demande envoyée</button>
+                    @elseif($friendship_status === 'received')
+                        <button class="btn-primary" onclick="const f=document.querySelector('[data-friendship]');if(f)fetch('/friendships/'+f.dataset.friendship+'/accept',{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}'}}).then(()=>location.reload())">+ Accepter</button>
+                    @else
+                        <button class="btn-primary" onclick="fetch('/friends/{{ $profile->id }}/send',{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}'}}).then(()=>this.textContent='✉️ Demande envoyée')">+ Ajouter</button>
+                    @endif
+                    <button class="btn-ghost" onclick="fetch('/conversations/private',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'},body:JSON.stringify({user_id:{{ $profile->id }}})}).then(r=>r.json()).then(d=>window.location='/messages/'+d.conversation_id)">💬 Message</button>
+                    @if($is_following)
+                        <button class="btn-ghost" onclick="fetch('/users/{{ $profile->id }}/unfollow',{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}'}}).then(()=>location.reload())">✓ Suivi</button>
+                    @else
+                        <button class="btn-accent" onclick="fetch('/users/{{ $profile->id }}/follow',{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}'}}).then(()=>location.reload())">+ Suivre</button>
+                    @endif
+                @endif
+            </div>
+        </div>
+
+        {{-- Onglets profil --}}
+        <div class="tab-nav mt-4">
+            <a href="{{ route('profile.show', $profile->username ?? $profile->id) }}" class="tab-item {{ request()->routeIs('profile.show') && !request()->segment(3) ? 'active' : '' }}">Publications</a>
+            <a href="{{ route('profile.about',  $profile->username ?? $profile->id) }}" class="tab-item {{ request()->routeIs('profile.about')   ? 'active' : '' }}">À propos</a>
+            <a href="{{ route('profile.friends',$profile->username ?? $profile->id) }}" class="tab-item {{ request()->routeIs('profile.friends') ? 'active' : '' }}">Amis</a>
+            <a href="{{ route('profile.photos', $profile->username ?? $profile->id) }}" class="tab-item {{ request()->routeIs('profile.photos')  ? 'active' : '' }}">Photos</a>
+        </div>
+    </div>
+
+    {{-- Contenu --}}
+    @if(!$can_view)
+    <div class="card mt-4 text-center py-10">
+        <svg class="w-16 h-16 mx-auto mb-4 text-muted opacity-40" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+        <h3 class="text-lg font-bold mb-1">Profil privé</h3>
+        <p class="text-muted text-sm">Devenez ami(e) avec {{ $profile->first_name }} pour voir son profil.</p>
+    </div>
+    @else
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mt-4 px-0">
+        {{-- Colonne gauche --}}
+        <div class="lg:col-span-1 space-y-4">
+            {{-- À propos résumé --}}
+            <div class="card">
+                <h3 class="section-title">À propos</h3>
+                @if($profile->current_city)<p class="text-sm flex items-center gap-2 mb-2">🏙️ Vit à <strong>{{ $profile->current_city }}</strong></p>@endif
+                @if($profile->hometown)<p class="text-sm flex items-center gap-2 mb-2">🏠 Originaire de <strong>{{ $profile->hometown }}</strong></p>@endif
+                @if($work_education->count())
+                    @foreach($work_education->take(2) as $we)
+                    <p class="text-sm flex items-center gap-2 mb-2">
+                        {{ $we->type === 'work' ? '💼' : '🎓' }}
+                        {{ $we->position_or_degree }} à <strong>{{ $we->organization }}</strong>
+                    </p>
+                    @endforeach
+                @endif
+                @if($is_owner)<a href="{{ route('profile.edit') }}" class="text-accent text-sm hover:underline">+ Modifier les infos</a>@endif
+            </div>
+            {{-- Highlights stories --}}
+            @if(isset($story_highlights) && $story_highlights->count())
+            <div class="card">
+                <h3 class="section-title">Points forts</h3>
+                <div class="flex gap-3 overflow-x-auto no-scrollbar">
+                    @foreach($story_highlights as $hl)
+                    <div class="flex-shrink-0 text-center cursor-pointer">
+                        <div class="w-14 h-14 rounded-full story-ring mx-auto mb-1 overflow-hidden">
+                            <img src="{{ $hl->cover_url ?? $hl->stories->first()?->media_url ?? asset('images/default-avatar.png') }}" class="w-full h-full object-cover">
+                        </div>
+                        <p class="text-xs truncate w-14">{{ $hl->title }}</p>
+                    </div>
+                    @endforeach
+                </div>
+            </div>
+            @endif
+        </div>
+
+        {{-- Publications --}}
+        <div class="lg:col-span-2 space-y-4">
+            @if($is_owner)
+            <div class="card">
+                <div class="flex items-center gap-3">
+                    <img src="{{ auth()->user()->avatar_url }}" class="avatar avatar-md">
+                    <button @click="$dispatch('open-create-post')" class="flex-1 text-left px-4 py-2 rounded-full text-muted bg-surface hover:bg-hover text-sm transition">
+                        Quoi de neuf, {{ auth()->user()->first_name }} ?
+                    </button>
+                </div>
+            </div>
+            @endif
+            @forelse($posts ?? [] as $post)
+                @include('components.post-card', ['post' => $post])
+            @empty
+            <div class="card text-center py-10 text-muted">
+                <p>Aucune publication pour l'instant.</p>
+            </div>
+            @endforelse
+            @if(isset($posts) && method_exists($posts, 'links'))
+            <div>{{ $posts->links() }}</div>
+            @endif
+        </div>
+    </div>
+    @endif
+</div>
+@endsection

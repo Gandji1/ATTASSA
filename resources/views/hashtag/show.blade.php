@@ -1,0 +1,18 @@
+@extends('layouts.app')
+@section('title', '#'.$hashtag->name)
+@section('content')
+<div class="max-w-2xl mx-auto px-4 py-6">
+    <div class="card mb-6 text-center py-8">
+        <h1 class="text-4xl font-bold text-primary mb-2">#{{ $hashtag->name }}</h1>
+        <p class="text-muted">{{ number_format($hashtag->posts_count) }} publications</p>
+    </div>
+    <div class="space-y-4">
+        @forelse($posts as $post)
+            @include('components.post-card', ['post' => $post])
+        @empty
+        <div class="card text-center py-10 text-muted">Aucune publication avec #{{ $hashtag->name }}</div>
+        @endforelse
+    </div>
+    <div class="mt-4">{{ $posts->links() }}</div>
+</div>
+@endsection

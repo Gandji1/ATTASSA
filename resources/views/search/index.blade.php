@@ -1,0 +1,149 @@
+@extends('layouts.app')
+@section('title','Recherche' . ($q ? ' — '.$q : ''))
+@section('content')
+<div class="max-w-3xl mx-auto px-4 py-6">
+
+    {{-- Barre de recherche principale --}}
+    <form method="GET" action="/search" class="flex gap-2 mb-6">
+        <div class="relative flex-1">
+            <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
+            </svg>
+            <input type="text" name="q" value="{{ $q }}" autofocus
+                   placeholder="Rechercher des personnes, pages, groupes…"
+                   class="input pl-11">
+        </div>
+        <button type="submit" class="btn btn-primary px-6">Rechercher</button>
+    </form>
+
+    {{-- Filtres de type --}}
+    @if($q)
+    <div class="flex gap-2 mb-6 overflow-x-auto no-scroll pb-1">
+        @foreach(['all'=>'Tout','people'=>'Personnes','pages'=>'Pages','groups'=>'Groupes','posts'=>'Publications','hashtags'=>'Hashtags'] as $t=>$label)
+        <a href="/search?q={{ urlencode($q) }}&type={{ $t }}"
+           class="btn btn-sm flex-shrink-0 {{ $type===$t ? 'btn-primary' : 'btn-ghost' }}">{{ $label }}</a>
+        @endforeach
+    </div>
+    @endif
+
+    @if(!$q)
+    {{-- Historique de recherche --}}
+    @if($history->count())
+    <div class="card mb-4">
+        <div class="flex items-center justify-between mb-3">
+            <h3 class="font-bold">Recherches récentes</h3>
+            <button onclick="fetch('/search/history',{method:'DELETE',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}'}}).then(()=>location.reload())" class="text-sm text-danger hover:underline">Effacer</button>
+        </div>
+        <div class="space-y-1">
+            @foreach($history as $h)
+            <a href="/search?q={{ urlencode($h->query) }}" class="flex items-center gap-3 p-2 rounded-lg hover:bg-hover transition">
+                <svg class="w-4 h-4 text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+                <span class="text-sm">{{ $h->query }}</span>
+            </a>
+            @endforeach
+        </div>
+    </div>
+    @endif
+    <div class="card text-center py-12 text-muted">
+        <svg class="w-16 h-16 mx-auto mb-4 opacity-30" fill="none" viewBox="0 0 24 24" stroke="currentColor"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+        <p>Recherchez des personnes, pages, groupes ou publications.</p>
+    </div>
+    @else
+    {{-- Résultats --}}
+    @php $hasResults = collect($results)->flatten(1)->isNotEmpty(); @endphp
+    @if(!$hasResults)
+    <div class="card text-center py-12 text-muted">
+        <p class="text-lg font-semibold mb-2">Aucun résultat pour «&nbsp;{{ $q }}&nbsp;»</p>
+        <p class="text-sm">Essayez avec des termes différents.</p>
+    </div>
+    @endif
+
+    {{-- Personnes --}}
+    @if($results['users']->count())
+    <div class="card mb-4">
+        <h3 class="font-bold mb-3">👤 Personnes</h3>
+        <div class="space-y-3">
+            @foreach($results['users'] as $u)
+            <div class="flex items-center gap-3">
+                <div class="avatar-online relative">
+                    <img src="{{ $u['avatar_url'] }}" class="avatar avatar-md">
+                    @if($u['is_online'] ?? false)<div class="online-dot"></div>@endif
+                </div>
+                <div class="flex-1 min-w-0">
+                    <div class="flex items-center gap-1">
+                        <a href="/{{ $u->username }}" class="font-semibold hover:underline truncate-1">{{ $u->full_name }}</a>
+                        @if($u->is_verified)<span class="verified-icon text-[10px]">✓</span>@endif
+                    </div>
+                    <p class="text-xs text-muted">@{{ $u->username }}</p>
+                </div>
+                <button onclick="fetch('/friends/{{ $u->id }}/send',{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}'}}).then(()=>this.textContent='✓').then(()=>this.disabled=true)" class="btn btn-ghost btn-sm text-accent border border-accent/20">+ Ajouter</button>
+            </div>
+            @endforeach
+        </div>
+    </div>
+    @endif
+
+    {{-- Pages --}}
+    @if($results['pages']->count())
+    <div class="card mb-4">
+        <h3 class="font-bold mb-3">📄 Pages</h3>
+        <div class="space-y-3">
+            @foreach($results['pages'] as $p)
+            <div class="flex items-center gap-3">
+                <img src="{{ $p->avatar_url }}" class="avatar avatar-md" style="border-radius:.625rem">
+                <div class="flex-1 min-w-0">
+                    <a href="/pages/{{ $p->slug }}" class="font-semibold hover:underline truncate-1">{{ $p->name }}</a>
+                    <p class="text-xs text-muted">{{ $p->category }} · {{ number_format($p->followers_count) }} abonnés</p>
+                </div>
+                <button onclick="fetch('/pages/{{ $p->id }}/follow',{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}'}}).then(()=>this.textContent='✓ Suivi').then(()=>this.disabled=true)" class="btn btn-ghost btn-sm">Suivre</button>
+            </div>
+            @endforeach
+        </div>
+    </div>
+    @endif
+
+    {{-- Groupes --}}
+    @if($results['groups']->count())
+    <div class="card mb-4">
+        <h3 class="font-bold mb-3">🏘️ Groupes</h3>
+        <div class="space-y-3">
+            @foreach($results['groups'] as $g)
+            <div class="flex items-center gap-3">
+                <img src="{{ $g->avatar_url }}" class="avatar avatar-md" style="border-radius:.625rem">
+                <div class="flex-1 min-w-0">
+                    <a href="/groups/{{ $g->slug }}" class="font-semibold hover:underline truncate-1">{{ $g->name }}</a>
+                    <p class="text-xs text-muted">{{ ucfirst($g->privacy) }} · {{ number_format($g->members_count) }} membres</p>
+                </div>
+                <a href="/groups/{{ $g->slug }}" class="btn btn-ghost btn-sm">Voir</a>
+            </div>
+            @endforeach
+        </div>
+    </div>
+    @endif
+
+    {{-- Publications --}}
+    @if($results['posts']->count() && in_array($type, ['all','posts']))
+    <div class="mb-4">
+        <h3 class="font-bold mb-3 px-1">📝 Publications</h3>
+        <div class="space-y-4">
+            @foreach($results['posts'] as $post)
+                @include('components.post-card', ['post' => $post])
+            @endforeach
+        </div>
+    </div>
+    @endif
+
+    {{-- Hashtags --}}
+    @if($results['hashtags']->count())
+    <div class="card">
+        <h3 class="font-bold mb-3"># Hashtags</h3>
+        <div class="flex flex-wrap gap-2">
+            @foreach($results['hashtags'] as $ht)
+            <a href="/hashtag/{{ $ht->name }}" class="btn btn-ghost btn-sm">#{{ $ht->name }} <span class="text-muted ml-1">{{ number_format($ht->posts_count) }}</span></a>
+            @endforeach
+        </div>
+    </div>
+    @endif
+    @endif
+</div>
+@endsection

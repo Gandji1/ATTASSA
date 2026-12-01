@@ -1,0 +1,159 @@
+<?php
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Foundation\Auth\User as Authenticatable;
+use Illuminate\Notifications\Notifiable;
+use Laravel\Sanctum\HasApiTokens;
+use Spatie\Permission\Traits\HasRoles;
+
+class User extends Authenticatable
+{
+    use HasApiTokens, HasFactory, Notifiable, SoftDeletes, HasRoles;
+
+    protected $fillable = [
+        'first_name','last_name','username','email','phone','password',
+        'avatar','cover_photo','bio','gender','birth_date','relationship_status',
+        'website','current_city','hometown','language','theme','profile_frame',
+        'is_verified','is_active','is_banned','ban_reason','banned_until',
+        'account_type','two_factor_secret','two_factor_recovery_codes','two_factor_confirmed_at',
+        'privacy_profile','privacy_friends','privacy_posts_default','privacy_search_email','privacy_search_phone',
+        'who_can_add_friends','show_online_status','last_seen_at',
+    ];
+
+    protected $hidden = ['password','remember_token','two_factor_secret','two_factor_recovery_codes'];
+
+    protected $casts = [
+        'email_verified_at'         => 'datetime',
+        'phone_verified_at'         => 'datetime',
+        'two_factor_confirmed_at'   => 'datetime',
+        'birth_date'                => 'date',
+        'last_seen_at'              => 'datetime',
+        'banned_until'              => 'datetime',
+        'is_verified'               => 'boolean',
+        'is_active'                 => 'boolean',
+        'is_banned'                 => 'boolean',
+        'show_online_status'        => 'boolean',
+        'two_factor_recovery_codes' => 'array',
+        'notification_preferences' => 'array',
+    ];
+
+    // ─── Accessors ────────────────────────────────────────────────────────────
+    public function getFullNameAttribute(): string { return "{$this->first_name} {$this->last_name}"; }
+
+    public function getAvatarUrlAttribute(): string
+    {
+        if (!$this->avatar) return asset('images/default-avatar.svg');
+        if (str_starts_with($this->avatar, 'http')) return $this->avatar;
+        return asset('storage/'.$this->avatar);
+    }
+
+    public function getCoverUrlAttribute(): string
+    {
+        return $this->cover_photo ? asset('storage/'.$this->cover_photo) : asset('images/default-cover.svg');
+    }
+
+    public function getProfileUrlAttribute(): string
+    {
+        return route('profile.show', $this->username ?? $this->id);
+    }
+
+    public function getIsOnlineAttribute(): bool
+    {
+        return $this->show_online_status && $this->last_seen_at?->gt(now()->subMinutes(5));
+    }
+
+    public function getTwoFactorEnabledAttribute(): bool { return (bool) $this->two_factor_confirmed_at; }
+
+    // ─── Contenu ──────────────────────────────────────────────────────────────
+    public function posts()            { return $this->hasMany(Post::class); }
+    public function sentMessages()     { return $this->hasMany(Message::class, 'sender_id'); }
+    public function stories()          { return $this->hasMany(Story::class); }
+    public function storyHighlights()  { return $this->hasMany(StoryHighlight::class); }
+    public function reels()            { return $this->hasMany(Reel::class); }
+    public function lives()            { return $this->hasMany(Live::class); }
+    public function savedPosts()       { return $this->hasMany(SavedPost::class); }
+    public function hiddenPosts()      { return $this->hasMany(HiddenPost::class); }
+    public function searchHistory()    { return $this->hasMany(SearchHistory::class); }
+    public function activityLogs()     { return $this->hasMany(ActivityLog::class); }
+    public function reports()          { return $this->hasMany(Report::class, 'reporter_id'); }
+
+    // ─── Social ───────────────────────────────────────────────────────────────
+    public function socialAccounts()   { return $this->hasMany(SocialAccount::class); }
+    public function trustedDevices()   { return $this->hasMany(TrustedDevice::class); }
+    public function workEducation()    { return $this->hasMany(UserWorkEducation::class); }
+    public function friendLists()      { return $this->hasMany(FriendList::class); }
+    public function warnings()         { return $this->hasMany(UserWarning::class); }
+
+    // ─── Amis ─────────────────────────────────────────────────────────────────
+    public function sentFriendRequests()     { return $this->hasMany(Friendship::class, 'sender_id'); }
+    public function receivedFriendRequests() { return $this->hasMany(Friendship::class, 'receiver_id'); }
+
+    public function friends()
+    {
+        return $this->belongsToMany(User::class, 'friendships', 'sender_id', 'receiver_id')
+            ->wherePivot('status', 'accepted')
+            ->union(
+                $this->belongsToMany(User::class, 'friendships', 'receiver_id', 'sender_id')
+                    ->wherePivot('status', 'accepted')
+            );
+    }
+
+    public function following() { return $this->belongsToMany(User::class, 'follows', 'follower_id', 'following_id'); }
+    public function followers() { return $this->belongsToMany(User::class, 'follows', 'following_id', 'follower_id'); }
+
+    public function blockedUsers() { return $this->hasMany(UserBlock::class, 'blocker_id'); }
+    public function blockedBy()    { return $this->hasMany(UserBlock::class, 'blocked_id'); }
+    public function restrictions() { return $this->hasMany(UserRestriction::class); }
+
+    // ─── Messagerie ───────────────────────────────────────────────────────────
+    public function conversations()
+    {
+        return $this->belongsToMany(Conversation::class, 'conversation_participants')
+            ->withPivot('role','is_muted','is_archived','last_read_at','joined_at','left_at')
+            ->withTimestamps();
+    }
+
+    // ─── Pages & Groupes ──────────────────────────────────────────────────────
+    public function pages()            { return $this->hasMany(Page::class); }
+    public function followedPages()    { return $this->belongsToMany(Page::class, 'page_followers', 'user_id', 'page_id'); }
+    public function groups()           { return $this->hasMany(Group::class); }
+    public function groupMemberships() { return $this->hasMany(GroupMember::class); }
+    public function events()           { return $this->hasMany(Event::class); }
+
+    // ─── Marketplace ──────────────────────────────────────────────────────────
+    public function marketplaceListings() { return $this->hasMany(MarketplaceListing::class); }
+
+    // ─── Monétisation ─────────────────────────────────────────────────────────
+    public function wallet()           { return $this->hasOne(Wallet::class); }
+    public function adAccount()        { return $this->hasOne(AdAccount::class); }
+    public function creatorProgram()   { return $this->hasOne(CreatorProgram::class); }
+
+    // ─── Helpers ─────────────────────────────────────────────────────────────
+    public function isFriendWith(User $user): bool
+    {
+        return Friendship::where(fn($q) => $q->where('sender_id',$this->id)->where('receiver_id',$user->id))
+            ->orWhere(fn($q) => $q->where('sender_id',$user->id)->where('receiver_id',$this->id))
+            ->where('status','accepted')
+            ->exists();
+    }
+
+    public function hasBlockedUser(User $user): bool
+    {
+        return UserBlock::where('blocker_id',$this->id)->where('blocked_id',$user->id)->exists();
+    }
+
+    public function touchLastSeen(): void
+    {
+        $this->update(['last_seen_at' => now()]);
+    }
+
+    public function paymentMethods() { return $this->hasMany(PaymentMethod::class); }
+    public function sentStars()      { return $this->hasMany(Star::class, 'sender_id'); }
+    public function receivedStars()  { return $this->hasMany(Star::class, 'receiver_id'); }
+    public function sentTips()       { return $this->hasMany(Tip::class, 'sender_id'); }
+    public function receivedTips()   { return $this->hasMany(Tip::class, 'receiver_id'); }
+    public function verificationRequest() { return $this->hasOne(VerificationRequest::class); }
+
+}
