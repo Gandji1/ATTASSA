@@ -4,55 +4,26 @@
 
 ---
 
-## 🚀 Démarrage rapide avec XAMPP
+## 🚀 Démarrage rapide sous Windows (XAMPP)
 
 ### Prérequis
-- XAMPP avec PHP 8.2+ et MySQL
-- Node.js 20+ et npm
-- Composer
+- **XAMPP avec PHP 8.2 ou plus** (Laravel 11 refuse PHP 8.0/8.1)
+- **Composer** : https://getcomposer.org/Composer-Setup.exe
+- **Node.js LTS** : https://nodejs.org
+- Dans le panneau XAMPP : **MySQL démarré** (bouton *Start*). Apache n'est pas nécessaire.
 
-### Installation
+### Installation (une seule fois)
+Double-cliquez sur **`install-windows.bat`**. Le script vérifie PHP, les extensions,
+Composer, Node et MySQL, crée la base `attasabook`, installe tout et charge les
+données de démonstration. S'il s'arrête, il indique exactement quoi corriger.
 
-```bash
-# 1. Copier le dossier dans htdocs
-cp -r attasabook/ /xampp/htdocs/attasabook/
-cd /xampp/htdocs/attasabook/
+### Lancement (à chaque fois)
+Double-cliquez sur **`start-windows.bat`** puis ouvrez **http://127.0.0.1:8000**.
+⚠️ Laissez la fenêtre noire ouverte : la fermer arrête le site.
 
-# 2. Copier le .env XAMPP
-cp .env.xampp .env
-
-# 3. Générer la clé
-php artisan key:generate
-
-# 4. Installer les dépendances PHP
-composer install
-
-# 5. Installer les dépendances JS et compiler
-npm install
-npm run build
-
-# 6. Créer le lien de stockage
-php artisan storage:link
-
-# 7. Créer la DB dans phpMyAdmin
-# → Ouvrir http://localhost/phpmyadmin
-# → Créer une base "attasabook" (utf8mb4_unicode_ci)
-
-# 8. Importer le SQL de base OU lancer les migrations
-php artisan migrate --seed
-# OU importer database/attasabook_backup.sql dans phpMyAdmin
-
-# 9. Lancer le serveur Laravel (optionnel — ou utiliser XAMPP Apache)
-php artisan serve
-```
-
-### Accès
-- **Application** : http://localhost:8000 (ou http://localhost/attasabook/public)
-- **Admin** : admin@attasabook.com / Admin@2024!
-- **Demo** : demo@attasabook.com / Demo@2024!
-
-### Comptes de démonstration (après seeding)
-10 profils africains avec publications, amis, pages, groupes et événements.
+> N'utilisez pas les commandes Linux (`cp`, `&&`) dans l'invite Windows : elles échouent
+> sans lancer le serveur, d'où une page « site inaccessible ».
+> Utilisez `php artisan migrate --seed`, pas l'import de `database/attasabook_backup.sql`.
 
 ---
 
