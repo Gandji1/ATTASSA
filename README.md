@@ -4,26 +4,47 @@
 
 ---
 
-## 🚀 Démarrage rapide sous Windows (XAMPP)
+## 🚀 Démarrage (Windows + XAMPP)
 
-### Prérequis
-- **XAMPP avec PHP 8.2 ou plus** (Laravel 11 refuse PHP 8.0/8.1)
-- **Composer** : https://getcomposer.org/Composer-Setup.exe
-- **Node.js LTS** : https://nodejs.org
-- Dans le panneau XAMPP : **MySQL démarré** (bouton *Start*). Apache n'est pas nécessaire.
+### Une seule chose à faire
 
-### Installation (une seule fois)
-Double-cliquez sur **`install-windows.bat`**. Le script vérifie PHP, les extensions,
-Composer, Node et MySQL, crée la base `attasabook`, installe tout et charge les
-données de démonstration. S'il s'arrête, il indique exactement quoi corriger.
+Double-cliquez sur **`DEMARRER-ATTASSA.bat`**, puis connectez-vous.
 
-### Lancement (à chaque fois)
-Double-cliquez sur **`start-windows.bat`** puis ouvrez **http://127.0.0.1:8000**.
-⚠️ Laissez la fenêtre noire ouverte : la fermer arrête le site.
+Le navigateur s'ouvre tout seul sur **http://127.0.0.1:8000** :
 
-> N'utilisez pas les commandes Linux (`cp`, `&&`) dans l'invite Windows : elles échouent
-> sans lancer le serveur, d'où une page « site inaccessible ».
-> Utilisez `php artisan migrate --seed`, pas l'import de `database/attasabook_backup.sql`.
+| Rôle | Email | Mot de passe |
+|------|-------|--------------|
+| Super Admin | admin@attasabook.com | Admin@2024! |
+| Démo | demo@attasabook.com | Demo@2024! |
+
+⚠️ **Laissez la fenêtre noire ouverte** : la fermer arrête le site.
+Pour relancer plus tard, double-cliquez à nouveau sur le même fichier.
+
+### Ce que le script fait tout seul
+
+1. trouve PHP dans XAMPP (`C:\xampp\php`), même s'il n'est pas dans le PATH ;
+2. vérifie les extensions PHP et **les active dans `php.ini`** si elles manquent
+   (sauvegarde : `php.ini.attasa-backup`), puis redémarre PHP ;
+3. crée le fichier `.env` à partir de `.env.xampp` ;
+4. **démarre MySQL** s'il est arrêté, et crée la base `attasabook` ;
+5. installe Composer **s'il est absent**, puis les dépendances PHP ;
+6. génère la clé applicative ;
+7. crée les tables et les données de démonstration (seulement si la base est vide) ;
+8. crée le lien `public/storage`, avec repli en jonction si Windows refuse ;
+9. lance le serveur et ouvre le navigateur.
+
+Node.js n'est **pas** nécessaire : l'interface compilée est fournie dans `public/build`.
+Elle n'est à recompiler (`npm install && npm run build`) qu'après modification du CSS/JS.
+
+### Si le script s'arrête
+
+Il affiche la cause et la marche à suivre. Les deux seuls cas possibles sont :
+PHP absent ou trop ancien (installez XAMPP avec PHP 8.2+), et MySQL introuvable
+(démarrez-le depuis le panneau XAMPP).
+
+### Voir la base de données
+
+phpMyAdmin : http://localhost/phpmyadmin (démarrez Apache dans XAMPP), base `attasabook`.
 
 ---
 
