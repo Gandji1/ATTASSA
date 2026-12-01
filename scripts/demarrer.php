@@ -208,7 +208,9 @@ if (!file_exists('vendor/autoload.php')) {
     }
 
     info('Installation des dependances (quelques minutes la premiere fois)...');
-    if (run($composer.' install --no-interaction --prefer-dist') !== 0 || !file_exists('vendor/autoload.php')) {
+    // --no-dev : les outils de developpement (phpunit, pint) sont inutiles pour
+    // faire tourner le site et representent l essentiel du telechargement.
+    if (run($composer.' install --no-interaction --prefer-dist --no-dev --optimize-autoloader') !== 0 || !file_exists('vendor/autoload.php')) {
         stop('composer install a echoue.', 'Lisez le message ci-dessus : il indique la cause.');
     }
 }

@@ -173,6 +173,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/live/create', [LiveController::class, 'create'])->name('lives.create');
     Route::post('/live', [LiveController::class, 'store'])->name('lives.store');
     Route::get('/live/badges', [LiveBadgeController::class, 'catalog'])->name('lives.badges');
+    Route::get('/live/stats', [LiveController::class, 'stats'])->name('lives.stats');
     Route::get('/live/{live}', [LiveController::class, 'show'])->name('lives.show');
     Route::post('/live/{live}/message', [LiveController::class, 'sendMessage'])->name('lives.message');
     Route::post('/live/{live}/react', [LiveController::class, 'react'])->name('lives.react');

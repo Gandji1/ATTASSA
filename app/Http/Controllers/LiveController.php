@@ -15,6 +15,19 @@ class LiveController extends Controller
         return view('lives.index', compact('lives'));
     }
 
+    /** Statistiques des lives de l'utilisateur connecte. */
+    public function stats() {
+        $lives = Auth::user()->lives()->withCount('messages')->latest()->paginate(20);
+        $totaux = [
+            'lives'     => Auth::user()->lives()->count(),
+            'vues'      => (int) Auth::user()->lives()->sum('total_viewers'),
+            'pic'       => (int) Auth::user()->lives()->max('peak_viewers'),
+            'reactions' => (int) Auth::user()->lives()->sum('reactions_count'),
+            'badges'    => (float) \App\Models\LiveBadge::whereIn('live_id', Auth::user()->lives()->select('id'))->sum('amount'),
+        ];
+        return view('lives.stats', compact('lives', 'totaux'));
+    }
+
     public function show(Live $live) {
         return view('lives.show', compact('live'));
     }

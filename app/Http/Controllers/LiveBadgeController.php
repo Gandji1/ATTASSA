@@ -55,7 +55,10 @@ class LiveBadgeController extends Controller
 
 
         // Diffuser en temps réel
-        broadcast(new \App\Events\LiveReactionEvent($live->id, 'badge', $badge['emoji']))->toOthers();
+        // Corrige : l'evenement attend (Live, User, string), pas (int, string, string).
+        // L'ancien appel levait une TypeError APRES le debit du portefeuille :
+        // l'argent etait preleve et l'utilisateur recevait une erreur 500.
+        broadcast(new \App\Events\LiveReactionEvent($live, $sender, 'badge'))->toOthers();
 
         return response()->json([
             'success'     => true,
