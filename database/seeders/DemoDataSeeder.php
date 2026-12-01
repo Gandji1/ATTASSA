@@ -10,6 +10,15 @@ use App\Models\Page;
 use App\Models\Group;
 use App\Models\Event;
 use App\Models\MarketplaceListing;
+use App\Models\Job;
+use App\Models\JobApplication;
+use App\Models\Live;
+use App\Models\LiveMessage;
+use App\Models\PostMedia;
+use App\Models\Reel;
+use App\Models\Story;
+use App\Models\StoryView;
+use App\Models\VideoPlaylist;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -185,6 +194,118 @@ class DemoDataSeeder extends Seeder
             );
         }
 
+        // ─── Vidéos (module Watch) et playlist ────────────────────────────
+        $videos = [
+            ['Visite guidée du marché de Cocody',        $users[0]->id, 540],
+            ['Conférence : entreprendre à Abidjan',      $users[1]->id, 298],
+            ['Mon voyage à Dakar en 3 minutes',          $users[2]->id, 184],
+            ['Tutoriel : préparer un bon attiéké',       $users[3]->id, 420],
+        ];
+        $videoPosts = [];
+        foreach ($videos as [$titre, $userId, $duree]) {
+            $post = Post::firstOrCreate(
+                ['user_id' => $userId, 'content' => $titre],
+                ['type' => 'video', 'privacy' => 'public', 'published_at' => now()->subDays(rand(1, 20)),
+                 'views_count' => rand(200, 12000)]
+            );
+            $post->update(['type' => 'video']);
+            PostMedia::firstOrCreate(
+                ['post_id' => $post->id, 'type' => 'video'],
+                ['path' => 'posts/demo-video.mp4', 'duration' => $duree, 'sort_order' => 0]
+            );
+            $videoPosts[] = $post;
+        }
+
+        $playlist = VideoPlaylist::firstOrCreate(
+            ['user_id' => $users[0]->id, 'title' => 'À regarder plus tard'],
+            ['description' => 'Une sélection de vidéos de la communauté.', 'privacy' => 'public']
+        );
+        foreach ($videoPosts as $i => $post) {
+            $playlist->videos()->syncWithoutDetaching([$post->id => ['sort_order' => $i]]);
+        }
+        $playlist->update(['videos_count' => $playlist->videos()->count()]);
+
+        // ─── Reels ────────────────────────────────────────────────────────
+        $reels = [
+            ['Petit moment de danse 💃', $users[0]->id, 'Afrobeat vibes',  'DJ Kossa'],
+            ['Le coucher de soleil à Dakar', $users[1]->id, 'Son original', null],
+            ['Recette express en 30 secondes', $users[4]->id, 'Cuisine & rythmes', 'Mariam S.'],
+        ];
+        foreach ($reels as [$legende, $userId, $audio, $artiste]) {
+            $post = Post::firstOrCreate(
+                ['user_id' => $userId, 'content' => $legende],
+                ['type' => 'reel', 'privacy' => 'public', 'published_at' => now()->subDays(rand(0, 10))]
+            );
+            $post->update(['type' => 'reel']);
+            Reel::firstOrCreate(
+                ['post_id' => $post->id],
+                ['user_id' => $userId, 'video_path' => 'reels/demo-reel.mp4', 'duration' => rand(12, 58),
+                 'audio_name' => $audio, 'audio_artist' => $artiste, 'views_count' => rand(300, 15000)]
+            );
+        }
+
+        // ─── Stories ──────────────────────────────────────────────────────
+        $story = Story::firstOrCreate(
+            ['user_id' => $users[0]->id, 'type' => 'text'],
+            ['text_content' => 'Bonjour la communauté Attasa Book ! 👋', 'background_color' => '#F97316',
+             'text_color' => '#FFFFFF', 'privacy' => 'friends', 'expires_at' => now()->addDay()]
+        );
+        foreach (array_slice($users, 1, 4) as $spectateur) {
+            StoryView::firstOrCreate(
+                ['story_id' => $story->id, 'user_id' => $spectateur->id],
+                ['viewed_at' => now()->subMinutes(rand(5, 600))]
+            );
+        }
+        $story->update(['views_count' => $story->views()->count()]);
+
+        // ─── Lives ────────────────────────────────────────────────────────
+        $liveEnCours = Live::firstOrCreate(
+            ['user_id' => $users[1]->id, 'title' => "Discussion ouverte : entreprendre en Afrique de l'Ouest"],
+            ['status' => 'live', 'privacy' => 'public', 'started_at' => now()->subMinutes(25),
+             'total_viewers' => rand(300, 1200), 'peak_viewers' => rand(1200, 2000), 'reactions_count' => rand(80, 400),
+             'allow_comments' => true, 'allow_reactions' => true, 'stream_key' => Str::random(32),
+             'liveable_type' => 'App\\Models\\User', 'liveable_id' => $users[1]->id]
+        );
+        foreach ([[$users[2], 'Bonjour tout le monde 👋'], [$users[3], 'Sujet passionnant, merci !'],
+                  [$users[4], 'Une question sur le financement ?']] as [$auteur, $texte]) {
+            LiveMessage::firstOrCreate(['live_id' => $liveEnCours->id, 'user_id' => $auteur->id, 'content' => $texte]);
+        }
+        Live::firstOrCreate(
+            ['user_id' => $users[0]->id, 'title' => 'Session de questions-réponses'],
+            ['status' => 'ended', 'privacy' => 'public', 'started_at' => now()->subDays(2),
+             'ended_at' => now()->subDays(2)->addHour(), 'total_viewers' => rand(100, 600),
+             'peak_viewers' => rand(600, 900), 'reactions_count' => rand(30, 150),
+             'allow_comments' => true, 'allow_reactions' => true, 'stream_key' => Str::random(32),
+             'liveable_type' => 'App\\Models\\User', 'liveable_id' => $users[0]->id]
+        );
+
+        // ─── Offres d'emploi et candidatures ──────────────────────────────
+        $pageRecrutement = Page::first();
+        $offres = [
+            ['Développeur web PHP / Laravel', 'full_time',  'Abidjan, Cocody', 450000, 750000],
+            ['Community manager',             'part_time',  'Dakar',           200000, 300000],
+            ['Stage — Design produit',        'internship', 'Télétravail',     null,   null],
+        ];
+        $premiereOffre = null;
+        foreach ($offres as [$titre, $type, $lieu, $min, $max]) {
+            $offre = Job::firstOrCreate(
+                ['title' => $titre, 'page_id' => $pageRecrutement->id],
+                ['user_id' => $pageRecrutement->user_id,
+                 'description' => "Nous recherchons un profil motivé pour rejoindre notre équipe. Poste basé à {$lieu}.",
+                 'type' => $type, 'location' => $lieu, 'is_remote' => $lieu === 'Télétravail',
+                 'salary_min' => $min, 'salary_max' => $max, 'salary_currency' => 'XOF',
+                 'salary_period' => 'month', 'is_active' => true]
+            );
+            $premiereOffre ??= $offre;
+        }
+        foreach (array_slice($users, 2, 2) as $candidat) {
+            JobApplication::firstOrCreate(
+                ['job_id' => $premiereOffre->id, 'user_id' => $candidat->id],
+                ['cover_letter' => 'Bonjour, je suis vivement intéressé(e) par ce poste.', 'status' => 'applied']
+            );
+        }
+        $premiereOffre->update(['applications_count' => $premiereOffre->applications()->count()]);
+
         $this->command->info('✅ Données de démonstration créées avec succès !');
         $this->command->table(
             ['Ressource', 'Créé'],
@@ -196,6 +317,11 @@ class DemoDataSeeder extends Seeder
                 ['Groupes',           count($groups)],
                 ['Événements',        count($events)],
                 ['Annonces',          count($listings)],
+                ['Vidéos (Watch)',    count($videos)],
+                ['Reels',             count($reels)],
+                ['Stories',           1],
+                ['Lives',             2],
+                ['Offres d\'emploi',  count($offres)],
             ]
         );
     }
