@@ -234,6 +234,13 @@ Route::middleware('auth')->group(function () {
 
     // ─── Emplois ──────────────────────────────────────────────────────────
     Route::get('/jobs', [JobController::class, 'index'])->name('jobs.index');
+    Route::get('/jobs/applications', [JobController::class, 'applications'])->name('jobs.applications');
+    Route::get('/jobs/recruiter', [JobController::class, 'recruiter'])->name('jobs.recruiter');
+    Route::post('/jobs', [JobController::class, 'store'])->name('jobs.store');
+    Route::get('/jobs/{job}', [JobController::class, 'show'])->name('jobs.show');
+    Route::post('/jobs/{job}/apply', [JobController::class, 'apply'])->name('jobs.apply');
+    Route::post('/jobs/{job}/close', [JobController::class, 'close'])->name('jobs.close');
+    Route::put('/job-applications/{application}', [JobController::class, 'updateApplication'])->name('jobs.applications.update');
 
     // ─── Publicités ───────────────────────────────────────────────────────
     Route::get('/ads', [AdController::class, 'dashboard'])->name('ads.dashboard');
