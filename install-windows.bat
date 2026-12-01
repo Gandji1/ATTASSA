@@ -56,8 +56,9 @@ if errorlevel 1 (
 )
 where npm >nul 2>nul
 if errorlevel 1 (
-    echo [ERREUR] Node.js introuvable : https://nodejs.org ^(version LTS^)
-    goto :fail
+    echo Node.js absent : pas bloquant, l'interface compilee est fournie dans
+    echo public\build. Installez-le seulement pour modifier le CSS/JS.
+    set "NO_NPM=1"
 )
 echo OK
 
@@ -86,14 +87,33 @@ echo === 7/8 Tables et donnees de demonstration ======================
 php artisan config:clear
 php artisan migrate --seed --force
 if errorlevel 1 goto :fail
-if not exist "public\storage" php artisan storage:link
+if not exist "public\storage" (
+    php artisan storage:link
+    if not exist "public\storage" (
+        echo Lien symbolique refuse par Windows, creation d'une jonction a la place...
+        mklink /J "public\storage" "storage\app\public" >nul 2>nul
+    )
+    if not exist "public\storage" (
+        echo [ATTENTION] Les images envoyees ne s'afficheront pas.
+        echo             Relancez ce script en tant qu'administrateur pour corriger.
+    )
+)
 
 echo.
-echo === 8/8 Interface ^(npm install + build^) =========================
-call npm install
-if errorlevel 1 goto :fail
-call npm run build
-if errorlevel 1 goto :fail
+echo === 8/8 Interface ===============================================
+if defined NO_NPM (
+    echo Node.js absent : utilisation de l'interface deja compilee.
+) else (
+    call npm install
+    if errorlevel 1 goto :fail
+    call npm run build
+    if errorlevel 1 goto :fail
+)
+if not exist "public\build\manifest.json" (
+    echo [ERREUR] Interface non compilee et public\build absent.
+    echo          Installez Node.js ^(https://nodejs.org^) puis relancez.
+    goto :fail
+)
 
 echo.
 echo ============================================================

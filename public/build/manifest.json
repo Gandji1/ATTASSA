@@ -1,0 +1,33 @@
+{
+  "_alpine-DO4ZcJ2W.js": {
+    "file": "assets/alpine-DO4ZcJ2W.js",
+    "name": "alpine"
+  },
+  "_echo-BcwHDS3M.js": {
+    "file": "assets/echo-BcwHDS3M.js",
+    "name": "echo"
+  },
+  "_swiper-l0sNRNKZ.js": {
+    "file": "assets/swiper-l0sNRNKZ.js",
+    "name": "swiper"
+  },
+  "_waves-l0sNRNKZ.js": {
+    "file": "assets/waves-l0sNRNKZ.js",
+    "name": "waves"
+  },
+  "resources/css/app.css": {
+    "file": "assets/app-DEsf7K_u.css",
+    "src": "resources/css/app.css",
+    "isEntry": true
+  },
+  "resources/js/app.js": {
+    "file": "assets/app-WpcyARQX.js",
+    "name": "app",
+    "src": "resources/js/app.js",
+    "isEntry": true,
+    "imports": [
+      "_alpine-DO4ZcJ2W.js",
+      "_echo-BcwHDS3M.js"
+    ]
+  }
+}

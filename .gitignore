@@ -1,6 +1,8 @@
 /vendor/
 /node_modules/
-/public/build/
+# public/build est versionne volontairement : Node.js devient optionnel
+# pour installer le projet. Apres toute modification du CSS/JS, relancer
+# `npm run build` et committer le resultat.
 /public/hot
 /public/storage
 .env
