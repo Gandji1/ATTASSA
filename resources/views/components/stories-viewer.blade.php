@@ -5,7 +5,7 @@
      @open-story.window="open($event.detail.group, $event.detail.story || 0)"
      x-cloak>
 
-    <div x-show="group"
+    <div x-show="isOpen && group"
          class="story-viewer-backdrop"
          @keydown.arrowleft.window="prev()"
          @keydown.arrowright.window="next()"

@@ -446,6 +446,10 @@ Alpine.data('globalSearch', () => ({
 ───────────────────────────────────────────────────────────── */
 Alpine.data('storyViewer', (stories) => ({
     stories:   stories || [],
+    // Drapeau explicite : sans lui, « group » était vrai dès qu'une story
+    // existait, donc le lecteur s'ouvrait seul au chargement du fil et le
+    // bouton fermer ne le refermait pas.
+    isOpen:    false,
     groupIdx:  0,
     storyIdx:  0,
     progress:  0,
@@ -460,12 +464,15 @@ Alpine.data('storyViewer', (stories) => ({
 
     open(gi, si = 0) {
         this.groupIdx = gi; this.storyIdx = si;
+        this.isOpen = true;
         this.startTimer();
         document.body.style.overflow = 'hidden';
     },
 
     close() {
         clearInterval(this._timer);
+        this.isOpen = false;
+        this.progress = 0;
         document.body.style.overflow = '';
         this.$dispatch('story-closed');
     },
