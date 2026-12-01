@@ -13,4 +13,8 @@ return [
         'client_secret' => env('APPLE_CLIENT_SECRET'),
         'redirect'      => env('APPLE_REDIRECT_URI'),
     ],
+    'wallet' => [
+        // Recharge simulée (sans paiement réel), autorisée UNIQUEMENT si APP_ENV=local
+        'fake_topup' => env('WALLET_FAKE_TOPUP', false),
+    ],
 ];

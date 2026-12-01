@@ -1,6 +1,8 @@
 <?php
 namespace App\Http\Controllers;
 
+use App\Models\Wallet;
+
 use App\Models\Tip;
 use App\Models\User;
 use App\Models\Post;
@@ -28,14 +30,10 @@ class TipController extends Controller
         abort_if(!$wallet || $wallet->balance < $request->amount, 400, 'Solde insuffisant.');
 
         $ref = 'TIP-'.Str::upper(Str::random(10));
-        $wallet->debit($request->amount, "Pourboire à {$receiver->full_name}", $ref);
-
         $commission = $request->amount * 0.05; // 5%
         $net        = $request->amount - $commission;
-
-        if ($receiver->wallet) {
-            $receiver->wallet->credit($net, "Pourboire de {$sender->full_name}", $ref.'-CR');
-        }
+        Wallet::transfer($wallet, Wallet::forUser($receiver), $request->amount, $net,
+            "Pourboire à {$receiver->full_name}", "Pourboire de {$sender->full_name}", $ref);
 
         $tip = Tip::create([
             'sender_id'      => $sender->id,

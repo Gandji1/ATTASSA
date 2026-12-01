@@ -1,6 +1,8 @@
 <?php
 namespace App\Http\Controllers;
 
+use App\Models\Wallet;
+
 use App\Models\Star;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -30,12 +32,9 @@ class StarController extends Controller
         abort_if(!$wallet || $wallet->balance < $totalPrice, 400, 'Solde insuffisant.');
 
         $ref = 'STAR-'.Str::upper(Str::random(10));
-        $wallet->debit($totalPrice, "⭐ {$request->amount} étoiles → {$receiver->full_name}", $ref);
-
         $net = $totalPrice * self::CREATOR_SHARE;
-        if ($receiver->wallet) {
-            $receiver->wallet->credit($net, "⭐ {$request->amount} étoiles reçues de {$sender->full_name}", $ref.'-CR');
-        }
+        Wallet::transfer($wallet, Wallet::forUser($receiver), $totalPrice, $net,
+            "⭐ {$request->amount} étoiles → {$receiver->full_name}", "⭐ {$request->amount} étoiles reçues de {$sender->full_name}", $ref);
 
         Star::create([
             'sender_id'         => $sender->id,

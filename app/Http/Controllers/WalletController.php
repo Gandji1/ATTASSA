@@ -17,10 +17,16 @@ class WalletController extends Controller
 
     public function topup(Request $request) {
         $request->validate(['amount'=>'required|numeric|min:100','payment_method_id'=>'required|exists:payment_methods,id']);
-        $wallet = Auth::user()->wallet;
+        // SÉCURITÉ : sans prestataire de paiement, une recharge créditait de l'argent
+        // gratuitement. Elle n'est plus autorisée qu'en mode démo local
+        // (WALLET_FAKE_TOPUP=true). En production, le crédit doit venir du webhook
+        // du prestataire (Mobile Money, Stripe…) après confirmation du paiement.
+        abort_unless(app()->environment('local') && config('services.wallet.fake_topup'), 503,
+            'Recharge indisponible : aucun prestataire de paiement n\'est configuré.');
+        $request->validate(['amount' => 'max:500000']);
+        $wallet = Wallet::forUser(Auth::user());
         $ref    = 'TOP-'.Str::upper(Str::random(10));
-        // Ici intégration paiement réel (Stripe, Mobile Money…)
-        $tx = $wallet->credit($request->amount, 'Recharge du portefeuille', $ref);
+        $tx = $wallet->credit($request->amount, 'Recharge du portefeuille (démo)', $ref);
         return response()->json(['transaction_id'=>$tx->id,'balance'=>$wallet->fresh()->balance]);
     }
 
@@ -28,13 +34,12 @@ class WalletController extends Controller
         $request->validate(['receiver_identifier'=>'required|string','amount'=>'required|numeric|min:100','pin'=>'required|string']);
         $sender = Auth::user();
         $wallet = $sender->wallet;
-        abort_unless($wallet->checkPin($request->pin), 400, 'PIN incorrect.');
+        abort_unless($wallet && $wallet->checkPin($request->pin), 400, 'PIN incorrect.');
         $receiver = User::where('email',$request->receiver_identifier)->orWhere('phone',$request->receiver_identifier)->firstOrFail();
         abort_if($receiver->id === $sender->id, 400, 'Impossible de vous envoyer à vous-même.');
         $ref = 'SEND-'.Str::upper(Str::random(10));
-        $wallet->debit($request->amount, "Envoi à {$receiver->full_name}", $ref);
-        $receiverWallet = $receiver->wallet ?? Wallet::create(['user_id'=>$receiver->id]);
-        $receiverWallet->credit($request->amount, "Reçu de {$sender->full_name}", $ref);
+        Wallet::transfer($wallet, Wallet::forUser($receiver), $request->amount, $request->amount,
+            "Envoi à {$receiver->full_name}", "Reçu de {$sender->full_name}", $ref);
         $receiver->notify(new \App\Notifications\MoneyReceived($sender, $request->amount));
         return response()->json(['success'=>true,'balance'=>$wallet->fresh()->balance]);
     }

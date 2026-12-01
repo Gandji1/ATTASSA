@@ -7,5 +7,4 @@ php artisan storage:link
 mkdir -p storage/logs storage/framework/{cache,sessions,views} public/images
 php artisan migrate --seed
 echo "✅ Setup terminé !"
-echo "👤 Admin : admin@attasabook.com / Admin@2024!"
-echo "👤 Demo  : demo@attasabook.com  / Demo@2024!"
+echo "👤 Admin : admin@attasabook.com (mot de passe : ADMIN_PASSWORD du .env)"

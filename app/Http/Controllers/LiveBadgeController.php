@@ -1,6 +1,8 @@
 <?php
 namespace App\Http\Controllers;
 
+use App\Models\Wallet;
+
 use App\Models\Live;
 use App\Models\LiveBadge;
 use Illuminate\Http\Request;
@@ -38,7 +40,9 @@ class LiveBadgeController extends Controller
 
         abort_if(!$wallet || $wallet->balance < $total, 400, 'Solde insuffisant.');
 
-        $wallet->debit($total, "Badge {$badge['label']} × {$qty} pour live #{$live->id}", 'BADGE-'.Str::upper(Str::random(8)));
+        $creatorShare = $total * 0.80; // 80 % au créateur après commission
+        Wallet::transfer($wallet, Wallet::forUser($live->user), $total, $creatorShare,
+            "Badge {$badge['label']} × {$qty} pour live #{$live->id}", "Badge reçu pendant live #{$live->id}", 'BADGE-'.Str::upper(Str::random(8)));
 
         $lb = LiveBadge::create([
             'live_id'    => $live->id,
@@ -49,12 +53,6 @@ class LiveBadgeController extends Controller
             'currency'   => 'XOF',
         ]);
 
-        // Créditer le créateur (80% après commission)
-        $creatorShare = $total * 0.80;
-        $receiver = $live->user;
-        if ($receiver->wallet) {
-            $receiver->wallet->credit($creatorShare, "Badge reçu pendant live #{$live->id}", 'BADGE-CR-'.Str::upper(Str::random(8)));
-        }
 
         // Diffuser en temps réel
         broadcast(new \App\Events\LiveReactionEvent($live->id, 'badge', $badge['emoji']))->toOthers();

@@ -50,6 +50,14 @@ class UserManagerController extends Controller
     }
 
     public function impersonate(User $user) {
+        // SÉCURITÉ : réservé au super-admin, jamais sur un compte d'administration, journalisé
+        abort_unless(auth()->user()->hasRole('super-admin'), 403);
+        abort_if($user->hasRole(['super-admin','admin','moderator']), 403, 'Impossible de se connecter en tant qu\'administrateur.');
+        \App\Models\ActivityLog::create([
+            'user_id' => auth()->id(), 'action' => 'admin_impersonate',
+            'loggable_type' => User::class, 'loggable_id' => $user->id,
+            'ip_address' => request()->ip(), 'user_agent' => request()->userAgent(),
+        ]);
         session(['admin_id'=>auth()->id()]);
         auth()->login($user);
         return redirect('/');
@@ -57,6 +65,7 @@ class UserManagerController extends Controller
 
     public function stopImpersonate() {
         $adminId = session()->pull('admin_id');
+        abort_unless($adminId, 403);
         auth()->loginUsingId($adminId);
         return redirect('/admin/users');
     }

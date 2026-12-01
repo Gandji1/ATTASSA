@@ -10,12 +10,19 @@ class AdminUserSeeder extends Seeder
 {
     public function run(): void
     {
+        // Mot de passe admin : ADMIN_PASSWORD dans .env ; en local, valeur de démo ;
+        // ailleurs, mot de passe aléatoire affiché une seule fois.
+        $adminPassword = env('ADMIN_PASSWORD') ?: (app()->environment('local') ? 'Admin@2024!' : \Illuminate\Support\Str::password(16));
+        if (!env('ADMIN_PASSWORD') && !app()->environment('local')) {
+            $this->command?->warn("Mot de passe admin généré (à noter) : {$adminPassword}");
+        }
+
         // Super Admin
         $admin = User::firstOrCreate(['email' => 'admin@attasabook.com'], [
             'first_name'        => 'Admin',
             'last_name'         => 'Attasa',
             'username'          => 'admin',
-            'password'          => Hash::make('Admin@2024!'),
+            'password'          => Hash::make($adminPassword),
             'email_verified_at' => now(),
             'is_verified'       => true,
             'is_active'         => true,
@@ -25,7 +32,9 @@ class AdminUserSeeder extends Seeder
         $admin->assignRole('super-admin');
         if (!$admin->wallet) Wallet::create(['user_id' => $admin->id, 'balance' => 0]);
 
-        // Utilisateur démo
+        // Utilisateur démo (jamais en production)
+        if (!app()->environment(['local','staging'])) return;
+
         $demo = User::firstOrCreate(['email' => 'demo@attasabook.com'], [
             'first_name'        => 'Demo',
             'last_name'         => 'Utilisateur',
