@@ -205,10 +205,15 @@ Alpine.data('createPost', () => ({
             }
             const r = await fetch('/posts', {
                 method: 'POST',
-                headers: { 'X-CSRF-TOKEN': window.csrfToken },
+                headers: { 'X-CSRF-TOKEN': window.csrfToken, 'Accept': 'application/json' },
                 body: fd,
             });
-            if (!r.ok) throw new Error('Erreur serveur');
+            if (!r.ok) {
+                // Accept: application/json ci-dessus => Laravel renvoie 422 + JSON
+                // au lieu d'une redirection 302 muette.
+                const err = await r.json().catch(() => ({}));
+                throw new Error(err.message || 'Erreur serveur');
+            }
             window.toast(window.t('post_published') || 'Publication publiée !', 'success');
             this.close();
             // Injecter en haut du feed si présent

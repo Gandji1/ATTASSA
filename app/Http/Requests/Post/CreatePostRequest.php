@@ -31,7 +31,11 @@ class CreatePostRequest extends FormRequest
     public function withValidator($validator): void
     {
         $validator->after(function ($v) {
-            if (!$this->content && !$this->hasFile('attachments') && !$this->link_url) {
+            // ATTENTION : utiliser input(), pas $this->content ni $this->link_url.
+            // FormRequest hérite de Symfony\Component\HttpFoundation\Request, qui
+            // possède une propriété protégée $content : $this->content renvoie donc
+            // NULL au lieu du champ envoyé, et toute publication était jugée vide.
+            if (!trim((string) $this->input('content')) && !$this->hasFile('attachments') && !$this->input('link_url')) {
                 $v->errors()->add('content', 'La publication ne peut pas être vide.');
             }
         });
