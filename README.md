@@ -42,6 +42,11 @@ Il affiche la cause et la marche à suivre. Les deux seuls cas possibles sont :
 PHP absent ou trop ancien (installez XAMPP avec PHP 8.2+), et MySQL introuvable
 (démarrez-le depuis le panneau XAMPP).
 
+### Mise à jour
+
+Le script récupère automatiquement les dernières corrections au lancement.
+Pour l'en empêcher : `DEMARRER-ATTASSA.bat --no-update`.
+
 ### Voir la base de données
 
 phpMyAdmin : http://localhost/phpmyadmin (démarrez Apache dans XAMPP), base `attasabook`.
