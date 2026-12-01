@@ -220,6 +220,8 @@ Route::middleware('auth')->group(function () {
 
     // ─── Marketplace ──────────────────────────────────────────────────────
     Route::get('/marketplace', [MarketplaceController::class, 'index'])->name('marketplace.index');
+    Route::get('/marketplace/create', [MarketplaceController::class, 'create'])->name('marketplace.create');
+    Route::get('/marketplace/selling', [MarketplaceController::class, 'seller'])->name('marketplace.seller');
     Route::get('/marketplace/filter', [MarketplaceController::class, 'filter'])->name('marketplace.filter');
     Route::post('/marketplace', [MarketplaceController::class, 'store'])->name('marketplace.store');
     Route::get('/marketplace/{listing}', [MarketplaceController::class, 'show'])->name('marketplace.show');

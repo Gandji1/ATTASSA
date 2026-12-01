@@ -1,5 +1,55 @@
+{{-- Vue réécrite (l'original était corrompu) --}}
 @extends('layouts.app')
-@section('title', 'Marketplace')
+@section('title','Marketplace')
 @section('content')
-    @include('partials.restore-notice', ['title' => 'Marketplace', 'file' => 'marketplace/index.blade.php'])
+<div class="max-w-6xl mx-auto px-4 py-6">
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+        <h1 class="text-2xl font-bold">Marketplace</h1>
+        <div class="flex gap-2">
+            <a href="{{ route('marketplace.seller') }}" class="btn btn-ghost">Mes annonces</a>
+            <a href="{{ route('marketplace.create') }}" class="btn btn-primary">+ Vendre un article</a>
+        </div>
+    </div>
+
+    <form method="GET" class="card card-body mb-5 grid grid-cols-2 md:grid-cols-6 gap-2 items-end">
+        <input name="q" value="{{ request('q') }}" placeholder="Rechercher…" class="input col-span-2">
+        <select name="category" class="select">
+            <option value="">Toutes catégories</option>
+            @foreach($categories as $k=>$l)<option value="{{ $k }}" @selected(request('category')===$k)>{{ $l }}</option>@endforeach
+        </select>
+        <select name="condition" class="select">
+            <option value="">Tout état</option>
+            @foreach($conditions as $k=>$l)<option value="{{ $k }}" @selected(request('condition')===$k)>{{ $l }}</option>@endforeach
+        </select>
+        <input name="price_max" type="number" min="0" value="{{ request('price_max') }}" placeholder="Prix max" class="input">
+        <button class="btn btn-primary">Filtrer</button>
+    </form>
+
+    <div class="flex gap-2 overflow-x-auto hide-scroll mb-5">
+        <a href="{{ route('marketplace.index') }}" class="badge {{ request('category') ? 'badge-muted' : 'badge-primary' }}">Tout</a>
+        @foreach($categories as $k=>$l)
+        <a href="{{ route('marketplace.index', ['category'=>$k]) }}" class="badge {{ request('category')===$k ? 'badge-primary' : 'badge-muted' }} whitespace-nowrap">{{ $l }}</a>
+        @endforeach
+    </div>
+
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+        @forelse($listings as $l)
+        <a href="{{ route('marketplace.show', $l) }}" class="market-card card card-flush overflow-hidden block hover:shadow-lg transition">
+            <div class="aspect-1-1 bg-hover">
+                <img src="{{ $l->first_image_url ?? '/images/placeholder.svg' }}" alt="" class="w-full h-full object-cover" loading="lazy">
+            </div>
+            <div class="p-3">
+                <div class="market-price font-bold">{{ number_format($l->price, 0, ',', ' ') }} {{ $l->currency ?? 'XOF' }}</div>
+                <div class="text-sm truncate-2">{{ $l->title }}</div>
+                <div class="text-xs text-muted mt-1">{{ $l->location_name ?: $l->seller?->current_city }}</div>
+            </div>
+        </a>
+        @empty
+        <div class="col-span-full card card-body text-center text-muted py-12">
+            Aucune annonce pour ces critères. <a href="{{ route('marketplace.create') }}" class="text-primary">Publiez la première</a>.
+        </div>
+        @endforelse
+    </div>
+    <div class="mt-6">{{ $listings->withQueryString()->links() }}</div>
+</div>
 @endsection

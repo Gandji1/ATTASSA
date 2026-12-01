@@ -16,7 +16,24 @@ class MarketplaceController extends Controller
         if ($request->filled('price_max')) $query->where('price','<=',$request->price_max);
         if ($request->filled('condition')) $query->where('condition',$request->condition);
         $listings = $query->latest()->paginate(24);
-        return view('marketplace.index', compact('listings'));
+        return view('marketplace.index', ['listings'=>$listings,'categories'=>self::CATEGORIES,'conditions'=>self::CONDITIONS]);
+    }
+
+    public const CATEGORIES = [
+        'vehicles'=>'Véhicules','property'=>'Immobilier','electronics'=>'Électronique','fashion'=>'Mode',
+        'home'=>'Maison & jardin','hobbies'=>'Loisirs','family'=>'Famille','services'=>'Services','other'=>'Autres',
+    ];
+    public const CONDITIONS = ['new'=>'Neuf','like_new'=>'Comme neuf','good'=>'Bon état','fair'=>'État correct','poor'=>'À rénover'];
+
+    public function create() {
+        return view('marketplace.create', ['categories'=>self::CATEGORIES,'conditions'=>self::CONDITIONS]);
+    }
+
+    public function seller() {
+        $listings = MarketplaceListing::where('user_id', Auth::id())->with('images')->withCount('offers')->latest()->paginate(24);
+        $offers   = MarketplaceOffer::whereIn('listing_id', MarketplaceListing::where('user_id', Auth::id())->select('id'))
+            ->with('buyer','listing')->latest()->limit(20)->get();
+        return view('marketplace.seller', compact('listings','offers'));
     }
 
     public function show(MarketplaceListing $listing) {
@@ -24,6 +41,7 @@ class MarketplaceController extends Controller
         return view('marketplace.show', [
             'listing' => $listing->load('images','seller','offers'),
             'saved'   => MarketplaceSave::where(['user_id'=>Auth::id(),'listing_id'=>$listing->id])->exists(),
+            'conditions' => self::CONDITIONS,
             'similar' => MarketplaceListing::where('category',$listing->category)->where('id','!=',$listing->id)->where('status','active')->with('images')->limit(8)->get(),
         ]);
     }
