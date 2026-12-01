@@ -16,14 +16,17 @@ class WalletController extends Controller
     }
 
     public function topup(Request $request) {
-        $request->validate(['amount'=>'required|numeric|min:100','payment_method_id'=>'required|exists:payment_methods,id']);
         // SÉCURITÉ : sans prestataire de paiement, une recharge créditait de l'argent
         // gratuitement. Elle n'est plus autorisée qu'en mode démo local
         // (WALLET_FAKE_TOPUP=true). En production, le crédit doit venir du webhook
         // du prestataire (Mobile Money, Stripe…) après confirmation du paiement.
+        // Ce contrôle passe AVANT la validation : l'endpoint est désactivé en bloc.
         abort_unless(app()->environment('local') && config('services.wallet.fake_topup'), 503,
             'Recharge indisponible : aucun prestataire de paiement n\'est configuré.');
-        $request->validate(['amount' => 'max:500000']);
+        $request->validate([
+            'amount'            => 'required|numeric|min:100|max:500000',
+            'payment_method_id' => 'required|exists:payment_methods,id',
+        ]);
         $wallet = Wallet::forUser(Auth::user());
         $ref    = 'TOP-'.Str::upper(Str::random(10));
         $tx = $wallet->credit($request->amount, 'Recharge du portefeuille (démo)', $ref);

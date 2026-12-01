@@ -47,6 +47,16 @@ PHP absent ou trop ancien (installez XAMPP avec PHP 8.2+), et MySQL introuvable
 Le script récupère automatiquement les dernières corrections au lancement.
 Pour l'en empêcher : `DEMARRER-ATTASSA.bat --no-update`.
 
+### Lancer les tests
+
+63 tests couvrent les pages principales, le portefeuille et la publication.
+Ils ont besoin des dépendances de développement et d'une base `attasabook_test` :
+
+```bash
+composer install
+php artisan test
+```
+
 ### Voir la base de données
 
 phpMyAdmin : http://localhost/phpmyadmin (démarrez Apache dans XAMPP), base `attasabook`.
