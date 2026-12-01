@@ -49,6 +49,14 @@ class StoryController extends Controller
         return response()->json(['ok' => true, 'views_count' => $story->views_count]);
     }
 
+    /** Liste des personnes ayant vu une story (reservee a son auteur). */
+    public function viewers(Story $story)
+    {
+        abort_unless($story->user_id === Auth::id(), 403);
+        $viewers = $story->views()->with('user')->latest('viewed_at')->paginate(50);
+        return view('stories.viewers', compact('story', 'viewers'));
+    }
+
     public function archive()
     {
         $stories = Auth::user()->stories()->withTrashed()->latest()->paginate(30);

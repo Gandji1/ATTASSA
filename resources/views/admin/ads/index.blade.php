@@ -1,5 +1,60 @@
+{{-- Vue réécrite (l'original était corrompu) --}}
 @extends('layouts.app')
-@section('title', 'Administration')
+@section('title','Modération des publicités')
 @section('content')
-    @include('partials.restore-notice', ['title' => 'Administration', 'file' => 'admin/ads/index.blade.php'])
+@php
+    $libelles = ['draft'=>'Brouillon','pending'=>'En attente','active'=>'Active','paused'=>'En pause','rejected'=>'Rejetée','completed'=>'Terminée'];
+    $couleurs = ['pending'=>'badge-warning','active'=>'badge-success','rejected'=>'badge-danger'];
+@endphp
+<div class="max-w-6xl mx-auto px-4 py-6">
+    <h1 class="text-2xl font-bold mb-6">📣 Modération des publicités</h1>
+
+    <div class="card overflow-x-auto">
+        <table class="w-full text-sm">
+            <thead><tr class="border-b text-muted" style="border-color:var(--c-border)">
+                <th class="text-left p-3">Campagne</th>
+                <th class="text-left p-3">Annonceur</th>
+                <th class="text-left p-3">Objectif</th>
+                <th class="text-right p-3">Budget</th>
+                <th class="text-left p-3">Statut</th>
+                <th class="text-left p-3">Actions</th>
+            </tr></thead>
+            <tbody class="divide-y" style="--tw-divide-color:var(--c-border)">
+            @forelse($campaigns as $c)
+                <tr class="hover:bg-surface transition">
+                    <td class="p-3">
+                        <p class="font-semibold">{{ $c->name }}</p>
+                        <p class="text-xs text-muted">créée le {{ $c->created_at->format('d/m/Y') }}</p>
+                    </td>
+                    <td class="p-3">{{ $c->user?->full_name }}</td>
+                    <td class="p-3 text-muted">{{ $c->objective }}</td>
+                    <td class="p-3 text-right whitespace-nowrap">
+                        {{ number_format($c->total_budget ?? $c->daily_budget, 0, ',', ' ') }} XOF
+                        @if($c->daily_budget)<span class="text-xs text-muted block">{{ number_format($c->daily_budget, 0, ',', ' ') }}/jour</span>@endif
+                    </td>
+                    <td class="p-3">
+                        <span class="badge {{ $couleurs[$c->status] ?? 'badge-muted' }}">{{ $libelles[$c->status] ?? $c->status }}</span>
+                        @if($c->rejection_reason)<p class="text-xs text-muted mt-1">{{ $c->rejection_reason }}</p>@endif
+                    </td>
+                    <td class="p-3">
+                        <div class="flex gap-1">
+                            @if($c->status !== 'active')
+                            <button class="text-xs btn-ghost" style="color:#16a34a"
+                                onclick="fetch('/admin/ads/{{ $c->id }}/approve',{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}','Accept':'application/json'}}).then(()=>location.reload())">✓ Approuver</button>
+                            @endif
+                            @if($c->status !== 'rejected')
+                            <button class="text-xs btn-ghost" style="color:#dc2626"
+                                onclick="const r=prompt('Motif du rejet :');if(r)fetch('/admin/ads/{{ $c->id }}/reject',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}','Accept':'application/json'},body:JSON.stringify({reason:r})}).then(()=>location.reload())">✕ Rejeter</button>
+                            @endif
+                        </div>
+                    </td>
+                </tr>
+            @empty
+                <tr><td colspan="6" class="p-12 text-center text-muted">Aucune campagne publicitaire.</td></tr>
+            @endforelse
+            </tbody>
+        </table>
+    </div>
+    <div class="mt-4">{{ $campaigns->links() }}</div>
+</div>
 @endsection

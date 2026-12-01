@@ -19,7 +19,16 @@ class AdminSettingsController extends Controller
         foreach ($settings['settings'] as $key => $value) {
             Setting::where('key', $key)->update(['value' => $value]);
         }
-        Cache::tags(['settings'])->flush();
+        // Le cache fichier (defaut de XAMPP) ne gere pas les tags : Cache::tags()
+        // levait une BadMethodCallException et toute sauvegarde echouait en 500.
+        $store = Cache::getStore();
+        if ($store instanceof \Illuminate\Cache\TaggableStore) {
+            Cache::tags(['settings'])->flush();
+        } else {
+            foreach (array_keys($settings['settings']) as $key) {
+                Cache::forget('setting.'.$key);
+            }
+        }
         return response()->json(['success' => true]);
     }
 

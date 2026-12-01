@@ -186,10 +186,15 @@ Route::middleware('auth')->group(function () {
     Route::post('/stories', [StoryController::class, 'store'])->name('stories.store');
     Route::get('/stories/archive', [StoryController::class, 'archive'])->name('stories.archive');
     Route::post('/stories/{story}/view', [StoryController::class, 'view'])->name('stories.view');
+    Route::get('/stories/{story}/viewers', [StoryController::class, 'viewers'])->name('stories.viewers');
     Route::delete('/stories/{story}', [StoryController::class, 'destroy'])->name('stories.destroy');
 
     // ─── Reels ────────────────────────────────────────────────────────────
     Route::get('/reels', [ReelController::class, 'index'])->name('reels.index');
+    Route::get('/reels/create', [ReelController::class, 'create'])->name('reels.create');
+    Route::post('/reels', [ReelController::class, 'store'])->name('reels.store');
+    Route::post('/reels/{reel}/view', [ReelController::class, 'view'])->name('reels.view');
+    Route::delete('/reels/{reel}', [ReelController::class, 'destroy'])->name('reels.destroy');
 
     // ─── Watch ────────────────────────────────────────────────────────────
     Route::get('/watch', [WatchController::class, 'index'])->name('watch.index');

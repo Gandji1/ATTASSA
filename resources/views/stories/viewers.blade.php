@@ -1,5 +1,33 @@
+{{-- Vue réécrite (l'original était corrompu) --}}
 @extends('layouts.app')
-@section('title', 'Stories')
+@section('title','Vues de la story')
 @section('content')
-    @include('partials.restore-notice', ['title' => 'Stories', 'file' => 'stories/viewers.blade.php'])
+<div class="max-w-2xl mx-auto px-4 py-6">
+    <a href="{{ route('stories.archive') }}" class="text-sm text-primary">← Mes stories</a>
+    <h1 class="text-2xl font-bold mt-2 mb-1">Vues de la story</h1>
+    <p class="text-muted text-sm mb-5">
+        Publiée {{ $story->created_at->diffForHumans() }} ·
+        {{ number_format($story->views_count) }} vue(s)
+        @if($story->expires_at) · expire {{ $story->expires_at->diffForHumans() }}@endif
+    </p>
+
+    <div class="card card-flush">
+        @forelse($viewers as $vue)
+        <a href="{{ route('profile.show', $vue->user->username) }}"
+           class="flex items-center gap-3 p-3 hover:bg-hover" style="border-bottom:1px solid var(--c-border)">
+            <img src="{{ $vue->user->avatar_url ?? '/images/default-avatar.svg' }}" class="avatar avatar-sm">
+            <div class="flex-1 min-w-0">
+                <div class="font-semibold text-sm">{{ $vue->user->full_name }}</div>
+                <div class="text-xs text-muted">{{ '@'.$vue->user->username }}</div>
+            </div>
+            <span class="text-xs text-muted whitespace-nowrap">
+                {{ $vue->viewed_at ? $vue->viewed_at->diffForHumans() : '' }}
+            </span>
+        </a>
+        @empty
+        <div class="p-12 text-center text-muted">Personne n'a encore vu cette story.</div>
+        @endforelse
+    </div>
+    <div class="mt-4">{{ $viewers->links() }}</div>
+</div>
 @endsection
