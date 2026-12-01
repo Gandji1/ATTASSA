@@ -58,6 +58,26 @@ echo "  ===========================================================\n";
 echo "   ATTASA BOOK - demarrage automatique\n";
 echo "  ===========================================================\n";
 
+// ─── 0. Mise a jour automatique depuis GitHub ────────────────────────────────
+// Permet de recevoir les corrections sans aucune commande a taper.
+// Desactivable avec --no-update. Sans reseau ou en cas de modification locale,
+// la mise a jour est simplement ignoree.
+if (!in_array('--no-update', $argv, true) && !getenv('ATTASA_UPDATED') && is_dir('.git')) {
+    $sondeGit = $isWindows ? 'where git 2>nul' : 'command -v git 2>/dev/null';
+    if (trim((string) @shell_exec($sondeGit)) !== '') {
+        $avant = trim((string) @shell_exec('git rev-parse HEAD 2>&1'));
+        @shell_exec('git pull --ff-only --quiet 2>&1');
+        $apres = trim((string) @shell_exec('git rev-parse HEAD 2>&1'));
+        if ($avant !== '' && $apres !== '' && $avant !== $apres) {
+            echo "\n  Mise a jour recuperee depuis GitHub. Relancement...\n";
+            putenv('ATTASA_UPDATED=1');
+            $relance = escapeshellarg(PHP_BINARY).' '.escapeshellarg(__FILE__).' '
+                     . implode(' ', array_map('escapeshellarg', array_slice($argv, 1)));
+            exit(run($relance));
+        }
+    }
+}
+
 // ─── 1. Version de PHP ───────────────────────────────────────────────────────
 titre('1/9  PHP');
 if (version_compare(PHP_VERSION, '8.2.0', '<')) {
