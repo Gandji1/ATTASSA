@@ -21,4 +21,6 @@ class Group extends Model {
     public function getRouteKeyName(): string { return 'slug'; }
     public function userRole(int $userId): ?string { return $this->members()->where('user_id',$userId)->where('status','approved')->value('role'); }
     public function isMember(int $userId): bool { return $this->approvedMembers()->where('user_id',$userId)->exists(); }
+
+    public function scopePublic($query) { return $query->where('privacy', 'public'); }
 }

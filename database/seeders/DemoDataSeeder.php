@@ -40,7 +40,7 @@ class DemoDataSeeder extends Seeder
             $user = User::firstOrCreate(
                 ['email' => $profile['email']],
                 [
-                    ...$profile,
+                    ...collect($profile)->except('city')->all(),
                     'password'          => Hash::make('Demo@2024!'),
                     'email_verified_at' => now(),
                     'bio'               => "Bonjour ! Je suis {$profile['first_name']}, basé(e) à {$profile['city']}.",

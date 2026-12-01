@@ -53,9 +53,18 @@ class ProfileService
             return $post;
         });
 
+        // Ajouté : variables attendues par resources/views/profile/show.blade.php
+        $can_view = $is_owner || match ($profile->privacy_profile ?? 'public') {
+            'only_me' => false,
+            'friends' => $is_friend,
+            default   => true,
+        };
+        $work_education   = $profile->workEducation()->get();
+        $story_highlights = $profile->storyHighlights()->get();
+
         return compact(
             'profile','is_owner','friendship_status','is_friend','is_following',
-            'mutual_friends','friends_count','posts'
+            'mutual_friends','friends_count','posts','can_view','work_education','story_highlights'
         );
     }
 

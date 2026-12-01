@@ -43,7 +43,7 @@ return new class extends Migration {
             $table->string('description');
             $table->string('reference', 64)->unique();
             $table->enum('status', ['pending','completed','failed','cancelled'])->default('completed');
-            $table->morphs('transactionable'); // ad_campaign, live_badge, etc.
+            $table->morphs('transactionable', 'wallet_tx_transactionable_index'); // ad_campaign, live_badge, etc.
             $table->json('metadata')->nullable();
             $table->timestamps();
             $table->index(['wallet_id', 'type', 'created_at']);
@@ -199,8 +199,13 @@ return new class extends Migration {
             $table->id();
             $table->foreignId('sender_id')->constrained('users')->onDelete('cascade');
             $table->foreignId('receiver_id')->constrained('users')->onDelete('cascade');
-            $table->morphs('starrable'); // post, live, reel
-            $table->unsignedInteger('quantity')->default(1);
+            // Aligné sur le modèle Star et database/attasabook_backup.sql
+            $table->nullableMorphs('starable'); // post, live, reel
+            $table->unsignedInteger('amount');
+            $table->decimal('price_per_star', 10, 2);
+            $table->string('currency', 5)->default('XOF');
+            $table->decimal('total_price', 10, 2);
+            $table->string('payment_reference', 100)->nullable();
             $table->timestamps();
             $table->index(['receiver_id', 'created_at']);
         });

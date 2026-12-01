@@ -16,6 +16,7 @@ return new class extends Migration {
             $table->string('link_token', 64)->unique()->nullable(); // lien d'invitation
             $table->boolean('is_active')->default(true);
             $table->timestamps();
+            $table->softDeletes(); // le modèle Conversation utilise SoftDeletes
         });
 
         Schema::create('conversation_participants', function (Blueprint $table) {

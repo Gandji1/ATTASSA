@@ -47,18 +47,6 @@ return new class extends Migration {
             });
         }
 
-        // Table playlist_videos (pour WatchController)
-        if (!Schema::hasTable('playlist_videos')) {
-            Schema::create('playlist_videos', function (Blueprint $table) {
-                $table->id();
-                $table->foreignId('playlist_id')->constrained('video_playlists')->cascadeOnDelete();
-                $table->foreignId('post_id')->constrained()->cascadeOnDelete();
-                $table->unsignedSmallInteger('sort_order')->default(0);
-                $table->timestamps();
-                $table->unique(['playlist_id','post_id']);
-            });
-        }
-
         // Table video_playlists si manquante
         if (!Schema::hasTable('video_playlists')) {
             Schema::create('video_playlists', function (Blueprint $table) {
@@ -71,6 +59,18 @@ return new class extends Migration {
                 $table->enum('privacy', ['public','private'])->default('public');
                 $table->unsignedInteger('videos_count')->default(0);
                 $table->timestamps();
+            });
+        }
+
+        // Table playlist_videos (pour WatchController)
+        if (!Schema::hasTable('playlist_videos')) {
+            Schema::create('playlist_videos', function (Blueprint $table) {
+                $table->id();
+                $table->foreignId('playlist_id')->constrained('video_playlists')->cascadeOnDelete();
+                $table->foreignId('post_id')->constrained()->cascadeOnDelete();
+                $table->unsignedSmallInteger('sort_order')->default(0);
+                $table->timestamps();
+                $table->unique(['playlist_id','post_id']);
             });
         }
 

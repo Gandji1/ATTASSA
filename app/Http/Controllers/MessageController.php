@@ -106,7 +106,6 @@ class MessageController extends Controller
             default                                            => 'file',
         };
     }
-}
 
     public function forward(Request $request, Message $message)
     {
@@ -130,3 +129,4 @@ class MessageController extends Controller
         }
         return response()->json(['forwarded' => true]);
     }
+}

@@ -134,7 +134,7 @@ return new class extends Migration {
             $table->foreignId('hashtag_id')->constrained()->onDelete('cascade');
             $table->morphs('hashtaggable');
             $table->timestamps();
-            $table->unique(['hashtag_id', 'hashtaggable_type', 'hashtaggable_id']);
+            $table->unique(['hashtag_id', 'hashtaggable_type', 'hashtaggable_id'], 'hashtaggables_unique');
         });
 
         // Sauvegardes
@@ -159,7 +159,6 @@ return new class extends Migration {
             $table->text('admin_note')->nullable();
             $table->timestamp('reviewed_at')->nullable();
             $table->timestamps();
-            $table->index(['reportable_type', 'reportable_id']);
             $table->index(['status', 'created_at']);
         });
 

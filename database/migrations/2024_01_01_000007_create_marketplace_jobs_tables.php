@@ -60,7 +60,7 @@ return new class extends Migration {
         });
 
         // OFFRES D'EMPLOI
-        Schema::create('jobs', function (Blueprint $table) {
+        Schema::create('jobs_postings', function (Blueprint $table) {
             $table->id();
             $table->foreignId('page_id')->constrained()->onDelete('cascade');
             $table->foreignId('user_id')->constrained()->onDelete('cascade');
@@ -87,7 +87,7 @@ return new class extends Migration {
 
         Schema::create('job_applications', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('job_id')->constrained()->onDelete('cascade');
+            $table->foreignId('job_id')->constrained('jobs_postings')->onDelete('cascade');
             $table->foreignId('user_id')->constrained()->onDelete('cascade');
             $table->text('cover_letter')->nullable();
             $table->string('cv_path')->nullable();
@@ -101,7 +101,7 @@ return new class extends Migration {
     public function down(): void
     {
         Schema::dropIfExists('job_applications');
-        Schema::dropIfExists('jobs');
+        Schema::dropIfExists('jobs_postings');
         Schema::dropIfExists('marketplace_offers');
         Schema::dropIfExists('marketplace_saves');
         Schema::dropIfExists('marketplace_images');

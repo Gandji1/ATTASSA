@@ -39,7 +39,6 @@ return new class extends Migration {
             $table->softDeletes();
             $table->timestamps();
             $table->index(['starts_at', 'privacy']);
-            $table->index(['eventable_type', 'eventable_id']);
             $table->fullText(['title', 'description']);
         });
 
@@ -89,7 +88,6 @@ return new class extends Migration {
             $table->boolean('is_multi')->default(false); // live entre amis
             $table->timestamps();
             $table->index(['status', 'started_at']);
-            $table->index(['liveable_type', 'liveable_id']);
         });
 
         Schema::create('live_guests', function (Blueprint $table) {

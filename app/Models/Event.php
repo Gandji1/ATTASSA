@@ -15,4 +15,6 @@ class Event extends Model {
     public function getCoverUrlAttribute(): ?string { return $this->cover_photo ? asset('storage/'.$this->cover_photo) : asset('images/default-event.jpg'); }
     public function userStatus(int $userId): ?string { return $this->guests()->where('user_id',$userId)->value('status'); }
     public function isGoing(int $userId): bool { return $this->guests()->where('user_id',$userId)->where('status','going')->exists(); }
+
+    public function scopePublic($query) { return $query->where('privacy', 'public'); }
 }

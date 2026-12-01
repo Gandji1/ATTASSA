@@ -154,8 +154,8 @@
     @foreach($upcomingEvents as $ev)
     <a href="/events/{{ $ev['slug'] ?? $ev->slug ?? '' }}" class="flex gap-2 mb-3 hover:bg-hover p-1 rounded-lg transition">
         <div class="w-10 h-10 bg-primary rounded-lg flex flex-col items-center justify-center text-white flex-shrink-0">
-            <span class="text-[10px] font-bold leading-tight">{{ strtoupper(substr(($ev['starts_at'] ?? now())->format('M'),0,3)) }}</span>
-            <span class="text-sm font-black leading-tight">{{ ($ev['starts_at'] ?? now())->format('d') }}</span>
+            <span class="text-[10px] font-bold leading-tight">{{ strtoupper(substr(\Illuminate\Support\Carbon::parse($ev['starts_at'] ?? now())->format('M'),0,3)) }}</span>
+            <span class="text-sm font-black leading-tight">{{ \Illuminate\Support\Carbon::parse($ev['starts_at'] ?? now())->format('d') }}</span>
         </div>
         <div class="min-w-0">
             <p class="text-sm font-semibold truncate-1">{{ $ev['title'] ?? $ev->title ?? '' }}</p>

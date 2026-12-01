@@ -90,14 +90,21 @@ class User extends Authenticatable
     public function sentFriendRequests()     { return $this->hasMany(Friendship::class, 'sender_id'); }
     public function receivedFriendRequests() { return $this->hasMany(Friendship::class, 'receiver_id'); }
 
+    /**
+     * Amis acceptés (dans les deux sens).
+     * Corrigé : l'ancienne version faisait un UNION de deux belongsToMany aux
+     * colonnes pivot différentes -> erreur SQL 1222 (Cardinality violation).
+     * Retourne un Builder : ->pluck('users.id'), ->get(), ->count(), ->with() fonctionnent.
+     */
     public function friends()
     {
-        return $this->belongsToMany(User::class, 'friendships', 'sender_id', 'receiver_id')
-            ->wherePivot('status', 'accepted')
-            ->union(
-                $this->belongsToMany(User::class, 'friendships', 'receiver_id', 'sender_id')
-                    ->wherePivot('status', 'accepted')
-            );
+        $id = $this->getKey();
+        return User::query()->where(function ($q) use ($id) {
+            $q->whereIn('users.id', fn ($s) => $s->select('receiver_id')->from('friendships')
+                    ->where('sender_id', $id)->where('status', 'accepted'))
+              ->orWhereIn('users.id', fn ($s) => $s->select('sender_id')->from('friendships')
+                    ->where('receiver_id', $id)->where('status', 'accepted'));
+        });
     }
 
     public function following() { return $this->belongsToMany(User::class, 'follows', 'follower_id', 'following_id'); }

@@ -715,9 +715,6 @@
 .alert-warning { background: #FFFBEB; color: #92400E; border-color: #FDE68A; }
 .alert-info    { background: var(--c-primary-xl); color: var(--c-primary-d); border-color: var(--c-primary-l); }
 
-/* Alias */
-.alert-success.alert { @apply alert-success; }
-.alert-error.alert   { @apply alert-error; }
 
 /* ── SPINNER ── */
 .spinner {

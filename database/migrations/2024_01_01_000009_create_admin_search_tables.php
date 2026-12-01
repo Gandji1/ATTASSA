@@ -44,14 +44,15 @@ return new class extends Migration {
         // Journaux d'activité admin
         Schema::create('activity_logs', function (Blueprint $table) {
             $table->id();
-            $table->string('log_name')->nullable();
-            $table->text('description');
-            $table->morphs('subject');
-            $table->morphs('causer');
-            $table->json('properties')->nullable();
+            // Aligné sur le modèle ActivityLog et database/attasabook_backup.sql
+            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+            $table->string('action', 100);
+            $table->nullableMorphs('loggable');
+            $table->string('ip_address', 45)->nullable();
+            $table->text('user_agent')->nullable();
+            $table->json('metadata')->nullable();
             $table->timestamps();
-            $table->index(['log_name', 'created_at']);
-            $table->index(['subject_type', 'subject_id']);
+            $table->index(['user_id', 'created_at']);
         });
 
         // Historique de recherche
