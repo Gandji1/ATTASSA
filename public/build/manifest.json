@@ -3,8 +3,8 @@
     "file": "assets/alpine-DO4ZcJ2W.js",
     "name": "alpine"
   },
-  "_echo-BcwHDS3M.js": {
-    "file": "assets/echo-BcwHDS3M.js",
+  "_echo-C5fN8b2I.js": {
+    "file": "assets/echo-C5fN8b2I.js",
     "name": "echo"
   },
   "_swiper-l0sNRNKZ.js": {
@@ -21,13 +21,13 @@
     "isEntry": true
   },
   "resources/js/app.js": {
-    "file": "assets/app-WpcyARQX.js",
+    "file": "assets/app-8219iHoG.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
     "imports": [
       "_alpine-DO4ZcJ2W.js",
-      "_echo-BcwHDS3M.js"
+      "_echo-C5fN8b2I.js"
     ]
   }
 }

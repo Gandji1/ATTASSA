@@ -740,16 +740,20 @@ import Echo from 'laravel-echo';
 import Pusher from 'pusher-js';
 window.Pusher = Pusher;
 
-if (import.meta.env.VITE_REVERB_APP_KEY) {
+// La configuration vient du serveur (balise <meta name="reverb">) et non de
+// import.meta.env : le temps reel s'active en changeant le .env, sans avoir a
+// recompiler l'interface avec Node.js.
+const reverbMeta = document.head.querySelector('meta[name="reverb"]');
+if (reverbMeta && reverbMeta.dataset.key) {
     window.Echo = new Echo({
-        broadcaster:     'reverb',
-        key:             import.meta.env.VITE_REVERB_APP_KEY,
-        wsHost:          import.meta.env.VITE_REVERB_HOST || window.location.hostname,
-        wsPort:          import.meta.env.VITE_REVERB_PORT || 8080,
-        wssPort:         import.meta.env.VITE_REVERB_PORT || 443,
-        forceTLS:        (import.meta.env.VITE_REVERB_SCHEME || 'https') === 'https',
-        enabledTransports:['ws','wss'],
-        disableStats:    true,
+        broadcaster:      'reverb',
+        key:              reverbMeta.dataset.key,
+        wsHost:           reverbMeta.dataset.host || window.location.hostname,
+        wsPort:           Number(reverbMeta.dataset.port) || 8080,
+        wssPort:          Number(reverbMeta.dataset.port) || 443,
+        forceTLS:         (reverbMeta.dataset.scheme || 'https') === 'https',
+        enabledTransports: ['ws', 'wss'],
+        disableStats:     true,
     });
 }
 

@@ -47,6 +47,15 @@ PHP absent ou trop ancien (installez XAMPP avec PHP 8.2+), et MySQL introuvable
 Le script récupère automatiquement les dernières corrections au lancement.
 Pour l'en empêcher : `DEMARRER-ATTASSA.bat --no-update`.
 
+### Activer le temps réel (messagerie instantanée, lives)
+
+Dans `.env`, remplacez `BROADCAST_CONNECTION=log` par `BROADCAST_CONNECTION=reverb`,
+puis relancez `DEMARRER-ATTASSA.bat` : le serveur WebSocket démarre tout seul dans
+une seconde fenêtre. Aucune recompilation n'est nécessaire.
+
+Sans cette modification, le site fonctionne normalement : les nouveaux messages
+apparaissent au rafraîchissement plutôt qu'instantanément.
+
 ### Lancer les tests
 
 63 tests couvrent les pages principales, le portefeuille et la publication.

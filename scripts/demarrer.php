@@ -79,7 +79,7 @@ if (!in_array('--no-update', $argv, true) && !getenv('ATTASA_UPDATED') && is_dir
 }
 
 // ─── 1. Version de PHP ───────────────────────────────────────────────────────
-titre('1/9  PHP');
+titre('1/10 PHP');
 if (version_compare(PHP_VERSION, '8.2.0', '<')) {
     stop('PHP '.PHP_VERSION.' est trop ancien (Laravel 11 exige 8.2 minimum).',
          'Installez une version recente de XAMPP : https://www.apachefriends.org/fr/download.html');
@@ -87,7 +87,7 @@ if (version_compare(PHP_VERSION, '8.2.0', '<')) {
 ok('PHP '.PHP_VERSION);
 
 // ─── 2. Extensions PHP (activation automatique dans php.ini) ─────────────────
-titre('2/9  Extensions PHP');
+titre('2/10 Extensions PHP');
 $requises = ['pdo_mysql', 'mbstring', 'openssl', 'fileinfo', 'zip', 'gd', 'curl', 'tokenizer', 'xml'];
 $manquantes = array_values(array_filter($requises, fn ($e) => !extension_loaded($e)));
 
@@ -128,7 +128,7 @@ if ($manquantes) {
 ok('toutes les extensions requises sont chargees');
 
 // ─── 3. Fichier .env ─────────────────────────────────────────────────────────
-titre('3/9  Configuration (.env)');
+titre('3/10 Configuration (.env)');
 if (!file_exists('.env')) {
     if (!file_exists('.env.xampp')) stop('.env.xampp introuvable : archive incomplete.');
     copy('.env.xampp', '.env');
@@ -144,7 +144,7 @@ $dbu  = $env['DB_USERNAME'] ?? 'root';
 $dbpw = $env['DB_PASSWORD'] ?? '';
 
 // ─── 4. MySQL (demarrage automatique sous XAMPP) ─────────────────────────────
-titre('4/9  MySQL');
+titre('4/10 MySQL');
 $connexion = function () use ($dbh, $dbp, $dbu, $dbpw): ?PDO {
     try {
         return new PDO("mysql:host=$dbh;port=$dbp", $dbu, $dbpw, [PDO::ATTR_TIMEOUT => 3]);
@@ -183,7 +183,7 @@ $pdo->exec("CREATE DATABASE IF NOT EXISTS `$dbn` CHARACTER SET utf8mb4 COLLATE u
 ok("base `$dbn` prete");
 
 // ─── 5. Dependances PHP (Composer, telecharge si absent) ─────────────────────
-titre('5/9  Dependances PHP');
+titre('5/10 Dependances PHP');
 if (!file_exists('vendor/autoload.php')) {
     $composer = null;
     $sonde = $isWindows ? 'where composer 2>nul' : 'command -v composer 2>/dev/null';
@@ -217,7 +217,7 @@ if (!file_exists('vendor/autoload.php')) {
 ok('dependances PHP installees');
 
 // ─── 6. Cle applicative ──────────────────────────────────────────────────────
-titre('6/9  Cle applicative');
+titre('6/10 Cle applicative');
 $env = envVars('.env');
 if (empty($env['APP_KEY'])) {
     run(escapeshellarg(PHP_BINARY).' artisan key:generate --force');
@@ -226,7 +226,7 @@ if (empty($env['APP_KEY'])) {
 }
 
 // ─── 7. Tables et donnees de demonstration ───────────────────────────────────
-titre('7/9  Base de donnees');
+titre('7/10 Base de donnees');
 run(escapeshellarg(PHP_BINARY).' artisan config:clear');
 $aDesTables = (int) $pdo->query(
     "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = ".$pdo->quote($dbn)
@@ -244,7 +244,7 @@ if ($aDesTables === 0) {
 ok('base de donnees prete');
 
 // ─── 8. Lien de stockage et interface compilee ───────────────────────────────
-titre('8/9  Fichiers');
+titre('8/10 Fichiers');
 if (!file_exists('public/storage')) {
     run(escapeshellarg(PHP_BINARY).' artisan storage:link');
     if (!file_exists('public/storage') && $isWindows) {
@@ -264,8 +264,44 @@ if (!file_exists('public/build/manifest.json')) {
 }
 ok('interface compilee presente');
 
-// ─── 9. Serveur et navigateur ────────────────────────────────────────────────
-titre('9/9  Serveur');
+// ─── 9. Temps reel (Reverb), si active dans le .env ──────────────────────────
+titre('9/10 Temps reel');
+$env = envVars('.env');
+if (($env['BROADCAST_CONNECTION'] ?? 'log') === 'reverb') {
+    $portWs = (int) ($env['REVERB_SERVER_PORT'] ?? 8080);
+    $hoteWs = $env['REVERB_SERVER_HOST'] ?? '127.0.0.1';
+    $ouvert = @fsockopen($hoteWs === '0.0.0.0' ? '127.0.0.1' : $hoteWs, $portWs, $e1, $e2, 1);
+    if ($ouvert) {
+        fclose($ouvert);
+        ok("serveur WebSocket deja en ecoute sur $hoteWs:$portWs");
+    } else {
+        info('Demarrage du serveur WebSocket (Reverb)...');
+        $cmdWs = escapeshellarg(PHP_BINARY).' artisan reverb:start';
+        if ($isWindows) {
+            pclose(popen('start "Reverb (Attasa Book)" /MIN '.$cmdWs, 'r'));
+        } else {
+            pclose(popen($cmdWs.' > /dev/null 2>&1 &', 'r'));
+        }
+        for ($i = 0; $i < 10; $i++) {
+            sleep(1);
+            $ouvert = @fsockopen($hoteWs === '0.0.0.0' ? '127.0.0.1' : $hoteWs, $portWs, $e1, $e2, 1);
+            if ($ouvert) { fclose($ouvert); break; }
+        }
+        if ($ouvert) {
+            ok("serveur WebSocket demarre sur $hoteWs:$portWs");
+        } else {
+            info('[Attention] Le serveur WebSocket n a pas demarre.');
+            info('            Remettez BROADCAST_CONNECTION=log dans .env si l envoi');
+            info('            de messages renvoie une erreur.');
+        }
+    }
+} else {
+    info('Temps reel desactive (BROADCAST_CONNECTION=log). Le site fonctionne,');
+    info('les nouveaux messages apparaissent au rafraichissement.');
+}
+
+// ─── 10. Serveur et navigateur ───────────────────────────────────────────────
+titre('10/10 Serveur');
 $url = "http://127.0.0.1:$port";
 
 if ($noServe) {

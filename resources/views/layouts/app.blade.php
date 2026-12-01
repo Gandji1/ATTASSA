@@ -26,6 +26,16 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 
+    {{-- Temps réel : la balise n'est rendue que si Reverb est configuré.
+         Permet d'activer/désactiver le WebSocket sans recompiler le JavaScript. --}}
+    @if(config('broadcasting.default') === 'reverb' && config('broadcasting.connections.reverb.key'))
+    <meta name="reverb"
+          data-key="{{ config('broadcasting.connections.reverb.key') }}"
+          data-host="{{ config('broadcasting.connections.reverb.options.host') ?: request()->getHost() }}"
+          data-port="{{ config('broadcasting.connections.reverb.options.port') ?: 8080 }}"
+          data-scheme="{{ config('broadcasting.connections.reverb.options.scheme') ?: 'http' }}">
+    @endif
+
     @vite(['resources/css/app.css','resources/js/app.js'])
     @stack('head')
 </head>
