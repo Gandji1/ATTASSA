@@ -15,6 +15,10 @@ return [
         'redirect'      => env('APPLE_REDIRECT_URI'),
     ],
     // CinetPay : Mobile Money et cartes (Afrique francophone). Laisser vide pour désactiver la recharge.
+    'lichess' => [
+        'base_url' => env('LICHESS_BASE_URL', 'https://lichess.org'),
+    ],
+
     'cinetpay' => [
         'api_key'    => env('CINETPAY_API_KEY'),
         'site_id'    => env('CINETPAY_SITE_ID'),

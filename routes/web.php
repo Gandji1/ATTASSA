@@ -298,7 +298,10 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
 
     // ─── Jeux & anniversaires ─────────────────────────────────────────────
     Route::get('/games', [GamesController::class, 'index'])->name('games.index');
-    Route::post('/games/challenge', [GamesController::class, 'challenge'])->name('games.challenge');
+    Route::post('/games/challenge', [GamesController::class, 'challenge'])->middleware('throttle:social')->name('games.challenge');
+    Route::get('/games/challenges/{challenge}', [GamesController::class, 'show'])->name('games.challenges.show');
+    Route::post('/games/challenges/{challenge}/accept', [GamesController::class, 'accept'])->name('games.challenges.accept');
+    Route::post('/games/challenges/{challenge}/decline', [GamesController::class, 'decline'])->name('games.challenges.decline');
     Route::get('/games/{gameId}', [GamesController::class, 'play'])->name('games.play');
     Route::get('/birthdays', [BirthdayController::class, 'index'])->name('birthdays.index');
 
