@@ -1,22 +1,47 @@
-{{-- Vue réécrite (l'original était corrompu) --}}
 @extends('layouts.app')
 @section('title', $playlist->title.' – Watch')
 @section('content')
-<div class="max-w-6xl mx-auto px-4 py-6">
-    <a href="{{ route('watch.index') }}" class="text-sm text-primary">← Watch</a>
+<div class="max-w-6xl mx-auto px-4 py-6" x-data="{videos: @js($videos->pluck('id')->values()), editing:false, title:@js($playlist->title), desc:@js($playlist->description), privacy:@js($playlist->privacy),
+        async save(){ try{ await act('{{ route('watch.playlist.update', $playlist) }}','PUT',{title:this.title,description:this.desc||null,privacy:this.privacy}); location.reload() }catch(e){} },
+        async remove(id){ try{ await act('/watch/playlists/{{ $playlist->id }}/videos/'+id,'DELETE'); document.getElementById('pv-'+id).remove(); this.videos=this.videos.filter(v=>v!==id) }catch(e){} },
+        async move(id,dir){ const i=this.videos.indexOf(id), j=i+dir; if(j<0||j>=this.videos.length) return; const a=[...this.videos]; [a[i],a[j]]=[a[j],a[i]]; try{ await act('{{ route('watch.playlist.reorder', $playlist) }}','POST',{order:a}); location.reload() }catch(e){} } }">
+    <a href="{{ route('watch.index') }}#playlists" class="text-sm text-primary">← Watch</a>
     <div class="card card-body mt-3 mb-5">
-        <h1 class="text-2xl font-bold">{{ $playlist->title }}</h1>
-        <div class="text-sm text-muted">
-            {{ $playlist->videos->count() }} vidéo(s) · créée par {{ $playlist->user->full_name }}
-            · {{ $playlist->privacy === 'public' ? 'Publique' : 'Privée' }}
+        <div x-show="!editing">
+            <h1 class="text-2xl font-bold">{{ $playlist->title }}</h1>
+            <div class="text-sm text-muted">{{ $videos->count() }} vidéo(s) · par {{ $playlist->page?->name ?? $playlist->user->full_name }} · {{ $playlist->privacy === 'public' ? 'Publique' : 'Privée' }}</div>
+            @if($playlist->description)<p class="text-sm mt-2">{{ $playlist->description }}</p>@endif
+            <div class="flex gap-2 mt-3">
+                @if($videos->isNotEmpty())<a href="{{ route('watch.show', $videos->first()).'?list='.$playlist->id }}" class="btn btn-primary btn-sm">▶ Tout lire</a>@endif
+                @if($canManage)
+                <button type="button" class="btn btn-ghost btn-sm" x-on:click="editing=true">✏️ Modifier</button>
+                <button type="button" class="btn btn-ghost btn-sm" style="color:#dc2626" x-on:click="if(confirm('Supprimer cette playlist ? Les vidéos ne sont pas supprimées.')) act('{{ route('watch.playlist.destroy', $playlist) }}','DELETE').then(()=>location.href='{{ route('watch.index') }}#playlists')">🗑️ Supprimer</button>
+                @endif
+            </div>
         </div>
-        @if($playlist->description)<p class="text-sm mt-2">{{ $playlist->description }}</p>@endif
+        @if($canManage)
+        <form x-show="editing" x-cloak class="space-y-2" x-on:submit.prevent="save()">
+            <input x-model="title" class="input w-full" maxlength="100" required>
+            <textarea x-model="desc" class="textarea w-full" rows="2" maxlength="500" placeholder="Description"></textarea>
+            <select x-model="privacy" class="select w-full"><option value="public">Publique</option><option value="private">Privée</option></select>
+            <div class="flex gap-2"><button class="btn btn-primary btn-sm">Enregistrer</button><button type="button" class="btn btn-ghost btn-sm" x-on:click="editing=false">Annuler</button></div>
+        </form>
+        @endif
     </div>
 
-    @if($playlist->videos->count())
+    @if($videos->count())
     <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
-        @foreach($playlist->videos as $video)
-            @include('watch._card', ['video'=>$video])
+        @foreach($videos as $video)
+        <div id="pv-{{ $video->id }}">
+            @include('watch._card', ['video' => $video, 'list' => $playlist->id])
+            @if($canManage)
+            <div class="flex gap-2 text-xs mt-1">
+                <button type="button" class="hover:underline" x-on:click="move({{ $video->id }}, -1)" aria-label="Monter">↑</button>
+                <button type="button" class="hover:underline" x-on:click="move({{ $video->id }}, 1)" aria-label="Descendre">↓</button>
+                <button type="button" class="text-red-600 hover:underline ml-auto" x-on:click="remove({{ $video->id }})">Retirer</button>
+            </div>
+            @endif
+        </div>
         @endforeach
     </div>
     @else

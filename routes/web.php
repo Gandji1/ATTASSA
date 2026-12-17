@@ -16,7 +16,7 @@ use App\Http\Controllers\{
     FeedController, FriendController, FriendListController, GamesController, GroupController, HashtagController,
     JobController, LiveBadgeController, LiveController, MarketplaceController, MessageController,
     NotificationController, PageController, PageReviewController, PageSubscriptionController,
-    PaymentMethodController, PollController, PostController, ProfileController, ReelController,
+    PaymentMethodController, PollController, PostController, PostViewController, ProfileController, ReelController,
     StoryHighlightController, ReportController, SearchController, SearchHistoryController, SettingsController, StarController,
     StoryController, TipController, WalletController, WatchController, WorkEducationController
 };
@@ -250,17 +250,27 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::get('/reels', [ReelController::class, 'index'])->name('reels.index');
     Route::get('/reels/create', [ReelController::class, 'create'])->name('reels.create');
     Route::post('/reels', [ReelController::class, 'store'])->middleware('throttle:uploads')->name('reels.store');
+    Route::get('/reels/{reel}', [ReelController::class, 'show'])->name('reels.show');
+    Route::put('/reels/{reel}', [ReelController::class, 'update'])->name('reels.update');
     Route::post('/reels/{reel}/view', [ReelController::class, 'view'])->name('reels.view');
     Route::delete('/reels/{reel}', [ReelController::class, 'destroy'])->name('reels.destroy');
+    Route::post('/posts/{post}/view', [PostViewController::class, 'store'])->middleware('throttle:120,1')->name('posts.view');
 
     // ─── Watch ────────────────────────────────────────────────────────────
     Route::get('/watch', [WatchController::class, 'index'])->name('watch.index');
     Route::get('/watch/history', [WatchController::class, 'history'])->name('watch.history');
     Route::delete('/watch/history', [WatchController::class, 'clearHistory'])->name('watch.history.clear');
+    Route::delete('/watch/history/{post}', [WatchController::class, 'removeFromHistory'])->name('watch.history.remove');
+    Route::get('/watch/playlists/mine', [WatchController::class, 'mine'])->name('watch.playlists.mine');
     Route::post('/watch/playlists', [WatchController::class, 'createPlaylist'])->name('watch.playlists.store');
     Route::get('/watch/playlists/{playlist}', [WatchController::class, 'playlist'])->name('watch.playlist');
+    Route::put('/watch/playlists/{playlist}', [WatchController::class, 'updatePlaylist'])->name('watch.playlist.update');
+    Route::delete('/watch/playlists/{playlist}', [WatchController::class, 'destroyPlaylist'])->name('watch.playlist.destroy');
     Route::post('/watch/playlists/{playlist}/add', [WatchController::class, 'addToPlaylist'])->name('watch.playlist.add');
+    Route::post('/watch/playlists/{playlist}/reorder', [WatchController::class, 'reorderPlaylist'])->name('watch.playlist.reorder');
+    Route::delete('/watch/playlists/{playlist}/videos/{post}', [WatchController::class, 'removeFromPlaylist'])->name('watch.playlist.remove');
     Route::get('/watch/{post}', [WatchController::class, 'show'])->name('watch.show');
+    Route::post('/watch/{post}/progress', [WatchController::class, 'progress'])->middleware('throttle:120,1')->name('watch.progress');
     Route::post('/watch/{post}/save', [WatchController::class, 'save'])->name('watch.save');
     Route::delete('/watch/{post}/save', [WatchController::class, 'unsave'])->name('watch.unsave');
 

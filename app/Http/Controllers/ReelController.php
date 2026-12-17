@@ -1,78 +1,134 @@
 <?php
-// Contrôleur reconstruit (l'original était corrompu dans l'archive livrée).
 namespace App\Http\Controllers;
 
 use App\Models\Post;
 use App\Models\Reel;
+use App\Models\User;
+use App\Notifications\ReelRemixed;
+use App\Services\FeedService;
+use App\Services\PostService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 class ReelController extends Controller
 {
-    /** Fil des reels, le plus récent d'abord. */
-    public function index()
+    /** Fil des reels visibles par le membre (confidentialité, blocages, comptes masqués), le plus récent d'abord. */
+    public function index(Request $request, FeedService $feed)
     {
-        $reels = Reel::with('user', 'post')
-            ->withCount('remixes')
-            ->latest()
-            ->paginate(12);
+        $me = Auth::user();
+        $tab = in_array($request->query('tab'), ['friends', 'mine'], true) ? $request->query('tab') : 'all';
 
-        return view('reels.index', compact('reels'));
+        $q = Reel::visibleTo($me)->with(['user', 'originalReel.user', 'post' => fn ($p) => $p->forViewer($me)->with(['user', 'media', 'postable'])])
+            ->withCount('remixes');
+        if ($tab === 'mine') $q->where('reels.user_id', $me->id);
+        else {
+            $q->whereNotIn('reels.post_id', fn ($h) => $h->select('post_id')->from('hidden_posts')->where('user_id', $me->id))
+              ->whereNotIn('reels.user_id', fn ($m) => $m->select('muted_user_id')->from('muted_users')->where('user_id', $me->id));
+            if ($tab === 'friends') $q->whereIn('reels.user_id', User::friendIdsOf($me->id));
+        }
+        $reels = $q->latest('reels.created_at')->paginate(8)->withQueryString();
+        $feed->decorateCollection($reels->getCollection()->pluck('post')->filter(), $me);
+
+        return view('reels.index', ['reels' => $reels, 'tab' => $tab]);
     }
 
-    public function create()
+    public function show(Reel $reel, FeedService $feed)
     {
-        return view('reels.create');
+        $me = Auth::user();
+        abort_unless($reel->post && $me->can('view', $reel->post), 404);
+        $reel->load(['user', 'originalReel.user', 'post' => fn ($p) => $p->forViewer($me)->with(['user', 'media', 'postable'])])->loadCount('remixes');
+        abort_unless($reel->post, 404); // masquée par le membre
+        $feed->decorateCollection(collect([$reel->post]), $me);
+        $remixes = Reel::visibleTo($me)->where('original_reel_id', $reel->id)->with('user')->latest()->limit(12)->get();
+
+        return view('reels.show', compact('reel', 'remixes'));
     }
 
-    /** Publication d'un reel : crée la publication associée puis le reel. */
-    public function store(Request $request)
+    public function create(Request $request)
     {
+        $remixOf = null;
+        if ($id = $request->query('remix')) {
+            $remixOf = Reel::visibleTo(Auth::user())->with('user')->find($id);
+            abort_unless($remixOf && $remixOf->allow_remix, 404);
+        }
+        return view('reels.create', ['remixOf' => $remixOf]);
+    }
+
+    /** Publication d'un reel : publication + média + reel, ensemble. */
+    public function store(Request $request, PostService $posts)
+    {
+        $me = Auth::user();
         $data = $request->validate([
             'video'            => 'required|file|mimes:mp4,mov,webm|max:204800', // 200 Mo
+            'thumbnail'        => 'nullable|image|max:2048',
             'content'          => 'nullable|string|max:2000',
             'audio_name'       => 'nullable|string|max:255',
             'audio_artist'     => 'nullable|string|max:255',
-            'duration'         => 'nullable|integer|min:1|max:180',
+            'duration'         => 'required|integer|min:1|max:180',     // 3 minutes maximum
             'privacy'          => 'nullable|in:public,friends,only_me',
-            'original_reel_id' => 'nullable|exists:reels,id',
+            'allow_remix'      => 'nullable|boolean',
+            'original_reel_id' => 'nullable|integer|exists:reels,id',
         ]);
 
-        $chemin = $request->file('video')->store('reels/'.date('Y/m'), media_disk());
+        $original = null;
+        if (! empty($data['original_reel_id'])) {
+            $original = Reel::visibleTo($me)->find($data['original_reel_id']);
+            abort_unless($original && $original->allow_remix, 422, 'Ce reel ne peut pas être remixé.');
+        }
 
-        $post = Post::create([
-            'user_id'      => Auth::id(),
-            'content'      => $data['content'] ?? null,
-            'type'         => 'reel',
-            'privacy'      => $data['privacy'] ?? 'public',
-            'published_at' => now(),
-        ]);
+        $reel = DB::transaction(function () use ($data, $request, $me, $posts, $original) {
+            $post = $posts->create($me, [
+                'content' => $data['content'] ?? null,
+                'privacy' => $data['privacy'] ?? 'public',
+            ], [$request->file('video')]);
+            $post->update(['type' => 'reel']);
 
-        $reel = Reel::create([
-            'user_id'          => Auth::id(),
-            'post_id'          => $post->id,
-            'video_path'       => $chemin,
-            'duration'         => $data['duration'] ?? null,
-            'audio_name'       => $data['audio_name'] ?? null,
-            'audio_artist'     => $data['audio_artist'] ?? null,
-            'original_reel_id' => $data['original_reel_id'] ?? null,
-        ]);
+            $thumb = $request->hasFile('thumbnail') ? $request->file('thumbnail')->store('reels/thumbs/' . date('Y/m'), media_disk()) : null;
+            $media = $post->media->first();
+            $media?->update(['duration' => $data['duration'], 'thumbnail' => $thumb]);
 
-        return response()->json(['reel_id' => $reel->id], 201);
+            return Reel::create([
+                'user_id' => $me->id, 'post_id' => $post->id, 'video_path' => $media->path, 'thumbnail' => $thumb,
+                'duration' => $data['duration'], 'audio_name' => $data['audio_name'] ?? null, 'audio_artist' => $data['audio_artist'] ?? null,
+                'original_reel_id' => $original?->id, 'allow_remix' => $request->boolean('allow_remix', true),
+            ]);
+        });
+
+        if ($original && $original->user_id !== $me->id) $original->user->notify(new ReelRemixed($reel, $me));
+        return response()->json(['reel_id' => $reel->id, 'url' => route('reels.show', $reel)], 201);
     }
 
-    /** Incrémente le compteur de vues (appelé par le lecteur). */
+    /** L'auteur autorise ou non les remix de son reel. */
+    public function update(Request $request, Reel $reel)
+    {
+        abort_unless($reel->user_id === Auth::id(), 403);
+        $data = $request->validate(['allow_remix' => 'required|boolean']);
+        $reel->update(['allow_remix' => $data['allow_remix']]);
+        return response()->json(['allow_remix' => $reel->allow_remix]);
+    }
+
+    /** Compteur de vues (compatibilité) : même règle que /posts/{post}/view. */
     public function view(Reel $reel)
     {
+        abort_unless($reel->post && Auth::user()->can('view', $reel->post), 404);
         app(\App\Services\ViewCounter::class)->register($reel, Auth::user(), 'reel');
         return response()->json(['views_count' => $reel->fresh()->views_count]);
     }
 
     public function destroy(Reel $reel)
     {
-        abort_unless($reel->user_id === Auth::id(), 403);
-        $reel->post?->delete();
-        $reel->delete();
+        $me = Auth::user();
+        abort_unless($reel->post ? $me->can('delete', $reel->post) : $reel->user_id === $me->id, 403);
+        DB::transaction(function () use ($reel) {
+            $post = $reel->post;
+            $reel->delete();            // les remix gardent leur vidéo : original_reel_id passe à NULL
+            $post?->delete();
+        });
+        foreach (array_filter([$reel->video_path, $reel->thumbnail]) as $path) {
+            if (! str_starts_with($path, 'http')) Storage::disk(media_disk())->delete($path);
+        }
         return response()->json(['deleted' => true]);
     }
 }

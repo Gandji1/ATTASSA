@@ -1,5 +1,5 @@
 {{-- Composant Post Card Ultra-complet --}}
-@props(['post', 'compact' => false])
+@props(['post', 'compact' => false, 'hideMedia' => false])
 
 @php
 $isModel   = $post instanceof \Illuminate\Database\Eloquent\Model;
@@ -156,7 +156,7 @@ $isSaved = $me && $isModel ? \App\Models\SavedPost::where(['user_id' => $me->id,
     </div>
 
     {{-- Médias --}}
-    @if($mCount > 0)
+    @if($mCount > 0 && ! $hideMedia)
     <div class="post-media {{ $mCount === 1 ? 'photo-grid-1' : ($mCount === 2 ? 'photo-grid-2' : ($mCount === 3 ? 'photo-grid-3' : 'photo-grid-n')) }}"
          data-count="+{{ max(0,$mCount-4) }}">
         @foreach(array_slice($mediaArr, 0, $mCount > 4 ? 4 : $mCount) as $i => $media)
@@ -167,14 +167,9 @@ $isSaved = $me && $isModel ? \App\Models\SavedPost::where(['user_id' => $me->id,
         @endphp
         <div class="{{ $mCount === 1 ? '' : 'aspect-1-1' }} overflow-hidden {{ $mCount > 1 ? 'rounded-lg' : '' }} relative">
             @if($isVideo)
-            <div class="video-wrapper w-full h-full">
-                <video src="{{ $url }}" poster="{{ $thumb }}" class="w-full h-full object-cover" preload="metadata"></video>
-                <div class="video-overlay">
-                    <div class="video-play-btn">
-                        <svg class="w-7 h-7 ml-1" fill="currentColor" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-                    </div>
-                </div>
-            </div>
+            {{-- Lecteur natif ; la vue n'est comptée qu'à la première lecture (une par membre et par jour, côté serveur) --}}
+            <video src="{{ $url }}" poster="{{ $thumb !== $url ? $thumb : '' }}" class="w-full {{ $mCount === 1 ? 'bg-black' : 'h-full object-cover' }}" @if($mCount === 1) style="max-height:34rem" @endif controls playsinline preload="metadata"
+                   x-on:play.once="fetch('/posts/{{ $postId }}/view',{method:'POST',headers:{'X-CSRF-TOKEN':window.csrfToken,'Accept':'application/json'}}).catch(()=>{})"></video>
             @else
             <img src="{{ $url }}" alt="Media {{ $i+1 }}"
                  class="w-full h-full object-cover cursor-pointer hover:opacity-95 transition"

@@ -10,6 +10,9 @@ class PostMedia extends Model
         'size','mime_type','duration','width','height','alt_text','sort_order',
     ];
 
+    /** Les cartes de publication lisent `url` / `thumbnail_url` sur la version tableau du média. */
+    protected $appends = ['url', 'thumbnail_url'];
+
     protected $casts = [
         'size'       => 'integer',
         'duration'   => 'integer',
