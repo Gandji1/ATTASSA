@@ -1,30 +1,38 @@
 <?php
 namespace App\Http\Controllers\Admin;
+
 use App\Http\Controllers\Controller;
 use App\Models\Report;
+use App\Services\ModerationService;
 use Illuminate\Http\Request;
 
 class ModerationController extends Controller
 {
-    public function index(Request $request) {
-        $query = Report::with('reporter','reportable')->latest();
-        if ($request->filled('status')) $query->where('status',$request->status);
-        if ($request->filled('type'))   $query->whereLike('reportable_type', '%'.$request->type.'%');
-        return view('admin.moderation.index', ['reports'=>$query->paginate(30)]);
+    public function index(Request $request, ModerationService $moderation)
+    {
+        $reports = Report::with('reporter', 'reportable', 'reviewer')
+            ->when($request->filled('status'), fn ($q) => $q->where('status', $request->status), fn ($q) => $q->where('status', 'pending'))
+            ->when($request->filled('type'), fn ($q) => $q->whereLike('reportable_type', '%'.$request->type.'%'))
+            ->when($request->filled('reason'), fn ($q) => $q->where('reason', $request->reason))
+            ->orderBy('created_at', $request->input('status', 'pending') === 'pending' ? 'asc' : 'desc')
+            ->paginate(30)->withQueryString();
+
+        // Nombre de signalements en attente visant le même contenu (priorisation)
+        $counts = Report::where('status', 'pending')->whereIn('reportable_id', $reports->pluck('reportable_id'))
+            ->selectRaw('reportable_type, reportable_id, count(*) as n')->groupBy('reportable_type', 'reportable_id')->get()
+            ->mapWithKeys(fn ($r) => [$r->reportable_type.'#'.$r->reportable_id => $r->n]);
+
+        return view('admin.moderation.index', ['reports' => $reports, 'moderation' => $moderation, 'counts' => $counts, 'reasons' => Report::REASONS]);
     }
 
-    public function resolve(Request $request, Report $report) {
-        $request->validate(['action'=>'required|in:dismiss,warn,remove','note'=>'nullable|string|max:1000']);
-        $report->update(['status'=>$request->action === 'dismiss' ? 'dismissed':'resolved','reviewed_by'=>auth()->id(),'admin_note'=>$request->note,'reviewed_at'=>now()]);
-        if ($request->action === 'remove' && method_exists($report->reportable, 'delete')) {
-            $report->reportable?->delete();
-        }
-        if ($request->action === 'warn') {
-            $target = $report->reportable?->user ?? $report->reportable;
-            if ($target instanceof \App\Models\User) {
-                $target->warnings()->create(['issued_by'=>auth()->id(),'reason'=>"Signalement : {$report->reason}"]);
-            }
-        }
-        return response()->json(['resolved'=>true]);
+    public function resolve(Request $request, Report $report, ModerationService $moderation)
+    {
+        $data = $request->validate([
+            'action' => 'required|in:dismiss,warn,remove,suspend',
+            'note'   => 'nullable|string|max:1000',
+            'days'   => 'nullable|integer|min:0|max:3650',
+        ]);
+        $report = $moderation->resolve($report, $request->user(), $data['action'], $data['note'] ?? null, $data['days'] ?? null);
+        return response()->json(['resolved' => true, 'status' => $report->status, 'action' => $report->action_taken]);
     }
 }

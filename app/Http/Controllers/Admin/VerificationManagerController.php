@@ -60,6 +60,7 @@ class VerificationManagerController extends Controller
         }
         $v->update(['status' => $status, 'admin_note' => $note, 'reviewed_by' => auth()->id(), 'reviewed_at' => now(), 'documents' => null]);
 
+        \App\Support\Audit::log('verification_'.$status, $v, ['note' => $note]);
         if ($v->verifiable_type === User::class && ($u = User::find($v->verifiable_id))) {
             $u->notify(new VerificationDecided($v));
         }

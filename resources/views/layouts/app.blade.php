@@ -344,6 +344,8 @@
         </div>
         @endif
 
+        @include('partials.announcements')
+
         @yield('content')
     </main>
 

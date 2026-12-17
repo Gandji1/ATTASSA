@@ -51,6 +51,12 @@ Route::middleware(['guest', 'throttle:guest'])->name('auth.')->group(function ()
     Route::get('/auth/{provider}/callback', [AuthController::class, 'handleProviderCallback'])->whereIn('provider', ['google', 'apple'])->name('social.callback');
 });
 
+// Recours d'un membre suspendu (il ne peut pas se connecter : le mot de passe est vérifié dans le formulaire)
+Route::middleware(['guest', 'throttle:guest'])->group(function () {
+    Route::get('/appeal', [AppealController::class, 'guestForm'])->name('appeals.guest');
+    Route::post('/appeal', [AppealController::class, 'guestStore'])->middleware('throttle:5,10')->name('appeals.guest.store');
+});
+
 Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('auth.logout');
     Route::view('/email/verify', 'auth.verify-email')->name('verification.notice');
@@ -369,7 +375,8 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::post('/reports', [ReportController::class, 'store'])->middleware('throttle:reports')->name('reports.store');
     Route::get('/reports/mine', [ReportController::class, 'mySentReports'])->name('reports.mine');
     Route::get('/appeals', [AppealController::class, 'index'])->name('appeals.index');
-    Route::post('/appeals', [AppealController::class, 'store'])->name('appeals.store');
+    Route::post('/appeals', [AppealController::class, 'store'])->middleware('throttle:reports')->name('appeals.store');
+    Route::post('/announcements/{announcement}/dismiss', [Admin\AnnouncementController::class, 'dismiss'])->name('announcements.dismiss');
 
     // ─── Paramètres ───────────────────────────────────────────────────────
     Route::get('/settings', [SettingsController::class, 'index'])->name('settings.index');
@@ -401,8 +408,8 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
         Route::post('/users/{user}/unban', [Admin\UserManagerController::class, 'unban'])->name('users.unban');
         Route::post('/users/{user}/verify', [Admin\UserManagerController::class, 'verify'])->name('users.verify');
         Route::post('/users/{user}/warn', [Admin\UserManagerController::class, 'warn'])->name('users.warn');
-        Route::post('/users/{user}/impersonate', [Admin\UserManagerController::class, 'impersonate'])->name('users.impersonate');
-        Route::delete('/users/{user}', [Admin\UserManagerController::class, 'destroy'])->name('users.destroy');
+        Route::post('/users/{user}/impersonate', [Admin\UserManagerController::class, 'impersonate'])->middleware('role:super-admin')->name('users.impersonate');
+        Route::delete('/users/{user}', [Admin\UserManagerController::class, 'destroy'])->middleware('role:super-admin|admin')->name('users.destroy');
         Route::get('/moderation', [Admin\ModerationController::class, 'index'])->name('moderation.index');
         Route::post('/reports/{report}/resolve', [Admin\ModerationController::class, 'resolve'])->name('reports.resolve');
         Route::get('/ads', [Admin\AdManagerController::class, 'index'])->name('ads.index');
@@ -413,12 +420,12 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
         Route::get('/groups', [Admin\GroupManagerController::class, 'index'])->name('groups.index');
         Route::post('/groups/{group}/suspend', [Admin\GroupManagerController::class, 'suspend'])->name('groups.suspend');
         Route::post('/groups/{group}/restore', [Admin\GroupManagerController::class, 'restore'])->name('groups.restore');
-        Route::delete('/groups/{group}', [Admin\GroupManagerController::class, 'destroy'])->name('groups.destroy');
+        Route::delete('/groups/{group}', [Admin\GroupManagerController::class, 'destroy'])->middleware('role:super-admin|admin')->name('groups.destroy');
         Route::get('/pages', [Admin\PageManagerController::class, 'index'])->name('pages.index');
         Route::post('/pages/{page}/verify', [Admin\PageManagerController::class, 'verify'])->name('pages.verify');
         Route::post('/pages/{page}/suspend', [Admin\PageManagerController::class, 'suspend'])->name('pages.suspend');
         Route::post('/pages/{page}/restore', [Admin\PageManagerController::class, 'restore'])->name('pages.restore');
-        Route::delete('/pages/{page}', [Admin\PageManagerController::class, 'destroy'])->name('pages.destroy');
+        Route::delete('/pages/{page}', [Admin\PageManagerController::class, 'destroy'])->middleware('role:super-admin|admin')->name('pages.destroy');
         // L'argent n'est géré que par les administrateurs, pas par les modérateurs.
         Route::middleware('role:super-admin|admin')->group(function () {
             Route::get('/finance', [Admin\FinanceController::class, 'index'])->name('finance.index');
@@ -428,11 +435,17 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
             Route::get('/verification/{verification}/document/{key}/{i?}', [Admin\VerificationManagerController::class, 'document'])->whereIn('key', ['id', 'proof'])->whereNumber('i')->name('verification.document');
             Route::post('/verification/{verification}/approve', [Admin\VerificationManagerController::class, 'approve'])->name('verification.approve');
             Route::post('/verification/{verification}/reject', [Admin\VerificationManagerController::class, 'reject'])->name('verification.reject');
+            Route::get('/settings', [Admin\AdminSettingsController::class, 'index'])->name('settings.index');
+            Route::put('/settings', [Admin\AdminSettingsController::class, 'update'])->name('settings.update');
             Route::post('/finance/withdrawals/{withdrawal}/reject', [Admin\FinanceController::class, 'rejectWithdrawal'])->name('finance.withdrawals.reject');
         });
-        Route::get('/settings', [Admin\AdminSettingsController::class, 'index'])->name('settings.index');
-        Route::put('/settings', [Admin\AdminSettingsController::class, 'update'])->name('settings.update');
-        Route::post('/announcements', [Admin\AdminSettingsController::class, 'broadcastAnnouncement'])->name('announcements.store');
+        Route::get('/appeals', [Admin\AppealManagerController::class, 'index'])->name('appeals.index');
+        Route::post('/appeals/{appeal}/decide', [Admin\AppealManagerController::class, 'decide'])->name('appeals.decide');
+        Route::get('/announcements', [Admin\AnnouncementController::class, 'index'])->name('announcements.index');
+        Route::post('/announcements', [Admin\AnnouncementController::class, 'store'])->name('announcements.store');
+        Route::put('/announcements/{announcement}', [Admin\AnnouncementController::class, 'update'])->name('announcements.update');
+        Route::delete('/announcements/{announcement}', [Admin\AnnouncementController::class, 'destroy'])->name('announcements.destroy');
+        Route::get('/audit', [Admin\AuditController::class, 'index'])->middleware('role:super-admin|admin')->name('audit.index');
     });
 
     // ─── Profil public (toujours en DERNIER : capture /{username}) ────────

@@ -49,27 +49,9 @@
         </div>
     </form>
 
-    {{-- Annonce système --}}
-    <div class="card mt-8" x-data="{msg:'', err:''}">
-        <h2 class="font-bold mb-3">📢 Diffuser une annonce</h2>
-        <form class="space-y-3" @submit.prevent="
-            msg=''; err='';
-            fetch('{{ route('admin.announcements.store') }}',{method:'POST',headers:{'X-CSRF-TOKEN':window.csrfToken,'Accept':'application/json'},body:new FormData($el)})
-            .then(r=>r.json().then(d=>{ if(!r.ok) throw new Error(d.message||'Erreur'); msg='Annonce diffusée.'; $el.reset(); }))
-            .catch(e=>err=e.message)">
-            <input name="title" class="input-field w-full" placeholder="Titre de l'annonce" maxlength="100" required>
-            <textarea name="content" rows="3" class="input-field w-full" placeholder="Message affiché à tous les membres" maxlength="1000" required></textarea>
-            <select name="type" class="input-field w-full">
-                <option value="info">Information</option>
-                <option value="warning">Avertissement</option>
-                <option value="danger">Urgent</option>
-            </select>
-            <div class="flex items-center gap-3">
-                <button class="btn-primary">Diffuser</button>
-                <span x-show="msg" x-text="msg" class="text-sm" style="color:#16a34a"></span>
-                <span x-show="err" x-text="err" class="text-sm" style="color:#dc2626"></span>
-            </div>
-        </form>
+    <div class="card mt-8 flex items-center justify-between">
+        <div><h2 class="font-bold">📢 Annonces système</h2><p class="text-sm text-muted">Bandeaux affichés à tous les membres.</p></div>
+        <a href="{{ route('admin.announcements.index') }}" class="btn-primary">Gérer les annonces</a>
     </div>
 </div>
 @endsection

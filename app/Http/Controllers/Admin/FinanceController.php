@@ -40,6 +40,7 @@ class FinanceController extends Controller
         $data = $request->validate(['payout_reference' => 'nullable|string|max:100']);
         $paid = $service->markPaid($withdrawal, $request->user(), $data['payout_reference'] ?? null);
         $paid->user->notify(new \App\Notifications\WithdrawalProcessed($paid));
+        \App\Support\Audit::log('withdrawal_paid', $paid, ['amount' => $paid->amount, 'reference' => $data['payout_reference'] ?? null]);
         return $request->expectsJson() ? response()->json(['status' => $paid->status]) : back()->with('success', 'Retrait marqué comme payé.');
     }
 
@@ -49,6 +50,7 @@ class FinanceController extends Controller
         $data = $request->validate(['reason' => 'required|string|max:500']);
         $rejected = $service->reject($withdrawal, $request->user(), $data['reason']);
         $rejected->user->notify(new \App\Notifications\WithdrawalProcessed($rejected));
+        \App\Support\Audit::log('withdrawal_rejected', $rejected, ['amount' => $rejected->amount, 'reason' => $data['reason']]);
         return $request->expectsJson() ? response()->json(['status' => $rejected->status]) : back()->with('success', 'Retrait refusé et membre remboursé.');
     }
 

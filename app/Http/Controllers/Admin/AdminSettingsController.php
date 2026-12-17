@@ -16,9 +16,15 @@ class AdminSettingsController extends Controller
     public function update(Request $request)
     {
         $settings = $request->validate(['settings' => 'required|array','settings.*' => 'nullable']);
+        $known = Setting::whereIn('key', array_keys($settings['settings']))->get()->keyBy('key');
+        $changed = [];
         foreach ($settings['settings'] as $key => $value) {
-            Setting::where('key', $key)->update(['value' => $value]);
+            $row = $known->get($key);
+            if (!$row) continue;                                   // clé inconnue : ignorée
+            if ((string) $row->value !== (string) $value) $changed[$key] = preg_match('/secret|password|token|key$|api/i', $key) ? '[modifié]' : ['from' => $row->value, 'to' => $value];
+            $row->update(['value' => $value]);
         }
+        if ($changed) \App\Support\Audit::log('settings_update', null, ['changes' => $changed]);
         // Le cache fichier (defaut de XAMPP) ne gere pas les tags : Cache::tags()
         // levait une BadMethodCallException et toute sauvegarde echouait en 500.
         $store = Cache::getStore();
@@ -29,19 +35,6 @@ class AdminSettingsController extends Controller
                 Cache::forget('setting.'.$key);
             }
         }
-        return response()->json(['success' => true]);
-    }
-
-    public function broadcastAnnouncement(Request $request)
-    {
-        $request->validate(['title'=>'required|string|max:100','content'=>'required|string|max:1000','type'=>'in:info,warning,danger']);
-        \App\Models\SystemAnnouncement::create([
-            'title'      => $request->title,
-            'content'    => $request->content,
-            'type'       => $request->type ?? 'info',
-            'is_active'  => true,
-            'created_by' => auth()->id(),
-        ]);
         return response()->json(['success' => true]);
     }
 }

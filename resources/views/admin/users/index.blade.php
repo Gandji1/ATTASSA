@@ -5,7 +5,7 @@
     <h1 class="text-2xl font-bold mb-6">👥 Gestion des utilisateurs</h1>
     <form method="GET" class="card mb-4 flex gap-3">
         <input type="text" name="q" value="{{ request('q') }}" placeholder="Nom, email…" class="input-field flex-1">
-        <select name="status" class="input-field w-40"><option value="">Tous</option><option value="banned" {{ request('status')==='banned'?'selected':'' }}>Bannis</option><option value="verified" {{ request('status')==='verified'?'selected':'' }}>Vérifiés</option><option value="new" {{ request('status')==='new'?'selected':'' }}>Nouveaux</option></select>
+        <select name="status" class="input-field w-40"><option value="">Tous</option><option value="banned" {{ request('status')==='banned'?'selected':'' }}>Bannis</option><option value="verified" {{ request('status')==='verified'?'selected':'' }}>Vérifiés</option><option value="new" {{ request('status')==='new'?'selected':'' }}>Nouveaux</option><option value="warned" {{ request('status')==='warned'?'selected':'' }}>Avertis</option><option value="staff" {{ request('status')==='staff'?'selected':'' }}>Équipe</option></select>
         <button type="submit" class="btn-primary">Filtrer</button>
     </form>
     <div class="card overflow-x-auto">
@@ -20,21 +20,32 @@
                     <td class="p-3">{{ $user->email }}</td>
                     <td class="p-3 text-muted">{{ $user->created_at->format('d/m/Y') }}</td>
                     <td class="p-3">
-                        @if($user->is_banned)<span class="badge" style="background:#ef4444">Banni</span>
+                        @if($user->hasRole(['super-admin','admin','moderator']))<span class="badge" style="background:#6366f1">{{ $user->roles->first()?->name }}</span>@endif
+                        @if($user->warnings_count)<span class="badge" style="background:#f59e0b">{{ $user->warnings_count }} avert.</span>@endif
+                        @if($user->is_banned)<span class="badge" style="background:#ef4444">Banni{{ $user->banned_until ? ' → '.$user->banned_until->format('d/m') : '' }}</span>
                         @elseif($user->is_verified)<span class="badge" style="background:#22c55e">Vérifié</span>
                         @else<span class="px-2 py-0.5 text-xs rounded-full bg-surface text-muted">Normal</span>@endif
                     </td>
                     <td class="p-3">
-                        <div class="flex gap-1">
+                        @php $staff = $user->hasRole(['super-admin','admin','moderator']); @endphp
+                        <div class="flex flex-wrap gap-1" x-data="userActions({{ $user->id }})">
+                            @if(!$staff || auth()->user()->hasRole('super-admin'))
+                            @unless($user->id === auth()->id())
                             @if(!$user->is_banned)
-                            <button onclick="const r=prompt('Raison du ban :');if(r)fetch('/admin/users/{{ $user->id }}/ban',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'},body:JSON.stringify({reason:r})}).then(()=>location.reload())" class="text-xs btn-ghost text-red-500">Ban</button>
+                            <button x-on:click="ban()" class="text-xs btn-ghost text-red-500">Suspendre</button>
                             @else
-                            <button onclick="fetch('/admin/users/{{ $user->id }}/unban',{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}'}}).then(()=>location.reload())" class="text-xs btn-ghost text-green-600">Débannir</button>
+                            <button x-on:click="post('unban')" class="text-xs btn-ghost text-green-600">Débannir</button>
                             @endif
-                            @if(!$user->is_verified)
-                            <button onclick="fetch('/admin/users/{{ $user->id }}/verify',{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}'}}).then(()=>location.reload())" class="text-xs btn-ghost text-accent">✓ Vérifier</button>
+                            <button x-on:click="warn()" class="text-xs btn-ghost text-yellow-600">Avertir</button>
+                            @if(!$user->is_verified)<button x-on:click="post('verify')" class="text-xs btn-ghost text-accent">✓ Vérifier</button>@endif
+                            @endunless
                             @endif
-                            <button onclick="fetch('/admin/users/{{ $user->id }}/impersonate',{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}'}}).then(()=>window.location='/')" class="text-xs btn-ghost">👤</button>
+                            @if(auth()->user()->hasRole('super-admin') && !$staff)
+                            <button x-on:click="impersonate()" class="text-xs btn-ghost" title="Se connecter en tant que">👤</button>
+                            @endif
+                            @if(auth()->user()->hasRole(['super-admin','admin']) && !$staff)
+                            <button x-on:click="destroy()" class="text-xs btn-ghost text-red-600" title="Supprimer le compte">🗑</button>
+                            @endif
                         </div>
                     </td>
                 </tr>
@@ -46,4 +57,17 @@
     </div>
     <div class="mt-4">{{ $users->links() }}</div>
 </div>
+@push('scripts')
+<script>
+function userActions(id){
+    return {
+        async post(path, body){ await window.act(`/admin/users/${id}/${path}`, 'POST', body || null); location.reload(); },
+        ban(){ const r = prompt('Motif de la suspension :'); if(!r) return; const d = prompt('Durée en jours (0 = définitive, administrateurs seulement) :', '7'); if(d === null) return; this.post('ban', {reason:r, days:Number(d)}); },
+        warn(){ const r = prompt("Motif de l'avertissement :"); if(r) this.post('warn', {reason:r}); },
+        async impersonate(){ if(!confirm('Se connecter en tant que cet utilisateur ?')) return; const f=document.createElement('form'); f.method='POST'; f.action=`/admin/users/${id}/impersonate`; f.innerHTML='<input name="_token" value="'+window.csrfToken+'">'; document.body.appendChild(f); f.submit(); },
+        async destroy(){ if(!confirm('Supprimer ce compte ?')) return; await window.act(`/admin/users/${id}`, 'DELETE'); location.reload(); },
+    };
+}
+</script>
+@endpush
 @endsection

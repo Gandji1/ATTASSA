@@ -4,22 +4,32 @@
 <div class="max-w-6xl mx-auto px-4 py-6">
     <div class="flex items-center justify-between mb-6">
         <h1 class="text-2xl font-bold">🛡️ Tableau de bord Admin</h1>
-        <span class="badge">Super Admin</span>
+        <span class="badge">{{ ucfirst(str_replace('-', ' ', auth()->user()->roles->first()?->name ?? 'staff')) }}</span>
     </div>
     {{-- Stats --}}
     <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
         <div class="card text-center"><p class="text-3xl font-bold text-primary">{{ number_format($stats['users_total']) }}</p><p class="text-sm text-muted">Utilisateurs</p><p class="text-xs text-green-600">+{{ $stats['users_today'] }} aujourd'hui</p></div>
         <div class="card text-center"><p class="text-3xl font-bold">{{ number_format($stats['posts_total']) }}</p><p class="text-sm text-muted">Publications</p><p class="text-xs text-muted">+{{ $stats['posts_today'] }} aujourd'hui</p></div>
         <div class="card text-center"><p class="text-3xl font-bold text-red-500">{{ $stats['reports_pending'] }}</p><p class="text-sm text-muted">Signalements</p><p class="text-xs text-muted">en attente</p></div>
-        <div class="card text-center"><p class="text-3xl font-bold text-green-600">{{ number_format($stats['revenue_month'],0,',',' ') }}</p><p class="text-sm text-muted">Revenus (XOF)</p><p class="text-xs text-muted">ce mois</p></div>
+        <div class="card text-center"><p class="text-3xl font-bold text-green-600">{{ $stats['revenue_month'] === null ? '—' : number_format($stats['revenue_month'],0,',',' ') }}</p><p class="text-sm text-muted">Revenus (XOF)</p><p class="text-xs text-muted">ce mois</p></div>
     </div>
     {{-- Navigation admin --}}
     <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-8">
         <a href="{{ route('admin.users.index') }}" class="card text-center p-4 hover:shadow-card-hover transition">👥<p class="mt-2 font-semibold">Utilisateurs</p></a>
         <a href="{{ route('admin.moderation.index') }}" class="card text-center p-4 hover:shadow-card-hover transition">🚩<p class="mt-2 font-semibold">Modération</p>@if($stats['reports_pending'])<span class="badge mt-1">{{ $stats['reports_pending'] }}</span>@endif</a>
-        <a href="{{ route('admin.verification.index') }}" class="card text-center p-4 hover:shadow-card-hover transition">✔️<p class="mt-2 font-semibold">Vérifications</p></a>
+        @role('super-admin|admin')
+        <a href="{{ route('admin.verification.index') }}" class="card text-center p-4 hover:shadow-card-hover transition">✔️<p class="mt-2 font-semibold">Vérifications</p>@if($stats['verifications_pending'])<span class="badge mt-1">{{ $stats['verifications_pending'] }}</span>@endif</a>
+        @endrole
+        <a href="{{ route('admin.appeals.index') }}" class="card text-center p-4 hover:shadow-card-hover transition">⚖️<p class="mt-2 font-semibold">Recours</p>@if($stats['appeals_pending'])<span class="badge mt-1">{{ $stats['appeals_pending'] }}</span>@endif</a>
         <a href="{{ route('admin.ads.index') }}" class="card text-center p-4 hover:shadow-card-hover transition">📣<p class="mt-2 font-semibold">Publicités</p></a>
-        <a href="#" class="card text-center p-4 hover:shadow-card-hover transition">⚙️<p class="mt-2 font-semibold">Paramètres</p></a>
+        <a href="{{ route('admin.pages.index') }}" class="card text-center p-4 hover:shadow-card-hover transition">📄<p class="mt-2 font-semibold">Pages</p></a>
+        <a href="{{ route('admin.groups.index') }}" class="card text-center p-4 hover:shadow-card-hover transition">👪<p class="mt-2 font-semibold">Groupes</p></a>
+        <a href="{{ route('admin.announcements.index') }}" class="card text-center p-4 hover:shadow-card-hover transition">📢<p class="mt-2 font-semibold">Annonces</p></a>
+        @role('super-admin|admin')
+        <a href="{{ route('admin.finance.index') }}" class="card text-center p-4 hover:shadow-card-hover transition">💰<p class="mt-2 font-semibold">Finances</p></a>
+        <a href="{{ route('admin.audit.index') }}" class="card text-center p-4 hover:shadow-card-hover transition">🧾<p class="mt-2 font-semibold">Journal d'audit</p></a>
+        <a href="{{ route('admin.settings.index') }}" class="card text-center p-4 hover:shadow-card-hover transition">⚙️<p class="mt-2 font-semibold">Paramètres</p></a>
+        @endrole
     </div>
     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
         {{-- Derniers utilisateurs --}}

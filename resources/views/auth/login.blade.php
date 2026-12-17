@@ -9,6 +9,8 @@
         <input type="text" name="login" value="{{ old('login') }}" class="input w-full" placeholder="Email ou téléphone" required autofocus>
         <input type="password" name="password" class="input w-full" placeholder="Mot de passe" required>
         @error('login')<p class="text-sm" style="color:#dc2626">{{ $message }}</p>@enderror
+        @if(session('banned_appeal') || $errors->has('banned'))<p class="text-sm"><a href="{{ route('appeals.guest') }}" class="text-primary">Contester cette décision (recours)</a></p>@endif
+        @if(session('status'))<p class="text-sm" style="color:#16a34a">{{ session('status') }}</p>@endif
         @error('password')<p class="text-sm" style="color:#dc2626">{{ $message }}</p>@enderror
         <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="remember" value="1"> Se souvenir de moi</label>
         <button class="btn btn-primary btn-full btn-lg w-full">Se connecter</button>

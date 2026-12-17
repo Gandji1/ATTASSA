@@ -69,7 +69,7 @@ class AuthController extends Controller
             $msg = $user->banned_until
                 ? "Compte suspendu jusqu'au {$user->banned_until->format('d/m/Y H:i')}. Raison : {$user->ban_reason}"
                 : "Compte suspendu définitivement. Raison : {$user->ban_reason}";
-            return back()->withErrors(['login' => $msg]);
+            return back()->withErrors(['login' => $msg])->with('banned_appeal', true);
         }
 
         // Compte désactivé par son titulaire : se reconnecter (mot de passe vérifié) le réactive
