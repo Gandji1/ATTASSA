@@ -196,9 +196,20 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     // ─── Événements ───────────────────────────────────────────────────────
     Route::get('/events', [EventController::class, 'index'])->name('events.index');
     Route::post('/events', [EventController::class, 'store'])->name('events.store');
+    Route::get('/events/create', [EventController::class, 'create'])->name('events.create');
     Route::get('/events/{event}', [EventController::class, 'show'])->name('events.show');
+    Route::get('/events/{event}/edit', [EventController::class, 'edit'])->name('events.edit');
+    Route::put('/events/{event}', [EventController::class, 'update'])->middleware('throttle:uploads')->name('events.update');
+    Route::post('/events/{event}/cancel', [EventController::class, 'cancel'])->name('events.cancel');
+    Route::post('/events/{event}/restore', [EventController::class, 'restore'])->name('events.restore');
     Route::post('/events/{event}/rsvp', [EventController::class, 'rsvp'])->name('events.rsvp');
+    Route::post('/events/{event}/ticket', [EventController::class, 'buyTicket'])->name('events.ticket');
+    Route::get('/events/{event}/invitable', [EventController::class, 'invitable'])->name('events.invitable');
     Route::post('/events/{event}/invite', [EventController::class, 'invite'])->name('events.invite');
+    Route::get('/events/{event}/guests', [EventController::class, 'guests'])->name('events.guests');
+    Route::post('/events/{event}/co-organizers', [EventController::class, 'addCoOrganizer'])->name('events.co.add');
+    Route::delete('/events/{event}/co-organizers/{user}', [EventController::class, 'removeCoOrganizer'])->name('events.co.remove');
+    Route::get('/events/{event}/calendar.ics', [EventController::class, 'ics'])->name('events.ics');
     Route::delete('/events/{event}', [EventController::class, 'destroy'])->name('events.destroy');
 
     // ─── Lives ────────────────────────────────────────────────────────────

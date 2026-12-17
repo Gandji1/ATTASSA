@@ -46,3 +46,6 @@ Schedule::command('calls:expire')->everyMinute()->name('appels-manques')->withou
 
 // Abonnements de pages : renouvellement des échéances du jour, expiration des autres (chaque jour à 3 h)
 Schedule::command('pages:renew-subscriptions')->dailyAt('03:00')->name('abonnements-pages')->withoutOverlapping()->onOneServer();
+
+// Billets d'événements : reversement aux organisateurs une fois l'événement commencé (chaque heure)
+Schedule::command('events:settle-tickets')->hourly()->name('billets-evenements')->withoutOverlapping()->onOneServer();

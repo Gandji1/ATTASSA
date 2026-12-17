@@ -32,6 +32,11 @@ return [
     // Abonnements payants de pages : part reversée au propriétaire de la page (le reste = commission plateforme)
     // Prix minimum (XOF/mois) d'un abonnement payant de page
     'page_subscription_min' => (int) env('PAGE_SUBSCRIPTION_MIN', 500),
+    // Billets d'événements payés par portefeuille : part reversée à l'organisateur au début de l'événement,
+    // prix minimum (XOF) et délai (heures avant le début) jusqu'auquel un participant peut se faire rembourser
+    'event_ticket_share'  => (float) env('EVENT_TICKET_SHARE', 0.95),
+    'event_ticket_min'    => (int) env('EVENT_TICKET_MIN', 100),
+    'event_refund_hours'  => (int) env('EVENT_REFUND_HOURS', 24),
     'page_subscription_share' => (float) env('PAGE_SUBSCRIPTION_SHARE', 0.85),
     'badge_creator_share'  => (float) env('BADGE_CREATOR_SHARE', 0.80),
     'creator' => [

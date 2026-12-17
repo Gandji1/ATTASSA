@@ -26,6 +26,7 @@ class HonorNotificationPreferences
         \App\Notifications\LiveInvited::class      => 'lives',
         \App\Notifications\EventInvited::class     => 'events',
         \App\Notifications\EventReminder::class    => 'events',
+        \App\Notifications\EventChanged::class     => 'events',
         \App\Notifications\GroupAnnouncementPosted::class => 'group_activity',
         \App\Notifications\GroupRequestApproved::class    => 'group_activity',
         \App\Notifications\MoneyReceived::class    => 'payments',
