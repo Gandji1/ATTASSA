@@ -9,7 +9,7 @@ class ModerationController extends Controller
     public function index(Request $request) {
         $query = Report::with('reporter','reportable')->latest();
         if ($request->filled('status')) $query->where('status',$request->status);
-        if ($request->filled('type'))   $query->where('reportable_type','like','%'.$request->type.'%');
+        if ($request->filled('type'))   $query->whereLike('reportable_type', '%'.$request->type.'%');
         return view('admin.moderation.index', ['reports'=>$query->paginate(30)]);
     }
 

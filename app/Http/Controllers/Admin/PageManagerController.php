@@ -9,7 +9,7 @@ class PageManagerController extends Controller
     public function index(Request $request)
     {
         $query = Page::with('owner');
-        if ($request->filled('q')) $query->where('name','like',"%{$request->q}%");
+        if ($request->filled('q')) $query->whereLike('name', "%{$request->q}%");
         if ($request->filled('category')) $query->where('category',$request->category);
         $pages = $query->latest()->paginate(30);
         return view('admin.pages.index', compact('pages'));

@@ -9,7 +9,7 @@ class GroupManagerController extends Controller
     public function index(Request $request)
     {
         $query = Group::with('owner');
-        if ($request->filled('q')) $query->where('name','like',"%{$request->q}%");
+        if ($request->filled('q')) $query->whereLike('name', "%{$request->q}%");
         if ($request->filled('privacy')) $query->where('privacy',$request->privacy);
         $groups = $query->withCount('members')->latest()->paginate(30);
         return view('admin.groups.index', compact('groups'));

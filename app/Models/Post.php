@@ -20,6 +20,18 @@ class Post extends Model {
         'published_at'=>'datetime','location_lat'=>'decimal:7','location_lng'=>'decimal:7',
     ];
 
+    protected static function booted(): void
+    {
+        // Par défaut, une publication appartient au profil de son auteur.
+        // Sans cela, PostgreSQL (et MySQL en mode strict) refuse l'insertion.
+        static::creating(function (Post $post) {
+            if (empty($post->postable_type) || empty($post->postable_id)) {
+                $post->postable_type = User::class;
+                $post->postable_id   = $post->user_id;
+            }
+        });
+    }
+
     public function user()       { return $this->belongsTo(User::class); }
     public function postable()   { return $this->morphTo(); }
     public function media()      { return $this->hasMany(PostMedia::class)->orderBy('sort_order'); }

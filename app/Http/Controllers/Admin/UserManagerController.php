@@ -8,7 +8,7 @@ class UserManagerController extends Controller
 {
     public function index(Request $request) {
         $query = User::query();
-        if ($request->filled('q')) $query->where(fn($qb)=>$qb->where('first_name','like',"%{$request->q}%")->orWhere('last_name','like',"%{$request->q}%")->orWhere('email','like',"%{$request->q}%"));
+        if ($request->filled('q')) $query->where(fn($qb)=>$qb->whereLike('first_name', "%{$request->q}%")->orWhereLike('last_name', "%{$request->q}%")->orWhereLike('email', "%{$request->q}%"));
         if ($request->filled('status')) {
             match($request->status) {
                 'banned'   => $query->where('is_banned',true),

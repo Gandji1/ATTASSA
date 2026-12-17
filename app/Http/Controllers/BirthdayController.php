@@ -17,15 +17,23 @@ class BirthdayController extends Controller
             ->whereDay('birth_date', now()->day)
             ->get();
 
+        // Calcul en PHP : DATE_FORMAT/DATE_ADD n'existent pas sous PostgreSQL,
+        // et la comparaison mois-jour doit gérer le passage d'une année à l'autre.
+        $today = now()->startOfDay();
         $upcomingBirthdays = User::whereIn('id', $friendIds)
             ->whereNotNull('birth_date')
-            ->where(function ($q) {
-                $q->whereRaw('DATE_FORMAT(birth_date, "%m-%d") > DATE_FORMAT(NOW(), "%m-%d")')
-                  ->whereRaw('DATE_FORMAT(birth_date, "%m-%d") <= DATE_FORMAT(DATE_ADD(NOW(), INTERVAL 30 DAY), "%m-%d")');
+            ->get()
+            ->map(function (User $u) use ($today) {
+                $birth = \Carbon\Carbon::parse($u->birth_date);
+                $next  = $birth->copy()->year($today->year);
+                if ($next->lt($today)) $next->addYear();
+                $u->days_until_birthday = (int) $today->diffInDays($next);
+                return $u;
             })
-            ->orderByRaw('DATE_FORMAT(birth_date, "%m-%d")')
-            ->limit(20)
-            ->get();
+            ->filter(fn (User $u) => $u->days_until_birthday > 0 && $u->days_until_birthday <= 30)
+            ->sortBy('days_until_birthday')
+            ->take(20)
+            ->values();
 
         return view('birthdays.index', compact('todayBirthdays', 'upcomingBirthdays'));
     }

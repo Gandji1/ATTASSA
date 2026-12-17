@@ -17,7 +17,7 @@ class ProfileController extends Controller
 
     public function show(string $identifier)
     {
-        $profile = User::where('username', $identifier)->orWhere('id', $identifier)->firstOrFail();
+        $profile = $this->findProfile($identifier);
         $viewer  = Auth::user();
         abort_if($profile->hasBlockedUser($viewer) || $viewer->hasBlockedUser($profile), 404);
         $data = $this->profileService->getProfileData($profile, $viewer);
@@ -79,21 +79,21 @@ class ProfileController extends Controller
 
     public function friends(string $identifier)
     {
-        $profile = User::where('username', $identifier)->orWhere('id', $identifier)->firstOrFail();
+        $profile = $this->findProfile($identifier);
         $friends = $this->friendService->getFriends($profile);
         return view('profile.friends', compact('profile', 'friends'));
     }
 
     public function photos(string $identifier)
     {
-        $profile = User::where('username', $identifier)->orWhere('id', $identifier)->firstOrFail();
+        $profile = $this->findProfile($identifier);
         $photos  = $this->profileService->getPhotos($profile, Auth::user());
         return view('profile.photos', compact('profile', 'photos'));
     }
 
     public function about(string $identifier)
     {
-        $profile    = User::where('username', $identifier)->orWhere('id', $identifier)->firstOrFail();
+        $profile    = $this->findProfile($identifier);
         $workEdu    = $profile->workEducation()->orderByDesc('is_current')->get();
         return view('profile.about', compact('profile', 'workEdu'));
     }
@@ -103,5 +103,20 @@ class ProfileController extends Controller
         $user  = Auth::user();
         $logs  = \App\Models\ActivityLog::where('user_id', $user->id)->latest()->paginate(30);
         return view('profile.activity', compact('logs'));
+    }
+
+    /**
+     * Profil par nom d'utilisateur, ou par identifiant numérique.
+     * PostgreSQL refuse de comparer une colonne entière à du texte : l'identifiant
+     * n'est donc testé que si la valeur est réellement numérique.
+     */
+    private function findProfile(string $identifier): User
+    {
+        return User::where(function ($q) use ($identifier) {
+            $q->where('username', $identifier);
+            if (ctype_digit($identifier) && strlen($identifier) <= 18) {
+                $q->orWhere('id', (int) $identifier);
+            }
+        })->firstOrFail();
     }
 }

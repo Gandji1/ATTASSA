@@ -72,7 +72,8 @@ $isSponsored = $post['is_sponsored'] ?? $post->is_sponsored ?? false;
             </div>
             <div class="flex items-center gap-1.5 text-xs text-muted">
                 <time itemprop="datePublished">
-                    {{ is_string($post['created_at'] ?? $post->created_at ?? '') ? $post['created_at'] : ($post->created_at?->diffForHumans() ?? '') }}
+                    @php $createdAt = is_array($post) ? ($post['created_at'] ?? null) : ($post->created_at ?? null); @endphp
+                    {{ is_string($createdAt) ? $createdAt : ($createdAt?->diffForHumans() ?? '') }}
                 </time>
                 <span>·</span>
                 @php $privacy = $post['privacy'] ?? $post->privacy ?? 'friends'; @endphp

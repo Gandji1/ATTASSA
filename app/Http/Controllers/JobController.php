@@ -34,10 +34,10 @@ class JobController extends Controller
             ->where('is_active', true)
             ->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()))
             ->when($request->filled('q'), fn ($q) => $q->where(fn ($s) =>
-                $s->where('title', 'like', '%'.$request->q.'%')
-                  ->orWhere('description', 'like', '%'.$request->q.'%')))
+                $s->whereLike('title', '%'.$request->q.'%')
+                  ->orWhereLike('description', '%'.$request->q.'%')))
             ->when($request->filled('type'), fn ($q) => $q->where('type', $request->type))
-            ->when($request->filled('location'), fn ($q) => $q->where('location', 'like', '%'.$request->location.'%'))
+            ->when($request->filled('location'), fn ($q) => $q->whereLike('location', '%'.$request->location.'%'))
             ->when($request->boolean('remote'), fn ($q) => $q->where('is_remote', true))
             ->latest()
             ->paginate(20);

@@ -19,6 +19,17 @@ class Story extends Model
     ];
 
     public function user()         { return $this->belongsTo(User::class); }
+    protected static function booted(): void
+    {
+        // Par défaut, une story appartient au profil de son auteur.
+        static::creating(function (Story $story) {
+            if (empty($story->storiable_type) || empty($story->storiable_id)) {
+                $story->storiable_type = User::class;
+                $story->storiable_id   = $story->user_id;
+            }
+        });
+    }
+
     public function storiable()    { return $this->morphTo(); }
     public function views()        { return $this->hasMany(StoryView::class); }
     public function replies()      { return $this->hasMany(StoryReply::class); }

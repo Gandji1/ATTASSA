@@ -25,7 +25,7 @@ class ConversationController extends Controller
     public function show(Conversation $conversation)
     {
         $this->authorizeParticipant($conversation);
-        $conversation->participants()->where('user_id', Auth::id())->update(['last_read_at' => now()]);
+        $conversation->participants()->updateExistingPivot(Auth::id(), ['last_read_at' => now()]);
         return view('messages.show', ['conversation' => $conversation->load('participants')]);
     }
 
@@ -63,7 +63,7 @@ class ConversationController extends Controller
     public function archive(Conversation $conversation)
     {
         $this->authorizeParticipant($conversation);
-        $conversation->participants()->where('user_id', Auth::id())->update(['is_archived' => true]);
+        $conversation->participants()->updateExistingPivot(Auth::id(), ['is_archived' => true]);
         return response()->json(['archived' => true]);
     }
 
@@ -71,14 +71,14 @@ class ConversationController extends Controller
     {
         $this->authorizeParticipant($conversation);
         $current = $conversation->participants()->where('user_id', Auth::id())->value('is_muted');
-        $conversation->participants()->where('user_id', Auth::id())->update(['is_muted' => !$current]);
+        $conversation->participants()->updateExistingPivot(Auth::id(), ['is_muted' => !$current]);
         return response()->json(['muted' => !$current]);
     }
 
     public function leave(Conversation $conversation)
     {
         $this->authorizeParticipant($conversation);
-        $conversation->participants()->where('user_id', Auth::id())->update(['left_at' => now()]);
+        $conversation->participants()->updateExistingPivot(Auth::id(), ['left_at' => now()]);
         return response()->json(['left' => true]);
     }
 

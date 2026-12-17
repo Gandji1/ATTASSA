@@ -16,7 +16,7 @@ class SearchController extends Controller
         $q    = $request->string('q')->trim()->toString();
         $type = $request->string('type', 'all')->toString();
 
-        $results = ['users'=>[],'pages'=>[],'groups'=>[],'hashtags'=>[],'posts'=>[]];
+        $results = ['users'=>collect(),'pages'=>collect(),'groups'=>collect(),'hashtags'=>collect(),'posts'=>collect()];
 
         if ($q) {
             // Sauvegarder l'historique
@@ -24,22 +24,22 @@ class SearchController extends Controller
 
             if (in_array($type, ['all','people'])) {
                 $results['users'] = User::where(fn($q2) =>
-                    $q2->where('first_name','like',"%{$q}%")
-                       ->orWhere('last_name','like',"%{$q}%")
-                       ->orWhere('username','like',"%{$q}%")
+                    $q2->whereLike('first_name', "%{$q}%")
+                       ->orWhereLike('last_name', "%{$q}%")
+                       ->orWhereLike('username', "%{$q}%")
                 )->where('is_active',true)->limit(10)->get();
             }
             if (in_array($type, ['all','pages'])) {
-                $results['pages'] = Page::where('name','like',"%{$q}%")->where('is_published',true)->limit(6)->get();
+                $results['pages'] = Page::whereLike('name', "%{$q}%")->where('is_published',true)->limit(6)->get();
             }
             if (in_array($type, ['all','groups'])) {
-                $results['groups'] = Group::where('name','like',"%{$q}%")->where('privacy','!=','secret')->limit(6)->get();
+                $results['groups'] = Group::whereLike('name', "%{$q}%")->where('privacy','!=','secret')->limit(6)->get();
             }
             if (in_array($type, ['all','hashtags'])) {
-                $results['hashtags'] = Hashtag::where('name','like',"%{$q}%")->orderByDesc('posts_count')->limit(5)->get();
+                $results['hashtags'] = Hashtag::whereLike('name', "%{$q}%")->orderByDesc('posts_count')->limit(5)->get();
             }
             if (in_array($type, ['all','posts'])) {
-                $results['posts'] = \App\Models\Post::where('content','like',"%{$q}%")
+                $results['posts'] = \App\Models\Post::whereLike('content', "%{$q}%")
                     ->where('privacy','public')
                     ->with('user','media')
                     ->withCount('reactions','allComments')
@@ -63,9 +63,9 @@ class SearchController extends Controller
 
         $users = User::select('id','first_name','last_name','username','avatar','is_verified','last_seen_at')
             ->where(fn($q2) =>
-                $q2->where('first_name','like',"%{$q}%")
-                   ->orWhere('last_name','like',"%{$q}%")
-                   ->orWhere('username','like',"%{$q}%")
+                $q2->whereLike('first_name', "%{$q}%")
+                   ->orWhereLike('last_name', "%{$q}%")
+                   ->orWhereLike('username', "%{$q}%")
             )
             ->where('is_active', true)
             ->limit(5)
@@ -82,7 +82,7 @@ class SearchController extends Controller
             ]);
 
         $pages = Page::select('id','name','slug','avatar','category','followers_count','is_verified')
-            ->where('name','like',"%{$q}%")
+            ->whereLike('name', "%{$q}%")
             ->where('is_published', true)
             ->limit(3)
             ->get()
@@ -95,12 +95,12 @@ class SearchController extends Controller
             ]);
 
         $groups = Group::select('id','name','slug','avatar','privacy','members_count')
-            ->where('name','like',"%{$q}%")
+            ->whereLike('name', "%{$q}%")
             ->where('privacy','!=','secret')
             ->limit(3)
             ->get();
 
-        $hashtags = Hashtag::where('name','like',"%{$q}%")
+        $hashtags = Hashtag::whereLike('name', "%{$q}%")
             ->orderByDesc('posts_count')
             ->limit(3)
             ->get(['id','name','posts_count']);

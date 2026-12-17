@@ -66,6 +66,17 @@ composer install
 php artisan test
 ```
 
+### Base de données : PostgreSQL (Neon) ou MySQL
+
+La cible de production est **PostgreSQL** (Neon). Le code est écrit pour fonctionner
+sur les deux moteurs : `DB_CONNECTION=pgsql` (défaut de `.env.example`) ou `mysql`
+(`.env.xampp`, pour le poste Windows).
+
+- Neon : `DB_HOST=<projet>-pooler.<région>.aws.neon.tech`, `DB_SSLMODE=require`.
+- Le mode strict est actif par défaut (`DB_STRICT=true`), comme sur PostgreSQL.
+- Les tests utilisent PostgreSQL (`attasabook_test`). Pour MySQL :
+  `DB_CONNECTION=mysql php artisan test`.
+
 ### Voir la base de données
 
 phpMyAdmin : http://localhost/phpmyadmin (démarrez Apache dans XAMPP), base `attasabook`.
