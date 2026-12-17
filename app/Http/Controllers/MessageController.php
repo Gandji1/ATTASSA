@@ -3,6 +3,9 @@ namespace App\Http\Controllers;
 use App\Models\Conversation;
 use App\Models\Message;
 use App\Events\MessageSent;
+use App\Events\MessagesRead;
+use App\Events\MessageReactionChanged;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
@@ -15,9 +18,13 @@ class MessageController extends Controller
         $messages = $conversation->messages()
             ->whereDoesntHave('deletions', fn($q) => $q->where('user_id', Auth::id()))
             ->where('is_deleted_for_all', false)
-            ->with('sender','reactions','replyTo.sender')
+            ->with('sender','reactions:id,message_id,user_id,emoji','reads:id,message_id,user_id,read_at','replyTo.sender')
             ->latest()
             ->paginate(30);
+        // Réciprocité : qui a désactivé ses accusés de lecture ne voit pas ceux des autres.
+        if (Auth::user()->show_read_receipts === false) {
+            $messages->getCollection()->each->setRelation('reads', collect());
+        }
         return response()->json($messages);
     }
 
@@ -58,7 +65,7 @@ class MessageController extends Controller
             'sent_at'         => now(),
         ]);
 
-        $message->load('sender','replyTo.sender');
+        $message->load('sender','replyTo.sender','reactions','reads');
         broadcast(new MessageSent($message))->toOthers();
 
         return response()->json($message, 201);
@@ -76,16 +83,55 @@ class MessageController extends Controller
         return response()->json(['deleted' => true]);
     }
 
+    /** Réaction emoji (une par membre) : même emoji = retrait, autre emoji = remplacement. */
     public function react(Request $request, Message $message)
     {
         $request->validate(['emoji' => 'required|string|max:10']);
+        $this->authorizeParticipant($message->conversation_id);
+        abort_if($message->is_deleted_for_all, 404);
+
         $existing = $message->reactions()->where('user_id', Auth::id())->first();
         if ($existing) {
             $existing->emoji === $request->emoji ? $existing->delete() : $existing->update(['emoji' => $request->emoji]);
         } else {
             $message->reactions()->create(['user_id' => Auth::id(), 'emoji' => $request->emoji]);
         }
-        return response()->json($message->reactions()->get()->groupBy('emoji')->map->count());
+
+        $reactions = $message->reactions()->get(['user_id', 'emoji'])->toArray();
+        broadcast(new MessageReactionChanged($message->conversation_id, $message->id, $reactions))->toOthers();
+        return response()->json(['reactions' => $reactions]);
+    }
+
+    /**
+     * Accusés de lecture : marque comme lus les messages reçus de la conversation.
+     * Si le membre a désactivé ses accusés, rien n'est enregistré (réciprocité : il ne voit pas non plus ceux des autres).
+     */
+    public function markRead(Conversation $conversation)
+    {
+        $this->authorizeParticipant($conversation->id);
+        $me = Auth::user();
+        $conversation->participants()->updateExistingPivot($me->id, ['last_read_at' => now()]);
+
+        if ($me->show_read_receipts === false) {
+            return response()->json(['marked' => 0]);
+        }
+
+        $ids = $conversation->messages()
+            ->where('sender_id', '!=', $me->id)->where('is_deleted_for_all', false)
+            ->whereNotIn('id', fn ($q) => $q->select('message_id')->from('message_reads')->where('user_id', $me->id))
+            ->pluck('id')->all();
+
+        if ($ids) {
+            $now = now();
+            DB::table('message_reads')->insertOrIgnore(array_map(fn ($id) => ['message_id' => $id, 'user_id' => $me->id, 'read_at' => $now], $ids));
+            broadcast(new MessagesRead($conversation->id, $me->id, $ids, $now->toIso8601String()))->toOthers();
+        }
+        return response()->json(['marked' => count($ids)]);
+    }
+
+    private function authorizeParticipant(int $conversationId): void
+    {
+        abort_unless(\App\Models\Conversation::whereKey($conversationId)->whereHas('participants', fn ($q) => $q->where('users.id', Auth::id()))->exists(), 403);
     }
 
     public function pin(Message $message)
@@ -111,6 +157,7 @@ class MessageController extends Controller
     {
         $request->validate(['conversation_ids' => 'required|array|max:5', 'conversation_ids.*' => 'exists:conversations,id']);
         $me = Auth::user();
+        $this->authorizeParticipant($message->conversation_id);
         foreach ($request->conversation_ids as $convId) {
             $conv = \App\Models\Conversation::find($convId);
             if (!$conv || !$conv->participants()->where('user_id', $me->id)->exists()) continue;

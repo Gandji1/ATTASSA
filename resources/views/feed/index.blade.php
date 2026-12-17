@@ -5,11 +5,10 @@
 <div class="max-w-[42rem] mx-auto px-3 py-4">
 
     {{-- Stories --}}
-    @if(!empty($stories))
     <div class="card mb-4 p-3 overflow-hidden">
         <div class="flex gap-2 overflow-x-auto no-scroll pb-1 -mx-1 px-1">
             {{-- Ajouter ma story --}}
-            <div @click="$dispatch('open-post-modal')"
+            <a href="{{ route('stories.create') }}"
                  class="flex-shrink-0 w-24 cursor-pointer group">
                 <div class="relative">
                     <div class="w-24 h-36 rounded-xl overflow-hidden bg-surface relative"
@@ -22,7 +21,7 @@
                     </div>
                 </div>
                 <p class="text-xs font-semibold text-center mt-1.5 truncate">Créer</p>
-            </div>
+            </a>
 
             {{-- Stories des amis --}}
             @foreach($stories as $group)
@@ -42,7 +41,7 @@
                         </div>
                     </div>
                     <p class="absolute bottom-2 left-0 right-0 text-white text-[11px] font-semibold text-center px-1 truncate">
-                        {{ $group['user']['first_name'] ?? '' }}
+                        {{ !empty($group['is_me']) ? 'Ma story' : ($group['user']['first_name'] ?? '') }}
                     </p>
                 </div>
             </div>
@@ -52,7 +51,6 @@
 
     {{-- Story viewer global --}}
     <x-stories-viewer :stories="$stories"/>
-    @endif
 
     {{-- Boite création publication --}}
     <x-create-post-modal/>

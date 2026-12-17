@@ -22,5 +22,14 @@ class Group extends Model {
     public function userRole(int $userId): ?string { return $this->members()->where('user_id',$userId)->where('status','approved')->value('role'); }
     public function isMember(int $userId): bool { return $this->approvedMembers()->where('user_id',$userId)->exists(); }
 
+    /** Interdiction en cours (définitive ou jusqu'à une date future). */
+    public function activeBan(int $userId): ?GroupBan
+    {
+        return $this->bans()->where('user_id', $userId)
+            ->where(fn ($q) => $q->whereNull('banned_until')->orWhere('banned_until', '>', now()))->first();
+    }
+    public function isBanned(int $userId): bool { return $this->activeBan($userId) !== null; }
+    public function isStaff(int $userId): bool { return in_array($this->userRole($userId), ['admin', 'moderator'], true); }
+
     public function scopePublic($query) { return $query->where('privacy', 'public'); }
 }

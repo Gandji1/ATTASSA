@@ -20,6 +20,11 @@ class FeedService
         return Post::whereIn('user_id', $visibleIds)
             ->whereNotIn('user_id', $blockedIds)
             ->whereNotIn('id', fn($q) => $q->select('post_id')->from('hidden_posts')->where('user_id', $user->id))
+            // Publications de groupes : seulement ceux que le membre peut lire (groupe public ou dont il est membre).
+            ->where(fn($q) => $q->where('postable_type', '!=', \App\Models\Group::class)
+                ->orWhereIn('postable_id', \App\Models\Group::where('privacy', 'public')
+                    ->orWhereIn('id', \App\Models\GroupMember::where('user_id', $user->id)->where('status', 'approved')->select('group_id'))
+                    ->select('id')))
             ->where(fn($q) => $q
                 ->where('privacy', 'public')
                 ->orWhere(fn($q2) => $q2->where('privacy','friends')->whereIn('user_id', $friendIds->push($user->id)))
@@ -38,19 +43,29 @@ class FeedService
         return Post::whereIn('user_id', $friendIds)->whereIn('privacy',['public','friends'])->with('user','media')->latest()->paginate(15);
     }
 
+    /** Stories actives visibles par le membre : les siennes, celles de ses amis (privacy amis/public), hors blocages. */
     public function getStories(User $user): \Illuminate\Support\Collection
     {
-        $friendIds = $user->friends()->pluck('users.id')->push($user->id);
-        return Story::whereIn('user_id', $friendIds)
-            ->where('expires_at', '>', now())
+        $friendIds  = $user->friends()->pluck('users.id');
+        $blockedIds = $user->blockedUsers()->pluck('blocked_id')->merge($user->blockedBy()->pluck('blocker_id'));
+
+        return Story::where('expires_at', '>', now())
+            ->whereNotIn('user_id', $blockedIds)
+            ->where(fn ($q) => $q->where('user_id', $user->id)
+                ->orWhere(fn ($q2) => $q2->whereIn('user_id', $friendIds)->whereIn('privacy', ['public', 'friends'])))
             ->with('user')
+            ->oldest()
             ->get()
             ->groupBy('user_id')
-            ->map(fn($stories, $uid) => [
-                'user'       => $stories->first()->user,
-                'stories'    => $stories,
-                'has_unseen' => $stories->contains(fn($s) => !$s->hasBeenViewedBy($user->id)),
+            ->map(fn ($stories) => [
+                'user'         => ['id' => $stories->first()->user->id, 'first_name' => $stories->first()->user->first_name, 'full_name' => $stories->first()->user->full_name, 'avatar_url' => $stories->first()->user->avatar_url],
+                'stories'      => $stories->values(),
+                'latest_story' => $stories->last(),
+                'is_me'        => $stories->first()->user_id === $user->id,
+                'has_unseen'   => $stories->contains(fn ($s) => !$s->hasBeenViewedBy($user->id)),
             ])
+            // Mes stories d'abord, puis celles que je n'ai pas encore vues.
+            ->sortBy(fn ($g) => [$g['is_me'] ? 0 : 1, $g['has_unseen'] ? 0 : 1])
             ->values();
     }
 

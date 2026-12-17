@@ -29,5 +29,18 @@
         @endforelse
     </div>
     <div class="mt-4">{{ $viewers->links() }}</div>
+    @if(isset($replies) && $replies->isNotEmpty())
+    <h2 class="text-lg font-bold mt-8 mb-3">Réponses</h2>
+    <div class="card card-flush">
+        @foreach($replies as $rep)
+        <div class="flex items-start gap-3 p-3" style="border-bottom:1px solid var(--c-border)">
+            <img src="{{ $rep->user->avatar_url }}" class="avatar avatar-sm">
+            <div class="flex-1"><div class="font-semibold text-sm">{{ $rep->user->full_name }}</div>
+            <div class="text-sm">{{ $rep->emoji ?: $rep->message?->content }}</div></div>
+            <a href="{{ route('messages.show', $rep->message?->conversation_id) }}" class="text-xs text-primary">Répondre</a>
+        </div>
+        @endforeach
+    </div>
+    @endif
 </div>
 @endsection

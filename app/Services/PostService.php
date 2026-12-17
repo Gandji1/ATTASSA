@@ -11,6 +11,16 @@ class PostService
 
     public function create(User $user, array $data, array $files = []): Post
     {
+        // Publication dans un groupe : la visibilité suit celle du groupe, jamais celle choisie par l'auteur.
+        $group = ($data['postable_type'] ?? null) === 'group' ? \App\Models\Group::find($data['postable_id'] ?? 0) : null;
+        if ($group) {
+            $data['postable_type'] = \App\Models\Group::class;
+            $data['privacy'] = $group->privacy === 'public' ? 'public' : 'friends';
+        } else {
+            $data['postable_type'] = \App\Models\User::class;
+            $data['postable_id']   = $user->id;
+        }
+
         $post = $user->posts()->create([
             'content'         => $data['content'] ?? null,
             'type'            => $this->detectType($data, $files),

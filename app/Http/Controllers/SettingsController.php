@@ -37,6 +37,7 @@ class SettingsController extends Controller
             'privacy_search_phone' => 'in:everyone,friends,only_me',
             'who_can_add_friends'  => 'in:everyone,friends_of_friends',
             'show_online_status'   => 'boolean',
+            'show_read_receipts'   => 'boolean',
         ]);
         Auth::user()->update($validated);
         return response()->json(['success' => true]);

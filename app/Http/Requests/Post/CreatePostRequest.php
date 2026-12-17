@@ -20,7 +20,7 @@ class CreatePostRequest extends FormRequest
             'location_lat'     => 'nullable|numeric',
             'location_lng'     => 'nullable|numeric',
             'link_url'         => 'nullable|url',
-            'postable_type'    => 'nullable|string',
+            'postable_type'    => 'nullable|in:user,group',
             'postable_id'      => 'nullable|integer',
             'scheduled_at'     => 'nullable|date|after:now',
             'attachments'      => 'nullable|array|max:10',
@@ -31,6 +31,16 @@ class CreatePostRequest extends FormRequest
     public function withValidator($validator): void
     {
         $validator->after(function ($v) {
+            // Publier dans un groupe : membre approuvé et non exclu, sinon refus.
+            if ($this->input('postable_type') === 'group') {
+                $group = \App\Models\Group::find($this->input('postable_id'));
+                if (!$group || !$group->isMember(auth()->id())) {
+                    $v->errors()->add('postable_id', 'Vous devez être membre de ce groupe pour y publier.');
+                } elseif ($group->isBanned(auth()->id())) {
+                    $v->errors()->add('postable_id', 'Vous êtes exclu de ce groupe.');
+                }
+            }
+
             // ATTENTION : utiliser input(), pas $this->content ni $this->link_url.
             // FormRequest hérite de Symfony\Component\HttpFoundation\Request, qui
             // possède une propriété protégée $content : $this->content renvoie donc

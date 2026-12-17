@@ -7,6 +7,13 @@ class PostPolicy
 {
     public function view(User $user, Post $post): bool
     {
+        // Publication de groupe : lisible par les membres, ou par tous si le groupe est public.
+        if ($post->postable_type === \App\Models\Group::class) {
+            $group = \App\Models\Group::find($post->postable_id);
+            if (!$group) return false;
+            if ($group->privacy === 'public') return !$user->hasBlockedUser($post->user) && !$post->user->hasBlockedUser($user);
+            return $group->isMember($user->id) || $post->user_id === $user->id && $group->isMember($user->id);
+        }
         if ($post->privacy === 'public') return true;
         if ($post->user_id === $user->id) return true;
         if ($user->hasBlockedUser($post->user) || $post->user->hasBlockedUser($user)) return false;

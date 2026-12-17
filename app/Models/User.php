@@ -30,7 +30,7 @@ class User extends Authenticatable
         'is_verified','is_active','is_banned','ban_reason','banned_until',
         'account_type','two_factor_secret','two_factor_recovery_codes','two_factor_confirmed_at',
         'privacy_profile','privacy_friends','privacy_posts_default','privacy_search_email','privacy_search_phone',
-        'who_can_add_friends','show_online_status','last_seen_at',
+        'who_can_add_friends','show_online_status','show_read_receipts','last_seen_at',
     ];
 
     protected $hidden = ['password','remember_token','two_factor_secret','two_factor_recovery_codes'];
@@ -46,6 +46,7 @@ class User extends Authenticatable
         'is_active'                 => 'boolean',
         'is_banned'                 => 'boolean',
         'show_online_status'        => 'boolean',
+        'show_read_receipts'        => 'boolean',
         'two_factor_recovery_codes' => 'array',
         'notification_preferences' => 'array',
     ];

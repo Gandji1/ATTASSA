@@ -111,7 +111,7 @@
                 <h3 class="section-title">Points forts</h3>
                 <div class="flex gap-3 overflow-x-auto no-scrollbar">
                     @foreach($story_highlights as $hl)
-                    <div class="flex-shrink-0 text-center cursor-pointer">
+                    <div class="flex-shrink-0 text-center cursor-pointer" @click="$dispatch('open-highlight',{id:{{ $hl->id }}})">
                         <div class="w-14 h-14 rounded-full story-ring mx-auto mb-1 overflow-hidden">
                             <img src="{{ $hl->cover_url ?? $hl->stories->first()?->media_url ?? asset('images/default-avatar.png') }}" class="w-full h-full object-cover">
                         </div>
@@ -120,6 +120,7 @@
                     @endforeach
                 </div>
             </div>
+            <x-stories-viewer :stories="[]"/>
             @endif
         </div>
 

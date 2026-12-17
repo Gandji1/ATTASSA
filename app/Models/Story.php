@@ -11,12 +11,14 @@ class Story extends Model
     protected $fillable = [
         'user_id','storiable_type','storiable_id',
         'type','media_path','text_content','background_color','text_color',
-        'privacy','views_count','expires_at',
+        'privacy','views_count','expires_at','privacy_custom',
     ];
 
     protected $casts = [
         'expires_at' => 'datetime',
     ];
+
+    protected $appends = ['media_url', 'created_at_human'];
 
     public function user()         { return $this->belongsTo(User::class); }
     protected static function booted(): void
@@ -52,5 +54,22 @@ class Story extends Model
     public function isExpired(): bool
     {
         return $this->expires_at && $this->expires_at->isPast();
+    }
+
+    /** Une story est visible par son auteur, par tous si publique, par ses amis si « amis » ; jamais si expirée (sauf auteur). */
+    public function canBeViewedBy(User $viewer): bool
+    {
+        if ($viewer->id === $this->user_id) return true;
+        if ($this->isExpired() || $this->trashed()) return false;
+
+        $bloque = UserBlock::where(fn ($q) => $q->where('blocker_id', $viewer->id)->where('blocked_id', $this->user_id))
+            ->orWhere(fn ($q) => $q->where('blocker_id', $this->user_id)->where('blocked_id', $viewer->id))->exists();
+        if ($bloque) return false;
+
+        return match ($this->privacy) {
+            'public'  => true,
+            'friends' => $viewer->friends()->where('users.id', $this->user_id)->exists(),
+            default   => false,
+        };
     }
 }

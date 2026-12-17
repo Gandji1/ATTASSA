@@ -17,7 +17,7 @@ use App\Http\Controllers\{
     JobController, LiveBadgeController, LiveController, MarketplaceController, MessageController,
     NotificationController, PageController, PageReviewController, PageSubscriptionController,
     PaymentMethodController, PollController, PostController, ProfileController, ReelController,
-    ReportController, SearchController, SearchHistoryController, SettingsController, StarController,
+    StoryHighlightController, ReportController, SearchController, SearchHistoryController, SettingsController, StarController,
     StoryController, TipController, WalletController, WatchController, WorkEducationController
 };
 use App\Http\Controllers\Auth\AuthController;
@@ -115,6 +115,7 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
 
     // ─── Messagerie ───────────────────────────────────────────────────────
     Route::get('/messages', [ConversationController::class, 'index'])->name('messages.index');
+    Route::post('/messages/{conversation}/read', [MessageController::class, 'markRead'])->name('messages.read');
     Route::post('/messages', [MessageController::class, 'store'])->middleware('throttle:messages')->name('messages.store');
     Route::get('/messages/{conversation}', [ConversationController::class, 'show'])->name('messages.show');
     Route::get('/messages/{conversation}/messages', [MessageController::class, 'index'])->name('messages.list');
@@ -162,7 +163,12 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::post('/groups/{group}/join', [GroupController::class, 'join'])->name('groups.join');
     Route::post('/groups/{group}/leave', [GroupController::class, 'leave'])->name('groups.leave');
     Route::post('/groups/{group}/members/{member}/approve', [GroupController::class, 'approveRequest'])->name('groups.approve');
+    Route::post('/groups/{group}/members/{member}/reject', [GroupController::class, 'rejectRequest'])->name('groups.reject');
+    Route::get('/groups/{group}/members', [GroupController::class, 'members'])->name('groups.members');
     Route::post('/groups/{group}/users/{user}/ban', [GroupController::class, 'ban'])->name('groups.ban');
+    Route::delete('/groups/{group}/users/{user}/ban', [GroupController::class, 'unban'])->name('groups.unban');
+    Route::post('/groups/{group}/announcements/{post}', [GroupController::class, 'pinAnnouncement'])->name('groups.announce');
+    Route::delete('/groups/{group}/announcements/{post}', [GroupController::class, 'unpinAnnouncement'])->name('groups.unannounce');
 
     // ─── Événements ───────────────────────────────────────────────────────
     Route::get('/events', [EventController::class, 'index'])->name('events.index');
@@ -188,6 +194,13 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     // ─── Stories ──────────────────────────────────────────────────────────
     Route::get('/stories', [StoryController::class, 'index'])->name('stories.index');
     Route::post('/stories', [StoryController::class, 'store'])->middleware('throttle:uploads')->name('stories.store');
+    Route::get('/stories/create', [StoryController::class, 'create'])->name('stories.create');
+    Route::post('/stories/{story}/reply', [StoryController::class, 'reply'])->middleware('throttle:messages')->name('stories.reply');
+    Route::post('/highlights', [StoryHighlightController::class, 'store'])->name('highlights.store');
+    Route::get('/highlights/{highlight}', [StoryHighlightController::class, 'show'])->name('highlights.show');
+    Route::post('/highlights/{highlight}/stories', [StoryHighlightController::class, 'addStories'])->name('highlights.add');
+    Route::delete('/highlights/{highlight}/stories/{storyId}', [StoryHighlightController::class, 'removeStory'])->name('highlights.remove');
+    Route::delete('/highlights/{highlight}', [StoryHighlightController::class, 'destroy'])->name('highlights.destroy');
     Route::get('/stories/archive', [StoryController::class, 'archive'])->name('stories.archive');
     Route::post('/stories/{story}/view', [StoryController::class, 'view'])->name('stories.view');
     Route::get('/stories/{story}/viewers', [StoryController::class, 'viewers'])->name('stories.viewers');
@@ -276,6 +289,8 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::post('/wallet/topup', [WalletController::class, 'topup'])->middleware('throttle:wallet')->name('wallet.topup');
     Route::post('/wallet/send', [WalletController::class, 'send'])->middleware('throttle:wallet')->name('wallet.send');
     Route::post('/wallet/pin', [WalletController::class, 'setPin'])->middleware('throttle:wallet')->name('wallet.pin');
+    Route::get('/verification', [\App\Http\Controllers\VerificationController::class, 'create'])->name('verification.create');
+    Route::post('/verification', [\App\Http\Controllers\VerificationController::class, 'store'])->middleware('throttle:uploads')->name('verification.store');
     Route::get('/payment-methods', [PaymentMethodController::class, 'index'])->name('payment-methods.index');
     Route::post('/payment-methods', [PaymentMethodController::class, 'store'])->middleware('throttle:wallet')->name('payment-methods.store');
     Route::post('/payment-methods/{method}/default', [PaymentMethodController::class, 'setDefault'])->name('payment-methods.default');
@@ -342,6 +357,10 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
             Route::get('/finance', [Admin\FinanceController::class, 'index'])->name('finance.index');
             Route::get('/finance/transactions', [Admin\FinanceController::class, 'transactions'])->name('finance.transactions');
             Route::post('/finance/withdrawals/{withdrawal}/pay', [Admin\FinanceController::class, 'payWithdrawal'])->name('finance.withdrawals.pay');
+            Route::get('/verification', [Admin\VerificationManagerController::class, 'index'])->name('verification.index');
+            Route::get('/verification/{verification}/document/{key}/{i?}', [Admin\VerificationManagerController::class, 'document'])->whereIn('key', ['id', 'proof'])->whereNumber('i')->name('verification.document');
+            Route::post('/verification/{verification}/approve', [Admin\VerificationManagerController::class, 'approve'])->name('verification.approve');
+            Route::post('/verification/{verification}/reject', [Admin\VerificationManagerController::class, 'reject'])->name('verification.reject');
             Route::post('/finance/withdrawals/{withdrawal}/reject', [Admin\FinanceController::class, 'rejectWithdrawal'])->name('finance.withdrawals.reject');
         });
         Route::get('/settings', [Admin\AdminSettingsController::class, 'index'])->name('settings.index');

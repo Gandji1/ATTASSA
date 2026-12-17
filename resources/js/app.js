@@ -292,82 +292,152 @@ Alpine.data('reactions', (postId, initialType, initialCount) => ({
 /* ─────────────────────────────────────────────────────────────
    COMPOSANT : MESSENGER
 ───────────────────────────────────────────────────────────── */
-Alpine.data('messenger', (convId) => ({
-    messages:    [],
-    message:     '',
-    typing:      false,
-    typingUser:  null,
-    sending:     false,
-    replyTo:     null,
-    recording:   false,
-    mediaRec:    null,
-    audioChunks: [],
-    page:        1,
-    hasMore:     true,
-    loading:     true,
+Alpine.data('messenger', (convId, meId, isGroup = false) => ({
+    messages:      [],
+    newMessage:    '',
+    attachments:   [],
+    sending:       false,
+    replyTo:       null,
+    partnerTyping: false,
+    page:          1,
+    hasMore:       false,
+    loading:       true,
+    pickerFor:     null,
+    emojis:        ['👍', '❤️', '😂', '😮', '😢', '🙏'],
+    recording:     false,
+    mediaRec:      null,
+    audioChunks:   [],
+    _typeTimer:    null,
+    _typingHide:   null,
 
     async init() {
         await this.loadMessages();
-        this.scrollBottom();
+        this.$nextTick(() => this.scrollBottom());
         this.listenEcho();
+        this.markRead();
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) this.markRead(); });
+        window.addEventListener('focus', () => this.markRead());
+    },
+
+    headers(json = true) {
+        const h = { 'X-CSRF-TOKEN': window.csrfToken, 'Accept': 'application/json' };
+        if (json) h['Content-Type'] = 'application/json';
+        return h;
     },
 
     async loadMessages(prepend = false) {
         this.loading = true;
         try {
-            const r = await fetch(`/messages/${convId}/messages?page=${this.page}`);
+            const r = await fetch(`/messages/${convId}/messages?page=${this.page}`, { headers: { 'Accept': 'application/json' } });
             const d = await r.json();
             const msgs = (d.data || []).reverse();
-            if (prepend) this.messages = [...msgs, ...this.messages];
-            else         this.messages = msgs;
+            this.messages = prepend ? [...msgs, ...this.messages] : msgs;
             this.hasMore = d.current_page < d.last_page;
         } finally { this.loading = false; }
     },
 
     async loadMore() {
         if (!this.hasMore || this.loading) return;
+        const el = this.$refs.chatBody, prev = el.scrollHeight;
         this.page++;
         await this.loadMessages(true);
+        this.$nextTick(() => { el.scrollTop = el.scrollHeight - prev; });
+    },
+
+    onScroll(e) { if (e.target.scrollTop === 0) this.loadMore(); },
+
+    addFiles(e) { this.attachments = [...this.attachments, ...Array.from(e.target.files)].slice(0, 10); e.target.value = ''; },
+    removeFile(i) { this.attachments.splice(i, 1); },
+
+    onKeydown(e) {
+        if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); this.send(); }
+        else this.onType();
     },
 
     async send() {
-        if (!this.message.trim() && !this.recording) return;
+        const text = this.newMessage.trim();
+        if ((!text && !this.attachments.length) || this.sending) return;
         this.sending = true;
         try {
-            const payload = {
-                conversation_id: convId,
-                content:         this.message,
-                type:            'text',
-                reply_to_id:     this.replyTo?.id || null,
-            };
-            const r = await fetch('/messages', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': window.csrfToken },
-                body: JSON.stringify(payload),
-            });
-            const msg = await r.json();
-            this.messages.push(msg);
-            this.message  = '';
-            this.replyTo  = null;
+            // Un message par pièce jointe ; le texte accompagne la première.
+            const files = this.attachments.length ? this.attachments : [null];
+            for (let i = 0; i < files.length; i++) {
+                const fd = new FormData();
+                fd.append('conversation_id', convId);
+                if (i === 0 && text) fd.append('content', text);
+                if (i === 0 && this.replyTo) fd.append('reply_to_id', this.replyTo.id);
+                if (files[i]) fd.append('attachments[]', files[i]);
+                const r = await fetch('/messages', { method: 'POST', headers: this.headers(false), body: fd });
+                if (!r.ok) { window.toast?.('Message non envoyé', 'error'); break; }
+                this.push(await r.json());
+            }
+            this.newMessage = ''; this.attachments = []; this.replyTo = null;
             this.$nextTick(() => this.scrollBottom());
         } finally { this.sending = false; }
     },
 
+    push(msg) {
+        if (!this.messages.find(m => m.id === msg.id)) this.messages.push(msg);
+    },
+
     setReply(msg) { this.replyTo = msg; this.$refs.input?.focus(); },
+
+    /* ── Accusés de lecture ── */
+    markRead() {
+        if (document.hidden) return;
+        fetch(`/messages/${convId}/read`, { method: 'POST', headers: this.headers() }).catch(() => {});
+    },
+
+    readers(msg) { return (msg.reads || []).filter(r => r.user_id !== meId); },
+    isRead(msg)  { return this.readers(msg).length > 0; },
+    readLabel(msg) {
+        const n = this.readers(msg).length;
+        if (!n) return '';
+        return isGroup ? `Vu par ${n}` : 'Vu';
+    },
+
+    /* ── Réactions ── */
+    groupedReactions(msg) {
+        const g = {};
+        (msg.reactions || []).forEach(r => { (g[r.emoji] ||= { emoji: r.emoji, count: 0, mine: false }); g[r.emoji].count++; if (r.user_id === meId) g[r.emoji].mine = true; });
+        return Object.values(g);
+    },
+
+    async react(msg, emoji) {
+        this.pickerFor = null;
+        const r = await fetch(`/message/${msg.id}/react`, { method: 'POST', headers: this.headers(), body: JSON.stringify({ emoji }) });
+        if (r.ok) msg.reactions = (await r.json()).reactions;
+    },
+
+    async remove(msg, forAll) {
+        const r = await fetch(`/message/${msg.id}?for_all=${forAll ? 1 : 0}`, { method: 'DELETE', headers: this.headers() });
+        if (r.ok) this.messages = this.messages.filter(m => m.id !== msg.id);
+    },
 
     listenEcho() {
         if (!window.Echo) return;
         window.Echo.private(`conversation.${convId}`)
             .listen('.MessageSent', (e) => {
-                if (e.message && !this.messages.find(m => m.id === e.message.id)) {
-                    this.messages.push(e.message);
-                    this.$nextTick(() => this.scrollBottom());
-                }
+                if (!e.message) return;
+                this.push(e.message);
+                this.$nextTick(() => this.scrollBottom());
+                this.markRead();
             })
-            .listenForWhisper('typing', (e) => {
-                this.typingUser = e.name;
-                clearTimeout(this._typingTimer);
-                this._typingTimer = setTimeout(() => this.typingUser = null, 2500);
+            .listen('.MessagesRead', (e) => {
+                this.messages.forEach(m => {
+                    if (e.message_ids.includes(m.id) && !(m.reads || []).some(r => r.user_id === e.user_id)) {
+                        (m.reads ||= []).push({ user_id: e.user_id, read_at: e.read_at });
+                    }
+                });
+            })
+            .listen('.MessageReactionChanged', (e) => {
+                const m = this.messages.find(x => x.id === e.message_id);
+                if (m) m.reactions = e.reactions;
+            })
+            .listenForWhisper('typing', () => {
+                this.partnerTyping = true;
+                clearTimeout(this._typingHide);
+                this._typingHide = setTimeout(() => this.partnerTyping = false, 2500);
             });
     },
 
@@ -375,13 +445,12 @@ Alpine.data('messenger', (convId) => ({
         if (!window.Echo) return;
         clearTimeout(this._typeTimer);
         this._typeTimer = setTimeout(() => {
-            window.Echo.private(`conversation.${convId}`)
-                .whisper('typing', { name: window.authUserName || 'Quelqu\'un' });
+            window.Echo.private(`conversation.${convId}`).whisper('typing', { name: window.authUserName || '' });
         }, 300);
     },
 
     scrollBottom() {
-        const el = this.$refs.messages;
+        const el = this.$refs.chatBody;
         if (el) el.scrollTop = el.scrollHeight;
     },
 
@@ -397,18 +466,17 @@ Alpine.data('messenger', (convId) => ({
 
     async stopRecording() {
         if (!this.mediaRec) return;
-        this.mediaRec.stop();
-        this.recording = false;
         this.mediaRec.onstop = async () => {
+            this.mediaRec.stream.getTracks().forEach(t => t.stop());
             const blob = new Blob(this.audioChunks, { type: 'audio/webm' });
             const fd = new FormData();
             fd.append('conversation_id', convId);
-            fd.append('type', 'audio');
-            fd.append('attachment', blob, 'voice.webm');
-            await fetch('/messages', { method:'POST', headers:{'X-CSRF-TOKEN':window.csrfToken}, body:fd });
-            await this.loadMessages();
-            this.scrollBottom();
+            fd.append('attachments[]', blob, 'voice.webm');
+            const r = await fetch('/messages', { method: 'POST', headers: this.headers(false), body: fd });
+            if (r.ok) { this.push(await r.json()); this.$nextTick(() => this.scrollBottom()); }
         };
+        this.mediaRec.stop();
+        this.recording = false;
     },
 }));
 
@@ -456,6 +524,30 @@ Alpine.data('storyViewer', (stories) => ({
     playing:   true,
     duration:  5000,
     _timer:    null,
+
+    replyText: '',
+    replySent: false,
+
+    async sendReply(emoji = null) {
+        const content = this.replyText.trim();
+        if (!emoji && !content) return;
+        const r = await fetch(`/stories/${this.story.id}/reply`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': window.csrfToken },
+            body: JSON.stringify(emoji ? { emoji } : { content }),
+        });
+        if (r.ok) { this.replyText = ''; this.replySent = true; setTimeout(() => this.replySent = false, 1500); }
+        else window.toast?.('Réponse non envoyée', 'error');
+    },
+
+    /** Ouvre une mise à la une (à la une du profil) dans le même lecteur. */
+    async openHighlight(id) {
+        const r = await fetch(`/highlights/${id}`, { headers: { 'Accept': 'application/json' } });
+        if (!r.ok) return window.toast?.('Contenu indisponible', 'error');
+        const d = await r.json();
+        this.stories = [{ user: d.user, stories: d.stories, is_highlight: true }];
+        this.open(0, 0);
+    },
 
     get group()   { return this.stories[this.groupIdx] || null; },
     get story()   { return this.group?.stories?.[this.storyIdx] || null; },

@@ -29,7 +29,7 @@
                 <a href="{{ route('groups.show', $group) }}" class="font-semibold hover:underline block truncate">{{ $group->name }}</a>
                 <p class="text-xs text-muted">{{ number_format($group->members_count) }} membres · {{ $group->category }}</p>
             </div>
-            <button onclick="fetch('/groups/{{ $group->id }}/join',{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}'}}).then(()=>this.textContent='✓ Rejoint')" class="btn-accent text-xs px-3 py-1 flex-shrink-0">Rejoindre</button>
+            <button onclick="fetch('{{ route('groups.join', $group) }}',{method:'POST',headers:{'Accept':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'}}).then(async r=>{const d=await r.json();this.textContent=r.ok?(d.status==='approved'?'✓ Rejoint':'⏳ En attente'):(d.message||'Refusé')})" class="btn-accent text-xs px-3 py-1 flex-shrink-0">Rejoindre</button>
         </div>
         @endforeach
     </div>

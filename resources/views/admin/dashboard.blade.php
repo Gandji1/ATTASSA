@@ -17,6 +17,7 @@
     <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-8">
         <a href="{{ route('admin.users.index') }}" class="card text-center p-4 hover:shadow-card-hover transition">👥<p class="mt-2 font-semibold">Utilisateurs</p></a>
         <a href="{{ route('admin.moderation.index') }}" class="card text-center p-4 hover:shadow-card-hover transition">🚩<p class="mt-2 font-semibold">Modération</p>@if($stats['reports_pending'])<span class="badge mt-1">{{ $stats['reports_pending'] }}</span>@endif</a>
+        <a href="{{ route('admin.verification.index') }}" class="card text-center p-4 hover:shadow-card-hover transition">✔️<p class="mt-2 font-semibold">Vérifications</p></a>
         <a href="{{ route('admin.ads.index') }}" class="card text-center p-4 hover:shadow-card-hover transition">📣<p class="mt-2 font-semibold">Publicités</p></a>
         <a href="#" class="card text-center p-4 hover:shadow-card-hover transition">⚙️<p class="mt-2 font-semibold">Paramètres</p></a>
     </div>

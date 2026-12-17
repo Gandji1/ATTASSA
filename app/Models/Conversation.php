@@ -24,6 +24,20 @@ class Conversation extends Model
     public function pinnedMessages(){ return $this->hasMany(PinnedMessage::class); }
 
     // ─── Helpers ─────────────────────────────────────────────────────────────
+    /** Conversation privée entre deux membres (créée si elle n'existe pas encore). */
+    public static function privateBetween(User $a, User $b): self
+    {
+        $existing = static::where('type', 'private')
+            ->whereHas('participants', fn ($q) => $q->where('users.id', $a->id))
+            ->whereHas('participants', fn ($q) => $q->where('users.id', $b->id))
+            ->first();
+        if ($existing) return $existing;
+
+        $conv = static::create(['type' => 'private', 'created_by' => $a->id]);
+        $conv->participants()->attach([$a->id, $b->id]);
+        return $conv;
+    }
+
     public function unreadCountFor(int $userId): int
     {
         $pivot = $this->participants()->where('users.id', $userId)->first()?->pivot;

@@ -31,12 +31,18 @@
             {{-- Confidentialité --}}
             <div x-show="tab==='privacy'" x-cloak class="card space-y-4">
                 <h2 class="text-lg font-bold border-b pb-3" style="border-color:var(--c-border)">Confidentialité</h2>
+                <a href="{{ route('verification.create') }}" class="block p-3 rounded-xl bg-surface text-sm">✔️ {{ auth()->user()->is_verified ? 'Votre compte est vérifié' : 'Demander le badge de vérification' }} →</a>
                 <form onsubmit="event.preventDefault();fetch('/settings/privacy',{method:'PUT',headers:{'Content-Type':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'},body:JSON.stringify(Object.fromEntries(new FormData(this)))}).then(()=>alert('Sauvegardé !'))">
                     @csrf
                     @foreach(['privacy_profile'=>'Qui voit mon profil ?','privacy_friends'=>'Qui voit mes amis ?','privacy_posts_default'=>'Confidentialité des publications par défaut'] as $field=>$label)
                     <div><label class="text-sm font-medium block mb-1">{{ $label }}</label>
                     <select name="{{ $field }}" class="input-field"><option value="public" {{ auth()->user()->$field==='public'?'selected':'' }}>Public</option><option value="friends" {{ auth()->user()->$field==='friends'?'selected':'' }}>Amis</option><option value="only_me" {{ auth()->user()->$field==='only_me'?'selected':'' }}>Moi uniquement</option></select></div>
                     @endforeach
+                    @foreach(['show_online_status'=>'Afficher mon statut « en ligne »','show_read_receipts'=>'Accusés de lecture (messages « vu »)'] as $field=>$label)
+                    <div><label class="text-sm font-medium block mb-1">{{ $label }}</label>
+                    <select name="{{ $field }}" class="input-field"><option value="1" {{ auth()->user()->$field ? 'selected':'' }}>Activé</option><option value="0" {{ auth()->user()->$field ? '':'selected' }}>Désactivé</option></select></div>
+                    @endforeach
+                    <p class="text-xs text-muted">Si vous désactivez les accusés de lecture, vous ne verrez pas non plus ceux des autres.</p>
                     <button type="submit" class="btn-primary">Sauvegarder</button>
                 </form>
             </div>
