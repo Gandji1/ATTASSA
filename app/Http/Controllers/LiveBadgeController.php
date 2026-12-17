@@ -40,7 +40,7 @@ class LiveBadgeController extends Controller
 
         abort_if(!$wallet || $wallet->balance < $total, 400, 'Solde insuffisant.');
 
-        $creatorShare = $total * 0.80; // 80 % au créateur après commission
+        $creatorShare = $total * (float) config('monetization.badge_creator_share');
         Wallet::transfer($wallet, Wallet::forUser($live->user), $total, $creatorShare,
             "Badge {$badge['label']} × {$qty} pour live #{$live->id}", "Badge reçu pendant live #{$live->id}", 'BADGE-'.Str::upper(Str::random(8)));
 

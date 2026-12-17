@@ -168,6 +168,7 @@ class User extends Authenticatable
     }
 
     public function paymentMethods() { return $this->hasMany(PaymentMethod::class); }
+    public function withdrawalRequests() { return $this->hasMany(WithdrawalRequest::class); }
     public function sentStars()      { return $this->hasMany(Star::class, 'sender_id'); }
     public function receivedStars()  { return $this->hasMany(Star::class, 'receiver_id'); }
     public function sentTips()       { return $this->hasMany(Tip::class, 'sender_id'); }

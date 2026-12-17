@@ -64,22 +64,26 @@ class CreatorController extends Controller
         return response()->json(['status' => $program->status]);
     }
 
-    public function withdraw(Request $request)
+    /** Les revenus créateur sont versés sur le portefeuille ; le retrait se demande depuis celui-ci. */
+    public function withdraw(Request $request, \App\Services\WithdrawalService $withdrawals)
     {
-        $request->validate([
-            'amount'            => 'required|numeric|min:5000',
-            'payment_method_id' => 'required|exists:payment_methods,id',
+        $data = $request->validate([
+            'amount'            => 'required|numeric|min:'.config('monetization.withdrawal.min'),
+            'payment_method_id' => 'required|integer',
+            'pin'               => 'required|string',
         ]);
 
         $user    = Auth::user();
         $program = $user->creatorProgram;
         abort_unless($program && $program->status === 'active', 403, 'Programme créateur requis.');
-        abort_if($program->total_earnings < $request->amount, 400, 'Solde insuffisant.');
 
-        // Débit du solde créateur
-        $program->decrement('total_earnings', $request->amount);
+        $wallet = $user->wallet;
+        abort_unless($wallet && $wallet->pin_hash, 422, 'Définissez d\'abord votre code PIN.');
+        abort_unless($wallet->checkPin($data['pin']), 400, 'PIN incorrect.');
 
-        return response()->json(['success' => true, 'remaining' => $program->fresh()->total_earnings]);
+        $retrait = $withdrawals->request($user, (float) $data['amount'], $user->paymentMethods()->findOrFail($data['payment_method_id']));
+
+        return response()->json(['success' => true, 'reference' => $retrait->reference, 'remaining' => $wallet->fresh()->balance], 201);
     }
 
     private function calculateEngagementRate($user): float

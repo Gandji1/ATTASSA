@@ -29,6 +29,10 @@ Route::view('/terms', 'legal.terms')->name('terms');
 Route::view('/privacy', 'legal.privacy')->name('privacy');
 Route::view('/community-standards', 'legal.community-standards')->name('community-standards');
 
+// ─── Notification du prestataire de paiement (sans session, sans CSRF) ───
+Route::match(['get', 'post'], '/webhooks/cinetpay', [\App\Http\Controllers\PaymentWebhookController::class, 'cinetpay'])
+    ->middleware('throttle:webhooks')->name('webhooks.cinetpay');
+
 // ─── Authentification (invités) ───────────────────────────────────────────
 Route::middleware(['guest', 'throttle:guest'])->name('auth.')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
@@ -262,6 +266,8 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::post('/stars', [StarController::class, 'send'])->middleware('throttle:wallet')->name('stars.send');
     Route::post('/tips', [TipController::class, 'store'])->middleware('throttle:wallet')->name('tips.store');
     Route::get('/wallet', [WalletController::class, 'index'])->name('wallet.index');
+    Route::match(['get', 'post'], '/wallet/topup/return', [WalletController::class, 'topupReturn'])->name('wallet.topup.return');
+    Route::post('/wallet/withdraw', [WalletController::class, 'withdraw'])->middleware('throttle:wallet')->name('wallet.withdraw');
     Route::post('/wallet/topup', [WalletController::class, 'topup'])->middleware('throttle:wallet')->name('wallet.topup');
     Route::post('/wallet/send', [WalletController::class, 'send'])->middleware('throttle:wallet')->name('wallet.send');
     Route::post('/wallet/pin', [WalletController::class, 'setPin'])->middleware('throttle:wallet')->name('wallet.pin');
@@ -324,8 +330,13 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
         Route::post('/pages/{page}/suspend', [Admin\PageManagerController::class, 'suspend'])->name('pages.suspend');
         Route::post('/pages/{page}/restore', [Admin\PageManagerController::class, 'restore'])->name('pages.restore');
         Route::delete('/pages/{page}', [Admin\PageManagerController::class, 'destroy'])->name('pages.destroy');
-        Route::get('/finance', [Admin\FinanceController::class, 'index'])->name('finance.index');
-        Route::get('/finance/transactions', [Admin\FinanceController::class, 'transactions'])->name('finance.transactions');
+        // L'argent n'est géré que par les administrateurs, pas par les modérateurs.
+        Route::middleware('role:super-admin|admin')->group(function () {
+            Route::get('/finance', [Admin\FinanceController::class, 'index'])->name('finance.index');
+            Route::get('/finance/transactions', [Admin\FinanceController::class, 'transactions'])->name('finance.transactions');
+            Route::post('/finance/withdrawals/{withdrawal}/pay', [Admin\FinanceController::class, 'payWithdrawal'])->name('finance.withdrawals.pay');
+            Route::post('/finance/withdrawals/{withdrawal}/reject', [Admin\FinanceController::class, 'rejectWithdrawal'])->name('finance.withdrawals.reject');
+        });
         Route::get('/settings', [Admin\AdminSettingsController::class, 'index'])->name('settings.index');
         Route::put('/settings', [Admin\AdminSettingsController::class, 'update'])->name('settings.update');
         Route::post('/announcements', [Admin\AdminSettingsController::class, 'broadcastAnnouncement'])->name('announcements.store');

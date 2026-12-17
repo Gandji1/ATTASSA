@@ -14,6 +14,14 @@ return [
         'client_secret' => env('APPLE_CLIENT_SECRET'),
         'redirect'      => env('APPLE_REDIRECT_URI'),
     ],
+    // CinetPay : Mobile Money et cartes (Afrique francophone). Laisser vide pour désactiver la recharge.
+    'cinetpay' => [
+        'api_key'    => env('CINETPAY_API_KEY'),
+        'site_id'    => env('CINETPAY_SITE_ID'),
+        'secret_key' => env('CINETPAY_SECRET_KEY'),
+        'base_url'   => env('CINETPAY_BASE_URL', 'https://api-checkout.cinetpay.com/v2'),
+        'channels'   => env('CINETPAY_CHANNELS', 'ALL'),
+    ],
     'wallet' => [
         // Recharge simulée (sans paiement réel), autorisée UNIQUEMENT si APP_ENV=local
         'fake_topup' => env('WALLET_FAKE_TOPUP', false),

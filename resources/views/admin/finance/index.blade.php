@@ -9,6 +9,41 @@
         <div class="card text-center"><p class="text-2xl font-bold">{{ number_format($stats['revenue_total'],0,',',' ') }}</p><p class="text-xs text-muted">XOF total</p></div>
         <div class="card text-center"><p class="text-2xl font-bold">{{ number_format($stats['total_balance_held'],0,',',' ') }}</p><p class="text-xs text-muted">XOF en portefeuilles</p></div>
     </div>
+    @if(session('success'))<div class="mb-4 p-3 rounded-xl bg-green-50 text-green-800 text-sm">{{ session('success') }}</div>@endif
+    <div class="card overflow-x-auto mb-6">
+        <h3 class="font-bold mb-4">Retraits à traiter ({{ $pending_withdrawals->count() }})</h3>
+        <table class="w-full text-sm">
+            <thead><tr class="border-b text-muted" style="border-color:var(--c-border)"><th class="text-left p-3">Membre</th><th class="text-left p-3">Montant net</th><th class="text-left p-3">Destination</th><th class="text-left p-3">Date</th><th class="p-3">Actions</th></tr></thead>
+            <tbody>
+            @forelse($pending_withdrawals as $w)
+                <tr class="border-b" style="border-color:var(--c-border)">
+                    <td class="p-3">{{ $w->user->full_name ?? '—' }}<br><span class="text-xs text-muted">{{ $w->reference }}</span></td>
+                    <td class="p-3 font-bold">{{ number_format($w->net_amount,0,',',' ') }} {{ $w->currency }}</td>
+                    <td class="p-3 text-xs">@foreach((array) $w->destination as $k=>$v)@if(is_scalar($v))<div>{{ $k }} : {{ $v }}</div>@endif @endforeach</td>
+                    <td class="p-3 text-muted">{{ $w->created_at->format('d/m/Y H:i') }}</td>
+                    <td class="p-3">
+                        <form method="POST" action="{{ route('admin.finance.withdrawals.pay', $w) }}" class="flex gap-2 mb-2">@csrf
+                            <input name="payout_reference" class="input-field text-xs" placeholder="Réf. du versement"><button class="btn-primary text-xs px-3">Payé</button></form>
+                        <form method="POST" action="{{ route('admin.finance.withdrawals.reject', $w) }}" class="flex gap-2">@csrf
+                            <input name="reason" class="input-field text-xs" placeholder="Motif du refus" required><button class="btn-secondary text-xs px-3">Refuser</button></form>
+                    </td>
+                </tr>
+            @empty
+                <tr><td colspan="5" class="p-6 text-center text-muted">Aucun retrait en attente.</td></tr>
+            @endforelse
+            </tbody>
+        </table>
+    </div>
+    <div class="card overflow-x-auto mb-6">
+        <h3 class="font-bold mb-4">Recharges récentes</h3>
+        <table class="w-full text-sm"><tbody>
+        @forelse($recent_payments as $p)
+            <tr class="border-b" style="border-color:var(--c-border)"><td class="p-2">{{ $p->user->full_name ?? '—' }}</td><td class="p-2">{{ number_format($p->amount,0,',',' ') }} {{ $p->currency }}</td><td class="p-2">{{ $p->status }}</td><td class="p-2 text-muted">{{ $p->reference }}</td><td class="p-2 text-muted">{{ $p->created_at->format('d/m/Y H:i') }}</td></tr>
+        @empty
+            <tr><td class="p-4 text-center text-muted">Aucune recharge.</td></tr>
+        @endforelse
+        </tbody></table>
+    </div>
     <div class="card overflow-x-auto">
         <h3 class="font-bold mb-4">Transactions récentes</h3>
         <table class="w-full text-sm">

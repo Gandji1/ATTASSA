@@ -27,6 +27,10 @@ return Application::configure(basePath: dirname(__DIR__))
             headers: Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_HOST
                    | Request::HEADER_X_FORWARDED_PORT | Request::HEADER_X_FORWARDED_PROTO,
         );
+        // Le prestataire de paiement et le client qui revient de sa page n'ont pas de jeton CSRF :
+        // ces deux adresses ne modifient rien sans re-vérifier le paiement auprès du prestataire.
+        $middleware->validateCsrfTokens(except: ['webhooks/*', 'wallet/topup/return']);
+
         $middleware->web(append: [
             \App\Http\Middleware\SetLocale::class,
             \App\Http\Middleware\EnsureUserNotBanned::class,

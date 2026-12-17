@@ -1,0 +1,47 @@
+<?php
+
+/*
+|--------------------------------------------------------------------------
+| Paramètres monétaires d'Attasa Book (montants en XOF)
+|--------------------------------------------------------------------------
+| Tout ce qui touche à l'argent est ici, modifiable par variable d'environnement,
+| plutôt que codé en dur dans les contrôleurs.
+*/
+return [
+    'currency' => 'XOF',
+
+    // Recharge du portefeuille (CinetPay exige un montant multiple de 5 en XOF).
+    'topup' => [
+        'min'  => (int) env('TOPUP_MIN', 100),
+        'max'  => (int) env('TOPUP_MAX', 500000),
+        'step' => 5,
+    ],
+
+    // Retraits : validés à la main par un administrateur, qui envoie l'argent puis le marque « payé ».
+    'withdrawal' => [
+        'min'         => (int) env('WITHDRAWAL_MIN', 5000),
+        'fee_percent' => (float) env('WITHDRAWAL_FEE_PERCENT', 0),
+    ],
+
+    // Revenus du créateur
+    'tip_commission'       => (float) env('TIP_COMMISSION', 0.05),   // part gardée par la plateforme
+    'star' => [
+        'price'         => (int) env('STAR_PRICE', 25),
+        'creator_share' => (float) env('STAR_CREATOR_SHARE', 0.80),
+    ],
+    'badge_creator_share'  => (float) env('BADGE_CREATOR_SHARE', 0.80),
+    'creator' => [
+        'rate_per_1000_views' => (float) env('CREATOR_RATE_PER_1000_VIEWS', 100),
+        'min_followers'       => 1000,
+        'min_views_60_days'   => 10000,
+    ],
+
+    // Publicité : budget payé d'avance depuis le portefeuille, dépensé à l'impression ou au clic.
+    'ads' => [
+        'cpm'                => (float) env('ADS_CPM', 1000),   // XOF pour 1000 impressions
+        'cpc'                => (float) env('ADS_CPC', 60),     // XOF par clic
+        'min_budget'         => (int) env('ADS_MIN_BUDGET', 1000),
+        // Objectifs facturés à l'impression ; tous les autres sont facturés au clic.
+        'cpm_objectives'     => ['awareness', 'reach', 'video_views'],
+    ],
+];

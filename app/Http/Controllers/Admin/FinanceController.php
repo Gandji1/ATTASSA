@@ -4,6 +4,9 @@ use App\Http\Controllers\Controller;
 use App\Models\WalletTransaction;
 use App\Models\AdCampaign;
 use App\Models\Wallet;
+use App\Models\PaymentTransaction;
+use App\Models\WithdrawalRequest;
+use App\Services\WithdrawalService;
 use Illuminate\Http\Request;
 
 class FinanceController extends Controller
@@ -24,7 +27,29 @@ class FinanceController extends Controller
             ->latest()
             ->paginate(30);
 
-        return view('admin.finance.index', compact('stats','recent_transactions'));
+        $pending_withdrawals = WithdrawalRequest::with('user')->where('status', 'pending')->oldest()->get();
+        $processed_withdrawals = WithdrawalRequest::with('user', 'reviewer')->where('status', '!=', 'pending')->latest('reviewed_at')->limit(15)->get();
+        $recent_payments = PaymentTransaction::with('user')->latest()->limit(15)->get();
+
+        return view('admin.finance.index', compact('stats','recent_transactions','pending_withdrawals','processed_withdrawals','recent_payments'));
+    }
+
+    /** Le retrait a été envoyé au membre (Mobile Money, virement...) : on le marque payé. */
+    public function payWithdrawal(Request $request, WithdrawalRequest $withdrawal, WithdrawalService $service)
+    {
+        $data = $request->validate(['payout_reference' => 'nullable|string|max:100']);
+        $paid = $service->markPaid($withdrawal, $request->user(), $data['payout_reference'] ?? null);
+        $paid->user->notify(new \App\Notifications\WithdrawalProcessed($paid));
+        return $request->expectsJson() ? response()->json(['status' => $paid->status]) : back()->with('success', 'Retrait marqué comme payé.');
+    }
+
+    /** Refus motivé : le membre est remboursé intégralement. */
+    public function rejectWithdrawal(Request $request, WithdrawalRequest $withdrawal, WithdrawalService $service)
+    {
+        $data = $request->validate(['reason' => 'required|string|max:500']);
+        $rejected = $service->reject($withdrawal, $request->user(), $data['reason']);
+        $rejected->user->notify(new \App\Notifications\WithdrawalProcessed($rejected));
+        return $request->expectsJson() ? response()->json(['status' => $rejected->status]) : back()->with('success', 'Retrait refusé et membre remboursé.');
     }
 
     public function transactions(Request $request)
