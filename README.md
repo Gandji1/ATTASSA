@@ -169,6 +169,17 @@ Voir `.env.example`, commenté. Les points qui bloquent la mise en ligne s'ils s
 - **Variables réelles** : sur Coolify, saisir les variables dans l'interface (variables d'environnement du conteneur),
   pas dans un fichier `.env` : `php artisan optimize` met la configuration en cache.
 
+### Services externes à créer (Phase 3)
+
+- **CinetPay** (recharge Mobile Money / cartes) : `CINETPAY_API_KEY`, `CINETPAY_SITE_ID`, `CINETPAY_SECRET_KEY`.
+  Adresse de notification à déclarer : `https://VOTRE-DOMAINE/webhooks/cinetpay`. Le webhook ne fait jamais confiance
+  au contenu reçu : il re-vérifie chaque paiement auprès de CinetPay (`/payment/check`) et contrôle le montant.
+  Les retraits sont validés à la main par un administrateur (Admin → Finance) puis payés hors plateforme.
+- **LiveKit** (lives avec invités, appels audio/vidéo) : `LIVEKIT_URL` (wss://…), `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`.
+  Webhook à déclarer côté LiveKit : `https://VOTRE-DOMAINE/webhooks/livekit`. Sans ces variables, lives et appels répondent « indisponible ».
+- **Échecs** : défis ouverts Lichess, sans clé ni compte.
+- **Tâches planifiées ajoutées** : `ads:settle` (toutes les heures), `creator:accrue` (03 h 30), `calls:expire` (chaque minute).
+
 ### Limitation de débit
 
 Connexion (5 essais/minute par identifiant, 20 par IP), inscription, mot de passe oublié, double authentification,

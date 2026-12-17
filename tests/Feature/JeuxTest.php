@@ -34,7 +34,7 @@ class JeuxTest extends TestCase
     private function fakeLichess(): void
     {
         Http::fake(['lichess.org/api/challenge/open' => Http::response([
-            'challenge' => ['id' => 'AbCd1234', 'url' => 'https://lichess.org/AbCd1234', 'status' => 'created'],
+            'id' => 'AbCd1234', 'url' => 'https://lichess.org/AbCd1234', 'status' => 'created',
             'urlWhite'  => 'https://lichess.org/AbCd1234?color=white',
             'urlBlack'  => 'https://lichess.org/AbCd1234?color=black',
         ], 200)]);
@@ -96,7 +96,7 @@ class JeuxTest extends TestCase
     public function test_une_reponse_lichess_vers_un_autre_domaine_est_rejetee(): void
     {
         Http::fake(['lichess.org/*' => Http::response([
-            'challenge' => ['id' => 'x1'], 'urlWhite' => 'https://evil.example/phish', 'urlBlack' => 'https://lichess.org/x1?color=black',
+            'id' => 'x1', 'urlWhite' => 'https://evil.example/phish', 'urlBlack' => 'https://lichess.org/x1?color=black',
         ], 200)]);
         [$a, $b] = $this->amis();
         $this->actingAs($a)->postJson('/games/challenge', ['user_id' => $b->id])->assertStatus(502);

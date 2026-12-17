@@ -22,7 +22,8 @@ class LichessClient
         ]);
 
         $corps = $reponse->json();
-        $id    = $corps['challenge']['id'] ?? null;
+        // Réponse réelle vérifiée : {id, url, urlWhite, urlBlack, status, ...} (l'id est à la racine)
+        $id    = $corps['id'] ?? null;
         $white = $corps['urlWhite'] ?? null;
         $black = $corps['urlBlack'] ?? null;
 
