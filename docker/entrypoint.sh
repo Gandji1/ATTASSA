@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+# Point d'entrée unique de l'image Attasa Book.
+#
+#   CONTAINER_ROLE=web        PHP-FPM + nginx (migrations au démarrage)   [défaut]
+#   CONTAINER_ROLE=reverb     serveur WebSocket Reverb
+#   CONTAINER_ROLE=queue      worker de la file d'attente
+#   CONTAINER_ROLE=scheduler  planificateur (schedule:work)
+#
+# Variables optionnelles :
+#   RUN_MIGRATIONS=true|false  (web, défaut true)  exécute `migrate --force` avant de servir
+#   DB_MIGRATION_HOST          hôte de connexion DIRECTE pour les migrations (Neon : sans « -pooler »)
+#   RUN_SEEDERS=true|false     (web, défaut true)  rôles + réglages (idempotents) ; l'administrateur
+#                              n'est créé que si ADMIN_PASSWORD est défini
+#   MEDIA_DISK=public          crée le lien public/storage (stockage local seulement)
+#   REVERB_SERVER_PORT         port d'écoute de Reverb (défaut 8080)
+#   QUEUE_NAMES                files écoutées par le worker (défaut : default)
+set -euo pipefail
+
+ROLE="${CONTAINER_ROLE:-web}"
+CMD="${1:-serve}"
+cd /var/www/html
+
+# Les commandes artisan tournent sous www-data (propriétaire de storage/ et bootstrap/cache).
+artisan() { runuser -u www-data -- php artisan "$@"; }
+
+log() { echo "[attasa:${ROLE}] $*" >&2; }
+
+if [ "$CMD" = "healthcheck" ]; then
+    case "$ROLE" in
+        web)       curl -fsS --max-time 4 http://127.0.0.1/up >/dev/null ;;
+        reverb)    timeout 4 bash -c "exec 3<>/dev/tcp/127.0.0.1/${REVERB_SERVER_PORT:-8080}" ;;
+        queue)     pgrep -f "artisan queue:work" >/dev/null ;;
+        scheduler) pgrep -f "artisan schedule:work" >/dev/null ;;
+        *)         exit 1 ;;
+    esac
+    exit $?
+fi
+
+# Toute autre commande (ex. `attasa-entrypoint php artisan tinker`) est exécutée telle quelle.
+if [ "$CMD" != "serve" ]; then
+    exec "$@"
+fi
+
+if [ -z "${APP_KEY:-}" ]; then
+    log "APP_KEY est vide : définissez-la (php artisan key:generate --show) dans les variables d'environnement."
+    exit 1
+fi
+
+# Le dossier storage peut être un volume monté (droits parfois root) : on rétablit les droits.
+mkdir -p storage/logs storage/framework/cache/data storage/framework/sessions storage/framework/views storage/app/public bootstrap/cache
+chown -R www-data:www-data storage bootstrap/cache 2>/dev/null || true
+
+prepare_cache() {
+    # Cache de configuration/routes/vues/événements, avec les variables d'environnement RÉELLES du conteneur.
+    artisan optimize
+}
+
+case "$ROLE" in
+    web)
+        if [ "${RUN_MIGRATIONS:-true}" = "true" ]; then
+            log "migrations (hôte : ${DB_MIGRATION_HOST:-${DB_HOST:-?}})"
+            # Les migrations utilisent une connexion directe si elle est fournie (Neon : le pooler en
+            # mode transaction ne convient pas aux verrous de migration).
+            DB_HOST="${DB_MIGRATION_HOST:-${DB_HOST:-127.0.0.1}}" artisan migrate --force --no-interaction
+            if [ "${RUN_SEEDERS:-true}" = "true" ]; then
+                DB_HOST="${DB_MIGRATION_HOST:-${DB_HOST:-127.0.0.1}}" artisan db:seed --class=RolesSeeder --force --no-interaction
+                DB_HOST="${DB_MIGRATION_HOST:-${DB_HOST:-127.0.0.1}}" artisan db:seed --class=SettingsSeeder --force --no-interaction
+                if [ -n "${ADMIN_PASSWORD:-}" ]; then
+                    DB_HOST="${DB_MIGRATION_HOST:-${DB_HOST:-127.0.0.1}}" artisan db:seed --class=AdminUserSeeder --force --no-interaction
+                else
+                    log "ADMIN_PASSWORD absent : compte administrateur non créé."
+                fi
+            fi
+        fi
+        if [ "${MEDIA_DISK:-public}" = "public" ]; then
+            artisan storage:link --force >/dev/null 2>&1 || true
+        fi
+        prepare_cache
+        log "démarrage de PHP-FPM + nginx"
+        exec /usr/bin/supervisord -c /etc/supervisor/conf.d/attasa.conf
+        ;;
+    reverb)
+        prepare_cache
+        log "démarrage de Reverb sur le port ${REVERB_SERVER_PORT:-8080}"
+        exec runuser -u www-data -- php artisan reverb:start --host=0.0.0.0 --port="${REVERB_SERVER_PORT:-8080}" --no-interaction
+        ;;
+    queue)
+        prepare_cache
+        log "démarrage du worker (files : ${QUEUE_NAMES:-default})"
+        exec runuser -u www-data -- php artisan queue:work "${QUEUE_CONNECTION:-redis}" \
+            --queue="${QUEUE_NAMES:-default}" --sleep=3 --tries=3 --max-time=3600 --no-interaction
+        ;;
+    scheduler)
+        prepare_cache
+        log "démarrage du planificateur"
+        exec runuser -u www-data -- php artisan schedule:work --no-interaction
+        ;;
+    *)
+        log "CONTAINER_ROLE inconnu : « ${ROLE} » (web, reverb, queue ou scheduler)"
+        exit 1
+        ;;
+esac

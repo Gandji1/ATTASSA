@@ -29,11 +29,12 @@
     {{-- Temps réel : la balise n'est rendue que si Reverb est configuré.
          Permet d'activer/désactiver le WebSocket sans recompiler le JavaScript. --}}
     @if(config('broadcasting.default') === 'reverb' && config('broadcasting.connections.reverb.key'))
+    @php $rv = config('broadcasting.connections.reverb'); @endphp
     <meta name="reverb"
-          data-key="{{ config('broadcasting.connections.reverb.key') }}"
-          data-host="{{ config('broadcasting.connections.reverb.options.host') ?: request()->getHost() }}"
-          data-port="{{ config('broadcasting.connections.reverb.options.port') ?: 8080 }}"
-          data-scheme="{{ config('broadcasting.connections.reverb.options.scheme') ?: 'http' }}">
+          data-key="{{ $rv['key'] }}"
+          data-host="{{ ($rv['client']['host'] ?? null) ?: ($rv['options']['host'] ?? null) ?: request()->getHost() }}"
+          data-port="{{ ($rv['client']['port'] ?? null) ?: ($rv['options']['port'] ?? null) ?: 8080 }}"
+          data-scheme="{{ ($rv['client']['scheme'] ?? null) ?: ($rv['options']['scheme'] ?? null) ?: 'http' }}">
     @endif
 
     @vite(['resources/css/app.css','resources/js/app.js'])

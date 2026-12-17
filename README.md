@@ -137,19 +137,100 @@ Basculement via le sélecteur dans la navbar.
 
 ## 🚢 Déploiement production
 
-L'application a besoin de **quatre processus** (ou quatre services Coolify, avec la même image) :
+**Architecture retenue** : toute l'application tourne sur **Coolify** (une seule image Docker, quatre services),
+la base sur **Neon** (PostgreSQL), les médias sur **Cloudflare R2 / AWS S3**, le cache/sessions/file sur **Redis**.
+**Vercel** ne sert qu'à rediriger un domaine secondaire (voir plus bas) : l'application ne peut pas y être hébergée.
 
-| Processus | Commande | Rôle |
-|-----------|----------|------|
-| Web | PHP-FPM + Nginx (ou `php artisan serve`) | Les pages du site. Santé : `GET /up` |
-| Temps réel | `php artisan reverb:start --host=0.0.0.0 --port=8080` | Messagerie instantanée, lives, appels |
-| File d'attente | `php artisan queue:work redis --sleep=3 --tries=3 --max-time=3600` | E-mails, notifications, rappels |
-| Planificateur | `php artisan schedule:work` | Stories expirées, messages éphémères, anniversaires, rappels d'événements, entretien |
+| Service Coolify | `CONTAINER_ROLE` | Ce que fait le conteneur | Port | Santé |
+|-----------------|------------------|--------------------------|------|-------|
+| Web | `web` (défaut) | migrations → `optimize` → PHP-FPM + nginx | 80 | `GET /up` |
+| Temps réel | `reverb` | `php artisan reverb:start` (messagerie instantanée, lives, appels) | 8080 | port TCP |
+| File d'attente | `queue` | `php artisan queue:work` (e-mails, notifications, rappels) | — | processus |
+| Planificateur | `scheduler` | `php artisan schedule:work` (tâches planifiées ci-dessous) | — | processus |
+| Redis | image `redis:7` | sessions, cache, file d'attente, verrous `onOneServer` | 6379 | `redis-cli ping` |
 
-Sans le planificateur et le worker, les tâches planifiées ne s'exécutent pas et les e-mails ne partent pas.
+Sans le worker, les e-mails ne partent pas ; sans le planificateur, les abonnements, règlements et rappels ne tournent pas.
 
-À chaque déploiement : `php artisan migrate --force` puis `php artisan optimize`.
-Le premier déploiement lance aussi `php artisan db:seed --force` (rôles, réglages, super administrateur).
+### Déploiement sur Coolify (pas à pas)
+
+1. **Neon** : créer le projet. Relever deux chaînes de connexion : l'hôte *pooled* (`…-pooler….neon.tech`) et l'hôte
+   *direct* (sans `-pooler`).
+2. **Redis** : dans Coolify, ajouter une base *Redis* ; noter son nom d'hôte interne et son mot de passe.
+3. **Application « web »** : *New resource → Public/Private repository*, dépôt `Gandji1/attassa`, branche de production,
+   *Build Pack = Dockerfile* (le `Dockerfile` est à la racine), port exposé **80**, domaine `https://attasabook.com`,
+   chemin de santé `/up`.
+4. **Application « reverb »** : même dépôt et même Dockerfile ; variable `CONTAINER_ROLE=reverb` ; port **8080** ;
+   domaine dédié `https://ws.attasabook.com` (Coolify/Traefik gère déjà les WebSockets et le TLS).
+5. **Applications « queue » et « scheduler »** : même dépôt et même Dockerfile ; `CONTAINER_ROLE=queue` puis
+   `CONTAINER_ROLE=scheduler` ; aucun domaine ni port.
+6. **Variables d'environnement** : les saisir dans les quatre applications (variables partagées de l'équipe/projet
+   pour ne les écrire qu'une fois). Valeurs propres à ce montage :
+
+   | Variable | Valeur |
+   |----------|--------|
+   | `APP_KEY` | `php artisan key:generate --show` (**identique** sur les 4 services, sinon les sessions/liens signés cassent) |
+   | `APP_URL` | `https://attasabook.com` |
+   | `DB_HOST` | hôte Neon *pooled* ; `DB_SSLMODE=require` ; `DB_MIGRATION_HOST` = hôte Neon *direct* (migrations) |
+   | `REDIS_HOST` / `REDIS_PASSWORD` | ceux de la base Redis Coolify |
+   | `REVERB_HOST` / `REVERB_PORT` / `REVERB_SCHEME` | `ws.attasabook.com` / `443` / `https` (adresse publique : le navigateur **et** le web l'utilisent) |
+   | `REVERB_APP_ID` / `_KEY` / `_SECRET` | trois valeurs aléatoires, identiques sur web et reverb |
+   | `ADMIN_PASSWORD` | 12 caractères minimum (crée `admin@attasabook.com` au premier démarrage) |
+   | `MEDIA_DISK=s3`, `PRIVATE_DISK=s3_private`, `AWS_*` | R2/S3 (voir `.env.example`) |
+
+7. Déployer **d'abord le service web** : il applique les migrations (`RUN_MIGRATIONS=true`, défaut), les seeders
+   idempotents (rôles, réglages, administrateur) puis sert le site. Déployer ensuite reverb, queue et scheduler.
+8. Déclarer les webhooks : CinetPay → `https://attasabook.com/webhooks/cinetpay`, LiveKit → `https://attasabook.com/webhooks/livekit`.
+
+Variables de pilotage du conteneur : `RUN_MIGRATIONS` (`true`/`false`), `RUN_SEEDERS`, `DB_MIGRATION_HOST`,
+`FPM_MAX_CHILDREN` (défaut 20), `QUEUE_NAMES`, `REVERB_SERVER_PORT`.
+La commande d'un conteneur peut aussi être remplacée : `attasa-entrypoint php artisan tinker`.
+
+> **Plusieurs instances web** : possible (sessions et cache sont dans Redis, médias dans R2/S3). Garder **une seule**
+> instance `reverb`, `scheduler` ; plusieurs `queue` sont possibles. Pour plusieurs instances Reverb, activer
+> `REVERB_SCALING_ENABLED=true`.
+
+### Essai local avec Docker
+
+```bash
+cp .env.example .env     # renseigner APP_KEY, DB_*, REVERB_APP_*, ADMIN_PASSWORD
+docker compose --profile localdb up -d --build     # avec un PostgreSQL local
+docker compose up -d --build                       # avec Neon (DB_HOST dans .env)
+```
+
+Le site répond sur `http://localhost:8000`, Reverb sur `localhost:8080`. Dans ce mode, le serveur web publie vers le
+service interne `reverb` pendant que le navigateur utilise `REVERB_CLIENT_HOST/PORT/SCHEME`.
+
+### Tâches planifiées (exécutées par le service `scheduler`)
+
+| Commande | Fréquence |
+|----------|-----------|
+| `calls:expire` | chaque minute |
+| messages éphémères | toutes les 5 minutes |
+| stories expirées, `ads:settle`, `events:settle-tickets`, `hashtags:trending` | chaque heure |
+| `pages:renew-subscriptions` | 03 h 00 |
+| `creator:accrue` | 03 h 30 |
+| anniversaires | 08 h 00 |
+| `events:send-reminders` (J-7, J-1) | 09 h 00 |
+| entretien des files et du cache | quotidien / hebdomadaire |
+
+Les heures sont celles de `APP_TIMEZONE` (`Africa/Abidjan`). `onOneServer()` s'appuie sur Redis.
+
+### Vercel (domaine secondaire uniquement)
+
+L'application a besoin de processus permanents (WebSocket, worker, planificateur), d'envois de fichiers volumineux
+(512 Mo) et d'un système de fichiers inscriptible : le modèle *serverless* de Vercel ne le permet pas, et PHP n'y est
+disponible que par un runtime communautaire. Elle n'y est donc **pas** déployée.
+`deploy/vercel/vercel.json` redirige (308) un domaine secondaire (ex. `attasabook.net`, `www`) vers le domaine
+principal : créer un projet Vercel avec `deploy/vercel` comme dossier racine, y rattacher le domaine, et adapter la
+destination dans le fichier si le domaine principal diffère.
+
+### Mise à jour d'un serveur classique (sans Docker)
+
+`DEPLOY_BRANCH=main bash scripts/deploy.sh` : maintenance, `git merge --ff-only`, `composer install --no-dev`,
+migrations, `optimize`, redémarrage de la file et de Reverb, remise en ligne (même en cas d'échec).
+Il faut alors lancer soi-même (systemd/Supervisor) PHP-FPM + nginx, `reverb:start`, `queue:work` et `schedule:work`.
+
+À chaque déploiement : `php artisan migrate --force` puis `php artisan optimize` (faits automatiquement par l'image Docker).
 
 ### Variables d'environnement
 
