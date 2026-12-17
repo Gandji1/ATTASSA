@@ -27,6 +27,8 @@ class AppServiceProvider extends ServiceProvider
 
         // Policies
         Gate::policy(\App\Models\Post::class,  \App\Policies\PostPolicy::class);
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Notifications\Events\NotificationSending::class, \App\Listeners\HonorNotificationPreferences::class);
+        Gate::policy(\App\Models\Comment::class, \App\Policies\CommentPolicy::class);
         Gate::policy(\App\Models\Event::class, \App\Policies\EventPolicy::class);
 
         // Gates admin

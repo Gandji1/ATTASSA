@@ -30,7 +30,7 @@ class User extends Authenticatable
         'is_verified','is_active','is_banned','ban_reason','banned_until',
         'account_type','two_factor_secret','two_factor_recovery_codes','two_factor_confirmed_at',
         'privacy_profile','privacy_friends','privacy_posts_default','privacy_search_email','privacy_search_phone',
-        'who_can_add_friends','show_online_status','show_read_receipts','last_seen_at',
+        'who_can_add_friends','show_online_status','show_read_receipts','last_seen_at','notification_preferences',
     ];
 
     protected $hidden = ['password','remember_token','two_factor_secret','two_factor_recovery_codes'];
@@ -125,6 +125,47 @@ class User extends Authenticatable
     public function blockedUsers() { return $this->hasMany(UserBlock::class, 'blocker_id'); }
     public function blockedBy()    { return $this->hasMany(UserBlock::class, 'blocked_id'); }
     public function restrictions() { return $this->hasMany(UserRestriction::class); }
+    public function mutedUsers()   { return $this->hasMany(MutedUser::class); }
+
+    /** Blocage dans l'un ou l'autre sens. */
+    public function isBlockedWith(User $other): bool
+    {
+        return UserBlock::where(fn ($q) => $q->where('blocker_id', $this->id)->where('blocked_id', $other->id))
+            ->orWhere(fn ($q) => $q->where('blocker_id', $other->id)->where('blocked_id', $this->id))->exists();
+    }
+
+    /** Le compte $other est-il restreint par moi ? (ses commentaires ne sont visibles que de lui et de moi) */
+    public function hasRestricted(User $other): bool
+    {
+        return UserRestriction::where('user_id', $this->id)->where('restricted_id', $other->id)->exists();
+    }
+
+    /**
+     * Ce que $viewer peut voir de mon profil.
+     * @return array{profile: bool, friends: bool}
+     */
+    public function visibleTo(User $viewer): array
+    {
+        if ($viewer->id === $this->id || $viewer->hasRole(['super-admin', 'admin', 'moderator'])) {
+            return ['profile' => true, 'friends' => true];
+        }
+        if ($this->isBlockedWith($viewer)) {
+            return ['profile' => false, 'friends' => false];
+        }
+        $isFriend = $this->isFriendWith($viewer);
+        $allow = fn (?string $level) => match ($level ?? 'public') {
+            'only_me' => false,
+            'friends' => $isFriend,
+            default   => true,
+        };
+        return ['profile' => $allow($this->privacy_profile), 'friends' => $allow($this->privacy_friends)];
+    }
+
+    /** Amis d'amis : au moins un ami en commun. */
+    public function hasMutualFriendWith(User $other): bool
+    {
+        return $this->friends()->whereIn('users.id', $other->friends()->select('users.id'))->exists();
+    }
 
     // ─── Messagerie ───────────────────────────────────────────────────────────
     public function conversations()

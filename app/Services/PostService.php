@@ -24,13 +24,14 @@ class PostService
         $post = $user->posts()->create([
             'content'         => $data['content'] ?? null,
             'type'            => $this->detectType($data, $files),
-            'privacy'         => $data['privacy'] ?? 'friends',
+            'privacy'         => $data['privacy'] ?? $user->privacy_posts_default ?? 'friends',
+            'comments_disabled'  => (bool) ($data['comments_disabled'] ?? false),
+            'reactions_disabled' => (bool) ($data['reactions_disabled'] ?? false),
             'feeling'         => $data['feeling'] ?? null,
             'feeling_emoji'   => $data['feeling_emoji'] ?? null,
             'activity'        => $data['activity'] ?? null,
             'location_name'   => $data['location_name'] ?? null,
             'background_color'=> $data['background_color'] ?? null,
-            'privacy_custom'  => $data['privacy_custom'] ?? null,
             'postable_type'   => $data['postable_type'] ?? 'App\\Models\\User',
             'postable_id'     => $data['postable_id'] ?? $user->id,
             'published_at'    => $data['scheduled_at'] ?? now(),
@@ -41,9 +42,12 @@ class PostService
             $this->mediaService->attachToPost($post, $file, $i);
         }
 
-        // Hashtags
-        if ($post->content) {
-            $this->extractAndSyncHashtags($post);
+        $this->syncHashtags($post);
+        $this->syncAudience($post, $user, $data['privacy_custom'] ?? null);
+
+        // Mentions : seulement pour les publications déjà visibles (pas les programmées)
+        if (! $post->published_at || $post->published_at->lte(now())) {
+            app(MentionService::class)->notifyPost($post, $user);
         }
 
         return $post->load('user','media');
@@ -51,6 +55,10 @@ class PostService
 
     public function sharePost(User $user, Post $original, ?string $message, string $privacy): Post
     {
+        // Partager un partage revient à partager la publication d'origine
+        if ($original->shared_post_id && $original->sharedPost) {
+            $original = $original->sharedPost;
+        }
         return $user->posts()->create([
             'type'           => 'shared',
             'content'        => $message,
@@ -77,17 +85,20 @@ class PostService
             'is_sponsored'   => $post->is_sponsored,
             'user'           => ['id'=>$post->user->id,'name'=>$post->user->full_name,'avatar'=>$post->user->avatar_url,'url'=>$post->user->profile_url,'is_verified'=>$post->user->is_verified],
             'media'          => $post->media->map(fn($m)=>['id'=>$m->id,'type'=>$m->type,'url'=>$m->url,'thumbnail'=>$m->thumbnail_url,'alt_text'=>$m->alt_text,'width'=>$m->width,'height'=>$m->height]),
-            'reactions'      => $post->reactionCountByType(),
-            'reactions_total'=> $post->reactions()->count(),
+            'reactions'      => $reactions = $post->reactionCountByType(),
+            'reactions_total'=> array_sum($reactions),
             'user_reaction'  => $post->userReaction($viewer->id),
             'comments_count' => $post->allComments()->count(),
             'shares_count'   => $post->shares_count,
             'views_count'    => $post->views_count,
             'created_at'     => $post->created_at,
+            'edited_at'      => $post->edited_at,
+            'comments_disabled' => (bool) $post->comments_disabled,
+            'reactions_disabled'=> (bool) $post->reactions_disabled,
             'can_edit'       => $viewer->id === $post->user_id,
-            'can_delete'     => $viewer->id === $post->user_id,
+            'can_delete'     => $viewer->can('delete', $post),
             'poll'           => $post->poll ? ['id'=>$post->poll->id,'question'=>$post->poll->question,'options'=>$post->poll->options,'ends_at'=>$post->poll->ends_at] : null,
-            'shared_post'    => $post->sharedPost ? $this->formatPost($post->sharedPost, $viewer) : null,
+            'shared_post'    => $post->sharedPost && $post->sharedPost->canBeSeenBy($viewer) ? $this->formatPost($post->sharedPost, $viewer) : null,
         ];
     }
 
@@ -105,16 +116,59 @@ class PostService
         return 'text';
     }
 
-    private function extractAndSyncHashtags(Post $post): void
+    /** Hashtags du texte, sans doublon, en minuscules. */
+    public function extractHashtags(?string $content): array
     {
-        preg_match_all('/#(\w+)/u', $post->content, $matches);
-        $tags = $matches[1] ?? [];
-        $tagIds = [];
-        foreach (array_unique($tags) as $name) {
-            $tag = Hashtag::firstOrCreate(['name' => mb_strtolower($name)]);
-            $tag->increment('posts_count');
-            $tagIds[] = $tag->id;
+        if (! $content) return [];
+        preg_match_all('/(?<![\w&])#([\p{L}\p{N}_]{1,60})/u', $content, $m);
+        return collect($m[1] ?? [])->map(fn ($t) => mb_strtolower($t))->unique()->take(30)->values()->all();
+    }
+
+    /**
+     * Synchronise les hashtags d'une publication et tient les compteurs à jour :
+     * +1 pour un hashtag ajouté, -1 pour un hashtag retiré (jamais en dessous de zéro).
+     */
+    public function syncHashtags(Post $post): void
+    {
+        $names  = $this->extractHashtags($post->content);
+        $before = $post->hashtags()->pluck('hashtags.id')->all();
+
+        $ids = [];
+        foreach ($names as $name) {
+            $ids[] = Hashtag::firstOrCreate(['name' => $name])->id;
         }
-        $post->hashtags()->sync($tagIds);
+        $post->hashtags()->sync($ids);
+
+        $added   = array_diff($ids, $before);
+        $removed = array_diff($before, $ids);
+        if ($added)   Hashtag::whereIn('id', $added)->increment('posts_count');
+        if ($removed) Hashtag::whereIn('id', $removed)->where('posts_count', '>', 0)->decrement('posts_count');
+    }
+
+    /** Retire la publication des compteurs de hashtags (suppression). */
+    public function releaseHashtags(Post $post): void
+    {
+        $ids = $post->hashtags()->pluck('hashtags.id')->all();
+        if ($ids) Hashtag::whereIn('id', $ids)->where('posts_count', '>', 0)->decrement('posts_count');
+    }
+
+    /**
+     * Audience personnalisée : privacy_custom = {"lists":[ids], "except":[ids]}.
+     * Seules les listes de l'auteur sont acceptées.
+     */
+    public function syncAudience(Post $post, User $author, ?array $custom): void
+    {
+        $post->audiences()->delete();
+        if ($post->privacy !== 'custom') {
+            $post->update(['privacy_custom' => null]);
+            return;
+        }
+        $custom ??= [];
+        $mine   = $author->friendLists()->pluck('id')->all();
+        $lists  = array_values(array_intersect(array_map('intval', $custom['lists'] ?? []), $mine));
+        $except = array_values(array_intersect(array_map('intval', $custom['except'] ?? []), $mine));
+        foreach ($lists as $id)  $post->audiences()->create(['friend_list_id' => $id, 'mode' => 'include']);
+        foreach ($except as $id) $post->audiences()->create(['friend_list_id' => $id, 'mode' => 'exclude']);
+        $post->update(['privacy_custom' => ['lists' => $lists, 'except' => $except]]);
     }
 }

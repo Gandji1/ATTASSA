@@ -8,39 +8,68 @@ use Illuminate\Pagination\LengthAwarePaginator;
 
 class FeedService
 {
+    /**
+     * Fil d'actualité : publications visibles (règle unique Post::visibleTo) de mes amis et abonnements,
+     * des pages que je suis et des groupes dont je suis membre ; sans les comptes masqués ni les posts masqués.
+     */
     public function getFeedPosts(User $user, int $page = 1): LengthAwarePaginator
     {
-        $friendIds = $user->friends()->pluck('users.id');
-        $followingIds = $user->following()->pluck('users.id');
-        $visibleIds = $friendIds->merge($followingIds)->push($user->id)->unique();
+        $id = $user->id;
+        $posts = Post::visibleTo($user)->forViewer($user)
+            ->whereNotIn('posts.id', fn ($q) => $q->select('post_id')->from('hidden_posts')->where('user_id', $id))
+            ->whereNotIn('posts.user_id', fn ($q) => $q->select('muted_user_id')->from('muted_users')->where('user_id', $id))
+            ->where(function ($q) use ($id) {
+                $q->where(fn ($u) => $u->where('posts.postable_type', User::class)
+                        ->where(fn ($w) => $w->where('posts.user_id', $id)
+                            ->orWhereIn('posts.user_id', fn ($s) => $s->select('following_id')->from('follows')->where('follower_id', $id))
+                            ->orWhereIn('posts.user_id', Post::friendIdsQuery($id))))
+                  ->orWhere(fn ($p) => $p->where('posts.postable_type', \App\Models\Page::class)
+                        ->whereIn('posts.postable_id', fn ($s) => $s->select('page_id')->from('page_followers')->where('user_id', $id)))
+                  ->orWhere(fn ($g) => $g->where('posts.postable_type', \App\Models\Group::class)
+                        ->whereIn('posts.postable_id', fn ($s) => $s->select('group_id')->from('group_members')->where('user_id', $id)->where('status', 'approved')));
+            })
+            ->with(['user', 'media', 'poll.options', 'postable', 'sharedPost.user', 'sharedPost.media'])
+            ->orderByRaw('COALESCE(posts.published_at, posts.created_at) DESC')
+            ->orderByDesc('posts.id')
+            ->paginate(15, ['posts.*'], 'page', $page);
 
-        $blockedIds = $user->blockedUsers()->pluck('blocked_id')
-            ->merge($user->blockedBy()->pluck('blocker_id'));
-
-        return Post::whereIn('user_id', $visibleIds)
-            ->whereNotIn('user_id', $blockedIds)
-            ->whereNotIn('id', fn($q) => $q->select('post_id')->from('hidden_posts')->where('user_id', $user->id))
-            // Publications de groupes : seulement ceux que le membre peut lire (groupe public ou dont il est membre).
-            ->where(fn($q) => $q->where('postable_type', '!=', \App\Models\Group::class)
-                ->orWhereIn('postable_id', \App\Models\Group::where('privacy', 'public')
-                    ->orWhereIn('id', \App\Models\GroupMember::where('user_id', $user->id)->where('status', 'approved')->select('group_id'))
-                    ->select('id')))
-            ->where(fn($q) => $q
-                ->where('privacy', 'public')
-                ->orWhere(fn($q2) => $q2->where('privacy','friends')->whereIn('user_id', $friendIds->push($user->id)))
-                ->orWhere(fn($q2) => $q2->where('privacy','only_me')->where('user_id', $user->id))
-            )
-            ->with(['user','media','reactions','poll.options','sharedPost.user','sharedPost.media'])
-            ->withCount(['reactions','allComments'])
-            ->orderByDesc('is_pinned')
-            ->orderByDesc('created_at')
-            ->paginate(15, ['*'], 'page', $page);
+        return $this->decorate($posts, $user);
     }
 
     public function getChronologicalFeed(User $user): LengthAwarePaginator
     {
-        $friendIds = $user->friends()->pluck('users.id')->push($user->id);
-        return Post::whereIn('user_id', $friendIds)->whereIn('privacy',['public','friends'])->with('user','media')->latest()->paginate(15);
+        $posts = Post::visibleTo($user)->forViewer($user)
+            ->where(fn ($q) => $q->where('posts.user_id', $user->id)->orWhereIn('posts.user_id', Post::friendIdsQuery($user->id)))
+            ->where('posts.postable_type', User::class)
+            ->with('user', 'media')->orderByRaw('COALESCE(posts.published_at, posts.created_at) DESC')->paginate(15);
+
+        return $this->decorate($posts, $user);
+    }
+
+    /**
+     * Prépare les cartes : compteurs (une seule requête), ma réaction, et masque l'original d'un partage
+     * que le lecteur n'a pas le droit de voir.
+     */
+    public function decorate(LengthAwarePaginator $posts, User $viewer): LengthAwarePaginator
+    {
+        $this->decorateCollection($posts->getCollection(), $viewer);
+        return $posts;
+    }
+
+    /** Même préparation pour une collection quelconque (page d'une publication, hashtags, recherche…). */
+    public function decorateCollection(\Illuminate\Support\Collection $collection, User $viewer): \Illuminate\Support\Collection
+    {
+        $sharedIds  = $collection->pluck('shared_post_id')->filter()->unique()->values();
+        $visibleShared = $sharedIds->isEmpty() ? collect() : Post::visibleTo($viewer)->whereIn('posts.id', $sharedIds)->pluck('posts.id');
+
+        return $collection->transform(function (Post $post) use ($visibleShared) {
+            $post->comments_count = $post->all_comments_count ?? $post->comments_count;
+            if ($post->shared_post_id && ! $visibleShared->contains($post->shared_post_id)) {
+                $post->setRelation('sharedPost', null);
+                $post->shared_unavailable = true;
+            }
+            return $post;
+        });
     }
 
     /** Stories actives visibles par le membre : les siennes, celles de ses amis (privacy amis/public), hors blocages. */

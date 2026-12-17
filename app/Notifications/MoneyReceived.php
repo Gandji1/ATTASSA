@@ -19,6 +19,9 @@ class MoneyReceived extends Notification implements ShouldQueue
 
     public function via($n): array { return ['database']; }
 
+    /** Pourboires et étoiles = revenus créateur ; virements = transactions. */
+    public function preferenceKey(): string { return in_array($this->type, ['tip', 'stars'], true) ? 'creator_earnings' : 'payments'; }
+
     public function toArray($n): array
     {
         $msg = match($this->type) {

@@ -1,79 +1,129 @@
 @extends('layouts.app')
 @section('title','Paramètres')
 @section('content')
-<div class="max-w-4xl mx-auto px-4 py-6" x-data="{tab:'account'}">
+@php $u = auth()->user(); $tabs = ['account'=>'Compte','privacy'=>'Confidentialité','notifications'=>'Notifications','security'=>'Sécurité & 2FA','blocking'=>'Blocages & masquages','theme'=>'Apparence','language'=>'Langue','sessions'=>'Sessions actives','data'=>'Mes données','delete'=>'Supprimer le compte']; @endphp
+<div class="max-w-5xl mx-auto px-4 py-6" x-data="{tab: (location.hash||'#account').slice(1)}" x-init="if(!@js(array_keys($tabs)).includes(tab)) tab='account'" @hashchange.window="tab=location.hash.slice(1)||'account'">
     <h1 class="text-2xl font-bold mb-6">Paramètres</h1>
-    <div class="flex gap-6">
+    <div class="flex flex-col md:flex-row gap-6">
         {{-- Menu latéral --}}
-        <div class="w-56 flex-shrink-0">
-            <nav class="card space-y-1 p-2">
-                @foreach(['account'=>'Compte','privacy'=>'Confidentialité','notifications'=>'Notifications','security'=>'Sécurité & 2FA','theme'=>'Apparence','language'=>'Langue','sessions'=>'Sessions actives','delete'=>'Supprimer le compte'] as $key=>$label)
-                <button @click="tab='{{ $key }}'" :class="tab==='{{ $key }}'?'sidebar-link active':'sidebar-link'" class="w-full text-left">{{ $label }}</button>
+        <div class="md:w-56 flex-shrink-0">
+            <nav class="card space-y-1 p-2 flex md:block overflow-x-auto">
+                @foreach($tabs as $key=>$label)
+                <button @click="tab='{{ $key }}';history.replaceState(null,'','#{{ $key }}')" :class="tab==='{{ $key }}'?'sidebar-link active':'sidebar-link'" class="w-full text-left whitespace-nowrap">{{ $label }}</button>
                 @endforeach
             </nav>
         </div>
-        {{-- Contenu --}}
-        <div class="flex-1">
+
+        <div class="flex-1 min-w-0">
             {{-- Compte --}}
-            <div x-show="tab==='account'" class="card space-y-4">
-                <h2 class="text-lg font-bold border-b pb-3" style="border-color:var(--c-border)">Informations du compte</h2>
-                <form id="account-form" onsubmit="event.preventDefault();const fd=new FormData(this);fetch('/profile',{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}','X-HTTP-Method-Override':'PUT'},body:fd}).then(r=>r.json()).then(d=>alert('Sauvegardé !'))">
-                    @csrf @method('PUT')
-                    <div class="grid grid-cols-2 gap-4">
-                        <div><label class="text-sm font-medium text-muted mb-1 block">Prénom</label><input type="text" name="first_name" value="{{ auth()->user()->first_name }}" class="input-field"></div>
-                        <div><label class="text-sm font-medium text-muted mb-1 block">Nom</label><input type="text" name="last_name" value="{{ auth()->user()->last_name }}" class="input-field"></div>
-                    </div>
-                    <div><label class="text-sm font-medium text-muted mb-1 block">Nom d'utilisateur</label><input type="text" name="username" value="{{ auth()->user()->username }}" class="input-field" placeholder="@username"></div>
-                    <div><label class="text-sm font-medium text-muted mb-1 block">Bio</label><textarea name="bio" class="textarea-field" rows="3">{{ auth()->user()->bio }}</textarea></div>
-                    <button type="submit" class="btn-primary">Sauvegarder</button>
-                </form>
+            <div x-show="tab==='account'" class="space-y-4">
+                <div class="card space-y-4">
+                    <h2 class="text-lg font-bold border-b pb-3" style="border-color:var(--c-border)">Informations du compte</h2>
+                    <form class="space-y-3" onsubmit="event.preventDefault();const f=Object.fromEntries(new FormData(this));act('/profile','PUT',f).then(()=>toast('Profil mis à jour','success'))">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div><label class="text-sm font-medium text-muted mb-1 block">Prénom</label><input type="text" name="first_name" value="{{ $u->first_name }}" class="input-field" required maxlength="50"></div>
+                            <div><label class="text-sm font-medium text-muted mb-1 block">Nom</label><input type="text" name="last_name" value="{{ $u->last_name }}" class="input-field" required maxlength="50"></div>
+                        </div>
+                        <div><label class="text-sm font-medium text-muted mb-1 block">Nom d'utilisateur</label><input type="text" name="username" value="{{ $u->username }}" class="input-field" placeholder="pseudo" pattern="[A-Za-z0-9._]+" maxlength="50"><p class="text-xs text-muted mt-1">Lettres, chiffres, points et tirets bas. Votre profil : {{ url('/') }}/pseudo</p></div>
+                        <div><label class="text-sm font-medium text-muted mb-1 block">Bio</label><textarea name="bio" class="textarea-field" rows="3" maxlength="101">{{ $u->bio }}</textarea></div>
+                        <button type="submit" class="btn-primary">Enregistrer</button>
+                        <a href="{{ route('profile.edit') }}" class="btn-ghost ml-2">Plus d'informations (ville, travail, études…)</a>
+                    </form>
+                </div>
+                <div class="card space-y-3">
+                    <h2 class="text-lg font-bold border-b pb-3" style="border-color:var(--c-border)">Adresse e-mail</h2>
+                    <p class="text-sm text-muted">Adresse actuelle : <b>{{ $u->email }}</b> — {!! $u->email_verified_at ? '<span class="text-green-600">vérifiée</span>' : '<span class="text-orange-600">non vérifiée</span>' !!}</p>
+                    <form class="space-y-3" onsubmit="event.preventDefault();act('/settings/email','PUT',Object.fromEntries(new FormData(this))).then(d=>{toast(d.message||'Adresse inchangée','success');this.reset()})">
+                        <input type="email" name="email" placeholder="Nouvelle adresse e-mail" class="input-field" required>
+                        <input type="password" name="password" placeholder="Mot de passe actuel" class="input-field" required autocomplete="current-password">
+                        <button type="submit" class="btn-primary">Changer l'adresse</button>
+                    </form>
+                </div>
             </div>
+
             {{-- Confidentialité --}}
             <div x-show="tab==='privacy'" x-cloak class="card space-y-4">
                 <h2 class="text-lg font-bold border-b pb-3" style="border-color:var(--c-border)">Confidentialité</h2>
-                <a href="{{ route('verification.create') }}" class="block p-3 rounded-xl bg-surface text-sm">✔️ {{ auth()->user()->is_verified ? 'Votre compte est vérifié' : 'Demander le badge de vérification' }} →</a>
-                <form onsubmit="event.preventDefault();fetch('/settings/privacy',{method:'PUT',headers:{'Content-Type':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'},body:JSON.stringify(Object.fromEntries(new FormData(this)))}).then(()=>alert('Sauvegardé !'))">
-                    @csrf
-                    @foreach(['privacy_profile'=>'Qui voit mon profil ?','privacy_friends'=>'Qui voit mes amis ?','privacy_posts_default'=>'Confidentialité des publications par défaut'] as $field=>$label)
+                <a href="{{ route('verification.create') }}" class="block p-3 rounded-xl bg-surface text-sm">✔️ {{ $u->is_verified ? 'Votre compte est vérifié' : 'Demander le badge de vérification' }} →</a>
+                <form class="space-y-4" onsubmit="event.preventDefault();const f=Object.fromEntries(new FormData(this));['show_online_status','show_read_receipts'].forEach(k=>f[k]=f[k]==='1');act('/settings/privacy','PUT',f).then(()=>toast('Confidentialité enregistrée','success'))">
+                    @foreach([
+                        'privacy_profile'       => ['Qui peut voir mon profil ?', ['public'=>'Tout le monde','friends'=>'Mes amis','only_me'=>'Moi uniquement']],
+                        'privacy_friends'       => ['Qui peut voir ma liste d\'amis ?', ['public'=>'Tout le monde','friends'=>'Mes amis','only_me'=>'Moi uniquement']],
+                        'privacy_posts_default' => ['Visibilité par défaut de mes publications', ['public'=>'Public','friends'=>'Amis','only_me'=>'Moi uniquement']],
+                        'who_can_add_friends'   => ['Qui peut m\'envoyer une demande d\'ami ?', ['everyone'=>'Tout le monde','friends_of_friends'=>'Amis d\'amis uniquement']],
+                        'privacy_search_email'  => ['Qui peut me trouver avec mon e-mail ?', ['everyone'=>'Tout le monde','friends'=>'Mes amis','only_me'=>'Personne']],
+                        'privacy_search_phone'  => ['Qui peut me trouver avec mon téléphone ?', ['everyone'=>'Tout le monde','friends'=>'Mes amis','only_me'=>'Personne']],
+                    ] as $field => [$label, $options])
                     <div><label class="text-sm font-medium block mb-1">{{ $label }}</label>
-                    <select name="{{ $field }}" class="input-field"><option value="public" {{ auth()->user()->$field==='public'?'selected':'' }}>Public</option><option value="friends" {{ auth()->user()->$field==='friends'?'selected':'' }}>Amis</option><option value="only_me" {{ auth()->user()->$field==='only_me'?'selected':'' }}>Moi uniquement</option></select></div>
+                    <select name="{{ $field }}" class="input-field">@foreach($options as $val=>$text)<option value="{{ $val }}" @selected($u->$field === $val)>{{ $text }}</option>@endforeach</select></div>
                     @endforeach
                     @foreach(['show_online_status'=>'Afficher mon statut « en ligne »','show_read_receipts'=>'Accusés de lecture (messages « vu »)'] as $field=>$label)
                     <div><label class="text-sm font-medium block mb-1">{{ $label }}</label>
-                    <select name="{{ $field }}" class="input-field"><option value="1" {{ auth()->user()->$field ? 'selected':'' }}>Activé</option><option value="0" {{ auth()->user()->$field ? '':'selected' }}>Désactivé</option></select></div>
+                    <select name="{{ $field }}" class="input-field"><option value="1" @selected($u->$field)>Activé</option><option value="0" @selected(! $u->$field)>Désactivé</option></select></div>
                     @endforeach
                     <p class="text-xs text-muted">Si vous désactivez les accusés de lecture, vous ne verrez pas non plus ceux des autres.</p>
-                    <button type="submit" class="btn-primary">Sauvegarder</button>
+                    <button type="submit" class="btn-primary">Enregistrer</button>
                 </form>
             </div>
+
+            {{-- Notifications --}}
+            <div x-show="tab==='notifications'" x-cloak>
+                @include('settings._notifications')
+            </div>
+
             {{-- Sécurité --}}
-            <div x-show="tab==='security'" x-cloak class="card space-y-6">
+            <div x-show="tab==='security'" x-cloak class="card space-y-6" x-data="{qr:null, secret:null, codes:null}">
                 <h2 class="text-lg font-bold border-b pb-3" style="border-color:var(--c-border)">Sécurité & 2FA</h2>
                 <div>
                     <h3 class="font-semibold mb-3">Changer le mot de passe</h3>
-                    <form class="space-y-3" onsubmit="event.preventDefault();fetch('/settings/password',{method:'PUT',headers:{'Content-Type':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'},body:JSON.stringify({current_password:this.querySelector('[name=current_password]').value,password:this.querySelector('[name=password]').value,password_confirmation:this.querySelector('[name=password_confirmation]').value})}).then(r=>r.ok?alert('Mot de passe modifié !'):alert('Erreur'))">
-                        <input type="password" name="current_password" placeholder="Mot de passe actuel" class="input-field">
-                        <input type="password" name="password" placeholder="Nouveau mot de passe" class="input-field">
-                        <input type="password" name="password_confirmation" placeholder="Confirmer" class="input-field">
+                    <form class="space-y-3" onsubmit="event.preventDefault();act('/settings/password','PUT',Object.fromEntries(new FormData(this))).then(()=>{toast('Mot de passe modifié. Vos autres appareils ont été déconnectés.','success');this.reset()})">
+                        <input type="password" name="current_password" placeholder="Mot de passe actuel" class="input-field" required autocomplete="current-password">
+                        <input type="password" name="password" placeholder="Nouveau mot de passe (8 caractères minimum)" class="input-field" required minlength="8" autocomplete="new-password">
+                        <input type="password" name="password_confirmation" placeholder="Confirmer" class="input-field" required autocomplete="new-password">
                         <button type="submit" class="btn-primary">Modifier</button>
                     </form>
                 </div>
                 <div class="border-t pt-4" style="border-color:var(--c-border)">
                     <h3 class="font-semibold mb-2">Authentification à deux facteurs</h3>
-                    <p class="text-sm text-muted mb-3">{{ auth()->user()->two_factor_enabled ? 'La 2FA est activée sur votre compte.' : 'Protégez votre compte avec une 2ème couche de sécurité.' }}</p>
-                    @if(!auth()->user()->two_factor_enabled)
-                    <button onclick="fetch('/settings/2fa/enable',{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}'}}).then(r=>r.json()).then(d=>{document.getElementById('qr-img').src=d.qr_url;document.getElementById('qr-section').style.display='block'})" class="btn-accent">Activer la 2FA</button>
-                    <div id="qr-section" style="display:none" class="mt-4 p-4 bg-surface rounded-xl text-center">
-                        <img id="qr-img" class="mx-auto mb-3 w-40 h-40">
-                        <p class="text-sm mb-3">Scannez avec Google Authenticator, puis entrez le code :</p>
-                        <input type="text" id="fa-code" placeholder="000000" class="input-field text-center w-40 mx-auto mb-3">
-                        <button onclick="fetch('/settings/2fa/confirm',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'},body:JSON.stringify({code:document.getElementById('fa-code').value})}).then(r=>r.json()).then(d=>alert('2FA activée ! Codes de secours : '+d.recovery_codes.join(', ')))" class="btn-primary">Confirmer</button>
+                    @if(! $u->two_factor_enabled)
+                    <p class="text-sm text-muted mb-3">Protégez votre compte avec une 2ème couche de sécurité (application d'authentification).</p>
+                    <div x-show="!qr">
+                        <form class="flex gap-2" @submit.prevent="act('/settings/2fa/enable','POST',{password:$event.target.password.value}).then(d=>{qr=d.qr_url;secret=d.secret})">
+                            <input type="password" name="password" placeholder="Votre mot de passe" class="input-field" required>
+                            <button class="btn-accent whitespace-nowrap">Activer la 2FA</button>
+                        </form>
+                    </div>
+                    <div x-show="qr" x-cloak class="mt-4 p-4 bg-surface rounded-xl text-center">
+                        <img :src="qr" class="mx-auto mb-3 w-40 h-40" alt="QR code 2FA">
+                        <p class="text-xs text-muted mb-2">Ou saisissez cette clé : <code x-text="secret"></code></p>
+                        <p class="text-sm mb-3">Scannez avec votre application d'authentification, puis entrez le code à 6 chiffres :</p>
+                        <input type="text" id="fa-code" inputmode="numeric" maxlength="6" placeholder="000000" class="input-field text-center w-40 mx-auto mb-3">
+                        <button class="btn-primary" @click="act('/settings/2fa/confirm','POST',{code:document.getElementById('fa-code').value}).then(d=>{codes=d.recovery_codes;qr=null})">Confirmer</button>
                     </div>
                     @else
-                    <button onclick="const p=prompt('Entrez votre mot de passe pour désactiver la 2FA :');if(p)fetch('/settings/2fa',{method:'DELETE',headers:{'Content-Type':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'},body:JSON.stringify({password:p})})" class="btn-ghost text-red-500">Désactiver la 2FA</button>
+                    <p class="text-sm text-green-600 mb-3">✅ La 2FA est activée. Codes de secours restants : {{ $recoveryCount }}.</p>
+                    <div class="flex flex-wrap gap-2">
+                        <button class="btn-ghost" onclick="const p=prompt('Mot de passe pour générer de nouveaux codes de secours :');if(p)act('/settings/2fa/recovery-codes','POST',{password:p}).then(d=>{const el=document.getElementById('recovery-box');el.textContent=d.recovery_codes.join('  ');el.parentElement.classList.remove('hidden')})">Nouveaux codes de secours</button>
+                        <button class="btn-ghost text-red-500" onclick="const p=prompt('Entrez votre mot de passe pour désactiver la 2FA :');if(p)act('/settings/2fa','DELETE',{password:p}).then(()=>location.reload())">Désactiver la 2FA</button>
+                    </div>
+                    <div class="hidden mt-3 p-3 bg-surface rounded-xl text-sm"><p class="font-semibold mb-1">Conservez ces codes en lieu sûr (usage unique) :</p><code id="recovery-box" class="break-all"></code></div>
                     @endif
+                    <div x-show="codes" x-cloak class="mt-4 p-4 bg-surface rounded-xl">
+                        <p class="font-semibold mb-2">✅ 2FA activée. Notez ces codes de secours — ils ne seront plus affichés :</p>
+                        <code class="break-all text-sm" x-text="(codes||[]).join('   ')"></code>
+                        <div class="mt-3"><button class="btn-primary text-sm" onclick="location.reload()">J'ai noté mes codes</button></div>
+                    </div>
                 </div>
             </div>
+
+            {{-- Blocages & masquages --}}
+            <div x-show="tab==='blocking'" x-cloak class="card space-y-4">
+                <h2 class="text-lg font-bold border-b pb-3" style="border-color:var(--c-border)">Blocages & masquages</h2>
+                <p class="text-sm text-muted">Vous avez bloqué <b>{{ $blockedCount }}</b> compte(s) et masqué <b>{{ $mutedCount }}</b> compte(s) de votre fil.</p>
+                <a href="{{ route('friends.index') }}#blocked" class="btn-ghost inline-block">Gérer les comptes bloqués et masqués →</a>
+                <a href="{{ route('friends.lists') }}" class="btn-ghost inline-block">Gérer mes listes d'amis →</a>
+            </div>
+
             {{-- Thème --}}
             <div x-show="tab==='theme'" x-cloak class="card">
                 <h2 class="text-lg font-bold border-b pb-3 mb-4" style="border-color:var(--c-border)">Apparence</h2>
@@ -89,6 +139,67 @@
                         <p class="text-xs text-muted">Primaire bleu · Accent orange</p>
                     </div>
                 </div>
+            </div>
+
+            {{-- Langue --}}
+            <div x-show="tab==='language'" x-cloak class="card">
+                <h2 class="text-lg font-bold border-b pb-3 mb-4" style="border-color:var(--c-border)">Langue</h2>
+                <form method="POST" action="{{ route('settings.language') }}" class="space-y-3">
+                    @csrf @method('PUT')
+                    <select name="language" class="input-field">
+                        @foreach(['fr'=>'Français','en'=>'English','ar'=>'العربية'] as $code=>$label)
+                        <option value="{{ $code }}" @selected(($u->language ?? app()->getLocale()) === $code)>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                    <button class="btn-primary">Enregistrer</button>
+                </form>
+            </div>
+
+            {{-- Sessions --}}
+            <div x-show="tab==='sessions'" x-cloak class="card space-y-3">
+                <h2 class="text-lg font-bold border-b pb-3" style="border-color:var(--c-border)">Sessions actives</h2>
+                @forelse($sessions as $s)
+                <div class="flex items-center gap-3 p-3 rounded-xl bg-surface">
+                    <div class="flex-1 min-w-0">
+                        <p class="font-semibold text-sm">{{ $s['device'] }} @if($s['is_current'])<span class="text-xs text-green-600 ml-1">· cet appareil</span>@endif</p>
+                        <p class="text-xs text-muted">{{ $s['ip_address'] }} · active {{ $s['last_activity'] }}</p>
+                    </div>
+                    @unless($s['is_current'])
+                    <button class="btn-ghost text-xs" onclick="act('/settings/sessions/{{ $s['id'] }}','DELETE').then(()=>this.closest('.flex').remove())">Déconnecter</button>
+                    @endunless
+                </div>
+                @empty
+                <p class="text-sm text-muted">Aucune session enregistrée (le suivi des sessions nécessite le pilote de session « database »).</p>
+                @endforelse
+                @if(count($sessions) > 1)
+                <button class="btn-ghost text-red-500" onclick="act('/settings/sessions','DELETE').then(()=>location.reload())">Déconnecter tous les autres appareils</button>
+                @endif
+            </div>
+
+            {{-- Mes données --}}
+            <div x-show="tab==='data'" x-cloak class="card space-y-4">
+                <h2 class="text-lg font-bold border-b pb-3" style="border-color:var(--c-border)">Mes données</h2>
+                <div>
+                    <h3 class="font-semibold mb-1">Télécharger une copie de mes données</h3>
+                    <p class="text-sm text-muted mb-2">Profil, publications, commentaires, amis, messages envoyés, historique de recherche… au format JSON.</p>
+                    <form method="POST" action="{{ route('settings.export') }}">@csrf<button class="btn-primary">Télécharger mes données</button></form>
+                </div>
+                <div class="border-t pt-4" style="border-color:var(--c-border)">
+                    <h3 class="font-semibold mb-1">Désactiver temporairement mon compte</h3>
+                    <p class="text-sm text-muted mb-2">Votre profil devient invisible. Il se réactive à votre prochaine connexion.</p>
+                    <button class="btn-ghost" onclick="const p=prompt('Mot de passe pour désactiver votre compte :');if(p)act('/settings/deactivate','POST',{password:p}).then(()=>location='/login')">Désactiver mon compte</button>
+                </div>
+            </div>
+
+            {{-- Suppression --}}
+            <div x-show="tab==='delete'" x-cloak class="card space-y-3">
+                <h2 class="text-lg font-bold border-b pb-3 text-red-600" style="border-color:var(--c-border)">Supprimer le compte</h2>
+                <p class="text-sm text-muted">Votre profil, vos publications et vos données seront supprimés. Cette action est irréversible.</p>
+                <form class="space-y-3" onsubmit="event.preventDefault();if(confirm('Supprimer définitivement votre compte ?'))act('/settings/account','DELETE',Object.fromEntries(new FormData(this))).then(()=>location='/login')">
+                    <input type="password" name="password" placeholder="Votre mot de passe" class="input-field" required>
+                    <input type="text" name="confirm" placeholder="Tapez SUPPRIMER pour confirmer" class="input-field" required>
+                    <button class="btn-primary" style="background:#dc2626">Supprimer mon compte</button>
+                </form>
             </div>
         </div>
     </div>

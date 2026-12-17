@@ -19,7 +19,7 @@ class ProfileController extends Controller
     {
         $profile = $this->findProfile($identifier);
         $viewer  = Auth::user();
-        abort_if($profile->hasBlockedUser($viewer) || $viewer->hasBlockedUser($profile), 404);
+        $this->guard($profile, $viewer);
         $data = $this->profileService->getProfileData($profile, $viewer);
         return view('profile.show', $data);
     }
@@ -80,13 +80,17 @@ class ProfileController extends Controller
     public function friends(string $identifier)
     {
         $profile = $this->findProfile($identifier);
-        $friends = $this->friendService->getFriends($profile);
-        return view('profile.friends', compact('profile', 'friends'));
+        $this->guard($profile, Auth::user());
+        $can = $profile->visibleTo(Auth::user());
+        // « Qui voit mes amis ? » (privacy_friends) s'applique ici
+        $friends = $can['profile'] && $can['friends'] ? $this->friendService->getFriends($profile) : collect();
+        return view('profile.friends', ['profile' => $profile, 'friends' => $friends, 'hidden' => ! ($can['profile'] && $can['friends'])]);
     }
 
     public function photos(string $identifier)
     {
         $profile = $this->findProfile($identifier);
+        $this->guard($profile, Auth::user());
         $photos  = $this->profileService->getPhotos($profile, Auth::user());
         return view('profile.photos', compact('profile', 'photos'));
     }
@@ -94,8 +98,16 @@ class ProfileController extends Controller
     public function about(string $identifier)
     {
         $profile    = $this->findProfile($identifier);
+        $this->guard($profile, Auth::user());
+        abort_unless($profile->visibleTo(Auth::user())['profile'], 403, 'Ce profil est privé.');
         $workEdu    = $profile->workEducation()->orderByDesc('is_current')->get();
         return view('profile.about', compact('profile', 'workEdu'));
+    }
+
+    /** Profil introuvable pour un compte bloqué (dans les deux sens), désactivé ou banni. */
+    private function guard(User $profile, User $viewer): void
+    {
+        abort_if($profile->id !== $viewer->id && ($profile->isBlockedWith($viewer) || ! $profile->is_active || $profile->is_banned), 404);
     }
 
     public function activityLog()

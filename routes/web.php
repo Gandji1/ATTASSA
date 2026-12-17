@@ -13,7 +13,7 @@
 use App\Http\Controllers\{
     AdController, AppealController, BirthdayController, CallController, CommentController,
     ConversationController, CreatorController, DataExportController, EventController,
-    FeedController, FriendController, GamesController, GroupController, HashtagController,
+    FeedController, FriendController, FriendListController, GamesController, GroupController, HashtagController,
     JobController, LiveBadgeController, LiveController, MarketplaceController, MessageController,
     NotificationController, PageController, PageReviewController, PageSubscriptionController,
     PaymentMethodController, PollController, PostController, ProfileController, ReelController,
@@ -79,11 +79,13 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::post('/posts/{post}/boost', [AdController::class, 'boostPost'])->middleware('throttle:wallet')->name('posts.boost');
 
     // ─── Commentaires ─────────────────────────────────────────────────────
+    Route::get('/posts/{post}/comments', [CommentController::class, 'index'])->name('comments.index');
     Route::post('/posts/{post}/comments', [CommentController::class, 'store'])->middleware('throttle:comments')->name('comments.store');
     Route::put('/comments/{comment}', [CommentController::class, 'update'])->name('comments.update');
     Route::delete('/comments/{comment}', [CommentController::class, 'destroy'])->name('comments.destroy');
     Route::post('/comments/{comment}/react', [CommentController::class, 'react'])->name('comments.react');
     Route::post('/comments/{comment}/pin', [CommentController::class, 'pin'])->name('comments.pin');
+    Route::post('/comments/{comment}/unpin', [CommentController::class, 'unpin'])->name('comments.unpin');
     Route::get('/comments/{comment}/replies', [CommentController::class, 'loadReplies'])->name('comments.replies');
 
     // ─── Sondages ─────────────────────────────────────────────────────────
@@ -113,6 +115,15 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::post('/users/{user}/block', [FriendController::class, 'block'])->name('users.block');
     Route::post('/users/{user}/unblock', [FriendController::class, 'unblock'])->name('users.unblock');
     Route::post('/users/{user}/restrict', [FriendController::class, 'restrict'])->name('users.restrict');
+    Route::post('/users/{user}/mute', [FriendController::class, 'mute'])->name('users.mute');
+    Route::post('/users/{user}/unmute', [FriendController::class, 'unmute'])->name('users.unmute');
+    Route::get('/friends/lists', [FriendListController::class, 'index'])->name('friends.lists');
+    Route::get('/friends/lists/mine', [FriendListController::class, 'mine'])->name('friends.lists.mine');
+    Route::post('/friends/lists', [FriendListController::class, 'store'])->name('friends.lists.store');
+    Route::put('/friends/lists/{list}', [FriendListController::class, 'update'])->name('friends.lists.update');
+    Route::delete('/friends/lists/{list}', [FriendListController::class, 'destroy'])->name('friends.lists.destroy');
+    Route::post('/friends/lists/{list}/members', [FriendListController::class, 'addMember'])->name('friends.lists.members.add');
+    Route::delete('/friends/lists/{list}/members/{user}', [FriendListController::class, 'removeMember'])->name('friends.lists.members.remove');
     Route::post('/users/{user}/unrestrict', [FriendController::class, 'unrestrict'])->name('users.unrestrict');
 
     // ─── Messagerie ───────────────────────────────────────────────────────
@@ -328,7 +339,11 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::match(['put', 'post'], '/settings/theme', [SettingsController::class, 'updateTheme'])->name('settings.theme');
     Route::get('/settings/theme-get', fn () => response()->json(['theme' => auth()->user()->theme ?? 'orange']))->name('settings.theme.get');
     Route::put('/settings/language', [SettingsController::class, 'updateLanguage'])->name('settings.language');
+    Route::get('/settings/notifications', [SettingsController::class, 'notifications'])->name('settings.notifications.show');
     Route::put('/settings/notifications', [SettingsController::class, 'updateNotifications'])->name('settings.notifications');
+    Route::put('/settings/email', [SettingsController::class, 'updateEmail'])->name('settings.email');
+    Route::post('/settings/2fa/recovery-codes', [SettingsController::class, 'regenerateRecoveryCodes'])->name('settings.2fa.recovery');
+    Route::delete('/settings/sessions', [SettingsController::class, 'revokeOtherSessions'])->name('settings.sessions.revoke-others');
     Route::post('/settings/2fa/enable', [SettingsController::class, 'enable2FA'])->name('settings.2fa.enable');
     Route::post('/settings/2fa/confirm', [SettingsController::class, 'confirm2FA'])->name('settings.2fa.confirm');
     Route::delete('/settings/2fa', [SettingsController::class, 'disable2FA'])->name('settings.2fa.disable');

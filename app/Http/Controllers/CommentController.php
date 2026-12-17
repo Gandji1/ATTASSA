@@ -1,77 +1,168 @@
 <?php
 namespace App\Http\Controllers;
+
 use App\Models\Comment;
 use App\Models\Post;
+use App\Models\User;
+use App\Services\MentionService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 class CommentController extends Controller
 {
-    public function store(Request $request, Post $post)
+    private const PER_PAGE = 10;
+
+    /** Fil des commentaires racine : épinglé d'abord, puis du plus récent au plus ancien. */
+    public function index(Request $request, Post $post)
     {
         $this->authorize('view', $post);
+        $viewer = Auth::user();
+        $page = Comment::visibleTo($viewer, $post)->where('post_id', $post->id)->whereNull('parent_id')
+            ->with('user')->withMyReaction($viewer->id)
+            ->orderByDesc('is_pinned')->orderByDesc('id')
+            ->paginate(self::PER_PAGE);
+
+        return response()->json([
+            'data'         => $page->getCollection()->map(fn (Comment $c) => $this->format($c, $post, $viewer))->values(),
+            'current_page' => $page->currentPage(),
+            'last_page'    => $page->lastPage(),
+            'total'        => $page->total(),
+            'can_comment'  => $viewer->can('comment', $post),
+        ]);
+    }
+
+    public function store(Request $request, Post $post)
+    {
+        $this->authorize('comment', $post);
+        $viewer = Auth::user();
         $validated = $request->validate([
-            'content'         => 'required_without:gif_url|nullable|string|max:8000',
-            'parent_id'       => 'nullable|exists:comments,id',
-            'gif_url'         => 'nullable|url',
-            'mentioned_users' => 'nullable|array',
+            'content'   => 'required_without:gif_url|nullable|string|max:8000',
+            'parent_id' => 'nullable|integer',
+            'gif_url'   => 'nullable|url:https|max:500',
         ]);
+
+        $parent = null;
+        if (! empty($validated['parent_id'])) {
+            $parent = Comment::where('post_id', $post->id)->find($validated['parent_id']);
+            abort_unless($parent, 422, 'Le commentaire auquel vous répondez est introuvable.');
+            // Deux niveaux seulement : répondre à une réponse revient à répondre au commentaire racine
+            if ($parent->parent_id) $parent = Comment::findOrFail($parent->parent_id);
+            abort_if(Comment::visibleTo($viewer, $post)->whereKey($parent->id)->doesntExist(), 403);
+        }
+
+        $mentioned = collect(app(MentionService::class)->resolve($validated['content'] ?? null, $viewer))->pluck('id')->all();
         $comment = $post->allComments()->create([
-            ...$validated,
-            'user_id' => Auth::id(),
+            'user_id'         => $viewer->id,
+            'parent_id'       => $parent?->id,
+            'content'         => $validated['content'] ?? null,
+            'gif_url'         => $validated['gif_url'] ?? null,
+            'mentioned_users' => $mentioned ?: null,
         ]);
-        if ($comment->parent_id) {
-            Comment::find($comment->parent_id)?->increment('replies_count');
+        if ($parent) $parent->increment('replies_count');
+
+        $this->notify($post, $comment, $viewer, $parent);
+
+        return response()->json($this->format($comment->load('user'), $post, $viewer), 201);
+    }
+
+    /** Auteur de la publication, auteur du commentaire parent et personnes mentionnées : une notification chacun, jamais soi-même. */
+    private function notify(Post $post, Comment $comment, User $viewer, ?Comment $parent): void
+    {
+        $done = [$viewer->id];
+        if ($parent && ! in_array($parent->user_id, $done, true) && ! $viewer->isBlockedWith($parent->user)) {
+            $parent->user->notify(new \App\Notifications\CommentReplied($post, $viewer, $comment));
+            $done[] = $parent->user_id;
         }
-        if ($post->user_id !== Auth::id()) {
-            $post->user->notify(new \App\Notifications\PostCommented($post, Auth::user(), $comment));
+        if (! in_array($post->user_id, $done, true) && ! $viewer->isBlockedWith($post->user)) {
+            $post->user->notify(new \App\Notifications\PostCommented($post, $viewer, $comment));
+            $done[] = $post->user_id;
         }
-        return response()->json($comment->load('user'), 201);
+        app(MentionService::class)->notifyComment($comment, $post, $viewer, $done);
     }
 
     public function update(Request $request, Comment $comment)
     {
         $this->authorize('update', $comment);
         $request->validate(['content' => 'required|string|max:8000']);
-        $comment->update(['content' => $request->content]);
-        return response()->json($comment);
+        $comment->update(['content' => $request->content, 'edited_at' => now()]);
+        return response()->json($this->format($comment->fresh('user'), $comment->post, Auth::user()));
     }
 
     public function destroy(Comment $comment)
     {
         $this->authorize('delete', $comment);
-        $comment->delete();
-        if ($comment->parent_id) {
-            Comment::find($comment->parent_id)?->decrement('replies_count');
+        $parent = $comment->parent_id ? Comment::find($comment->parent_id) : null;
+        // Supprimer un commentaire racine emporte ses réponses
+        if (! $comment->parent_id) {
+            Comment::where('parent_id', $comment->id)->delete();
         }
+        $comment->delete();
+        if ($parent && $parent->replies_count > 0) $parent->decrement('replies_count');
         return response()->json(['deleted' => true]);
     }
 
     public function react(Request $request, Comment $comment)
     {
         $request->validate(['type' => 'required|in:like,love,haha,wow,sad,angry,pray']);
-        $user     = Auth::user();
+        $user = Auth::user();
+        $this->authorize('react', $comment->post);
         $existing = $comment->reactions()->where('user_id', $user->id)->first();
         if ($existing) {
             $existing->type === $request->type ? $existing->delete() : $existing->update(['type' => $request->type]);
         } else {
             $comment->reactions()->create(['user_id' => $user->id, 'type' => $request->type]);
         }
-        return response()->json(['counts' => $comment->reactions()->selectRaw('type,COUNT(*) as count')->groupBy('type')->pluck('count','type')]);
+        $counts = $comment->reactions()->selectRaw('type, COUNT(*) as count')->groupBy('type')->pluck('count', 'type');
+        return response()->json(['counts' => $counts, 'total' => (int) $counts->sum(), 'my_reaction' => $comment->reactions()->where('user_id', $user->id)->value('type')]);
     }
 
     public function pin(Comment $comment)
     {
         $post = $comment->post;
         $this->authorize('update', $post);
+        abort_if($comment->parent_id, 422, 'Seuls les commentaires principaux peuvent être épinglés.');
         $post->allComments()->update(['is_pinned' => false]);
         $comment->update(['is_pinned' => true]);
         return response()->json(['pinned' => true]);
     }
 
+    public function unpin(Comment $comment)
+    {
+        $this->authorize('update', $comment->post);
+        $comment->update(['is_pinned' => false]);
+        return response()->json(['pinned' => false]);
+    }
+
     public function loadReplies(Comment $comment)
     {
-        $replies = $comment->replies()->with('user','reactions')->latest()->get();
-        return response()->json($replies);
+        $post = $comment->post;
+        $this->authorize('view', $post);
+        $viewer = Auth::user();
+        $replies = Comment::visibleTo($viewer, $post)->where('parent_id', $comment->id)
+            ->with('user')->withMyReaction($viewer->id)->orderBy('id')->limit(100)->get();
+        return response()->json($replies->map(fn (Comment $c) => $this->format($c, $post, $viewer))->values());
+    }
+
+    private function format(Comment $c, Post $post, User $viewer): array
+    {
+        $counts = $c->reactions()->selectRaw('type, COUNT(*) as count')->groupBy('type')->pluck('count', 'type');
+        return [
+            'id'           => $c->id,
+            'parent_id'    => $c->parent_id,
+            'content'      => $c->content,
+            'gif_url'      => $c->gif_url,
+            'is_pinned'    => (bool) $c->is_pinned,
+            'replies_count'=> (int) $c->replies_count,
+            'created_at'   => $c->created_at?->toIso8601String(),
+            'created_human'=> $c->created_at?->diffForHumans(),
+            'edited'       => $c->edited_at !== null,
+            'user'         => ['id' => $c->user->id, 'name' => $c->user->full_name, 'avatar' => $c->user->avatar_url, 'url' => '/'.($c->user->username ?? $c->user->id), 'verified' => (bool) $c->user->is_verified],
+            'reactions'    => $counts,
+            'reactions_total' => (int) $counts->sum(),
+            'my_reaction'  => $c->my_reaction ?? null,
+            'can_edit'     => $viewer->can('update', $c),
+            'can_delete'   => $viewer->can('delete', $c),
+            'can_pin'      => ! $c->parent_id && $viewer->can('update', $post),
+        ];
     }
 }

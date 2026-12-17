@@ -2,30 +2,58 @@
 @props(['post', 'compact' => false])
 
 @php
-$user      = $post['user']      ?? $post->user ?? null;
-$media     = $post['media']     ?? $post->media ?? collect();
-$poll      = $post['poll']      ?? $post->poll ?? null;
-$myRxn     = $post['my_reaction']     ?? $post->my_reaction ?? null;
-$rxnCount  = $post['reactions_count'] ?? $post->reactions_count ?? 0;
-$cmtCount  = $post['comments_count']  ?? $post->comments_count ?? 0;
-$shCount   = $post['shares_count']    ?? $post->shares_count ?? 0;
-$postId    = $post['id'] ?? $post->id;
-$postType  = $post['type'] ?? $post->type ?? 'text';
-$content   = $post['content'] ?? $post->content ?? '';
-$isPinned  = $post['is_pinned'] ?? $post->is_pinned ?? false;
-$isShared  = !empty($post['shared_post'] ?? $post->shared_post ?? null);
-$sharedPost= $post['shared_post'] ?? $post->shared_post ?? null;
-$feeling   = $post['feeling'] ?? $post->feeling ?? null;
-$feelingEmoji = $post['feeling_emoji'] ?? $post->feeling_emoji ?? null;
-$location  = $post['location_name'] ?? $post->location_name ?? null;
-$bgColor   = $post['background_color'] ?? $post->background_color ?? null;
+$isModel   = $post instanceof \Illuminate\Database\Eloquent\Model;
+$me        = auth()->user();
+$user      = data_get($post, 'user');
+$media     = data_get($post, 'media') ?? collect();
+$poll      = data_get($post, 'poll');
+$myRxn     = data_get($post, 'my_reaction') ?? data_get($post, 'user_reaction');
+$rxnCount  = (int) (data_get($post, 'reactions_count') ?? data_get($post, 'reactions_total') ?? 0);
+$cmtCount  = (int) (data_get($post, 'comments_count') ?? 0);
+$shCount   = (int) (data_get($post, 'shares_count') ?? 0);
+$postId    = data_get($post, 'id');
+$content   = (string) (data_get($post, 'content') ?? '');
+$isPinned  = (bool) data_get($post, 'is_pinned');
+$sharedPost= $isModel ? $post->sharedPost : data_get($post, 'shared_post');
+$sharedGone= $isModel ? (bool) ($post->shared_unavailable ?? false) : false;
+$isShared  = (bool) data_get($post, 'shared_post_id') || ! empty($sharedPost);
+$feeling   = data_get($post, 'feeling');
+$feelingEmoji = data_get($post, 'feeling_emoji');
+$location  = data_get($post, 'location_name');
+$bgColor   = data_get($post, 'background_color');
 $mediaArr  = is_array($media) ? $media : (is_object($media) ? $media->toArray() : []);
 $mCount    = count($mediaArr);
-$isSponsored = $post['is_sponsored'] ?? $post->is_sponsored ?? false;
+$isSponsored = (bool) data_get($post, 'is_sponsored');
+$privacy   = data_get($post, 'privacy') ?? 'friends';
+$editedAt  = data_get($post, 'edited_at');
+$authorId  = data_get($user, 'id') ?? data_get($post, 'user_id');
+$isMine    = $me && $authorId === $me->id;
+$postable  = data_get($post, 'postable_type');
+$isProfilePost = ! $isModel || $postable === \App\Models\User::class;
+$commentsOff  = (bool) data_get($post, 'comments_disabled');
+$reactionsOff = (bool) data_get($post, 'reactions_disabled');
+$canComment = $me && ! $commentsOff && ($isModel ? $me->can('comment', $post) : true);
+$canReact   = $me && ! $reactionsOff && ($isModel ? $me->can('react', $post) : true);
+$canDelete  = $me && ($isModel ? $me->can('delete', $post) : (bool) data_get($post, 'can_delete'));
+$shareTarget = ($isModel && $post->shared_post_id) ? $post->sharedPost : $post;
+$canShare   = $me && $shareTarget && ($isModel ? $me->can('share', $shareTarget) : $privacy === 'public');
+$privacyIcons = ['public' => ['🌍','Public'], 'friends' => ['👥','Amis'], 'only_me' => ['🔒','Moi uniquement'], 'custom' => ['⚙️','Personnalisé'], 'page_followers' => ['📣','Abonnés de la page']];
+[$privIcon, $privLabel] = $privacyIcons[$privacy] ?? ['👥','Amis'];
+$custom = (array) (data_get($post, 'privacy_custom') ?? []);
+$createdAt = data_get($post, 'created_at');
+$whenText  = is_string($createdAt) ? $createdAt : ($createdAt?->diffForHumans() ?? '');
+$profileKey = data_get($user, 'username') ?: $authorId;
+$userName   = data_get($user, 'full_name') ?? data_get($user, 'name') ?? '';
+$userAvatar = data_get($user, 'avatar_url') ?? data_get($user, 'avatar') ?? '/images/default-avatar.svg';
+$isSaved = $me && $isModel ? \App\Models\SavedPost::where(['user_id' => $me->id, 'post_id' => $postId])->exists() : false;
 @endphp
 
 <article class="post-card mb-3" id="post-{{ $postId }}"
-         x-data="{ showComments: false, showShareMenu: false, reportOpen: false }"
+         x-data="{...postManager({id:{{ $postId }}, content:@js($content), editedAt:@js($editedAt ? (string) $editedAt : null), privacy:@js($privacy), commentsDisabled:@js($commentsOff), reactionsDisabled:@js($reactionsOff), canChangePrivacy:@js($isMine && $isProfilePost), lists:@js(array_map('intval', $custom['lists'] ?? [])), except:@js(array_map('intval', $custom['except'] ?? [])), defaultPrivacy:@js($me?->privacy_posts_default ?? 'friends'), saved:@js($isSaved)}),
+                  showComments:false, showShareMenu:false, rxnTotal:{{ $rxnCount }}, cmtTotal:{{ $cmtCount }}, shares:{{ $shCount }},
+                  get privIcon(){ return {public:'🌍',friends:'👥',only_me:'🔒',custom:'⚙️'}[this.privacy] || '{{ $privIcon }}' } }"
+         x-on:reactions-changed="rxnTotal=$event.detail.total"
+         x-on:comments-changed="cmtTotal=$event.detail.total"
          itemscope itemtype="https://schema.org/SocialMediaPosting">
 
     {{-- Badge épinglé / sponsorisé --}}
@@ -44,91 +72,78 @@ $isSponsored = $post['is_sponsored'] ?? $post->is_sponsored ?? false;
     <div class="post-header flex items-start gap-3">
         @if($user)
         <div class="relative">
-            <a href="/{{ $user['username'] ?? $user->username ?? $user['id'] ?? $user->id }}">
-                <img src="{{ $user['avatar_url'] ?? $user->avatar_url ?? '/images/default-avatar.svg' }}"
-                     alt="{{ $user['full_name'] ?? $user->full_name ?? '' }}"
-                     class="avatar avatar-lg"
-                     itemprop="image">
+            <a href="/{{ $profileKey }}">
+                <img src="{{ $userAvatar }}" alt="{{ $userName }}" class="avatar avatar-lg" itemprop="image">
             </a>
-            @if($user['is_online'] ?? $user->is_online ?? false)
-            <div class="online-dot"></div>
-            @endif
+            @if(data_get($user, 'is_online'))<div class="online-dot"></div>@endif
         </div>
         <div class="flex-1 min-w-0">
             <div class="flex items-center gap-1 flex-wrap">
-                <a href="/{{ $user['username'] ?? $user->username ?? $user['id'] ?? $user->id }}"
-                   class="font-bold hover:underline" itemprop="author">
-                    {{ $user['full_name'] ?? $user->full_name ?? '' }}
-                </a>
-                @if($user['is_verified'] ?? $user->is_verified ?? false)
-                <span class="verified-icon text-[10px]" title="Compte vérifié">✓</span>
-                @endif
-                @if($feeling)
-                <span class="text-sm text-muted">se sent <span class="font-medium">{{ $feelingEmoji }} {{ $feeling }}</span></span>
-                @endif
-                @if($location)
-                <span class="text-sm text-muted">📍 {{ $location }}</span>
-                @endif
+                <a href="/{{ $profileKey }}" class="font-bold hover:underline" itemprop="author">{{ $userName }}</a>
+                @if(data_get($user, 'is_verified'))<span class="verified-icon text-[10px]" title="Compte vérifié">✓</span>@endif
+                @if($feeling)<span class="text-sm text-muted">se sent <span class="font-medium">{{ $feelingEmoji }} {{ $feeling }}</span></span>@endif
+                @if($location)<span class="text-sm text-muted">📍 {{ $location }}</span>@endif
             </div>
             <div class="flex items-center gap-1.5 text-xs text-muted">
-                <time itemprop="datePublished">
-                    @php $createdAt = is_array($post) ? ($post['created_at'] ?? null) : ($post->created_at ?? null); @endphp
-                    {{ is_string($createdAt) ? $createdAt : ($createdAt?->diffForHumans() ?? '') }}
-                </time>
+                <a href="/posts/{{ $postId }}" class="hover:underline"><time itemprop="datePublished">{{ $whenText }}</time></a>
+                <span x-show="editedAt" x-cloak title="Cette publication a été modifiée">· modifiée</span>
                 <span>·</span>
-                @php $privacy = $post['privacy'] ?? $post->privacy ?? 'friends'; @endphp
-                <span>{{ $privacy === 'public' ? '🌍' : ($privacy === 'friends' ? '👥' : '🔒') }}</span>
+                @if($isProfilePost)
+                <span x-text="privIcon" title="{{ $privLabel }}">{{ $privIcon }}</span>
+                @else
+                <span title="{{ $privLabel }}">{{ $privIcon }}</span>
+                @endif
             </div>
         </div>
         @endif
 
         {{-- Menu options ••• --}}
+        @auth
         <div class="relative" x-data="{open:false}" @click.outside="open=false">
             <button @click="open=!open" class="btn btn-icon btn-ghost" aria-label="Options">
-                <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
-                    <circle cx="12" cy="5"  r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/>
-                </svg>
+                <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/></svg>
             </button>
-            <div x-show="open" x-cloak class="dropdown-menu" style="min-width:13rem">
-                @auth
-                @if(($user['id'] ?? $user->id ?? 0) === auth()->id())
-                <button onclick="document.getElementById('post-{{ $postId }}').classList.add('opacity-50');fetch('/posts/{{ $postId }}',{method:'DELETE',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}'}}).then(()=>document.getElementById('post-{{ $postId }}').remove())" class="dropdown-item danger">🗑️ Supprimer</button>
-                <button class="dropdown-item">✏️ Modifier</button>
-                <button onclick="const b=prompt('Budget du boost en XOF (min. {{ config('monetization.ads.min_budget') }}), retenu sur votre portefeuille :','{{ config('monetization.ads.min_budget') }}');if(!b)return;const d=prompt('Durée en jours (1 à 30) :','7');if(!d)return;fetch('/posts/{{ $postId }}/boost',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'},body:JSON.stringify({budget:parseFloat(b),duration_days:parseInt(d)})}).then(async r=>{const j=await r.json();window.toast(r.ok?'Boost soumis à validation':(j.message||'Erreur'),r.ok?'success':'error')})" class="dropdown-item">🚀 Booster</button>
-                @if($isPinned)
-                <button onclick="fetch('/posts/{{ $postId }}/unpin',{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}'}}).then(()=>location.reload())" class="dropdown-item">📌 Désépingler</button>
-                @else
-                <button onclick="fetch('/posts/{{ $postId }}/pin',{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}'}}).then(()=>location.reload())" class="dropdown-item">📌 Épingler</button>
+            <div x-show="open" x-cloak class="dropdown-menu" style="min-width:13rem" @click="open=false">
+                @if($isMine)
+                    <button @click="openEdit()" class="dropdown-item">✏️ Modifier</button>
+                    @if($isProfilePost)
+                        @if($isPinned)
+                        <button onclick="act('/posts/{{ $postId }}/unpin').then(()=>location.reload())" class="dropdown-item">📌 Désépingler</button>
+                        @else
+                        <button onclick="act('/posts/{{ $postId }}/pin').then(()=>location.reload())" class="dropdown-item">📌 Épingler sur mon profil</button>
+                        @endif
+                    @endif
+                    <button onclick="const b=prompt('Budget du boost en XOF (min. {{ config('monetization.ads.min_budget') }}), retenu sur votre portefeuille :','{{ config('monetization.ads.min_budget') }}');if(!b)return;const d=prompt('Durée en jours (1 à 30) :','7');if(!d)return;act('/posts/{{ $postId }}/boost','POST',{budget:parseFloat(b),duration_days:parseInt(d)}).then(()=>toast('Boost soumis à validation','success'))" class="dropdown-item">🚀 Booster</button>
                 @endif
-                @else
-                <button onclick="fetch('/posts/{{ $postId }}/save',{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}'}}).then(()=>window.toast('Sauvegardé !','success'))" class="dropdown-item">🔖 Sauvegarder</button>
-                <button onclick="fetch('/posts/{{ $postId }}/hide',{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}'}}).then(()=>document.getElementById('post-{{ $postId }}').remove())" class="dropdown-item">🚫 Masquer</button>
-                <button @click="reportOpen=true;open=false" class="dropdown-item danger">🚩 Signaler</button>
+                <button @click="toggleSave()" class="dropdown-item"><span x-text="saved ? '🔖 Retirer des enregistrements' : '🔖 Enregistrer'">🔖 Enregistrer</span></button>
+                @if(! $isMine)
+                    <button @click="hide()" class="dropdown-item">🚫 Masquer cette publication</button>
+                    @if($authorId)
+                    <button onclick="act('/users/{{ $authorId }}/mute').then(()=>{toast('Vous ne verrez plus ses publications','success');document.querySelectorAll('#post-{{ $postId }}').forEach(e=>e.remove())})" class="dropdown-item">🔕 Masquer les publications de {{ e(data_get($user,'first_name') ?? 'cette personne') }}</button>
+                    @endif
+                    <button onclick="reportContent('App\\Models\\Post',{{ $postId }})" class="dropdown-item danger">🚩 Signaler</button>
+                @endif
+                @if($canDelete)
+                    <button @click="remove()" class="dropdown-item danger">🗑️ Supprimer</button>
                 @endif
                 <div class="dropdown-divider"></div>
-                <button onclick="navigator.clipboard?.writeText('{{ url('/posts/'.$postId) }}').then(()=>window.toast('Lien copié !','success'))" class="dropdown-item">🔗 Copier le lien</button>
-                @endauth
+                <button onclick="navigator.clipboard?.writeText('{{ url('/posts/'.$postId) }}').then(()=>toast('Lien copié !','success'))" class="dropdown-item">🔗 Copier le lien</button>
             </div>
         </div>
+        @endauth
     </div>
 
     {{-- Contenu texte --}}
-    @if($content)
-    <div class="post-body mt-2" itemprop="text">
+    <div class="post-body mt-2" itemprop="text" x-show="content" @if($content === '') x-cloak @endif>
         @if($bgColor)
-        <div class="rounded-xl p-6 text-center font-bold text-lg" style="background:{{ $bgColor }};color:white;min-height:8rem;display:flex;align-items:center;justify-content:center">
-            {{ $content }}
-        </div>
+        <div class="rounded-xl p-6 text-center font-bold text-lg" style="background:{{ $bgColor }};color:white;min-height:8rem;display:flex;align-items:center;justify-content:center" x-text="content">{{ $content }}</div>
         @else
-        <p class="text-sm leading-relaxed {{ $compact && strlen($content) > 280 ? 'truncate-3' : '' }}">
-            {!! nl2br(e($content)) !!}
-        </p>
+        <p class="text-sm leading-relaxed {{ $compact && strlen($content) > 280 ? 'truncate-3' : '' }}" x-html="richText(content)">{!! \App\Support\RichText::html($content) !!}</p>
         @if($compact && strlen($content) > 280)
         <a href="/posts/{{ $postId }}" class="text-sm font-semibold text-primary hover:underline">Voir plus</a>
         @endif
         @endif
     </div>
-    @endif
 
     {{-- Médias --}}
     @if($mCount > 0)
@@ -162,18 +177,34 @@ $isSponsored = $post['is_sponsored'] ?? $post->is_sponsored ?? false;
     @endif
 
     {{-- Publication partagée --}}
-    @if($isShared && $sharedPost)
+    @if($isShared)
     <div class="mx-4 my-2 border rounded-xl overflow-hidden" style="border-color:var(--c-border)">
-        <div class="p-3 bg-surface">
-            @if(($sharedPost['user'] ?? $sharedPost->user ?? null))
-            @php $su = $sharedPost['user'] ?? $sharedPost->user; @endphp
-            <div class="flex items-center gap-2 mb-2">
-                <img src="{{ $su['avatar_url'] ?? $su->avatar_url ?? '/images/default-avatar.svg' }}" class="avatar avatar-sm">
-                <span class="font-semibold text-sm">{{ $su['full_name'] ?? $su->full_name ?? '' }}</span>
-            </div>
+        @if($sharedPost)
+        @php
+            $su = data_get($sharedPost, 'user');
+            $sMedia = data_get($sharedPost, 'media');
+            $sMediaArr = is_array($sMedia) ? $sMedia : (is_object($sMedia) ? $sMedia->toArray() : []);
+            $sFirst = $sMediaArr[0] ?? null;
+        @endphp
+        <a href="/posts/{{ data_get($sharedPost, 'id') }}" class="block hover:bg-hover transition">
+            @if($sFirst && ($sFirst['type'] ?? '') === 'image')
+            <img src="{{ $sFirst['url'] ?? '' }}" class="w-full max-h-72 object-cover" loading="lazy" alt="">
             @endif
-            <p class="text-sm text-muted line-clamp-3">{{ $sharedPost['content'] ?? $sharedPost->content ?? '' }}</p>
+            <div class="p-3 bg-surface">
+                @if($su)
+                <div class="flex items-center gap-2 mb-2">
+                    <img src="{{ data_get($su, 'avatar_url') ?? data_get($su, 'avatar') ?? '/images/default-avatar.svg' }}" class="avatar avatar-sm">
+                    <span class="font-semibold text-sm">{{ data_get($su, 'full_name') ?? data_get($su, 'name') }}</span>
+                </div>
+                @endif
+                <p class="text-sm text-muted line-clamp-3">{{ \Illuminate\Support\Str::limit((string) data_get($sharedPost, 'content'), 300) }}</p>
+            </div>
+        </a>
+        @else
+        <div class="p-4 bg-surface text-sm text-muted flex items-center gap-2">
+            <span>🔒</span> Ce contenu n'est plus disponible ou vous n'avez pas l'autorisation de le voir.
         </div>
+        @endif
     </div>
     @endif
 
@@ -203,28 +234,22 @@ $isSponsored = $post['is_sponsored'] ?? $post->is_sponsored ?? false;
     @endif
 
     {{-- Stats réactions/commentaires/partages --}}
-    @if($rxnCount > 0 || $cmtCount > 0 || $shCount > 0)
-    <div class="post-stats px-4 py-1">
-        <span x-data class="text-sm text-muted">
-            @if($rxnCount > 0)<span class="hover:underline cursor-pointer">👍❤️ {{ $rxnCount }}</span>@endif
-        </span>
+    <div class="post-stats px-4 py-1" x-show="rxnTotal > 0 || cmtTotal > 0 || shares > 0" @if($rxnCount + $cmtCount + $shCount === 0) x-cloak @endif>
+        <span class="text-sm text-muted"><span x-show="rxnTotal > 0">👍❤️ <span x-text="rxnTotal">{{ $rxnCount }}</span></span></span>
         <div class="flex gap-4 text-sm text-muted">
-            @if($cmtCount > 0)<button @click="showComments=!showComments" class="hover:underline">{{ $cmtCount }} commentaire{{ $cmtCount > 1 ? 's' : '' }}</button>@endif
-            @if($shCount > 0)<span>{{ $shCount }} partage{{ $shCount > 1 ? 's' : '' }}</span>@endif
+            <button x-show="cmtTotal > 0" @click="showComments=!showComments" class="hover:underline"><span x-text="cmtTotal">{{ $cmtCount }}</span> commentaire<span x-show="cmtTotal > 1">s</span></button>
+            <span x-show="shares > 0"><span x-text="shares">{{ $shCount }}</span> partage<span x-show="shares > 1">s</span></span>
         </div>
     </div>
-    @endif
 
     {{-- Actions --}}
     <div class="post-footer">
         <div class="post-actions">
             {{-- Réaction --}}
-            <div class="flex-1" x-data="reactions({{ $postId }}, '{{ $myRxn }}', {{ $rxnCount }})" @mouseleave="showBar=false">
+            @if($canReact)
+            <div class="flex-1" x-data="reactions({{ $postId }}, @js($myRxn), {{ $rxnCount }})" @mouseleave="showBar=false">
                 <div class="relative">
-                    <button class="post-action-btn w-full"
-                            :class="myReaction ? 'text-primary font-semibold' : ''"
-                            @mouseenter="showBar=true"
-                            @click="quickReact()">
+                    <button class="post-action-btn w-full" :class="myReaction ? 'text-primary font-semibold' : ''" @mouseenter="showBar=true" @touchstart.passive="startPress()" @touchend="endPress()" @contextmenu.prevent @click="quickReact()">
                         <span x-text="activeEmoji">👍</span>
                         <span x-text="activeLabel">J'aime</span>
                     </button>
@@ -238,60 +263,210 @@ $isSponsored = $post['is_sponsored'] ?? $post->is_sponsored ?? false;
                     </div>
                 </div>
             </div>
+            @elseif($reactionsOff)
+            <div class="flex-1 text-center text-xs text-muted py-2" title="L'auteur a désactivé les réactions">Réactions désactivées</div>
+            @endif
 
             {{-- Commentaire --}}
+            @if(! $commentsOff)
             <button class="post-action-btn flex-1" @click="showComments=!showComments">
-                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/>
-                </svg>
+                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
                 Commenter
             </button>
+            @else
+            <div class="flex-1 text-center text-xs text-muted py-2" title="L'auteur a désactivé les commentaires">Commentaires désactivés</div>
+            @endif
 
             {{-- Partager --}}
+            @if($canShare)
             <div class="relative flex-1" @click.outside="showShareMenu=false">
                 <button class="post-action-btn w-full" @click="showShareMenu=!showShareMenu">
-                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/>
-                    </svg>
+                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/></svg>
                     Partager
                 </button>
-                <div x-show="showShareMenu" x-cloak class="dropdown-menu" style="bottom:calc(100% + 6px);top:auto;left:50%;transform:translateX(-50%)">
-                    <button onclick="fetch('/posts/{{ $postId }}/share',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'},body:JSON.stringify({privacy:'friends'})}).then(()=>window.toast('Partagé !','success'))" class="dropdown-item">👤 Partager sur votre profil</button>
-                    <button onclick="navigator.share?navigator.share({url:'{{ url('/posts/'.$postId) }}',title:'{{ addslashes(Str::limit($content,60)) }}'}).catch(()=>{}):(navigator.clipboard?.writeText('{{ url('/posts/'.$postId) }}').then(()=>window.toast('Lien copié !','success')))" class="dropdown-item">🔗 Copier le lien</button>
+                <div x-show="showShareMenu" x-cloak class="dropdown-menu" style="bottom:calc(100% + 6px);top:auto;left:50%;transform:translateX(-50%)" @click="showShareMenu=false">
+                    <button @click="shareOpen=true" class="dropdown-item">👤 Partager sur mon profil…</button>
+                    <button onclick="navigator.share?navigator.share({url:'{{ url('/posts/'.$postId) }}'}).catch(()=>{}):(navigator.clipboard?.writeText('{{ url('/posts/'.$postId) }}').then(()=>toast('Lien copié !','success')))" class="dropdown-item">🔗 Copier le lien</button>
                 </div>
             </div>
+            @endif
         </div>
 
         {{-- Zone de commentaires --}}
-        <div x-show="showComments" x-cloak x-collapse class="pt-3 border-t" style="border-color:var(--c-border)">
+        @if(! $commentsOff)
+        <div x-show="showComments" x-cloak x-collapse class="pt-3 border-t" style="border-color:var(--c-border)"
+             x-data="commentThread({{ $postId }}, {{ $me?->id ?? 0 }}, {{ $cmtCount }}, @js($canComment))" x-effect="if (showComments) open()">
+            <div x-show="loading && !loaded" class="text-sm text-muted text-center py-3">Chargement…</div>
+            <div x-show="loaded && !items.length" x-cloak class="text-sm text-muted text-center py-3">Aucun commentaire pour l'instant.</div>
+
+            <div class="space-y-3 mb-3">
+                <template x-for="c in items" :key="c.id">
+                    <div>
+                        {{-- Commentaire racine --}}
+                        <div class="flex gap-2">
+                            <a :href="c.user.url"><img :src="c.user.avatar" class="avatar avatar-sm flex-shrink-0 mt-0.5" alt=""></a>
+                            <div class="flex-1 min-w-0">
+                                <div class="inline-block max-w-full bg-hover rounded-2xl px-3 py-2">
+                                    <div class="flex items-center gap-1 text-sm">
+                                        <a :href="c.user.url" class="font-semibold hover:underline" x-text="c.user.name"></a>
+                                        <span x-show="c.user.verified" class="verified-icon text-[10px]">✓</span>
+                                        <span x-show="c.is_pinned" title="Épinglé par l'auteur">📌</span>
+                                    </div>
+                                    <template x-if="editing !== c.id">
+                                        <p class="text-sm break-words" x-html="rich(c.content)"></p>
+                                    </template>
+                                    <template x-if="editing === c.id">
+                                        <div>
+                                            <textarea x-model="editText" class="input text-sm w-full" rows="2" maxlength="8000" @keydown.enter.prevent="if(!$event.shiftKey) saveEdit(c)" @keydown.escape="editing=null"></textarea>
+                                            <div class="flex gap-2 mt-1 text-xs"><button class="text-primary font-semibold" @click="saveEdit(c)">Enregistrer</button><button class="text-muted" @click="editing=null">Annuler</button></div>
+                                        </div>
+                                    </template>
+                                    <img x-show="c.gif_url" :src="c.gif_url" class="rounded-lg mt-1 max-h-40" alt="" loading="lazy">
+                                </div>
+                                <div class="flex items-center gap-3 text-xs text-muted mt-0.5 px-1 relative">
+                                    <span x-text="c.created_human"></span>
+                                    <span x-show="c.edited">· modifié</span>
+                                    <button class="font-semibold hover:underline" :class="c.my_reaction ? 'text-primary' : ''" @click="react(c, c.my_reaction || 'like')" @contextmenu.prevent="pickerFor = pickerFor===c.id ? null : c.id" @dblclick="pickerFor = pickerFor===c.id ? null : c.id"
+                                            x-text="c.my_reaction ? 'J\'aime ✓' : 'J\'aime'"></button>
+                                    <span x-show="c.reactions_total > 0" x-text="'👍 ' + c.reactions_total"></span>
+                                    <button x-show="canComment" class="font-semibold hover:underline" @click="startReply(c)">Répondre</button>
+                                    <div x-show="pickerFor === c.id" x-cloak class="absolute bottom-full left-8 bg-white shadow-lg rounded-full px-2 py-1 flex gap-1 z-10" @click.outside="pickerFor=null">
+                                        <template x-for="r in reactionTypes" :key="r[0]"><button class="text-lg hover:scale-125 transition" @click="react(c, r[0])" x-text="r[1]"></button></template>
+                                    </div>
+                                    <span class="relative" x-data="{m:false}" @click.outside="m=false">
+                                        <button class="hover:underline" @click="m=!m" aria-label="Plus">⋯</button>
+                                        <span x-show="m" x-cloak class="absolute left-0 mt-1 w-40 bg-white border rounded-lg shadow-lg z-20 py-1 text-xs text-ink" @click="m=false">
+                                            <button x-show="c.can_edit" class="block w-full text-left px-3 py-1.5 hover:bg-gray-50" @click="startEdit(c)">✏️ Modifier</button>
+                                            <button x-show="c.can_pin" class="block w-full text-left px-3 py-1.5 hover:bg-gray-50" @click="togglePin(c)" x-text="c.is_pinned ? '📌 Désépingler' : '📌 Épingler'"></button>
+                                            <button x-show="c.can_delete" class="block w-full text-left px-3 py-1.5 hover:bg-gray-50 text-red-600" @click="remove(c)">🗑️ Supprimer</button>
+                                            <button x-show="c.user.id !== meId" class="block w-full text-left px-3 py-1.5 hover:bg-gray-50" @click="report(c)">🚩 Signaler</button>
+                                        </span>
+                                    </span>
+                                </div>
+
+                                {{-- Réponses --}}
+                                <button x-show="c.replies_count > 0 && !c.showReplies" class="text-xs font-semibold text-muted hover:underline mt-1 px-1" @click="toggleReplies(c)" x-text="'↳ Voir ' + c.replies_count + ' réponse' + (c.replies_count > 1 ? 's' : '')"></button>
+                                <div x-show="c.showReplies" x-cloak class="mt-2 space-y-2">
+                                    <template x-for="r in c.replies" :key="r.id">
+                                        <div class="flex gap-2">
+                                            <a :href="r.user.url"><img :src="r.user.avatar" class="avatar avatar-xs flex-shrink-0 mt-0.5" alt=""></a>
+                                            <div class="flex-1 min-w-0">
+                                                <div class="inline-block max-w-full bg-hover rounded-2xl px-3 py-1.5">
+                                                    <a :href="r.user.url" class="font-semibold text-sm hover:underline" x-text="r.user.name"></a>
+                                                    <template x-if="editing !== r.id"><p class="text-sm break-words" x-html="rich(r.content)"></p></template>
+                                                    <template x-if="editing === r.id">
+                                                        <div>
+                                                            <textarea x-model="editText" class="input text-sm w-full" rows="2" maxlength="8000" @keydown.enter.prevent="if(!$event.shiftKey) saveEdit(r)" @keydown.escape="editing=null"></textarea>
+                                                            <div class="flex gap-2 mt-1 text-xs"><button class="text-primary font-semibold" @click="saveEdit(r)">Enregistrer</button><button class="text-muted" @click="editing=null">Annuler</button></div>
+                                                        </div>
+                                                    </template>
+                                                </div>
+                                                <div class="flex items-center gap-3 text-xs text-muted mt-0.5 px-1">
+                                                    <span x-text="r.created_human"></span>
+                                                    <span x-show="r.edited">· modifié</span>
+                                                    <button class="font-semibold hover:underline" :class="r.my_reaction ? 'text-primary' : ''" @click="react(r, r.my_reaction || 'like')" x-text="r.my_reaction ? 'J\'aime ✓' : 'J\'aime'"></button>
+                                                    <span x-show="r.reactions_total > 0" x-text="'👍 ' + r.reactions_total"></span>
+                                                    <button x-show="canComment" class="font-semibold hover:underline" @click="startReply(r, r.user.url.replace('/',''))">Répondre</button>
+                                                    <button x-show="r.can_edit" class="hover:underline" @click="startEdit(r)">Modifier</button>
+                                                    <button x-show="r.can_delete" class="hover:underline text-red-600" @click="remove(r)">Supprimer</button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </template>
+                                </div>
+
+                                {{-- Zone de réponse --}}
+                                <div x-show="replyTo === c.id" x-cloak class="flex gap-2 mt-2">
+                                    <input :id="'reply-input-{{ $postId }}'" type="text" x-model="replyText" maxlength="8000" placeholder="Écrire une réponse…" class="input text-sm flex-1" style="border-radius:var(--r-full)" @keydown.enter.prevent="submitReply()" @keydown.escape="replyTo=null">
+                                    <button class="btn-primary text-xs px-3" :disabled="sending" @click="submitReply()">Envoyer</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </template>
+            </div>
+            <button x-show="page < last" x-cloak class="text-sm font-semibold text-muted hover:underline mb-3" @click="load(true)">Afficher plus de commentaires</button>
+
+            {{-- Nouveau commentaire --}}
             @auth
-            <div class="flex gap-2 items-start mb-3">
-                <img src="{{ auth()->user()->avatar_url }}" class="avatar avatar-sm flex-shrink-0 mt-0.5">
+            <div x-show="canComment" class="flex gap-2 items-start mb-3">
+                <img src="{{ auth()->user()->avatar_url }}" class="avatar avatar-sm flex-shrink-0 mt-0.5" alt="">
                 <div class="flex-1 relative">
-                    <input type="text"
-                           placeholder="Écrire un commentaire…"
-                           class="input pr-10 text-sm"
-                           @keydown.enter="if($event.target.value.trim()){fetch('/posts/{{ $postId }}/comments',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'},body:JSON.stringify({content:$event.target.value})}).then(r=>r.json()).then(d=>{$event.target.value='';window.toast('Commentaire ajouté','success')})}"
-                           style="border-radius:var(--r-full)">
-                    <button class="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-primary transition text-sm">😊</button>
+                    <input type="text" x-model="text" maxlength="8000" placeholder="Écrire un commentaire…" class="input pr-16 text-sm" style="border-radius:var(--r-full)" @keydown.enter.prevent="submit()">
+                    <button class="absolute right-3 top-1/2 -translate-y-1/2 text-primary font-semibold text-sm disabled:opacity-40" :disabled="!text.trim() || sending" @click="submit()">Envoyer</button>
                 </div>
             </div>
+            <p x-show="!canComment && loaded" x-cloak class="text-xs text-muted text-center pb-3">Vous ne pouvez pas commenter cette publication.</p>
             @endauth
         </div>
+        @endif
     </div>
 
-    {{-- Modal signalement --}}
-    <div x-show="reportOpen" x-cloak class="modal-backdrop" @click.self="reportOpen=false">
-        <div class="modal modal-sm p-5">
-            <h3 class="font-bold text-lg mb-3">🚩 Signaler cette publication</h3>
-            <div class="space-y-2">
-                @foreach(['spam'=>'Spam ou contenu indésirable','nudity'=>'Nudité ou activité sexuelle','violence'=>'Violence ou automutilation','hate_speech'=>'Discours haineux','false_information'=>'Fausses informations','scam'=>'Arnaque ou fraude','harassment'=>'Harcèlement','other'=>'Autre raison'] as $k=>$v)
-                <button onclick="fetch('/reports',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'},body:JSON.stringify({reportable_type:'App\\\\Models\\\\Post',reportable_id:{{ $postId }},reason:'{{ $k }}'})}).then(()=>{window.toast('Merci pour votre signalement','success');reportOpen=false})"
-                        class="w-full text-left p-2.5 rounded-lg hover:bg-hover transition text-sm">{{ $v }}</button>
-                @endforeach
+    {{-- Modale de modification --}}
+    @if($isMine)
+    <div x-show="editOpen" x-cloak class="modal-backdrop" @click.self="editOpen=false" @keydown.escape.window="editOpen=false">
+        <div class="modal p-5 max-w-lg w-full">
+            <h3 class="font-bold text-lg mb-3">✏️ Modifier la publication</h3>
+            <textarea x-model="content" rows="5" maxlength="63206" class="input w-full text-sm" placeholder="Que voulez-vous dire ?"></textarea>
+
+            <template x-if="canChangePrivacy">
+                <div class="mt-3">
+                    <label class="text-sm font-semibold block mb-1">Qui peut voir cette publication ?</label>
+                    <select x-model="privacy" class="input text-sm w-full" @change="if(privacy==='custom' && myLists===null) openEdit()">
+                        <option value="public">🌍 Public</option>
+                        <option value="friends">👥 Amis</option>
+                        <option value="custom">⚙️ Personnalisé (listes d'amis)</option>
+                        <option value="only_me">🔒 Moi uniquement</option>
+                    </select>
+                    <div x-show="privacy==='custom'" x-cloak class="mt-2 border rounded-lg p-3 text-sm">
+                        <template x-if="myLists && myLists.length">
+                            <div class="grid sm:grid-cols-2 gap-3">
+                                <div>
+                                    <p class="font-semibold mb-1">Partager avec</p>
+                                    <template x-for="l in myLists" :key="'i'+l.id"><label class="flex items-center gap-2 py-0.5"><input type="checkbox" :checked="selLists.includes(l.id)" @change="toggleIn(selLists, l.id)"><span x-text="l.name + ' (' + l.members_count + ')'"></span></label></template>
+                                </div>
+                                <div>
+                                    <p class="font-semibold mb-1">Sauf</p>
+                                    <template x-for="l in myLists" :key="'e'+l.id"><label class="flex items-center gap-2 py-0.5"><input type="checkbox" :checked="selExcept.includes(l.id)" @change="toggleIn(selExcept, l.id)"><span x-text="l.name"></span></label></template>
+                                </div>
+                            </div>
+                        </template>
+                        <p x-show="myLists && !myLists.length" class="text-muted">Vous n'avez pas encore de liste. <a href="/friends/lists" class="text-primary hover:underline">Créer une liste d'amis</a></p>
+                    </div>
+                </div>
+            </template>
+
+            <div class="mt-3 space-y-1 text-sm">
+                <label class="flex items-center gap-2"><input type="checkbox" x-model="commentsDisabled"> Désactiver les commentaires</label>
+                <label class="flex items-center gap-2"><input type="checkbox" x-model="reactionsDisabled"> Désactiver les réactions</label>
             </div>
-            <button @click="reportOpen=false" class="btn btn-ghost btn-full mt-3">Annuler</button>
+
+            <div class="flex justify-end gap-2 mt-4">
+                <button class="btn-ghost" @click="editOpen=false">Annuler</button>
+                <button class="btn-primary" :disabled="saving" @click="saveEdit()">Enregistrer</button>
+            </div>
         </div>
     </div>
+    @endif
+
+    {{-- Modale de partage --}}
+    @if($canShare)
+    <div x-show="shareOpen" x-cloak class="modal-backdrop" @click.self="shareOpen=false" @keydown.escape.window="shareOpen=false">
+        <div class="modal p-5 max-w-md w-full">
+            <h3 class="font-bold text-lg mb-3">Partager sur mon profil</h3>
+            <textarea x-model="shareText" rows="3" maxlength="5000" class="input w-full text-sm" placeholder="Ajoutez un commentaire (facultatif)"></textarea>
+            <label class="text-sm font-semibold block mt-3 mb-1">Visibilité</label>
+            <select x-model="sharePrivacy" class="input text-sm w-full">
+                <option value="public">🌍 Public</option>
+                <option value="friends">👥 Amis</option>
+                <option value="only_me">🔒 Moi uniquement</option>
+            </select>
+            <div class="flex justify-end gap-2 mt-4">
+                <button class="btn-ghost" @click="shareOpen=false">Annuler</button>
+                <button class="btn-primary" :disabled="saving" @click="share()">Partager</button>
+            </div>
+        </div>
+    </div>
+    @endif
 
 </article>

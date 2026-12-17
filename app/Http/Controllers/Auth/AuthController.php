@@ -72,6 +72,11 @@ class AuthController extends Controller
             return back()->withErrors(['login' => $msg]);
         }
 
+        // Compte désactivé par son titulaire : se reconnecter (mot de passe vérifié) le réactive
+        if (! $user->is_active) {
+            $user->update(['is_active' => true]);
+        }
+
         if ($user->two_factor_enabled) {
             session(['2fa_user_id' => $user->id]);
             Auth::logout();

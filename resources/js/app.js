@@ -263,13 +263,16 @@ Alpine.data('reactions', (postId, initialType, initialCount) => ({
     },
 
     startPress() {
-        this.pressTimer = setTimeout(() => { this.showBar = true; }, 400);
+        this.longPressed = false;
+        this.pressTimer = setTimeout(() => { this.showBar = true; this.longPressed = true; }, 450);
     },
     endPress() { clearTimeout(this.pressTimer); },
 
+    longPressed: false,
     quickReact() {
         clearTimeout(this.pressTimer);
-        if (this.showBar) { this.showBar = false; return; }
+        // Appui long (tactile) : la barre s'est ouverte, ce « clic » de relâchement ne doit pas réagir
+        if (this.longPressed) { this.longPressed = false; return; }
         this.react(this.myReaction || 'like');
     },
 
@@ -283,9 +286,218 @@ Alpine.data('reactions', (postId, initialType, initialCount) => ({
                 headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': window.csrfToken },
                 body: JSON.stringify({ type }),
             });
+            if (!r.ok) throw new Error('react');
             const d = await r.json();
-            this.counts = d;
-        } catch { this.myReaction = prev; }
+            this.counts = { total: d.total ?? 0, ...(d.counts || {}) };
+            this.$dispatch('reactions-changed', { postId: this.postId, total: d.total ?? 0 });
+        } catch { this.myReaction = prev; window.toast?.('Réaction impossible', 'error'); }
+    },
+}));
+
+/* Texte → HTML sûr (échappé, puis #hashtags, @mentions et liens) — miroir de App\Support\RichText */
+window.richText = function(text) {
+    const esc = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+    let html = esc(text);
+    html = html.replace(/(^|[^\w"=/])(https?:\/\/[^\s<]+[^\s<.,;:!?)\]'"])/giu, (m, pre, url) => `${pre}<a href="${url}" target="_blank" rel="nofollow noopener noreferrer ugc" class="text-primary hover:underline break-all">${url}</a>`);
+    return html.split(/(<a\b.*?<\/a>)/gis).map((part, i) => i % 2 ? part : part
+        .replace(/(^|[^\w&])#([\p{L}\p{N}_]{1,60})/gu, (m, pre, t) => `${pre}<a href="/hashtag/${t.toLowerCase()}" class="text-primary hover:underline">#${t}</a>`)
+        .replace(/(^|[^\w@])@([A-Za-z0-9._]{3,50})/g, (m, pre, n) => `${pre}<a href="/${n.replace(/\.+$/, '')}" class="text-primary font-medium hover:underline">@${n}</a>`)
+    ).join('').replace(/\n/g, '<br>');
+};
+
+/* ─────────────────────────────────────────────────────────────
+   COMPOSANT : FIL DE COMMENTAIRES (2 niveaux, réactions, édition, épinglage)
+───────────────────────────────────────────────────────────── */
+Alpine.data('commentThread', (postId, meId, total, canComment) => ({
+    postId, meId, total, canComment,
+    items: [], loaded: false, loading: false, page: 1, last: 1,
+    text: '', sending: false,
+    replyTo: null, replyText: '',
+    editing: null, editText: '',
+    reactionTypes: [['like','👍'],['love','❤️'],['haha','😂'],['wow','😮'],['sad','😢'],['angry','😡']],
+    pickerFor: null,
+
+    rich(t) { return window.richText(t); },
+
+    async open() { if (!this.loaded) await this.load(); },
+
+    async load(more = false) {
+        if (this.loading) return;
+        this.loading = true;
+        try {
+            const page = more ? this.page + 1 : 1;
+            const d = await window.act(`/posts/${this.postId}/comments?page=${page}`, 'GET');
+            const rows = d.data.map(c => ({ ...c, replies: [], showReplies: false, repliesLoaded: false }));
+            this.items = more ? this.items.concat(rows) : rows;
+            this.page = d.current_page; this.last = d.last_page; this.total = d.total ?? this.total;
+            this.canComment = d.can_comment;
+            this.loaded = true;
+            if (!more) this.$dispatch('comments-changed', { postId: this.postId, total: this.total });
+        } finally { this.loading = false; }
+    },
+
+    find(id) {
+        for (const c of this.items) {
+            if (c.id === id) return { c, list: this.items, parent: null };
+            const r = c.replies.find(x => x.id === id);
+            if (r) return { c: r, list: c.replies, parent: c };
+        }
+        return null;
+    },
+
+    async submit() {
+        const content = this.text.trim();
+        if (!content || this.sending) return;
+        this.sending = true;
+        try {
+            const c = await window.act(`/posts/${this.postId}/comments`, 'POST', { content });
+            this.items.unshift({ ...c, replies: [], showReplies: false, repliesLoaded: true });
+            this.text = ''; this.total++;
+            this.$dispatch('comments-changed', { postId: this.postId, total: this.total });
+        } finally { this.sending = false; }
+    },
+
+    startReply(c, mention = null) {
+        this.replyTo = c.parent_id || c.id;
+        this.replyText = mention ? `@${mention} ` : '';
+        this.$nextTick(() => document.getElementById(`reply-input-${this.postId}`)?.focus());
+    },
+
+    async submitReply() {
+        const content = this.replyText.trim();
+        if (!content || this.sending) return;
+        this.sending = true;
+        try {
+            const parent = this.items.find(c => c.id === this.replyTo);
+            const r = await window.act(`/posts/${this.postId}/comments`, 'POST', { content, parent_id: this.replyTo });
+            if (parent) {
+                if (!parent.repliesLoaded) await this.toggleReplies(parent, true);
+                if (!parent.replies.find(x => x.id === r.id)) parent.replies.push(r);
+                parent.replies_count = parent.replies.length; parent.showReplies = true;
+            }
+            this.replyTo = null; this.replyText = ''; this.total++;
+            this.$dispatch('comments-changed', { postId: this.postId, total: this.total });
+        } finally { this.sending = false; }
+    },
+
+    async toggleReplies(c, force = false) {
+        if (!force && c.showReplies) { c.showReplies = false; return; }
+        if (!c.repliesLoaded) {
+            c.replies = await window.act(`/comments/${c.id}/replies`, 'GET');
+            c.repliesLoaded = true;
+        }
+        c.showReplies = true;
+    },
+
+    async react(c, type) {
+        this.pickerFor = null;
+        const d = await window.act(`/comments/${c.id}/react`, 'POST', { type });
+        c.my_reaction = d.my_reaction; c.reactions_total = d.total; c.reactions = d.counts;
+    },
+
+    startEdit(c) { this.editing = c.id; this.editText = c.content || ''; },
+
+    async saveEdit(c) {
+        const content = this.editText.trim();
+        if (!content) return;
+        const d = await window.act(`/comments/${c.id}`, 'PUT', { content });
+        c.content = d.content; c.edited = true; this.editing = null;
+    },
+
+    async remove(c) {
+        if (!confirm('Supprimer ce commentaire ?')) return;
+        await window.act(`/comments/${c.id}`, 'DELETE');
+        const f = this.find(c.id);
+        if (!f) return;
+        const removed = 1 + (f.parent ? 0 : (c.replies_count || 0));
+        f.list.splice(f.list.indexOf(f.c), 1);
+        if (f.parent) f.parent.replies_count = Math.max(0, (f.parent.replies_count || 1) - 1);
+        this.total = Math.max(0, this.total - removed);
+        this.$dispatch('comments-changed', { postId: this.postId, total: this.total });
+    },
+
+    async togglePin(c) {
+        await window.act(`/comments/${c.id}/${c.is_pinned ? 'unpin' : 'pin'}`, 'POST');
+        await this.load();
+    },
+
+    report(c) { window.reportContent('App\\Models\\Comment', c.id); },
+}));
+
+/* ─────────────────────────────────────────────────────────────
+   COMPOSANT : ÉDITION / PARTAGE D'UNE PUBLICATION
+───────────────────────────────────────────────────────────── */
+Alpine.data('postManager', (init) => ({
+    postId: init.id,
+    content: init.content || '',
+    editedAt: init.editedAt || null,
+    privacy: init.privacy || 'friends',
+    commentsDisabled: !!init.commentsDisabled,
+    reactionsDisabled: !!init.reactionsDisabled,
+    canChangePrivacy: !!init.canChangePrivacy,
+    selLists: init.lists || [],
+    selExcept: init.except || [],
+    myLists: null,
+    editOpen: false, shareOpen: false, saving: false,
+    shareText: '', sharePrivacy: init.defaultPrivacy || 'friends',
+    saved: !!init.saved,
+
+    async openEdit() {
+        this.editOpen = true;
+        if (this.canChangePrivacy && this.myLists === null) {
+            try { this.myLists = await window.act('/friends/lists/mine', 'GET', null, { silent: true }); } catch { this.myLists = []; }
+        }
+    },
+
+    toggleIn(arr, id) { const i = arr.indexOf(id); i === -1 ? arr.push(id) : arr.splice(i, 1); },
+
+    async saveEdit() {
+        if (this.saving) return;
+        if (this.privacy === 'custom' && !this.selLists.length && !this.selExcept.length) {
+            return window.toast('Choisissez au moins une liste pour une audience personnalisée', 'warning');
+        }
+        this.saving = true;
+        try {
+            const body = { content: this.content, comments_disabled: this.commentsDisabled, reactions_disabled: this.reactionsDisabled };
+            if (this.canChangePrivacy) {
+                body.privacy = this.privacy;
+                if (this.privacy === 'custom') body.privacy_custom = { lists: this.selLists, except: this.selExcept };
+            }
+            await window.act(`/posts/${this.postId}`, 'PUT', body);
+            this.editedAt = new Date().toISOString();
+            this.editOpen = false;
+            this.$dispatch('post-updated', { content: this.content, privacy: this.privacy, commentsDisabled: this.commentsDisabled, reactionsDisabled: this.reactionsDisabled });
+            window.toast('Publication modifiée', 'success');
+        } finally { this.saving = false; }
+    },
+
+    async share() {
+        if (this.saving) return;
+        this.saving = true;
+        try {
+            await window.act(`/posts/${this.postId}/share`, 'POST', { message: this.shareText || null, privacy: this.sharePrivacy });
+            this.shareOpen = false; this.shareText = '';
+            window.toast('Publication partagée sur votre profil', 'success');
+        } finally { this.saving = false; }
+    },
+
+    async remove() {
+        if (!confirm('Supprimer définitivement cette publication ?')) return;
+        await window.act(`/posts/${this.postId}`, 'DELETE');
+        document.getElementById(`post-${this.postId}`)?.remove();
+        window.toast('Publication supprimée', 'success');
+    },
+
+    async toggleSave() {
+        const d = await window.act(`/posts/${this.postId}/save`, this.saved ? 'DELETE' : 'POST');
+        this.saved = !!d.saved;
+        window.toast(this.saved ? 'Publication enregistrée' : 'Retirée de vos enregistrements', 'success');
+    },
+
+    async hide() {
+        await window.act(`/posts/${this.postId}/hide`, 'POST');
+        document.getElementById(`post-${this.postId}`)?.remove();
+        window.toast('Publication masquée', 'success');
     },
 }));
 
@@ -1009,6 +1221,52 @@ Alpine.data('pollVote', (pollId, options, userVoted) => ({
 /* ─────────────────────────────────────────────────────────────
    UTILITAIRE : TOAST
 ───────────────────────────────────────────────────────────── */
+/* Appel JSON générique (CSRF inclus) : renvoie les données ou lève une erreur affichée en toast. */
+window.act = async function(url, method = 'POST', body = null, opts = {}) {
+    const r = await fetch(url, {
+        method,
+        headers: { 'X-CSRF-TOKEN': window.csrfToken, 'Accept': 'application/json', ...(body ? { 'Content-Type': 'application/json' } : {}) },
+        body: body ? JSON.stringify(body) : null,
+    });
+    let data = null;
+    try { data = await r.json(); } catch (e) { /* réponse vide */ }
+    if (!r.ok) {
+        const msg = data?.message || (data?.errors ? Object.values(data.errors).flat()[0] : null) || 'Action impossible';
+        if (!opts.silent) window.toast?.(msg, 'error');
+        const err = new Error(msg);
+        err.handled = true;   // déjà signalée à l'utilisateur par un toast : pas de bruit dans la console
+        err.status = r.status;
+        throw err;
+    }
+    return data;
+};
+window.addEventListener('unhandledrejection', (e) => { if (e.reason && e.reason.handled) e.preventDefault(); });
+
+/* Signalement générique (profil, page, groupe, événement, annonce…) : petite boîte de dialogue sans dépendance. */
+window.reportContent = function(type, id) {
+    const reasons = { spam:'Spam ou contenu indésirable', nudity:'Nudité ou activité sexuelle', violence:'Violence ou automutilation', hate_speech:'Discours haineux', false_information:'Fausses informations', scam:'Arnaque ou fraude', harassment:'Harcèlement', suicide:'Suicide ou automutilation', other:'Autre raison' };
+    const wrap = document.createElement('div');
+    wrap.className = 'modal-backdrop';
+    wrap.innerHTML = '<div class="modal modal-sm p-5"><h3 class="font-bold text-lg mb-3">🚩 Signaler</h3><div class="space-y-1" data-reasons></div><textarea class="input mt-3 text-sm" rows="2" maxlength="1000" placeholder="Précisions (facultatif)"></textarea><button class="btn btn-ghost btn-full mt-3" data-cancel>Annuler</button></div>';
+    const list = wrap.querySelector('[data-reasons]');
+    Object.entries(reasons).forEach(([k, label]) => {
+        const b = document.createElement('button');
+        b.className = 'w-full text-left p-2.5 rounded-lg hover:bg-hover transition text-sm';
+        b.textContent = label;
+        b.onclick = async () => {
+            try {
+                await window.act('/reports', 'POST', { reportable_type: type, reportable_id: id, reason: k, description: wrap.querySelector('textarea').value || null });
+                window.toast('Merci pour votre signalement', 'success');
+            } catch (e) { /* toast déjà affiché */ }
+            wrap.remove();
+        };
+        list.appendChild(b);
+    });
+    wrap.querySelector('[data-cancel]').onclick = () => wrap.remove();
+    wrap.addEventListener('click', e => { if (e.target === wrap) wrap.remove(); });
+    document.body.appendChild(wrap);
+};
+
 window.toast = function(message, type = 'info', url = null) {
     const icons = { success:'✅', error:'❌', warning:'⚠️', info:'ℹ️' };
     const container = document.getElementById('toast-container');
@@ -1083,5 +1341,6 @@ if ('requestIdleCallback' in window) {
 /* ─────────────────────────────────────────────────────────────
    LANCEMENT ALPINE
 ───────────────────────────────────────────────────────────── */
-Alpine.start();
+// window.Alpine doit exister AVANT start() : les scripts de page enregistrent leurs composants sur « alpine:init »
 window.Alpine = Alpine;
+Alpine.start();
