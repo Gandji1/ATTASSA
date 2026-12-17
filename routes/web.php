@@ -298,7 +298,11 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::get('/marketplace/filter', [MarketplaceController::class, 'filter'])->name('marketplace.filter');
     Route::post('/marketplace', [MarketplaceController::class, 'store'])->middleware('throttle:uploads')->name('marketplace.store');
     Route::get('/marketplace/{listing}', [MarketplaceController::class, 'show'])->name('marketplace.show');
-    Route::put('/marketplace/{listing}', [MarketplaceController::class, 'update'])->name('marketplace.update');
+    Route::get('/marketplace/{listing}/edit', [MarketplaceController::class, 'edit'])->name('marketplace.edit');
+    Route::put('/marketplace/{listing}', [MarketplaceController::class, 'update'])->middleware('throttle:uploads')->name('marketplace.update');
+    Route::post('/marketplace/{listing}/status', [MarketplaceController::class, 'setStatus'])->name('marketplace.status');
+    Route::post('/marketplace/{listing}/contact', [MarketplaceController::class, 'contact'])->middleware('throttle:messages')->name('marketplace.contact');
+    Route::post('/marketplace-offers/{offer}', [MarketplaceController::class, 'respondOffer'])->name('marketplace.offers.respond');
     Route::delete('/marketplace/{listing}', [MarketplaceController::class, 'destroy'])->name('marketplace.destroy');
     Route::post('/marketplace/{listing}/save', [MarketplaceController::class, 'save'])->name('marketplace.save');
     Route::delete('/marketplace/{listing}/save', [MarketplaceController::class, 'unsave'])->name('marketplace.unsave');
@@ -308,8 +312,14 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::get('/jobs', [JobController::class, 'index'])->name('jobs.index');
     Route::get('/jobs/applications', [JobController::class, 'applications'])->name('jobs.applications');
     Route::get('/jobs/recruiter', [JobController::class, 'recruiter'])->name('jobs.recruiter');
+    Route::get('/jobs/create', [JobController::class, 'create'])->name('jobs.create');
     Route::post('/jobs', [JobController::class, 'store'])->name('jobs.store');
     Route::get('/jobs/{job}', [JobController::class, 'show'])->name('jobs.show');
+    Route::get('/jobs/{job}/edit', [JobController::class, 'edit'])->name('jobs.edit');
+    Route::put('/jobs/{job}', [JobController::class, 'update'])->name('jobs.update');
+    Route::delete('/jobs/{job}', [JobController::class, 'destroy'])->name('jobs.destroy');
+    Route::post('/jobs/{job}/reopen', [JobController::class, 'reopen'])->name('jobs.reopen');
+    Route::delete('/job-applications/{application}', [JobController::class, 'withdraw'])->name('jobs.applications.withdraw');
     Route::post('/jobs/{job}/apply', [JobController::class, 'apply'])->name('jobs.apply');
     Route::post('/jobs/{job}/close', [JobController::class, 'close'])->name('jobs.close');
     Route::put('/job-applications/{application}', [JobController::class, 'updateApplication'])->name('jobs.applications.update');

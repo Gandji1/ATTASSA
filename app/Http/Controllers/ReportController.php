@@ -17,7 +17,7 @@ class ReportController extends Controller
 {
     private const TYPES = [
         Post::class, Comment::class, User::class, Page::class, Group::class,
-        Event::class, MarketplaceListing::class, Message::class,
+        Event::class, MarketplaceListing::class, Message::class, \App\Models\Job::class,
     ];
 
     public function store(Request $request)

@@ -6,12 +6,14 @@
     <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
         <h1 class="text-2xl font-bold">Marketplace</h1>
         <div class="flex gap-2">
+            <a href="{{ route('marketplace.index', ['tab'=>'saved']) }}" class="btn {{ $tab==='saved' ? 'btn-primary' : 'btn-ghost' }}">★ Enregistrées</a>
             <a href="{{ route('marketplace.seller') }}" class="btn btn-ghost">Mes annonces</a>
             <a href="{{ route('marketplace.create') }}" class="btn btn-primary">+ Vendre un article</a>
         </div>
     </div>
 
-    <form method="GET" class="card card-body mb-5 grid grid-cols-2 md:grid-cols-6 gap-2 items-end">
+    <form method="GET" class="card card-body mb-5 grid grid-cols-2 md:grid-cols-4 gap-2 items-end">
+        @if($tab==='saved')<input type="hidden" name="tab" value="saved">@endif
         <input name="q" value="{{ request('q') }}" placeholder="Rechercher…" class="input col-span-2">
         <select name="category" class="select">
             <option value="">Toutes catégories</option>
@@ -21,7 +23,10 @@
             <option value="">Tout état</option>
             @foreach($conditions as $k=>$l)<option value="{{ $k }}" @selected(request('condition')===$k)>{{ $l }}</option>@endforeach
         </select>
+        <input name="location" value="{{ request('location') }}" placeholder="Lieu" class="input">
+        <input name="price_min" type="number" min="0" value="{{ request('price_min') }}" placeholder="Prix min" class="input">
         <input name="price_max" type="number" min="0" value="{{ request('price_max') }}" placeholder="Prix max" class="input">
+        <select name="sort" class="select">@foreach($sorts as $k=>$l)<option value="{{ $k }}" @selected(request('sort','recent')===$k)>{{ $l }}</option>@endforeach</select>
         <button class="btn btn-primary">Filtrer</button>
     </form>
 
@@ -35,8 +40,9 @@
     <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
         @forelse($listings as $l)
         <a href="{{ route('marketplace.show', $l) }}" class="market-card card card-flush overflow-hidden block hover:shadow-lg transition">
-            <div class="aspect-1-1 bg-hover">
+            <div class="aspect-1-1 bg-hover" style="position:relative">
                 <img src="{{ $l->first_image_url ?? '/images/placeholder.svg' }}" alt="" class="w-full h-full object-cover" loading="lazy">
+                @if($l->status==='reserved')<span class="badge badge-warning" style="position:absolute;top:.5rem;left:.5rem">Réservé</span>@endif
             </div>
             <div class="p-3">
                 <div class="market-price font-bold">{{ number_format($l->price, 0, ',', ' ') }} {{ $l->currency ?? 'XOF' }}</div>
@@ -46,7 +52,7 @@
         </a>
         @empty
         <div class="col-span-full card card-body text-center text-muted py-12">
-            Aucune annonce pour ces critères. <a href="{{ route('marketplace.create') }}" class="text-primary">Publiez la première</a>.
+            {{ $tab==='saved' ? 'Aucune annonce enregistrée.' : 'Aucune annonce pour ces critères.' }} <a href="{{ route('marketplace.create') }}" class="text-primary">Publiez la première</a>.
         </div>
         @endforelse
     </div>

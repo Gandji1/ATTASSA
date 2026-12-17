@@ -2,14 +2,18 @@
 @extends('layouts.app')
 @section('title', $job->title.' – Emplois')
 @section('content')
-<div class="max-w-3xl mx-auto px-4 py-6" x-data="{sent: {{ $postule ? 'true' : 'false' }}, err:''}">
+<div class="max-w-3xl mx-auto px-4 py-6">
     <a href="{{ route('jobs.index') }}" class="text-sm text-primary">← Emplois</a>
+    @if(!$isOpen)<div class="alert alert-warning mt-3">Cette offre est fermée aux candidatures.</div>@endif
 
     <div class="card card-body mt-3 space-y-2">
-        <h1 class="text-2xl font-bold">{{ $job->title }}</h1>
+        <div class="flex items-start justify-between gap-2">
+            <h1 class="text-2xl font-bold">{{ $job->title }}</h1>
+            @unless($manage)<button class="btn btn-ghost btn-sm" title="Signaler" onclick="window.reportContent('App\\Models\\Job', {{ $job->id }})">🚩</button>@endunless
+        </div>
         <div class="flex items-center gap-2">
             <img src="{{ $job->page?->avatar_url ?? '/images/default-group.svg' }}" class="w-8 h-8 rounded object-cover">
-            <span class="text-sm">{{ $job->page?->name }}</span>
+            @if($job->page)<a href="{{ route('pages.show', $job->page) }}" class="text-sm">{{ $job->page->name }}</a>@endif
         </div>
         <div class="flex flex-wrap gap-2 text-xs">
             <span class="badge badge-muted">{{ $types[$job->type] ?? $job->type }}</span>
@@ -17,7 +21,7 @@
             @if($job->location)<span class="badge badge-muted">{{ $job->location }}</span>@endif
             @if($job->salary_min)<span class="badge badge-primary">
                 {{ number_format($job->salary_min, 0, ',', ' ') }}@if($job->salary_max)–{{ number_format($job->salary_max, 0, ',', ' ') }}@endif
-                {{ $job->salary_currency }}</span>@endif
+                {{ $job->salary_currency }}/{{ $periods[$job->salary_period] ?? $job->salary_period }}</span>@endif
         </div>
         <div class="text-xs text-muted">
             Publiée {{ $job->created_at->diffForHumans() }} · {{ $job->applications_count }} candidature(s)
@@ -40,20 +44,33 @@
         @endif
     </div>
 
-    @if($job->user_id === auth()->id())
-        <div class="card card-body mt-4 text-sm text-muted">
-            Vous êtes l'auteur de cette offre. Gérez les candidatures depuis
-            <a href="{{ route('jobs.recruiter') }}" class="text-primary">l'espace recruteur</a>.
+    @if($manage)
+        <div class="card card-body mt-4 space-y-2" id="manage-job">
+            <p class="text-sm text-muted">Vous gérez cette offre. Candidatures : <a href="{{ route('jobs.recruiter', ['job'=>$job->id]) }}" class="text-primary">{{ $job->applications_count }} à consulter</a>.</p>
+            <div class="flex flex-wrap gap-2">
+                <a href="{{ route('jobs.edit', $job) }}" class="btn btn-ghost btn-sm">Modifier</a>
+                @if($job->is_active)
+                <button class="btn btn-ghost btn-sm" onclick="if(confirm('Fermer cette offre ?')) window.act('{{ route('jobs.close', $job) }}').then(()=>location.reload())">Fermer</button>
+                @else
+                <button class="btn btn-ghost btn-sm" onclick="window.act('{{ route('jobs.reopen', $job) }}').then(()=>location.reload()).catch(()=>{const d=prompt('Nouvelle date d\'expiration (AAAA-MM-JJ) :'); if(d) window.act('{{ route('jobs.reopen', $job) }}','POST',{expires_at:d}).then(()=>location.reload())})">Rouvrir</button>
+                @endif
+                <button class="btn btn-danger btn-sm" onclick="if(confirm('Supprimer définitivement cette offre ?')) window.act('{{ route('jobs.destroy', $job) }}','DELETE').then(()=>location.href='{{ route('jobs.recruiter') }}')">Supprimer</button>
+            </div>
         </div>
-    @else
-        <div class="card card-body mt-4" x-show="sent" x-cloak>
-            <p class="font-semibold">✅ Votre candidature a été envoyée.</p>
-            <a href="{{ route('jobs.applications') }}" class="text-primary text-sm">Suivre mes candidatures</a>
+    @elseif($application)
+        <div class="card card-body mt-4 space-y-2" id="my-application">
+            <p class="font-semibold">✅ Votre candidature a été envoyée — statut : {{ $statuts[$application->status] ?? $application->status }}</p>
+            <div class="flex gap-3 text-sm">
+                <a href="{{ route('jobs.applications') }}" class="text-primary">Suivre mes candidatures</a>
+                @if($application->status !== 'hired')
+                <button class="text-primary" onclick="if(confirm('Retirer votre candidature ?')) window.act('{{ route('jobs.applications.withdraw', $application) }}','DELETE').then(()=>location.reload())">Retirer ma candidature</button>
+                @endif
+            </div>
         </div>
-
-        <form class="card card-body mt-4 space-y-3" x-show="!sent" enctype="multipart/form-data" @submit.prevent="
+    @elseif($isOpen)
+        <form class="card card-body mt-4 space-y-3" enctype="multipart/form-data" x-data="{err:''}" x-on:submit.prevent="
             fetch('{{ route('jobs.apply', $job) }}',{method:'POST',headers:{'X-CSRF-TOKEN':window.csrfToken,'Accept':'application/json'},body:new FormData($el)})
-            .then(r=>r.json().then(d=>{ if(!r.ok) throw new Error(d.message||'Erreur'); sent=true; }))
+            .then(r=>r.json().then(d=>{ if(!r.ok) throw new Error((d.errors?Object.values(d.errors).flat()[0]:null)||d.message||'Erreur'); location.reload(); }))
             .catch(e=>err=e.message)">
             <h2 class="font-bold">Postuler</h2>
             <div><label class="input-label">Lettre de motivation</label>

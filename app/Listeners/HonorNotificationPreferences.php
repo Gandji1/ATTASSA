@@ -36,7 +36,9 @@ class HonorNotificationPreferences
         \App\Notifications\GameChallenge::class    => 'games',
         \App\Notifications\StoryReplied::class     => 'stories',
         \App\Notifications\MarketplaceOffer::class => 'marketplace',
+        \App\Notifications\MarketplaceOfferUpdated::class => 'marketplace',
         \App\Notifications\JobApplicationStatusChanged::class => 'jobs',
+        \App\Notifications\JobApplicationReceived::class => 'jobs',
         \App\Notifications\PagePostPublished::class => 'page_updates',
         \App\Notifications\PageTeamChanged::class   => 'page_updates',
     ];
