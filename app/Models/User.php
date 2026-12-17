@@ -152,9 +152,11 @@ class User extends Authenticatable
     // ─── Helpers ─────────────────────────────────────────────────────────────
     public function isFriendWith(User $user): bool
     {
-        return Friendship::where(fn($q) => $q->where('sender_id',$this->id)->where('receiver_id',$user->id))
-            ->orWhere(fn($q) => $q->where('sender_id',$user->id)->where('receiver_id',$this->id))
-            ->where('status','accepted')
+        // Les deux sens, mais UNIQUEMENT les amitiés acceptées (le where status doit s'appliquer aux deux branches)
+        return Friendship::where('status', 'accepted')
+            ->where(fn ($q) => $q
+                ->where(fn ($a) => $a->where('sender_id', $this->id)->where('receiver_id', $user->id))
+                ->orWhere(fn ($b) => $b->where('sender_id', $user->id)->where('receiver_id', $this->id)))
             ->exists();
     }
 

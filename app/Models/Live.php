@@ -12,4 +12,34 @@ class Live extends Model {
     public function badges()   { return $this->hasMany(LiveBadge::class); }
     public function getThumbnailUrlAttribute(): ?string { return $this->thumbnail ? media_url($this->thumbnail) : null; }
     public function isLive(): bool { return $this->status === 'live'; }
+
+    /** Peut-on regarder (et discuter dans) ce live ? Hôte, invités acceptés, puis confidentialité + blocages. */
+    public function canBeWatchedBy(User $viewer): bool
+    {
+        if ($viewer->id === $this->user_id) return true;
+        if (in_array($this->status, ['cancelled'], true)) return false;
+
+        $bloque = UserBlock::where(fn ($q) => $q->where('blocker_id', $viewer->id)->where('blocked_id', $this->user_id))
+            ->orWhere(fn ($q) => $q->where('blocker_id', $this->user_id)->where('blocked_id', $viewer->id))->exists();
+        if ($bloque) return false;
+
+        if ($this->guests()->where('user_id', $viewer->id)->whereIn('status', ['invited', 'joined'])->exists()) return true;
+
+        return match ($this->privacy) {
+            'public'  => true,
+            'friends' => $viewer->friends()->where('users.id', $this->user_id)->exists(),
+            default   => false,
+        };
+    }
+
+    /** Invité autorisé à émettre (a accepté l'invitation). */
+    public function isGuest(User $user): bool
+    {
+        return $this->guests()->where('user_id', $user->id)->where('status', 'joined')->exists();
+    }
+
+    public function currentViewersCount(): int
+    {
+        return $this->viewers()->whereNull('left_at')->count();
+    }
 }

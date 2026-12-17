@@ -40,3 +40,6 @@ Schedule::command('ads:settle')->hourly()->name('pub-cloture')->withoutOverlappi
 
 // Gains créateurs : versement quotidien des vues valides
 Schedule::command('creator:accrue')->dailyAt('03:30')->name('gains-createurs')->withoutOverlapping()->onOneServer();
+
+// Appels : sonneries restées sans réponse → « manqué » (chaque minute)
+Schedule::command('calls:expire')->everyMinute()->name('appels-manques')->withoutOverlapping()->onOneServer();

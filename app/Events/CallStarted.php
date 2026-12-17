@@ -6,11 +6,17 @@ use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
+/** Appel entrant : envoyé sur le canal privé de chaque personne appelée (jamais l'appelant). */
 class CallStarted implements ShouldBroadcast {
     use Dispatchable, SerializesModels;
-    public function __construct(public Call $call) {}
-    public function broadcastOn(): array {
-        return $this->call->conversation->participants->map(fn($u)=>new PrivateChannel('user.'.$u->id))->toArray();
+    public function __construct(public Call $call, public array $recipientIds) {}
+    public function broadcastOn(): array { return array_map(fn ($id) => new PrivateChannel('user.'.$id), $this->recipientIds); }
+    public function broadcastAs(): string { return 'CallStarted'; }
+    public function broadcastWith(): array {
+        $i = $this->call->initiator;
+        return ['call' => [
+            'id' => $this->call->id, 'type' => $this->call->type, 'conversation_id' => $this->call->conversation_id,
+            'initiator' => ['id' => $i->id, 'name' => $i->full_name, 'avatar' => $i->avatar_url],
+        ]];
     }
-    public function broadcastWith(): array { return ['call' => $this->call->load('initiator')]; }
 }

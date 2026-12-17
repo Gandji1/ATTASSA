@@ -353,6 +353,25 @@
     </aside>
 </div>
 
+{{-- Appels : lancement (événement start-call) et appel entrant --}}
+@auth
+<div x-data="callManager()" @start-call.window="start($event.detail)">
+    <div x-show="incoming" x-cloak class="modal-backdrop" style="z-index:9999" role="alertdialog" aria-live="assertive">
+        <div class="modal modal-sm text-center">
+            <div class="modal-body space-y-3 py-6">
+                <img :src="incoming?.initiator?.avatar || '/images/default-avatar.svg'" class="avatar avatar-xl mx-auto" alt="">
+                <div class="text-lg font-bold" x-text="incoming?.initiator?.name"></div>
+                <div class="text-sm text-muted" x-text="incoming?.type==='video' ? 'Appel vidéo entrant…' : 'Appel audio entrant…'"></div>
+                <div class="flex gap-3 justify-center pt-2">
+                    <button class="btn btn-danger" @click="decline()">Refuser</button>
+                    <button class="btn btn-primary" @click="accept()">Décrocher</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+@endauth
+
 {{-- Toast container (notifications temps réel) --}}
 <div id="toast-container" class="toast-container" x-data></div>
 

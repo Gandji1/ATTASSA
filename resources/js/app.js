@@ -610,137 +610,347 @@ Alpine.data('storyViewer', (stories) => ({
 }));
 
 /* ─────────────────────────────────────────────────────────────
-   COMPOSANT : LIVE STREAM
+   LIVEKIT : helpers communs (lives + appels)
+   Le SDK est chargé à la demande (chunk séparé) : il n'alourdit pas les autres pages.
 ───────────────────────────────────────────────────────────── */
-Alpine.data('liveStream', (liveId) => ({
-    messages:     [],
-    message:      '',
-    viewers:      0,
-    reactions:    { like:0, love:0, haha:0, wow:0 },
-    floatingReacs:[],
+const jsonHeaders = () => ({ 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': window.csrfToken });
+
+async function postJson(url, body) {
+    const r = await fetch(url, { method: 'POST', headers: jsonHeaders(), body: JSON.stringify(body || {}), credentials: 'same-origin' });
+    const data = await r.json().catch(() => ({}));
+    return { ok: r.ok, status: r.status, data };
+}
+
+/** Connexion à une salle LiveKit + gestion des tuiles vidéo/audio dans `stage`. */
+async function lkOpen({ url, token, stage, audioHost, onState, onRemote }) {
+    const { Room, RoomEvent, Track } = await import('livekit-client');
+    const room = new Room({ adaptiveStream: true, dynacast: true });
+    const tiles = new Map();
+
+    const tileFor = (participant) => {
+        let t = tiles.get(participant.identity);
+        if (!t) {
+            t = document.createElement('div');
+            t.className = 'lk-tile';
+            t.dataset.identity = participant.identity;
+            const label = document.createElement('span');
+            label.className = 'lk-label';
+            label.textContent = participant.name || participant.identity;
+            t.appendChild(label);
+            stage.appendChild(t);
+            tiles.set(participant.identity, t);
+            onState?.('tiles', tiles.size);
+        }
+        return t;
+    };
+    const dropTile = (identity) => { tiles.get(identity)?.remove(); tiles.delete(identity); onState?.('tiles', tiles.size); };
+
+    room.on(RoomEvent.TrackSubscribed, (track, _pub, participant) => {
+        if (track.kind === Track.Kind.Video) {
+            const el = track.attach(); el.playsInline = true;
+            tileFor(participant).prepend(el);
+            onRemote?.(participant, true);
+        } else if (track.kind === Track.Kind.Audio) {
+            audioHost.appendChild(track.attach());
+        }
+    });
+    room.on(RoomEvent.TrackUnsubscribed, (track, _pub, participant) => {
+        track.detach().forEach(el => el.remove());
+        if (track.kind === Track.Kind.Video) tiles.get(participant.identity)?.querySelector('video')?.remove();
+    });
+    room.on(RoomEvent.ParticipantConnected, (p) => { onRemote?.(p, true); });
+    room.on(RoomEvent.ParticipantDisconnected, (p) => { dropTile(p.identity); onRemote?.(p, false); });
+    room.on(RoomEvent.LocalTrackPublished, (pub, participant) => {
+        if (pub.track && pub.track.kind === Track.Kind.Video) {
+            const el = pub.track.attach(); el.muted = true; el.playsInline = true;
+            tileFor(participant).prepend(el);
+        }
+    });
+    room.on(RoomEvent.LocalTrackUnpublished, (pub, participant) => {
+        pub.track?.detach().forEach(el => el.remove());
+    });
+    room.on(RoomEvent.AudioPlaybackStatusChanged, () => onState?.('audio', room.canPlaybackAudio));
+    room.on(RoomEvent.Reconnecting, () => onState?.('connection', 'reconnecting'));
+    room.on(RoomEvent.Reconnected, () => onState?.('connection', 'connected'));
+    room.on(RoomEvent.Disconnected, () => onState?.('connection', 'disconnected'));
+
+    await room.connect(url, token);
+    onState?.('connection', 'connected');
+    onState?.('audio', room.canPlaybackAudio);
+    // Participants déjà présents : leurs pistes arrivent par TrackSubscribed
+    room.remoteParticipants.forEach(p => onRemote?.(p, true));
+    return room;
+}
+
+function lkErrorMessage(e) {
+    const n = e?.name || '';
+    if (n === 'NotAllowedError' || n === 'PermissionDeniedError') return 'Autorisez la caméra et le micro dans votre navigateur.';
+    if (n === 'NotFoundError' || n === 'DevicesNotFoundError') return 'Aucune caméra ou aucun micro détecté.';
+    return e?.message || 'Connexion impossible.';
+}
+
+/* ─────────────────────────────────────────────────────────────
+   COMPOSANT : LIVE (hôte, invités, spectateurs) — LiveKit
+───────────────────────────────────────────────────────────── */
+Alpine.data('liveRoom', (cfg) => ({
+    id: cfg.id, isHost: cfg.isHost, status: cfg.status, ready: cfg.ready,
+    role: cfg.isHost ? 'host' : 'viewer', invite: cfg.invite, guests: cfg.guests || [],
+    reactions: cfg.reactions || 0, message: '', badges: {}, badgesOpen: false, badgeMsg: '',
+    room: null, connection: 'idle', tiles: 0, audioBlocked: false, micOn: true, camOn: true,
+    error: '', floating: [], inviting: false,
 
     async init() {
+        this.listen();
+        window.addEventListener('pagehide', () => {
+            if (this.isHost) return;
+            const fd = new FormData(); fd.append('_token', window.csrfToken);
+            navigator.sendBeacon(`/live/${this.id}/leave`, fd);
+        });
+        if (this.status === 'live' && this.ready) await this.connect();
+    },
+
+    listen() {
         if (!window.Echo) return;
-        window.Echo.channel(`live.${liveId}`)
-            .listen('.LiveMessageEvent', (e) => {
-                this.messages.push(e.message);
-                if (this.messages.length > 100) this.messages.shift();
-                this.$nextTick(() => {
-                    const el = this.$refs.chatList;
-                    if (el) el.scrollTop = el.scrollHeight;
-                });
+        window.Echo.private(`live.${this.id}`)
+            .listen('.LiveMessage', (e) => this.addMessage(e.message))
+            .listen('.LiveReaction', (e) => {
+                const emoji = { like: '👍', love: '❤️', haha: '😂', wow: '😮', sad: '😢', angry: '😡' }[e.type] || '❤️';
+                this.reactions++;
+                const f = { id: Date.now() + Math.random(), emoji, x: 10 + Math.random() * 80 };
+                this.floating.push(f);
+                setTimeout(() => { this.floating = this.floating.filter(x => x.id !== f.id); }, 2200);
             })
-            .listen('.LiveReactionEvent', (e) => {
-                this.reactions[e.type] = (this.reactions[e.type]||0) + 1;
-                this.floatingReacs.push({ id: Date.now(), emoji: e.emoji });
-                setTimeout(() => this.floatingReacs.shift(), 1600);
+            .listen('.LiveState', async (e) => {
+                if (e.change === 'ended') { this.status = 'ended'; await this.disconnect(); }
+                else if (e.change === 'started') { this.status = 'live'; if (this.ready && !this.room) await this.connect(); }
+                else if (e.change === 'guest_joined') {
+                    if (!this.guests.find(g => g.id === e.user_id)) this.guests.push({ id: e.user_id, name: e.user_name, status: 'joined' });
+                    else this.guests.find(g => g.id === e.user_id).status = 'joined';
+                } else if (e.change === 'guest_left') {
+                    this.guests = this.guests.filter(g => g.id !== e.user_id);
+                    // L'invité retiré par l'hôte repasse en spectateur
+                    if (e.user_id == window.authUserId && this.role === 'guest') { this.role = 'viewer'; await this.reconnect(); }
+                }
             });
     },
 
-    async sendMessage() {
-        if (!this.message.trim()) return;
-        await fetch(`/live/${liveId}/message`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': window.csrfToken },
-            body: JSON.stringify({ content: this.message }),
-        });
-        this.message = '';
+    async connect() {
+        if (this.room || !this.ready) return;
+        this.error = ''; this.connection = 'connecting';
+        const { ok, data } = await postJson(`/live/${this.id}/token`);
+        if (!ok) { this.connection = 'idle'; this.error = data.message || 'Impossible de rejoindre le live.'; return; }
+        this.role = data.role;
+        try {
+            this.room = await lkOpen({
+                url: data.url, token: data.token, stage: this.$refs.stage, audioHost: this.$refs.audio,
+                onState: (k, v) => { if (k === 'tiles') this.tiles = v; if (k === 'connection') this.connection = v; if (k === 'audio') this.audioBlocked = !v; },
+            });
+            if (data.role !== 'viewer') await this.startPublishing();
+        } catch (e) {
+            this.error = lkErrorMessage(e);
+            await this.disconnect();
+        }
     },
 
-    async sendReaction(type) {
-        const emojis = { like:'👍', love:'❤️', haha:'😂', wow:'😮' };
-        await fetch(`/live/${liveId}/react`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': window.csrfToken },
-            body: JSON.stringify({ type }),
+    async startPublishing() {
+        try {
+            await this.room.localParticipant.setMicrophoneEnabled(true);
+            await this.room.localParticipant.setCameraEnabled(true);
+            this.micOn = true; this.camOn = true;
+        } catch (e) { this.error = lkErrorMessage(e); }
+    },
+
+    async disconnect() {
+        const r = this.room; this.room = null;
+        if (r) { try { await r.disconnect(); } catch {} }
+        if (this.$refs.stage) this.$refs.stage.querySelectorAll('.lk-tile').forEach(t => t.remove());
+        this.tiles = 0; this.connection = 'idle';
+    },
+    async reconnect() { await this.disconnect(); await this.connect(); },
+    enableAudio() { this.room?.startAudio(); this.audioBlocked = false; },
+
+    async toggleMic() { this.micOn = !this.micOn; await this.room?.localParticipant.setMicrophoneEnabled(this.micOn); },
+    async toggleCam() { this.camOn = !this.camOn; await this.room?.localParticipant.setCameraEnabled(this.camOn); },
+
+    addMessage(m) {
+        document.getElementById('chat-empty')?.remove();
+        const el = document.createElement('div'); el.className = 'live-chat-msg text-sm';
+        el.innerHTML = '<b></b> <span></span>';
+        el.querySelector('b').textContent = m.user?.first_name || '';
+        el.querySelector('span').textContent = m.content;
+        const list = document.getElementById('live-chat'); list.appendChild(el); list.scrollTop = list.scrollHeight;
+        while (list.children.length > 200) list.firstChild.remove();
+    },
+    async send() {
+        const txt = this.message.trim(); if (!txt) return; this.message = '';
+        const { ok, data } = await postJson(`/live/${this.id}/message`, { message: txt });
+        if (ok) this.addMessage(data); else window.toast?.(data.message || 'Message non envoyé', 'error');
+    },
+    async react(type) { const { ok } = await postJson(`/live/${this.id}/react`, { type }); if (ok) { this.reactions++; this.floating.push({ id: Date.now(), emoji: '❤️', x: 50 }); setTimeout(() => this.floating.shift(), 2200); } },
+
+    async loadBadges() { this.badgesOpen = true; const r = await fetch('/live/badges', { headers: { Accept: 'application/json' } }); if (r.ok) this.badges = await r.json(); },
+    async buy(type) {
+        const { ok, data } = await postJson(`/live/${this.id}/badges`, { badge_type: type, quantity: 1 });
+        this.badgeMsg = ok ? 'Badge envoyé. Nouveau solde : ' + data.balance + ' XOF' : (data.message || 'Solde insuffisant.');
+    },
+
+    async start() { const { ok, data } = await postJson(`/live/${this.id}/start`); if (ok) { this.status = 'live'; await this.connect(); } else this.error = data.message || 'Démarrage impossible.'; },
+    async end() {
+        if (!window.confirm('Terminer ce live ?')) return;
+        await postJson(`/live/${this.id}/end`);
+        await this.disconnect();
+        window.location.href = '/live';
+    },
+
+    async inviteFriend(userId, name) {
+        if (!userId) return;
+        const { ok, data } = await postJson(`/live/${this.id}/invite`, { user_id: Number(userId) });
+        if (ok) { if (!this.guests.find(g => g.id == userId)) this.guests.push({ id: Number(userId), name, status: 'invited' }); window.toast?.('Invitation envoyée', 'success'); }
+        else window.toast?.(data.message || 'Invitation impossible', 'error');
+    },
+    async removeGuest(userId) {
+        const { ok } = await postJson(`/live/${this.id}/guests/${userId}/remove`);
+        if (ok) this.guests = this.guests.filter(g => g.id !== userId);
+    },
+    async acceptInvite() {
+        const { ok, data } = await postJson(`/live/${this.id}/guest/accept`);
+        if (!ok) { this.error = data.message || 'Invitation expirée.'; return; }
+        this.invite = { status: 'joined' };
+        await this.reconnect(); // nouveau jeton avec le droit de publier
+    },
+    async declineInvite() {
+        await postJson(`/live/${this.id}/guest/decline`);
+        const wasGuest = this.role === 'guest';
+        this.invite = null;
+        if (wasGuest) { this.role = 'viewer'; await this.reconnect(); }
+    },
+    async leaveStage() { await this.declineInvite(); },
+}));
+
+/* ─────────────────────────────────────────────────────────────
+   COMPOSANT : PAGE D'APPEL (1:1, groupe, salon ouvert) — LiveKit
+───────────────────────────────────────────────────────────── */
+Alpine.data('callRoom', (cfg) => ({
+    id: cfg.id, type: cfg.type, roomToken: cfg.roomToken, status: 'connecting', error: '',
+    room: null, muted: false, videoOff: false, sharing: false, duration: 0, _timer: null, remote: 0, audioBlocked: false,
+
+    async init() {
+        if (window.Echo && window.authUserId) {
+            window.Echo.private(`user.${window.authUserId}`).listen('.CallStatusChanged', async (e) => {
+                if (e.call_id !== this.id) return;
+                if (['ended', 'missed', 'declined'].includes(e.status)) await this.finish(e.status);
+                else if (e.status === 'active' && this.status === 'ringing') this.status = 'active';
+            });
+        }
+        window.addEventListener('pagehide', () => {
+            const fd = new FormData(); fd.append('_token', window.csrfToken);
+            navigator.sendBeacon(`/calls/${this.id}/end`, fd);
         });
+        await this.connect();
+    },
+
+    async connect() {
+        const { ok, data } = await postJson(`/calls/${this.id}/token`, this.roomToken ? { room: this.roomToken } : {});
+        if (!ok) { this.status = 'error'; this.error = data.message || 'Impossible de rejoindre l\'appel.'; return; }
+        try {
+            this.room = await lkOpen({
+                url: data.url, token: data.token, stage: this.$refs.stage, audioHost: this.$refs.audio,
+                onState: (k, v) => { if (k === 'audio') this.audioBlocked = !v; if (k === 'connection' && v === 'disconnected' && this.status !== 'ended') this.finish('ended'); },
+                onRemote: () => { this.remote = this.room ? this.room.remoteParticipants.size : 0; this.refreshStatus(); },
+            });
+            await this.room.localParticipant.setMicrophoneEnabled(true);
+            if (this.type === 'video') await this.room.localParticipant.setCameraEnabled(true); else this.videoOff = true;
+            this.remote = this.room.remoteParticipants.size;
+            this.status = this.remote > 0 ? 'active' : 'ringing';
+            this.refreshStatus();
+        } catch (e) {
+            this.status = 'error'; this.error = lkErrorMessage(e);
+            await this.room?.disconnect().catch(() => {});
+        }
+    },
+
+    refreshStatus() {
+        if (this.remote > 0 && this.status !== 'ended') {
+            this.status = 'active';
+            if (!this._timer) this._timer = setInterval(() => this.duration++, 1000);
+        }
+    },
+
+    async toggleMute() { this.muted = !this.muted; await this.room?.localParticipant.setMicrophoneEnabled(!this.muted); },
+    async toggleVideo() { this.videoOff = !this.videoOff; await this.room?.localParticipant.setCameraEnabled(!this.videoOff); },
+    async shareScreen() {
+        try { this.sharing = !this.sharing; await this.room?.localParticipant.setScreenShareEnabled(this.sharing); }
+        catch { this.sharing = false; }
+    },
+    enableAudio() { this.room?.startAudio(); this.audioBlocked = false; },
+
+    async finish(reason) {
+        clearInterval(this._timer); this._timer = null;
+        const r = this.room; this.room = null;
+        this.status = 'ended'; this.endReason = reason;
+        if (r) { try { await r.disconnect(); } catch {} }
+    },
+    async hangup() {
+        const was = this.status;
+        await postJson(`/calls/${this.id}/end`);
+        await this.finish('ended');
+    },
+
+    get durationFormatted() {
+        const m = Math.floor(this.duration / 60), s = this.duration % 60;
+        return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    },
+    get statusLabel() {
+        return { connecting: 'Connexion…', ringing: 'Ça sonne…', active: 'En communication ' + this.durationFormatted, ended: 'Appel terminé', error: 'Erreur' }[this.status] || '';
     },
 }));
 
 /* ─────────────────────────────────────────────────────────────
-   COMPOSANT : WEBRTC CALL
+   COMPOSANT : GESTIONNAIRE D'APPELS (global) — appel entrant + lancement
 ───────────────────────────────────────────────────────────── */
-Alpine.data('webrtcCall', (callId, callType) => ({
-    localStream:    null,
-    remoteStream:   null,
-    pc:             null,
-    muted:          false,
-    videoOff:       false,
-    sharing:        false,
-    status:         'connecting',
-    duration:       0,
-    _durationTimer: null,
+Alpine.data('callManager', () => ({
+    incoming: null, _ringTimer: null, _audio: null, _dismiss: null,
 
-    async init() {
-        const constraints = {
-            audio: true,
-            video: callType === 'video' ? { width:{ideal:1280}, height:{ideal:720}, facingMode:'user' } : false,
-        };
+    init() {
+        if (!window.Echo || !window.authUserId) return;
+        window.Echo.private(`user.${window.authUserId}`)
+            .listen('.CallStarted', (e) => this.ring(e.call))
+            .listen('.CallStatusChanged', (e) => { if (this.incoming && this.incoming.id === e.call_id && e.status !== 'ringing') this.stop(); });
+    },
+
+    ring(call) {
+        this.incoming = call;
+        this.beep();
+        this._ringTimer = setInterval(() => this.beep(), 2000);
+        this._dismiss = setTimeout(() => this.stop(), 45000);
+    },
+    stop() {
+        this.incoming = null;
+        clearInterval(this._ringTimer); clearTimeout(this._dismiss);
+        try { this._audio?.close(); } catch {} this._audio = null;
+    },
+    beep() {
         try {
-            this.localStream = await navigator.mediaDevices.getUserMedia(constraints);
-            if (this.$refs.localVideo) this.$refs.localVideo.srcObject = this.localStream;
-            await this.setupPeer();
-        } catch (err) {
-            window.toast('Impossible d\'accéder à la caméra/micro', 'error');
-        }
+            this._audio = this._audio || new (window.AudioContext || window.webkitAudioContext)();
+            const o = this._audio.createOscillator(), g = this._audio.createGain();
+            o.frequency.value = 440; g.gain.value = 0.08;
+            o.connect(g); g.connect(this._audio.destination);
+            o.start(); o.stop(this._audio.currentTime + 0.6);
+        } catch { /* le navigateur bloque le son avant tout geste : la fenêtre reste visible */ }
     },
-
-    async setupPeer() {
-        this.pc = new RTCPeerConnection({
-            iceServers: [
-                { urls: 'stun:stun.l.google.com:19302' },
-                { urls: 'stun:stun1.l.google.com:19302' },
-            ]
-        });
-        this.localStream?.getTracks().forEach(t => this.pc.addTrack(t, this.localStream));
-        this.pc.ontrack = (e) => {
-            this.remoteStream = e.streams[0];
-            if (this.$refs.remoteVideo) this.$refs.remoteVideo.srcObject = this.remoteStream;
-            this.status = 'connected';
-            this._durationTimer = setInterval(() => this.duration++, 1000);
-        };
-        this.pc.onicecandidate = (e) => {
-            if (e.candidate && window.Echo) {
-                window.Echo.private(`call.${callId}`).whisper('ice-candidate', { candidate: e.candidate });
-            }
-        };
-        if (window.Echo) {
-            window.Echo.private(`call.${callId}`)
-                .listenForWhisper('offer',         async (d) => { await this.pc.setRemoteDescription(d.offer);  const ans = await this.pc.createAnswer(); await this.pc.setLocalDescription(ans); window.Echo.private(`call.${callId}`).whisper('answer', { answer: ans }); })
-                .listenForWhisper('answer',        async (d) => { await this.pc.setRemoteDescription(d.answer); })
-                .listenForWhisper('ice-candidate', async (d) => { try { await this.pc.addIceCandidate(d.candidate); } catch {} });
-        }
-        const offer = await this.pc.createOffer();
-        await this.pc.setLocalDescription(offer);
-        if (window.Echo) window.Echo.private(`call.${callId}`).whisper('offer', { offer });
+    async accept() {
+        const id = this.incoming.id;
+        const { ok, data } = await postJson(`/calls/${id}/join`);
+        this.stop();
+        if (ok) window.location.href = data.url; else window.toast?.(data.message || 'Appel terminé', 'error');
     },
-
-    toggleMute()  { this.muted = !this.muted; this.localStream?.getAudioTracks().forEach(t => t.enabled = !this.muted); },
-    toggleVideo() { this.videoOff = !this.videoOff; this.localStream?.getVideoTracks().forEach(t => t.enabled = !this.videoOff); },
-
-    async shareScreen() {
-        if (this.sharing) {
-            this.sharing = false;
-            this.localStream?.getVideoTracks().forEach(t => { this.pc.getSenders().find(s => s.track?.kind==='video')?.replaceTrack(t); });
-        } else {
-            const screen = await navigator.mediaDevices.getDisplayMedia({ video: true }).catch(() => null);
-            if (!screen) return;
-            this.sharing = true;
-            this.pc.getSenders().find(s => s.track?.kind==='video')?.replaceTrack(screen.getVideoTracks()[0]);
-        }
+    async decline() {
+        const id = this.incoming.id; this.stop();
+        await postJson(`/calls/${id}/decline`);
     },
-
-    end() {
-        clearInterval(this._durationTimer);
-        this.localStream?.getTracks().forEach(t => t.stop());
-        this.pc?.close();
-        fetch(`/calls/${callId}/end`, { method:'POST', headers:{'X-CSRF-TOKEN':window.csrfToken} });
-        window.location = '/';
-    },
-
-    get durationFormatted() {
-        const m = Math.floor(this.duration/60), s = this.duration%60;
-        return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+    async start(detail) {
+        const { ok, data } = await postJson('/calls', { conversation_id: detail.conversation_id, type: detail.type });
+        if (ok) window.location.href = data.url; else window.toast?.(data.message || 'Appel impossible', 'error');
     },
 }));
 

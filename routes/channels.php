@@ -23,6 +23,7 @@ Broadcast::channel('call.{callId}', function ($user, $callId) {
 });
 
 Broadcast::channel('live.{liveId}', function ($user, $liveId) {
-    // Public — tous peuvent rejoindre
-    return ['id' => $user->id, 'name' => $user->full_name, 'avatar' => $user->avatar_url];
+    // Canal privé : mêmes règles que la page du live (confidentialité, amis, blocages, invités)
+    $live = \App\Models\Live::find($liveId);
+    return $live && $live->canBeWatchedBy($user);
 });

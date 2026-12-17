@@ -15,19 +15,28 @@
     "file": "assets/waves-l0sNRNKZ.js",
     "name": "waves"
   },
+  "node_modules/livekit-client/dist/livekit-client.esm.mjs": {
+    "file": "assets/livekit-client.esm-CghhGePy.js",
+    "name": "livekit-client.esm",
+    "src": "node_modules/livekit-client/dist/livekit-client.esm.mjs",
+    "isDynamicEntry": true
+  },
   "resources/css/app.css": {
-    "file": "assets/app-DqxcYBMc.css",
+    "file": "assets/app-BJoKJdiC.css",
     "src": "resources/css/app.css",
     "isEntry": true
   },
   "resources/js/app.js": {
-    "file": "assets/app-BeXijMni.js",
+    "file": "assets/app-U9oQ8HZd.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
     "imports": [
       "_alpine-DO4ZcJ2W.js",
       "_echo-C5fN8b2I.js"
+    ],
+    "dynamicImports": [
+      "node_modules/livekit-client/dist/livekit-client.esm.mjs"
     ]
   }
 }

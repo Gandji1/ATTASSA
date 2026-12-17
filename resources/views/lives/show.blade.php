@@ -1,25 +1,48 @@
-{{-- Vue réécrite (l'original était corrompu) --}}
 @extends('layouts.app')
 @section('title', ($live->title ?: 'Live').' – '.$live->user->full_name)
 @section('content')
-@php $owner = $live->user_id === auth()->id(); @endphp
-<div class="max-w-6xl mx-auto px-4 py-6" x-data="liveRoom({{ $live->id }})">
+@php $owner = $isHost; @endphp
+<div class="max-w-6xl mx-auto px-4 py-6" x-data="liveRoom({
+    id: {{ $live->id }}, isHost: @js($isHost), status: @js($live->status), ready: @js($livekitReady),
+    reactions: {{ (int) $live->reactions_count }},
+    invite: @js($invite ? ['status' => $invite->status] : null),
+    guests: @js($guests->map(fn($g) => ['id' => $g->user_id, 'name' => $g->user->full_name, 'status' => $g->status])->values())
+})">
     <a href="{{ route('lives.index') }}" class="text-sm text-primary">← Lives</a>
     <div class="grid lg:grid-cols-3 gap-6 mt-3">
         {{-- Lecteur --}}
         <div class="lg:col-span-2">
             <div class="video-wrapper bg-black rounded-lg overflow-hidden aspect-16-9 relative">
-                @if($live->playback_url)
-                    <video src="{{ $live->playback_url }}" controls autoplay playsinline class="w-full h-full"></video>
-                @else
-                    <div class="w-full h-full flex flex-col items-center justify-center text-white gap-2">
-                        <div class="text-5xl">🎥</div>
-                        <p class="text-sm opacity-80">
-                            {{ $live->status === 'live' ? 'En attente du flux vidéo du diffuseur…' : 'Ce live est '.($live->status === 'ended' ? 'terminé' : 'programmé').'.' }}
-                        </p>
-                    </div>
-                @endif
-                @if($live->status === 'live')<span class="live-badge absolute top-3 left-3">● EN DIRECT</span>@endif
+                <div x-ref="stage" class="lk-stage lk-stage-live" x-show="tiles>0"></div>
+                <div x-ref="audio" style="display:none"></div>
+                <div x-show="tiles===0" class="w-full h-full flex flex-col items-center justify-center text-white gap-2 text-center px-4">
+                    <div class="text-5xl">🎥</div>
+                    <p class="text-sm opacity-80" x-show="!ready">Les lives ne sont pas encore disponibles (serveur vidéo non configuré).</p>
+                    <p class="text-sm opacity-80" x-show="ready && status==='live' && connection!=='connected'">Connexion au live…</p>
+                    <p class="text-sm opacity-80" x-show="ready && status==='live' && connection==='connected'">{{ $owner ? 'Autorisez la caméra pour démarrer.' : 'En attente du flux vidéo du diffuseur…' }}</p>
+                    <p class="text-sm opacity-80" x-show="status==='ended'">Ce live est terminé.</p>
+                    <p class="text-sm opacity-80" x-show="status==='scheduled'">Ce live est programmé{{ $live->scheduled_at ? ' pour le '.$live->scheduled_at->format('d/m/Y à H:i') : '' }}.</p>
+                    <p class="text-sm" x-show="error" x-cloak x-text="error" style="color:#fca5a5"></p>
+                </div>
+                <span x-show="status==='live'" x-cloak class="live-badge absolute top-3 left-3">● EN DIRECT</span>
+                <button x-show="audioBlocked" x-cloak @click="enableAudio()" class="btn btn-primary absolute bottom-3 left-3">🔊 Activer le son</button>
+                <div class="absolute inset-0 pointer-events-none overflow-hidden">
+                    <template x-for="f in floating" :key="f.id"><span class="lk-float" :style="'left:'+f.x+'%'" x-text="f.emoji"></span></template>
+                </div>
+            </div>
+
+            {{-- Commandes de l'hôte / de l'invité --}}
+            <div class="flex flex-wrap gap-2 mt-3" x-show="room && role!=='viewer'" x-cloak>
+                <button class="btn btn-ghost" @click="toggleMic()" x-text="micOn?'🎤 Micro':'🔇 Micro coupé'"></button>
+                <button class="btn btn-ghost" @click="toggleCam()" x-text="camOn?'📹 Caméra':'🚫 Caméra coupée'"></button>
+                <button class="btn btn-ghost" x-show="role==='guest'" @click="leaveStage()">Quitter la scène</button>
+            </div>
+
+            {{-- Invitation reçue --}}
+            <div x-show="invite && invite.status==='invited' && !isHost" x-cloak class="card card-body mt-3 flex-row items-center gap-3">
+                <span class="flex-1 text-sm">🎙 {{ $live->user->full_name }} vous invite à rejoindre le live en tant qu'invité.</span>
+                <button class="btn btn-primary" @click="acceptInvite()">Rejoindre</button>
+                <button class="btn btn-ghost" @click="declineInvite()">Refuser</button>
             </div>
 
             <h1 class="text-xl font-bold mt-4">{{ $live->title ?: 'Live de '.$live->user->full_name }}</h1>
@@ -32,7 +55,8 @@
                     <div class="text-xs text-muted">👁 {{ number_format($live->total_viewers) }} spectateurs · ❤️ <span x-text="reactions">{{ $live->reactions_count }}</span></div>
                 </div>
                 @if($owner)
-                    <button class="btn btn-danger" @click="end()">Terminer le live</button>
+                    @if($live->status === 'scheduled')<button class="btn btn-primary" @click="start()">▶ Démarrer maintenant</button>@endif
+                    <button class="btn btn-danger" x-show="status!=='ended'" @click="end()">Terminer le live</button>
                 @else
                     <button class="btn btn-ghost" @click="react('love')">❤️ Réagir</button>
                     <button class="btn btn-accent" @click="$dispatch('open-badges')">🎁 Envoyer un badge</button>
@@ -40,6 +64,24 @@
             </div>
         </div>
 
+        <div class="space-y-4">
+        @if($owner)
+        <div class="card card-body space-y-2" x-show="status!=='ended'">
+            <div class="font-semibold text-sm">Invités à l'écran (3 max)</div>
+            <template x-for="g in guests" :key="g.id">
+                <div class="flex items-center gap-2 text-sm">
+                    <span class="flex-1" x-text="g.name"></span>
+                    <span class="text-xs text-muted" x-text="g.status==='joined'?'sur scène':'invité'"></span>
+                    <button class="btn btn-ghost btn-sm" @click="removeGuest(g.id)">Retirer</button>
+                </div>
+            </template>
+            <p class="text-xs text-muted" x-show="guests.length===0">Invitez un ami à vous rejoindre en direct.</p>
+            <select class="select w-full" x-ref="friendPick" @change="inviteFriend($event.target.value, $event.target.selectedOptions[0].text); $event.target.value=''">
+                <option value="">+ Inviter un ami…</option>
+                @foreach($amis as $a)<option value="{{ $a->id }}">{{ $a->first_name }} {{ $a->last_name }}</option>@endforeach
+            </select>
+        </div>
+        @endif
         {{-- Chat --}}
         <div class="card card-flush flex flex-col" style="max-height:34rem">
             <div class="p-3 font-semibold" style="border-bottom:1px solid var(--c-border)">Discussion en direct</div>
@@ -61,6 +103,7 @@
             <p class="p-3 text-sm text-muted" style="border-top:1px solid var(--c-border)">Les commentaires sont désactivés.</p>
             @endif
         </div>
+        </div>
     </div>
 
     {{-- Modale badges --}}
@@ -80,36 +123,4 @@
         </div>
     </div>
 </div>
-@push('scripts')
-<script>
-function liveRoom(id){
-    const h={'X-CSRF-TOKEN':window.csrfToken,'Accept':'application/json'};
-    const jh={...h,'Content-Type':'application/json'};
-    return {
-        message:'', reactions:{{ $live->reactions_count ?? 0 }}, badges:{}, badgesOpen:false, badgeMsg:'',
-        async send(){
-            const txt=this.message; if(!txt.trim()) return; this.message='';
-            const r=await fetch(`/live/${id}/message`,{method:'POST',headers:jh,body:JSON.stringify({message:txt})});
-            if(r.ok){
-                const m=await r.json();
-                document.getElementById('chat-empty')?.remove();
-                const el=document.createElement('div'); el.className='live-chat-msg text-sm';
-                el.innerHTML='<b></b> <span></span>';
-                el.querySelector('b').textContent=(m.user?.first_name)||'Moi';
-                el.querySelector('span').textContent=m.content||txt;
-                const list=document.getElementById('live-chat'); list.appendChild(el); list.scrollTop=list.scrollHeight;
-            }
-        },
-        async react(type){ const r=await fetch(`/live/${id}/react`,{method:'POST',headers:jh,body:JSON.stringify({type})}); if(r.ok) this.reactions++; },
-        async loadBadges(){ this.badgesOpen=true; const r=await fetch('/live/badges',{headers:h}); if(r.ok) this.badges=await r.json(); },
-        async buy(type){
-            const r=await fetch(`/live/${id}/badges`,{method:'POST',headers:jh,body:JSON.stringify({badge_type:type,quantity:1})});
-            const d=await r.json().catch(()=>({}));
-            this.badgeMsg = r.ok ? 'Badge envoyé. Nouveau solde : '+d.balance+' XOF' : (d.message||'Solde insuffisant.');
-        },
-        async end(){ if(!window.confirm('Terminer ce live ?')) return; await fetch(`/live/${id}/end`,{method:'POST',headers:h}); location.href='/live'; },
-    };
-}
-</script>
-@endpush
 @endsection

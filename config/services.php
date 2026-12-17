@@ -26,6 +26,16 @@ return [
         'base_url'   => env('CINETPAY_BASE_URL', 'https://api-checkout.cinetpay.com/v2'),
         'channels'   => env('CINETPAY_CHANNELS', 'ALL'),
     ],
+    'livekit' => [
+        // URL WebSocket publique du serveur LiveKit (ex: wss://xxx.livekit.cloud) — utilisée par le navigateur
+        'url'        => env('LIVEKIT_URL'),
+        // URL HTTP(S) de l'API serveur (par défaut dérivée de LIVEKIT_URL : wss→https, ws→http)
+        'api_url'    => env('LIVEKIT_API_URL'),
+        'api_key'    => env('LIVEKIT_API_KEY'),
+        'api_secret' => env('LIVEKIT_API_SECRET'),
+        'token_ttl'  => (int) env('LIVEKIT_TOKEN_TTL', 7200),
+        'call_room_max' => (int) env('LIVEKIT_CALL_ROOM_MAX', 12),
+    ],
     'wallet' => [
         // Recharge simulée (sans paiement réel), autorisée UNIQUEMENT si APP_ENV=local
         'fake_topup' => env('WALLET_FAKE_TOPUP', false),

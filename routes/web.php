@@ -30,6 +30,8 @@ Route::view('/privacy', 'legal.privacy')->name('privacy');
 Route::view('/community-standards', 'legal.community-standards')->name('community-standards');
 
 // ─── Notification du prestataire de paiement (sans session, sans CSRF) ───
+Route::post('/webhooks/livekit', \App\Http\Controllers\LiveKitWebhookController::class)
+    ->middleware('throttle:webhooks')->name('webhooks.livekit');
 Route::match(['get', 'post'], '/webhooks/cinetpay', [\App\Http\Controllers\PaymentWebhookController::class, 'cinetpay'])
     ->middleware('throttle:webhooks')->name('webhooks.cinetpay');
 
@@ -131,7 +133,9 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
 
     // ─── Appels WebRTC ────────────────────────────────────────────────────
     Route::post('/calls', [CallController::class, 'initiate'])->name('calls.initiate');
-    Route::post('/calls/{call}/signal', [CallController::class, 'signal'])->name('calls.signal');
+    Route::get('/calls/{call}', [CallController::class, 'show'])->whereNumber('call')->name('calls.show');
+    Route::post('/calls/{call}/token', [CallController::class, 'token'])->middleware('throttle:calls')->name('calls.token');
+    Route::post('/calls/{call}/decline', [CallController::class, 'decline'])->name('calls.decline');
     Route::post('/calls/{call}/join', [CallController::class, 'join'])->name('calls.join');
     Route::post('/calls/{call}/end', [CallController::class, 'end'])->name('calls.end');
     Route::post('/rooms', [CallController::class, 'createRoom'])->name('rooms.create');
@@ -185,6 +189,12 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::get('/live/badges', [LiveBadgeController::class, 'catalog'])->name('lives.badges');
     Route::get('/live/stats', [LiveController::class, 'stats'])->name('lives.stats');
     Route::get('/live/{live}', [LiveController::class, 'show'])->name('lives.show');
+    Route::post('/live/{live}/start', [LiveController::class, 'start'])->name('lives.start');
+    Route::post('/live/{live}/token', [LiveController::class, 'token'])->middleware('throttle:calls')->name('lives.token');
+    Route::post('/live/{live}/leave', [LiveController::class, 'leave'])->name('lives.leave');
+    Route::post('/live/{live}/guest/accept', [LiveController::class, 'acceptGuest'])->name('lives.guest.accept');
+    Route::post('/live/{live}/guest/decline', [LiveController::class, 'declineGuest'])->name('lives.guest.decline');
+    Route::post('/live/{live}/guests/{user}/remove', [LiveController::class, 'removeGuest'])->name('lives.guests.remove');
     Route::post('/live/{live}/message', [LiveController::class, 'sendMessage'])->name('lives.message');
     Route::post('/live/{live}/react', [LiveController::class, 'react'])->name('lives.react');
     Route::post('/live/{live}/end', [LiveController::class, 'end'])->name('lives.end');
