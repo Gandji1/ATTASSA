@@ -12,13 +12,18 @@ class ConversationController extends Controller
     {
         $user = Auth::user();
         $conversations = $user->conversations()
-            ->with('lastMessage.sender', 'participants')
+            ->with('participants')
             ->wherePivot('is_archived', false)
             ->orderByDesc(function ($q) {
                 $q->select('created_at')->from('messages')->whereColumn('conversation_id','conversations.id')->latest()->limit(1);
             })
-            ->get()
-            ->map(fn($c) => $this->formatConversation($c, $user));
+            ->get();
+        // Dernier message VISIBLE par ce membre : un message qu'il a supprimé « pour moi » ne doit plus apparaître dans l'aperçu
+        $last = \App\Models\Message::query()
+            ->whereIn('conversation_id', $conversations->pluck('id'))
+            ->whereRaw('messages.id = (select max(m2.id) from messages m2 where m2.conversation_id = messages.conversation_id and m2.is_deleted_for_all = false and not exists (select 1 from message_deletions d where d.message_id = m2.id and d.user_id = ?))', [$user->id])
+            ->get()->keyBy('conversation_id');
+        $conversations = $conversations->map(fn ($c) => $this->formatConversation($c, $user, $last->get($c->id)));
         return view('messages.index', compact('conversations'));
     }
 
@@ -34,6 +39,8 @@ class ConversationController extends Controller
         $request->validate(['user_id' => 'required|exists:users,id']);
         $me     = Auth::user();
         $other  = User::findOrFail($request->user_id);
+        abort_if($other->id === $me->id, 422, 'Vous ne pouvez pas vous écrire à vous-même.');
+        abort_if($me->isBlockedWith($other), 403, 'Vous ne pouvez pas écrire à ce membre.');
         // Check existing
         $existing = $me->conversations()
             ->where('type','private')
@@ -87,7 +94,7 @@ class ConversationController extends Controller
         abort_unless($conversation->participants()->where('user_id', Auth::id())->exists(), 403);
     }
 
-    private function formatConversation(Conversation $conv, User $user): array
+    private function formatConversation(Conversation $conv, User $user, ?\App\Models\Message $last = null): array
     {
         $other = $conv->type === 'private'
             ? $conv->participants->firstWhere('id', '!=', $user->id)
@@ -98,11 +105,10 @@ class ConversationController extends Controller
             'name'          => $conv->type === 'private' ? $other?->full_name : $conv->name,
             'avatar'        => $conv->type === 'private' ? $other?->avatar_url : $conv->avatar_url,
             'is_online'     => $other?->is_online,
-            'last_message'  => $conv->lastMessage?->content,
-            'last_at'       => $conv->lastMessage?->created_at,
+            'last_message'  => $last ? ($last->content ?: ($last->attachment ? '📎 Pièce jointe' : ($last->gif_url ? 'GIF' : null))) : null,
+            'last_at'       => $last?->created_at,
             'unread_count'  => $conv->unreadCountFor($user->id),
             'is_muted'      => (bool) $conv->pivot->is_muted,
         ];
     }
 }
-// NOTE: méthode destroy à ajouter

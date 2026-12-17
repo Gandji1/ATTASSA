@@ -28,14 +28,16 @@ class SettingsSeeder extends Seeder
             ['key'=>'jobs_enabled',             'value'=>'1',                   'type'=>'boolean','group'=>'features','label'=>'Offres d\'emploi'],
             ['key'=>'ads_enabled',              'value'=>'1',                   'type'=>'boolean','group'=>'features','label'=>'Publicités activées'],
             ['key'=>'wallet_enabled',           'value'=>'1',                   'type'=>'boolean','group'=>'features','label'=>'Portefeuille activé'],
-            ['key'=>'creator_program_enabled',  'value'=>'0',                   'type'=>'boolean','group'=>'features','label'=>'Programme créateur'],
+            ['key'=>'creator_program_enabled',  'value'=>'1',                   'type'=>'boolean','group'=>'features','label'=>'Programme créateur'],
             ['key'=>'watch_enabled',            'value'=>'1',                   'type'=>'boolean','group'=>'features','label'=>'Watch activé'],
             ['key'=>'rooms_enabled',            'value'=>'1',                   'type'=>'boolean','group'=>'features','label'=>'Rooms activées'],
             ['key'=>'banned_words',             'value'=>'[]',                  'type'=>'json',   'group'=>'moderation','label'=>'Mots interdits'],
         ];
 
         foreach ($settings as $s) {
-            Setting::updateOrCreate(['key' => $s['key']], $s);
+            // Les libellés/groupes se mettent à jour, mais jamais la valeur choisie par un administrateur
+            $row = Setting::firstOrNew(['key' => $s['key']]);
+            $row->fill(array_diff_key($s, $row->exists ? ['value' => 1] : []))->save();
         }
 
         $this->command->info('✅ Paramètres créés ('.count($settings).')');

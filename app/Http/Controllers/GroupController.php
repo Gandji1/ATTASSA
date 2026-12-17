@@ -4,6 +4,7 @@ use App\Models\Group;
 use App\Models\GroupAnnouncement;
 use App\Models\GroupBan;
 use App\Models\GroupMember;
+use App\Models\GroupSection;
 use App\Models\Post;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -25,8 +26,9 @@ class GroupController extends Controller
         ]);
     }
 
-    public function show(Group $group) {
+    public function show(Request $request, Group $group) {
         $user   = Auth::user();
+        $section = $request->filled('section') ? $group->sections()->whereKey($request->integer('section'))->first() : null;
         $member = $group->members()->where('user_id', $user->id)->first();
         if ($group->privacy === 'secret' && !($member && $member->status === 'approved')) abort(404);
 
@@ -41,7 +43,9 @@ class GroupController extends Controller
             'isStaff'       => $isMember && in_array($member->role, ['admin', 'moderator'], true),
             'ban'           => $banned,
             'announcements' => $canSee ? $group->announcements()->with('post.user', 'post.media')->latest()->get() : collect(),
-            'posts'         => $canSee ? $group->posts()->with('user', 'media', 'reactions')->latest()->paginate(15) : collect(),
+            'sections'      => $canSee ? $group->sections()->withCount('posts')->get() : collect(),
+            'section'       => $section,
+            'posts'         => $canSee ? $group->posts()->when($section, fn ($q) => $q->where('group_section_id', $section->id))->with('user', 'media', 'reactions')->latest()->paginate(15)->withQueryString() : collect(),
             'membersCount'  => $group->members_count,
         ]);
     }
@@ -159,6 +163,51 @@ class GroupController extends Controller
     }
 
     /** Épingle une publication du groupe comme annonce (en haut du groupe, avec notification aux membres). */
+    // ─── Rubriques du groupe ─────────────────────────────────────────────────
+    private const MAX_SECTIONS = 20;
+
+    public function storeSection(Request $request, Group $group) {
+        abort_unless($group->isStaff(Auth::id()), 403);
+        $data = $request->validate(['name' => 'required|string|max:60', 'description' => 'nullable|string|max:300']);
+        abort_if($group->sections()->count() >= self::MAX_SECTIONS, 422, 'Maximum '.self::MAX_SECTIONS.' rubriques par groupe.');
+        abort_if($group->sections()->whereRaw('lower(name) = ?', [mb_strtolower($data['name'])])->exists(), 422, 'Une rubrique porte déjà ce nom.');
+        $section = $group->sections()->create($data + ['sort_order' => (int) $group->sections()->max('sort_order') + 1]);
+        return response()->json($section, 201);
+    }
+
+    public function updateSection(Request $request, Group $group, GroupSection $section) {
+        abort_unless($group->isStaff(Auth::id()), 403);
+        abort_unless($section->group_id === $group->id, 404);
+        $data = $request->validate(['name' => 'sometimes|required|string|max:60', 'description' => 'nullable|string|max:300', 'sort_order' => 'sometimes|integer|min:0|max:1000']);
+        if (isset($data['name'])) {
+            abort_if($group->sections()->where('id', '!=', $section->id)->whereRaw('lower(name) = ?', [mb_strtolower($data['name'])])->exists(), 422, 'Une rubrique porte déjà ce nom.');
+        }
+        $section->update($data);
+        return response()->json($section);
+    }
+
+    /** Supprimer une rubrique : ses publications restent dans le groupe, simplement « sans rubrique ». */
+    public function destroySection(Group $group, GroupSection $section) {
+        abort_unless($group->isStaff(Auth::id()), 403);
+        abort_unless($section->group_id === $group->id, 404);
+        $section->delete();
+        return response()->json(['deleted' => true]);
+    }
+
+    /** Classer une publication du groupe dans une rubrique (ou la sortir de sa rubrique avec section_id vide) : équipe du groupe ou auteur. */
+    public function moveToSection(Request $request, Group $group, Post $post) {
+        abort_unless($post->postable_type === Group::class && (int) $post->postable_id === $group->id, 404);
+        abort_unless($group->isStaff(Auth::id()) || $post->user_id === Auth::id(), 403);
+        $data = $request->validate(['section_id' => 'nullable|integer']);
+        $section = null;
+        if (! empty($data['section_id'])) {
+            $section = $group->sections()->whereKey($data['section_id'])->first();
+            abort_unless($section, 422, 'Rubrique introuvable dans ce groupe.');
+        }
+        $post->forceFill(['group_section_id' => $section?->id])->save();
+        return response()->json(['section_id' => $section?->id]);
+    }
+
     public function pinAnnouncement(Group $group, Post $post) {
         abort_unless($group->isStaff(Auth::id()), 403);
         abort_unless($post->postable_type === Group::class && (int) $post->postable_id === $group->id, 404);

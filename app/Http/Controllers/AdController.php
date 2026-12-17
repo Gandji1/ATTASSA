@@ -89,7 +89,14 @@ class AdController extends Controller
         $ad  = Ad::findOrFail($id);
         $url = (string) $ad->destination_url;
         abort_unless(preg_match('#^https?://#i', $url) && filter_var($url, FILTER_VALIDATE_URL), 404);
-        return redirect()->away($url);
+        // Attribution : le pixel de l'annonceur retrouve la publicité d'origine grâce à ce paramètre
+        $parts = parse_url($url);
+        $query = [];
+        parse_str($parts['query'] ?? '', $query);
+        $query['atx'] = $ad->id;
+        $rebuilt = ($parts['scheme'] ?? 'https').'://'.$parts['host'].(isset($parts['port']) ? ':'.$parts['port'] : '').($parts['path'] ?? '/')
+            .'?'.http_build_query($query).(isset($parts['fragment']) ? '#'.$parts['fragment'] : '');
+        return redirect()->away($rebuilt);
     }
 
     public function billing() {

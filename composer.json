@@ -4,6 +4,7 @@
     "license": "proprietary",
     "require": {
         "php": "^8.2",
+        "bacon/bacon-qr-code": "^3.1",
         "firebase/php-jwt": "^6.4|^7.0",
         "guzzlehttp/guzzle": "^7.9",
         "intervention/image": "^3.6",
@@ -14,6 +15,7 @@
         "league/flysystem-aws-s3-v3": "^3.0",
         "resend/resend-php": "^1.21",
         "sentry/sentry-laravel": "^4.31",
+        "socialiteproviders/apple": "^6.1",
         "spatie/laravel-permission": "^6.4"
     },
     "require-dev": {

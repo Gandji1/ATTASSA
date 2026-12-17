@@ -42,6 +42,11 @@ class MessageController extends Controller
 
         $conv = Conversation::findOrFail($request->conversation_id);
         abort_unless($conv->participants()->where('user_id', Auth::id())->whereNull('left_at')->exists(), 403);
+        // Dans une conversation privée, un blocage (dans un sens ou l'autre) coupe l'envoi
+        if ($conv->type === 'private') {
+            $other = $conv->participants()->where('users.id', '!=', Auth::id())->first();
+            abort_if($other && Auth::user()->isBlockedWith($other), 403, 'Vous ne pouvez plus échanger avec ce membre.');
+        }
 
         $attachment = null;
         $attachmentName = null;
@@ -71,12 +76,21 @@ class MessageController extends Controller
         return response()->json($message, 201);
     }
 
-    public function destroy(Message $message)
+    /**
+     * Supprimer un message.
+     *  - « pour moi » : n'importe quel membre de la conversation le retire de SA vue, l'autre le voit toujours ;
+     *  - « pour tous » : seul l'auteur ; le contenu et la pièce jointe sont effacés.
+     */
+    public function destroy(Request $request, Message $message)
     {
-        abort_unless($message->sender_id === Auth::id(), 403);
-        $request = request();
+        $this->authorizeParticipant($message->conversation_id);
         if ($request->boolean('for_all')) {
-            $message->update(['is_deleted_for_all' => true, 'content' => null]);
+            abort_unless($message->sender_id === Auth::id(), 403, 'Seul l\'auteur peut supprimer un message pour tout le monde.');
+            if ($message->attachment) {
+                \Illuminate\Support\Facades\Storage::disk(media_disk())->delete($message->attachment);
+            }
+            $message->update(['is_deleted_for_all' => true, 'content' => null, 'attachment' => null, 'attachment_name' => null, 'attachment_size' => null, 'gif_url' => null]);
+            broadcast(new \App\Events\MessageDeleted($message))->toOthers();
         } else {
             $message->deletions()->firstOrCreate(['user_id' => Auth::id()]);
         }

@@ -20,9 +20,13 @@
     <div class="text-center">
         <a href="{{ route('auth.register') }}" class="btn btn-accent">Créer un nouveau compte</a>
     </div>
-    <div class="grid grid-cols-2 gap-2">
-        <a href="{{ route('auth.social','google') }}" class="btn btn-ghost">Google</a>
-        <a href="{{ route('auth.social','apple') }}" class="btn btn-ghost">Apple</a>
+    @php $socials = \App\Support\SocialAuth::available(); @endphp
+    @if(count($socials))
+    <div class="grid gap-2" style="grid-template-columns:repeat({{ count($socials) }},minmax(0,1fr))">
+        @foreach($socials as $prov)
+        <a href="{{ route('auth.social', $prov) }}" class="btn btn-ghost">{{ \App\Support\SocialAuth::label($prov) }}</a>
+        @endforeach
     </div>
+    @endif
 </div>
 @endsection

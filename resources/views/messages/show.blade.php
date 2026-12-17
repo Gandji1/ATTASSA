@@ -48,7 +48,8 @@ $other = $conversation->type === 'private' ? $conversation->participants->firstW
                         <div class="absolute -top-3 hidden group-hover:flex gap-1 rounded-full px-2 py-0.5 shadow text-sm" :class="msg.sender_id==={{ auth()->id() }}?'right-0':'left-0'" style="background:var(--c-card);border:1px solid var(--c-border)">
                             <button type="button" @click="pickerFor = pickerFor===msg.id ? null : msg.id" title="Réagir">😊</button>
                             <button type="button" @click="setReply(msg)" title="Répondre">↩</button>
-                            <button type="button" x-show="msg.sender_id==={{ auth()->id() }}" @click="if(confirm('Supprimer pour tout le monde ?'))remove(msg,true)" title="Supprimer">🗑️</button>
+                            <button type="button" @click="if(confirm('Supprimer ce message pour vous ? Les autres membres le verront toujours.'))remove(msg,false)" title="Supprimer pour moi" data-del-me>🗑️</button>
+                            <button type="button" x-show="msg.sender_id==={{ auth()->id() }}" @click="if(confirm('Supprimer pour tout le monde ?'))remove(msg,true)" title="Supprimer pour tout le monde" data-del-all>🚫</button>
                         </div>
                         <div x-show="pickerFor===msg.id" x-cloak class="absolute z-10 -top-10 flex gap-1 rounded-full px-2 py-1 shadow" :class="msg.sender_id==={{ auth()->id() }}?'right-0':'left-0'" style="background:var(--c-card);border:1px solid var(--c-border)">
                             <template x-for="e in emojis" :key="e"><button type="button" class="text-lg hover:scale-125 transition" @click="react(msg,e)" x-text="e"></button></template>

@@ -148,6 +148,7 @@ Alpine.data('createPost', () => ({
     previews:     [],
     pollOptions:  ['', ''],
     pollEndsAt:   '',
+    pollMultiple: false,
     loading:      false,
     charLimit:    63206,
     tab:          'text', // text|photo|video|feeling|checkin|poll
@@ -163,7 +164,7 @@ Alpine.data('createPost', () => ({
         this.content=''; this.type='text'; this.privacy='friends';
         this.feeling=''; this.feelingEmoji=''; this.bgColor='';
         this.files=[]; this.previews=[]; this.location='';
-        this.pollOptions=['','']; this.tab='text'; this.loading=false;
+        this.pollOptions=['','']; this.pollEndsAt=''; this.pollMultiple=false; this.tab='text'; this.loading=false;
     },
 
     onFileChange(e) {
@@ -202,6 +203,7 @@ Alpine.data('createPost', () => ({
             if (this.tab === 'poll') {
                 this.pollOptions.filter(o => o.trim()).forEach((o,i) => fd.append(`poll_options[${i}]`, o));
                 if (this.pollEndsAt) fd.append('poll_ends_at', this.pollEndsAt);
+                if (this.pollMultiple) fd.append('poll_multiple', '1');
             }
             const r = await fetch('/posts', {
                 method: 'POST',
@@ -645,6 +647,9 @@ Alpine.data('messenger', (convId, meId, isGroup = false) => ({
             .listen('.MessageReactionChanged', (e) => {
                 const m = this.messages.find(x => x.id === e.message_id);
                 if (m) m.reactions = e.reactions;
+            })
+            .listen('.MessageDeleted', (e) => {
+                this.messages = this.messages.filter(x => x.id !== e.message_id);
             })
             .listenForWhisper('typing', () => {
                 this.partnerTyping = true;
@@ -1192,28 +1197,30 @@ Alpine.data('marketplaceFilter', () => ({
 /* ─────────────────────────────────────────────────────────────
    COMPOSANT : POLL VOTE
 ───────────────────────────────────────────────────────────── */
-Alpine.data('pollVote', (pollId, options, userVoted) => ({
+Alpine.data('pollVote', (pollId, options, myVotes, multiple) => ({
     pollId,
     options:   options || [],
-    voted:     userVoted || null,
+    mine:      Array.isArray(myVotes) ? myVotes : (myVotes ? [myVotes] : []),
+    multiple:  !!multiple,
     loading:   false,
 
+    get voted() { return this.mine.length > 0; },
     get totalVotes() { return this.options.reduce((a,o) => a + (o.votes_count||0), 0); },
     pct(o) { return this.totalVotes ? Math.round((o.votes_count||0)/this.totalVotes*100) : 0; },
 
     async vote(optId) {
-        if (this.voted) return;
+        if (this.loading || (this.voted && !this.multiple)) return;
         this.loading = true;
         try {
             const r = await fetch(`/polls/${pollId}/vote`, {
                 method: 'POST',
-                headers: { 'Content-Type':'application/json', 'X-CSRF-TOKEN': window.csrfToken },
+                headers: { 'Content-Type':'application/json', 'Accept':'application/json', 'X-CSRF-TOKEN': window.csrfToken },
                 body: JSON.stringify({ option_id: optId }),
             });
             const d = await r.json();
-            this.options = d.options;
-            this.voted   = optId;
-        } catch {}
+            if (!r.ok) { window.toast?.(d.message || 'Vote impossible', 'error'); }
+            else { this.options = d.options; this.mine = d.my_votes || []; }
+        } catch { window.toast?.('Réseau indisponible', 'error'); }
         this.loading = false;
     },
 }));

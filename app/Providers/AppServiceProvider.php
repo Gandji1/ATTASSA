@@ -22,6 +22,9 @@ class AppServiceProvider extends ServiceProvider
             URL::forceScheme('https');
         }
 
+        // Fournisseur « Se connecter avec Apple » (non inclus dans Socialite de base)
+        \Illuminate\Support\Facades\Event::listen(\SocialiteProviders\Manager\SocialiteWasCalled::class, \SocialiteProviders\Apple\AppleExtendSocialite::class.'@handle');
+
         // Pagination Tailwind
         Paginator::useTailwind();
 
@@ -50,6 +53,7 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('reports', fn (Request $r) => Limit::perHour(20)->by($par($r)));
         RateLimiter::for('ads', fn (Request $r) => Limit::perMinute(240)->by($r->user()?->id ?: $r->ip()));
         RateLimiter::for('calls', fn (Request $r) => Limit::perMinute(30)->by($r->user()?->id ?: $r->ip()));
+        RateLimiter::for('pixel', fn (Request $r) => Limit::perMinute(240)->by($r->ip().'|'.$r->route('pixelId')));
         RateLimiter::for('webhooks', fn (Request $r) => Limit::perMinute(120)->by($r->ip()));
         RateLimiter::for('search',  fn (Request $r) => Limit::perMinute(60)->by($par($r)));
 

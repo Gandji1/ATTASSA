@@ -110,6 +110,21 @@
 
 {{-- Sidebar droite --}}
 @push('sidebar_right')
+{{-- Tendances --}}
+@php $tendances = \App\Models\TrendingTopic::where('type', 'hashtag')->orderByDesc('count')->orderBy('topic')->limit(8)->get(); @endphp
+@if($tendances->count())
+<div class="card mb-4" data-trending>
+    <div class="section-header"><span class="section-title">🔥 Tendances</span></div>
+    <div class="space-y-2">
+        @foreach($tendances as $t)
+        <a href="{{ route('hashtags.show', $t->topic) }}" class="flex items-center justify-between hover:bg-hover rounded-lg px-2 py-1">
+            <span class="font-semibold text-sm">#{{ $t->topic }}</span>
+            <span class="text-xs text-muted">{{ number_format($t->count, 0, ',', ' ') }} publication(s)</span>
+        </a>
+        @endforeach
+    </div>
+</div>
+@endif
 {{-- Suggestions d'amis --}}
 @if(!empty($suggestions) && count($suggestions))
 <div class="card mb-4">

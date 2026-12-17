@@ -49,3 +49,6 @@ Schedule::command('pages:renew-subscriptions')->dailyAt('03:00')->name('abonneme
 
 // Billets d'événements : reversement aux organisateurs une fois l'événement commencé (chaque heure)
 Schedule::command('events:settle-tickets')->hourly()->name('billets-evenements')->withoutOverlapping()->onOneServer();
+
+// Tendances : hashtags les plus utilisés sur les dernières 24 h (chaque heure)
+Schedule::command('hashtags:trending')->hourly()->name('tendances')->withoutOverlapping()->onOneServer();

@@ -94,6 +94,29 @@ class User extends Authenticatable
     // ─── Social ───────────────────────────────────────────────────────────────
     public function socialAccounts()   { return $this->hasMany(SocialAccount::class); }
     public function trustedDevices()   { return $this->hasMany(TrustedDevice::class); }
+    /**
+     * Membres dont c'est l'anniversaire à la date donnée (insensible au fuseau : on compare mois et jour).
+     * Les nés un 29 février fêtent le 28 février les années non bissextiles.
+     */
+    public function scopeBirthdayOn($query, \Carbon\CarbonInterface $date)
+    {
+        return $query->whereNotNull('birth_date')->where(function ($q) use ($date) {
+            $q->where(fn ($w) => $w->whereMonth('birth_date', $date->month)->whereDay('birth_date', $date->day));
+            if ($date->month === 2 && $date->day === 28 && ! $date->isLeapYear()) {
+                $q->orWhere(fn ($w) => $w->whereMonth('birth_date', 2)->whereDay('birth_date', 29));
+            }
+        });
+    }
+
+    public function isBirthdayOn(\Carbon\CarbonInterface $date): bool
+    {
+        if (! $this->birth_date) return false;
+        $b = $this->birth_date;
+        if ($b->month === $date->month && $b->day === $date->day) return true;
+        return $b->month === 2 && $b->day === 29 && $date->month === 2 && $date->day === 28 && ! $date->isLeapYear();
+    }
+
+    public function birthdayWishesReceived() { return $this->hasMany(BirthdayWish::class, 'recipient_id'); }
     public function workEducation()    { return $this->hasMany(UserWorkEducation::class); }
     public function friendLists()      { return $this->hasMany(FriendList::class); }
     public function warnings()         { return $this->hasMany(UserWarning::class); }

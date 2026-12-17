@@ -29,6 +29,11 @@ class CreatePostRequest extends FormRequest
             'postable_type'    => 'nullable|in:user,group,page',
             'subscribers_only' => 'nullable|boolean',
             'postable_id'      => 'nullable|integer',
+            'group_section_id' => 'nullable|integer',
+            'poll_options'     => 'nullable|array|max:6',
+            'poll_options.*'   => 'nullable|string|max:100',
+            'poll_ends_at'     => 'nullable|date|after:now|before:+1 year',
+            'poll_multiple'    => 'nullable|boolean',
             'scheduled_at'     => 'nullable|date|after:now',
             'attachments'      => 'nullable|array|max:10',
             'attachments.*'    => 'file|max:102400|mimes:jpg,jpeg,png,gif,webp,mp4,mov,webm,mp3,ogg,wav,pdf',
@@ -46,6 +51,24 @@ class CreatePostRequest extends FormRequest
                 } elseif ($group->isBanned(auth()->id())) {
                     $v->errors()->add('postable_id', 'Vous êtes exclu de ce groupe.');
                 }
+            }
+
+            // Sondage : la question est le texte de la publication, au moins deux options distinctes
+            if ($this->has('poll_options')) {
+                $opts = collect($this->input('poll_options', []))->map(fn ($o) => trim((string) $o))->filter()->map(fn ($o) => mb_strtolower($o));
+                if ($opts->count() < 2 || $opts->unique()->count() !== $opts->count()) {
+                    $v->errors()->add('poll_options', 'Un sondage demande au moins deux options différentes.');
+                }
+                if (! filled(trim((string) $this->input('content'))) || mb_strlen(trim((string) $this->input('content'))) > 255) {
+                    $v->errors()->add('content', 'La question du sondage est obligatoire (255 caractères maximum).');
+                }
+            }
+
+            // Rubrique de groupe : doit appartenir au groupe où l'on publie
+            if ($this->filled('group_section_id')) {
+                $ok = $this->input('postable_type') === 'group'
+                    && \App\Models\GroupSection::where('id', $this->input('group_section_id'))->where('group_id', $this->input('postable_id'))->exists();
+                if (! $ok) $v->errors()->add('group_section_id', 'Rubrique invalide pour ce groupe.');
             }
 
             // Publier au nom d'une page : rôle éditeur/administrateur, page non bannie

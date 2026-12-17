@@ -35,6 +35,27 @@ Route::post('/webhooks/livekit', \App\Http\Controllers\LiveKitWebhookController:
 Route::match(['get', 'post'], '/webhooks/cinetpay', [\App\Http\Controllers\PaymentWebhookController::class, 'cinetpay'])
     ->middleware('throttle:webhooks')->name('webhooks.cinetpay');
 
+// ─── Pixel publicitaire (public, sans session ni CSRF : appelé depuis le site de l'annonceur) ───
+Route::middleware(['throttle:pixel'])->withoutMiddleware([
+    \Illuminate\Session\Middleware\StartSession::class,
+    \Illuminate\View\Middleware\ShareErrorsFromSession::class,
+    \Illuminate\Cookie\Middleware\EncryptCookies::class,
+    \Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse::class,
+    \Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class,
+    \App\Http\Middleware\EnforceSiteSettings::class,
+    \App\Http\Middleware\EnsureUserNotBanned::class,
+    \App\Http\Middleware\TrackLastSeen::class,
+])->name('px.')->group(function () {
+    Route::get('/px/{pixelId}.js', [\App\Http\Controllers\AdPixelController::class, 'script'])->where('pixelId', 'px[a-z0-9]{10,38}')->name('script');
+    Route::match(['get', 'post'], '/px/{pixelId}/event', [\App\Http\Controllers\AdPixelController::class, 'event'])->where('pixelId', 'px[a-z0-9]{10,38}')->name('event');
+});
+
+// ─── Connexion sociale : accessible aussi connecté (rattachement depuis les paramètres) ───
+Route::middleware('throttle:guest')->name('auth.')->group(function () {
+    Route::get('/auth/{provider}', [AuthController::class, 'redirectToProvider'])->whereIn('provider', ['google', 'apple'])->name('social');
+    Route::match(['get', 'post'], '/auth/{provider}/callback', [AuthController::class, 'handleProviderCallback'])->whereIn('provider', ['google', 'apple'])->name('social.callback');
+});
+
 // ─── Authentification (invités) ───────────────────────────────────────────
 Route::middleware(['guest', 'throttle:guest'])->name('auth.')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
@@ -47,8 +68,6 @@ Route::middleware(['guest', 'throttle:guest'])->name('auth.')->group(function ()
     Route::post('/forgot-password', [AuthController::class, 'sendResetLink'])->middleware('throttle:password-reset')->name('forgot.send');
     Route::get('/reset-password/{token}', fn (string $token) => view('auth.reset-password', ['token' => $token]))->name('reset');
     Route::post('/reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:password-reset')->name('reset.update');
-    Route::get('/auth/{provider}', [AuthController::class, 'redirectToProvider'])->whereIn('provider', ['google', 'apple'])->name('social');
-    Route::get('/auth/{provider}/callback', [AuthController::class, 'handleProviderCallback'])->whereIn('provider', ['google', 'apple'])->name('social.callback');
 });
 
 // Recours d'un membre suspendu (il ne peut pas se connecter : le mot de passe est vérifié dans le formulaire)
@@ -196,6 +215,10 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::get('/groups/{group}/members', [GroupController::class, 'members'])->name('groups.members');
     Route::post('/groups/{group}/users/{user}/ban', [GroupController::class, 'ban'])->name('groups.ban');
     Route::delete('/groups/{group}/users/{user}/ban', [GroupController::class, 'unban'])->name('groups.unban');
+    Route::post('/groups/{group}/sections', [GroupController::class, 'storeSection'])->middleware('throttle:social')->name('groups.sections.store');
+    Route::put('/groups/{group}/sections/{section}', [GroupController::class, 'updateSection'])->name('groups.sections.update');
+    Route::delete('/groups/{group}/sections/{section}', [GroupController::class, 'destroySection'])->name('groups.sections.destroy');
+    Route::post('/groups/{group}/posts/{post}/section', [GroupController::class, 'moveToSection'])->name('groups.posts.section');
     Route::post('/groups/{group}/announcements/{post}', [GroupController::class, 'pinAnnouncement'])->name('groups.announce');
     Route::delete('/groups/{group}/announcements/{post}', [GroupController::class, 'unpinAnnouncement'])->name('groups.unannounce');
 
@@ -333,6 +356,10 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
 
     // ─── Publicités ───────────────────────────────────────────────────────
     Route::get('/ads', [AdController::class, 'dashboard'])->name('ads.dashboard');
+    Route::get('/ads/pixels', [\App\Http\Controllers\AdPixelController::class, 'index'])->name('ads.pixels');
+    Route::post('/ads/pixels', [\App\Http\Controllers\AdPixelController::class, 'store'])->middleware('throttle:social')->name('ads.pixels.store');
+    Route::post('/ads/pixels/{pixel}/rotate', [\App\Http\Controllers\AdPixelController::class, 'rotateToken'])->name('ads.pixels.rotate');
+    Route::delete('/ads/pixels/{pixel}', [\App\Http\Controllers\AdPixelController::class, 'destroy'])->name('ads.pixels.destroy');
     Route::get('/ads/billing', [AdController::class, 'billing'])->name('ads.billing');
     Route::post('/ads/campaigns', [AdController::class, 'storeCampaign'])->middleware('throttle:wallet')->name('ads.campaigns.store');
     Route::post('/ads/campaigns/{campaign}/action', [AdController::class, 'campaignAction'])->name('ads.campaigns.action');
@@ -370,6 +397,7 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::post('/games/challenges/{challenge}/decline', [GamesController::class, 'decline'])->name('games.challenges.decline');
     Route::get('/games/{gameId}', [GamesController::class, 'play'])->name('games.play');
     Route::get('/birthdays', [BirthdayController::class, 'index'])->name('birthdays.index');
+    Route::post('/birthdays/{user}/wish', [BirthdayController::class, 'wish'])->middleware('throttle:social')->name('birthdays.wish');
 
     // ─── Signalements & recours ───────────────────────────────────────────
     Route::post('/reports', [ReportController::class, 'store'])->middleware('throttle:reports')->name('reports.store');
@@ -395,6 +423,9 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::delete('/settings/2fa', [SettingsController::class, 'disable2FA'])->name('settings.2fa.disable');
     Route::get('/settings/sessions', [SettingsController::class, 'sessions'])->name('settings.sessions');
     Route::delete('/settings/sessions/{id}', [SettingsController::class, 'revokeSession'])->name('settings.sessions.revoke');
+    Route::delete('/settings/trusted-devices', [SettingsController::class, 'revokeAllTrustedDevices'])->name('settings.trusted.revoke-all');
+    Route::delete('/settings/trusted-devices/{id}', [SettingsController::class, 'revokeTrustedDevice'])->whereNumber('id')->name('settings.trusted.revoke');
+    Route::delete('/settings/social/{provider}', [AuthController::class, 'unlinkProvider'])->whereIn('provider', ['google', 'apple'])->name('settings.social.unlink');
     Route::delete('/settings/account', [SettingsController::class, 'deleteAccount'])->name('settings.account.delete');
     Route::post('/settings/export', [DataExportController::class, 'request'])->middleware('throttle:reports')->name('settings.export');
     Route::post('/settings/deactivate', [DataExportController::class, 'deactivate'])->name('settings.deactivate');

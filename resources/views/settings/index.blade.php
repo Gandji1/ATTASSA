@@ -75,12 +75,15 @@
             <div x-show="tab==='security'" x-cloak class="card space-y-6" x-data="{qr:null, secret:null, codes:null}">
                 <h2 class="text-lg font-bold border-b pb-3" style="border-color:var(--c-border)">Sécurité & 2FA</h2>
                 <div>
-                    <h3 class="font-semibold mb-3">Changer le mot de passe</h3>
-                    <form class="space-y-3" onsubmit="event.preventDefault();act('/settings/password','PUT',Object.fromEntries(new FormData(this))).then(()=>{toast('Mot de passe modifié. Vos autres appareils ont été déconnectés.','success');this.reset()})">
-                        <input type="password" name="current_password" placeholder="Mot de passe actuel" class="input-field" required autocomplete="current-password">
+                    <h3 class="font-semibold mb-3">{{ $hasPassword ? 'Changer le mot de passe' : 'Définir un mot de passe' }}</h3>
+                    @unless($hasPassword)
+                    <p class="text-sm text-muted mb-3">Votre compte a été créé avec Google ou Apple. Définissez un mot de passe pour pouvoir aussi vous connecter par e-mail et activer la double authentification.</p>
+                    @endunless
+                    <form class="space-y-3" onsubmit="event.preventDefault();act('/settings/password','PUT',Object.fromEntries(new FormData(this))).then(()=>{toast('Mot de passe enregistré. Vos autres appareils ont été déconnectés.','success');this.reset();@if(! $hasPassword) setTimeout(()=>location.reload(),900) @endif})">
+                        @if($hasPassword)<input type="password" name="current_password" placeholder="Mot de passe actuel" class="input-field" required autocomplete="current-password">@endif
                         <input type="password" name="password" placeholder="Nouveau mot de passe (8 caractères minimum)" class="input-field" required minlength="8" autocomplete="new-password">
                         <input type="password" name="password_confirmation" placeholder="Confirmer" class="input-field" required autocomplete="new-password">
-                        <button type="submit" class="btn-primary">Modifier</button>
+                        <button type="submit" class="btn-primary">Enregistrer</button>
                     </form>
                 </div>
                 <div class="border-t pt-4" style="border-color:var(--c-border)">
@@ -114,6 +117,52 @@
                         <div class="mt-3"><button class="btn-primary text-sm" onclick="location.reload()">J'ai noté mes codes</button></div>
                     </div>
                 </div>
+            </div>
+
+            {{-- Appareils de confiance & comptes reliés (fait partie de l'onglet Sécurité) --}}
+            <div x-show="tab==='security'" x-cloak class="card space-y-6 mt-4">
+                @if($u->two_factor_enabled)
+                <div>
+                    <h3 class="font-semibold mb-1">Appareils de confiance</h3>
+                    <p class="text-sm text-muted mb-3">Sur ces appareils, le code à deux facteurs n'est pas redemandé (30 jours). Retirez-en un si vous ne le reconnaissez pas.</p>
+                    <div id="trusted-list" class="space-y-2">
+                        @forelse($trustedDevices as $d)
+                        <div class="flex items-center gap-3 p-3 rounded-xl bg-surface" data-trusted="{{ $d->id }}">
+                            <div class="flex-1 min-w-0">
+                                <p class="font-semibold text-sm">{{ $d->device_name ?: 'Appareil' }}</p>
+                                <p class="text-xs text-muted">{{ $d->ip_address }} · utilisé {{ $d->last_used_at?->diffForHumans() ?? 'jamais' }} · expire {{ $d->expires_at?->diffForHumans() }}</p>
+                            </div>
+                            <button class="btn-ghost text-xs" onclick="act('/settings/trusted-devices/{{ $d->id }}','DELETE').then(()=>this.closest('[data-trusted]').remove())">Retirer</button>
+                        </div>
+                        @empty
+                        <p class="text-sm text-muted" id="trusted-empty">Aucun appareil de confiance.</p>
+                        @endforelse
+                    </div>
+                    @if($trustedDevices->count() > 1)
+                    <button class="btn-ghost text-red-500 mt-2" onclick="act('/settings/trusted-devices','DELETE').then(()=>location.reload())">Retirer tous les appareils</button>
+                    @endif
+                </div>
+                @endif
+                @if(count(\App\Support\SocialAuth::available()))
+                <div class="@if($u->two_factor_enabled) border-t pt-4 @endif" style="border-color:var(--c-border)">
+                    <h3 class="font-semibold mb-1">Comptes reliés</h3>
+                    <p class="text-sm text-muted mb-3">Connectez-vous en un clic avec ces services.</p>
+                    @error('social')<p class="text-sm mb-2" style="color:#dc2626">{{ $message }}</p>@enderror
+                    <div class="space-y-2">
+                    @foreach(\App\Support\SocialAuth::available() as $prov)
+                        <div class="flex items-center gap-3 p-3 rounded-xl bg-surface">
+                            <p class="flex-1 font-semibold text-sm">{{ \App\Support\SocialAuth::label($prov) }}
+                                <span class="text-xs font-normal {{ in_array($prov, $socialLinked) ? 'text-green-600' : 'text-muted' }}">· {{ in_array($prov, $socialLinked) ? 'relié' : 'non relié' }}</span></p>
+                            @if(in_array($prov, $socialLinked))
+                                <button class="btn-ghost text-xs" onclick="act('/settings/social/{{ $prov }}','DELETE').then(()=>location.reload())">Dissocier</button>
+                            @else
+                                <a class="btn-ghost text-xs" href="{{ route('auth.social', ['provider'=>$prov, 'link'=>1]) }}">Relier</a>
+                            @endif
+                        </div>
+                    @endforeach
+                    </div>
+                </div>
+                @endif
             </div>
 
             {{-- Blocages & masquages --}}

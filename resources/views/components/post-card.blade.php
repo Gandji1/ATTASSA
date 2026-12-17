@@ -215,26 +215,35 @@ $isSaved = $me && $isModel ? \App\Models\SavedPost::where(['user_id' => $me->id,
 
     {{-- Sondage --}}
     @if($poll)
-    @php $pollArr = is_array($poll) ? $poll : $poll->toArray(); @endphp
-    <div class="post-body mt-2" x-data="pollVote({{ $pollArr['id'] ?? 0 }}, {{ json_encode($pollArr['options'] ?? []) }}, {{ json_encode($pollArr['my_vote'] ?? null) }})">
+    @php
+        $pollModel = is_array($poll) ? null : $poll;
+        $pollModel?->loadMissing('options');
+        $pollArr = is_array($poll) ? $poll : $poll->toArray();
+        // Choix déjà faits par le membre : le sondage s'affiche avec ses résultats dès le chargement
+        $myVotes = ($pollModel && auth()->check())
+            ? \App\Models\PollVote::where('poll_id', $pollModel->id)->where('user_id', auth()->id())->pluck('poll_option_id')->all()
+            : (array) ($pollArr['my_votes'] ?? []);
+        $pollEnded = $pollModel ? $pollModel->isExpired() : false;
+    @endphp
+    <div class="post-body mt-2" data-poll="{{ $pollArr['id'] ?? 0 }}" x-data="pollVote({{ $pollArr['id'] ?? 0 }}, {{ json_encode($pollArr['options'] ?? []) }}, {{ json_encode($myVotes) }}, {{ json_encode((bool) ($pollArr['multiple_choice'] ?? false)) }})">
         <p class="font-semibold text-sm mb-3">{{ $pollArr['question'] ?? '' }}</p>
         <div class="space-y-2">
             <template x-for="opt in options" :key="opt.id">
                 <button @click="vote(opt.id)"
-                        :disabled="!!voted || loading"
+                        :disabled="loading || @json($pollEnded) || (voted && !multiple)"
                         class="poll-option w-full text-left">
-                    <div class="poll-fill" :style="{width: voted ? pct(opt)+'%' : '0%'}"></div>
+                    <div class="poll-fill" :style="{width: (voted || @json($pollEnded)) ? pct(opt)+'%' : '0%'}"></div>
                     <div class="poll-text">
                         <span class="flex items-center gap-2">
-                            <span x-show="voted===opt.id" class="text-primary">✓</span>
+                            <span x-show="mine.includes(opt.id)" class="text-primary">✓</span>
                             <span x-text="opt.text"></span>
                         </span>
-                        <span x-show="!!voted" class="font-bold text-xs" x-text="pct(opt)+'%'"></span>
+                        <span x-show="voted || @json($pollEnded)" class="font-bold text-xs" x-text="pct(opt)+'%'"></span>
                     </div>
                 </button>
             </template>
         </div>
-        <p class="text-xs text-muted mt-2" x-text="totalVotes+' vote'+(totalVotes>1?'s':'')"></p>
+        <p class="text-xs text-muted mt-2"><span x-text="totalVotes+' vote'+(totalVotes>1?'s':'')"></span>@if($pollEnded) · Sondage terminé @elseif(! empty($pollArr['ends_at'])) · Se termine {{ \Carbon\Carbon::parse($pollArr['ends_at'])->diffForHumans() }} @endif @if($pollArr['multiple_choice'] ?? false) · Plusieurs réponses possibles @endif</p>
     </div>
     @endif
 

@@ -148,8 +148,8 @@ class PubliciteEtGainsTest extends TestCase
         $this->assertEquals(0, (float) $c->fresh()->total_spent);
 
         // Clic : facturé une fois, puis redirige vers l'annonceur.
-        $this->get("/ads/ad/{$ad->id}/click")->assertRedirect('https://exemple.test/promo');
-        $this->get("/ads/ad/{$ad->id}/click")->assertRedirect('https://exemple.test/promo');
+        $this->get("/ads/ad/{$ad->id}/click")->assertRedirect("https://exemple.test/promo?atx={$ad->id}");
+        $this->get("/ads/ad/{$ad->id}/click")->assertRedirect("https://exemple.test/promo?atx={$ad->id}");
 
         $c = $c->fresh();
         $this->assertEquals(60, (float) $c->total_spent);

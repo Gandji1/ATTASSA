@@ -23,6 +23,7 @@ class HonorNotificationPreferences
         \App\Notifications\FriendRequestAccepted::class => 'friend_requests',
         \App\Notifications\NewFollower::class      => 'new_followers',
         \App\Notifications\BirthdayReminder::class => 'birthdays',
+        \App\Notifications\BirthdayWishReceived::class => 'birthdays',
         \App\Notifications\LiveInvited::class      => 'lives',
         \App\Notifications\EventInvited::class     => 'events',
         \App\Notifications\EventReminder::class    => 'events',

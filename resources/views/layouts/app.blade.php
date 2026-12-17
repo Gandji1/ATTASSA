@@ -121,6 +121,7 @@
             ['route'=>'watch.*',          'icon'=>'play',       'label'=>__('app.watch')],
             ['route'=>'games.*',          'icon'=>'game',       'label'=>__('app.games')],
         ] as $nav)
+        @continue(! \App\Http\Middleware\EnforceSiteSettings::routeEnabled($nav['route']))
         <a href="{{ route(str_replace('.*','.index',$nav['route'])) }}"
            class="navbar-icon {{ request()->routeIs($nav['route']) ? 'active' : '' }}"
            data-tooltip="{{ $nav['label'] }}">
@@ -228,12 +229,13 @@
 
                 @foreach([
                     ['href'=>route('settings.index'),    'icon'=>'⚙️', 'label'=>__('app.settings')],
-                    ['href'=>route('wallet.index'),      'icon'=>'💳', 'label'=>'Attasa Pay'],
-                    ['href'=>route('creator.dashboard'), 'icon'=>'⭐', 'label'=>__('app.creator_studio')],
-                    ['href'=>route('ads.dashboard'),     'icon'=>'📣', 'label'=>__('app.ads_manager')],
+                    ['href'=>route('wallet.index'),      'icon'=>'💳', 'label'=>'Attasa Pay', 'route'=>'wallet.*'],
+                    ['href'=>route('creator.dashboard'), 'icon'=>'⭐', 'label'=>__('app.creator_studio'), 'route'=>'creator.*'],
+                    ['href'=>route('ads.dashboard'),     'icon'=>'📣', 'label'=>__('app.ads_manager'), 'route'=>'ads.*'],
                     ['href'=>route('birthdays.index'),   'icon'=>'🎂', 'label'=>__('app.birthdays')],
                     ['href'=>route('profile.activity'),  'icon'=>'📋', 'label'=>__('app.activity_log')],
                 ] as $item)
+                @continue(isset($item['route']) && ! \App\Http\Middleware\EnforceSiteSettings::routeEnabled($item['route']))
                 <a href="{{ $item['href'] }}" class="dropdown-item">
                     <span>{{ $item['icon'] }}</span>{{ $item['label'] }}
                 </a>
@@ -313,6 +315,7 @@
         @endphp
 
         @foreach($navLinks as $link)
+        @continue(! \App\Http\Middleware\EnforceSiteSettings::routeEnabled($link['route']))
         <a href="{{ $link['href'] }}"
            class="sidebar-link {{ request()->routeIs($link['route']) ? 'active' : '' }}">
             <span class="text-xl w-6 text-center flex-shrink-0">{{ $link['icon'] }}</span>

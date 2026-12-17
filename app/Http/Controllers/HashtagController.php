@@ -23,7 +23,7 @@ class HashtagController extends Controller
 
     public function trending()
     {
-        $trending = TrendingTopic::orderByDesc('count')->limit(20)->get();
+        $trending = TrendingTopic::where('type', 'hashtag')->orderByDesc('count')->orderBy('topic')->limit(20)->get(['topic', 'count']);
         return response()->json($trending);
     }
 

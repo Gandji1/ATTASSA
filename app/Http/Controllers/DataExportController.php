@@ -43,6 +43,7 @@ class DataExportController extends Controller
     {
         $request->validate(['password' => 'required']);
         $user = Auth::user();
+        abort_if($user->password === null, 422, 'Définissez d\'abord un mot de passe (Paramètres › Sécurité) pour effectuer cette action.');
         abort_unless(Hash::check($request->password, $user->password), 422, 'Mot de passe incorrect.');
         abort_if($user->hasAnyRole(['super-admin', 'admin']), 403, 'Un compte administrateur ne peut pas être désactivé ici.');
         $user->update(['is_active' => false]);

@@ -41,8 +41,19 @@ class PostService
             'postable_type'   => $data['postable_type'] ?? 'App\\Models\\User',
             'postable_id'     => $data['postable_id'] ?? $user->id,
             'subscribers_only'=> (bool) ($data['subscribers_only'] ?? false),
+            'group_section_id'=> $group && ! empty($data['group_section_id']) && $group->sections()->whereKey($data['group_section_id'])->exists() ? (int) $data['group_section_id'] : null,
             'published_at'    => $data['scheduled_at'] ?? now(),
         ]);
+
+        // Sondage : la question est le texte de la publication
+        $options = collect($data['poll_options'] ?? [])->map(fn ($o) => trim((string) $o))->filter()->unique(fn ($o) => mb_strtolower($o))->values();
+        if ($options->count() >= 2) {
+            $poll = \App\Models\Poll::create([
+                'post_id' => $post->id, 'question' => \Illuminate\Support\Str::limit((string) $post->content, 255, ''),
+                'multiple_choice' => (bool) ($data['poll_multiple'] ?? false), 'ends_at' => $data['poll_ends_at'] ?? null,
+            ]);
+            foreach ($options as $i => $text) $poll->options()->create(['text' => $text, 'sort_order' => $i]);
+        }
 
         // Médias
         foreach ($files as $i => $file) {
@@ -121,6 +132,7 @@ class PostService
             if (str_starts_with($mime, 'video')) return 'video';
             if (str_starts_with($mime, 'image')) return count($files) > 1 ? 'photo' : 'photo';
         }
+        if (collect($data['poll_options'] ?? [])->map(fn ($o) => trim((string) $o))->filter()->count() >= 2) return 'poll';
         if (!empty($data['link_url']))         return 'link';
         if (!empty($data['background_color'])) return 'colored_bg';
         if (!empty($data['feeling']))          return 'feeling';

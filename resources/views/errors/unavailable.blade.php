@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="{{ app()->getLocale() }}" data-theme="{{ auth()->user()?->theme ?? 'orange' }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>{{ $title }} · Attasa Book</title>
+    @vite(['resources/css/app.css'])
+    <style>
+        body{min-height:100vh;display:flex;align-items:center;justify-content:center;background:var(--color-bg,#F0F2F5)}
+    </style>
+</head>
+<body>
+<div class="text-center px-6 max-w-lg mx-auto">
+    <div class="text-8xl mb-6">{{ $code === 503 ? '🛠️' : '🚧' }}</div>
+    <h1 class="text-3xl font-black mb-3" style="color:var(--color-text,#1C1E21)">{{ $title }}</h1>
+    <p class="mb-8" style="color:var(--color-muted,#65676B)">{{ $message }}</p>
+    <div class="flex gap-3 justify-center">
+        @auth
+            <a href="{{ route('feed.index') }}" class="btn-primary px-6 py-3">🏠 Accueil</a>
+        @else
+            <a href="{{ route('auth.login') }}" class="btn-primary px-6 py-3">Se connecter</a>
+        @endauth
+    </div>
+</div>
+</body>
+</html>

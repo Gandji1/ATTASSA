@@ -19,6 +19,9 @@ class SettingsController extends Controller
             'mutedCount'    => $user->mutedUsers()->count(),
             'sessions'      => $this->currentSessions(),
             'recoveryCount' => is_array($user->two_factor_recovery_codes) ? count($user->two_factor_recovery_codes) : 0,
+            'trustedDevices'=> $user->trustedDevices()->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()))->orderByDesc('last_used_at')->get(),
+            'hasPassword'   => $user->password !== null,
+            'socialLinked'  => $user->socialAccounts()->pluck('provider')->all(),
         ]);
     }
 
@@ -35,7 +38,7 @@ class SettingsController extends Controller
             'email'    => 'required|email:rfc|max:190|unique:users,email,'.$user->id,
             'password' => 'required',
         ]);
-        abort_unless(Hash::check($data['password'], $user->password), 422, 'Mot de passe incorrect.');
+        $this->confirmPassword($user, $data['password']);
         if (strtolower($data['email']) === strtolower($user->email)) {
             return response()->json(['success' => true, 'changed' => false]);
         }
@@ -46,17 +49,20 @@ class SettingsController extends Controller
 
     public function updatePassword(Request $request)
     {
+        $user  = Auth::user();
+        $first = $user->password === null;      // compte créé via Google/Apple : premier mot de passe, rien à confirmer
         $request->validate([
-            'current_password' => 'required',
+            'current_password' => $first ? 'nullable' : 'required',
             'password'         => 'required|min:8|confirmed',
         ]);
-        $user = Auth::user();
-        abort_unless(Hash::check($request->current_password, $user->password), 422, 'Mot de passe actuel incorrect.');
-        abort_if(Hash::check($request->password, $user->password), 422, 'Le nouveau mot de passe doit être différent de l\'ancien.');
-        $user->update(['password' => Hash::make($request->password)]);
-        // Un changement de mot de passe déconnecte tous les autres appareils et révoque les jetons d'API
-        $this->forgetOtherSessions($request);
-        $user->tokens()->delete();
+        if (! $first) {
+            $this->confirmPassword($user, (string) $request->current_password, 'Mot de passe actuel incorrect.');
+            abort_if(Hash::check($request->password, $user->password), 422, 'Le nouveau mot de passe doit être différent de l\'ancien.');
+        }
+        $user->forceFill(['password' => Hash::make($request->password)])->setRememberToken(\Illuminate\Support\Str::random(60));
+        $user->save();
+        // Un changement de mot de passe déconnecte tous les autres appareils, révoque les jetons d'API et les appareils de confiance
+        \App\Http\Controllers\Auth\AuthController::revokeAccess($user, $request->session()->getId());
         return response()->json(['success' => true]);
     }
 
@@ -105,23 +111,25 @@ class SettingsController extends Controller
     {
         $user = Auth::user();
         $request->validate(['password' => 'required']);
-        abort_unless(Hash::check($request->password, $user->password), 422, 'Mot de passe incorrect.');
+        $this->confirmPassword($user, $request->password);
         abort_if($user->two_factor_confirmed_at, 422, 'La double authentification est déjà active.');
         $secret = $this->twoFactor->generateSecret();
         $user->update(['two_factor_secret' => encrypt($secret)]);
-        $qrUrl  = $this->twoFactor->getQrUrl($user, $secret);
-        return response()->json(['qr_url' => $qrUrl, 'secret' => $secret]);
+        $uri = $this->twoFactor->getQrUrl($user, $secret);
+        // QR code réel (image SVG) : l'URI otpauth:// seule n'est pas une image affichable
+        return response()->json(['qr_url' => $this->twoFactor->qrDataUri($uri), 'otpauth' => $uri, 'secret' => $secret]);
     }
 
     public function confirm2FA(Request $request)
     {
         $request->validate(['code' => 'required|string']);
         $user = Auth::user();
-        abort_unless($user->two_factor_secret && $this->twoFactor->verify($user, $request->code), 422, 'Code invalide.');
+        abort_unless($user->two_factor_secret && ! $user->two_factor_confirmed_at && $this->twoFactor->verify($user, $request->code, false), 422, 'Code invalide.');
         $codes = $this->twoFactor->generateRecoveryCodes();
         $user->update([
             'two_factor_recovery_codes' => $codes,
             'two_factor_confirmed_at'   => now(),
+            'two_factor_last_step'      => (int) floor(time() / 30),   // le code qui vient de servir ne peut pas resservir à la connexion
         ]);
         return response()->json(['success' => true, 'recovery_codes' => $codes]);
     }
@@ -130,7 +138,8 @@ class SettingsController extends Controller
     {
         $request->validate(['password' => 'required']);
         $user = Auth::user();
-        abort_unless(Hash::check($request->password, $user->password), 422, 'Mot de passe incorrect.');
+        $this->confirmPassword($user, $request->password);
+        $user->trustedDevices()->delete();
         $user->update([
             'two_factor_secret'           => null,
             'two_factor_recovery_codes'   => null,
@@ -143,7 +152,7 @@ class SettingsController extends Controller
     {
         $request->validate(['password' => 'required']);
         $user = Auth::user();
-        abort_unless(Hash::check($request->password, $user->password), 422, 'Mot de passe incorrect.');
+        $this->confirmPassword($user, $request->password);
         abort_unless($user->two_factor_confirmed_at, 422, 'Activez d\'abord la double authentification.');
         $codes = $this->twoFactor->generateRecoveryCodes();
         $user->update(['two_factor_recovery_codes' => $codes]);
@@ -187,26 +196,37 @@ class SettingsController extends Controller
             ]);
     }
 
+    // ─── Appareils de confiance (2FA) ─────────────────────────────────────────
+    public function revokeTrustedDevice(int $id)
+    {
+        $deleted = Auth::user()->trustedDevices()->where('id', $id)->delete();
+        abort_unless($deleted, 404);
+        return response()->json(['revoked' => true]);
+    }
+
+    public function revokeAllTrustedDevices()
+    {
+        Auth::user()->trustedDevices()->delete();
+        return response()->json(['revoked' => true]);
+    }
+
+    /** Vérifie le mot de passe ; un compte social sans mot de passe doit d'abord en définir un. */
+    private function confirmPassword(\App\Models\User $user, string $plain, string $error = 'Mot de passe incorrect.'): void
+    {
+        abort_if($user->password === null, 422, 'Définissez d\'abord un mot de passe (onglet Sécurité) pour effectuer cette action.');
+        abort_unless(Hash::check($plain, $user->password), 422, $error);
+    }
+
     private function describeAgent(string $ua): string
     {
-        $os = match (true) {
-            str_contains($ua, 'Windows') => 'Windows', str_contains($ua, 'Android') => 'Android',
-            str_contains($ua, 'iPhone'), str_contains($ua, 'iPad') => 'iOS', str_contains($ua, 'Mac OS') => 'macOS',
-            str_contains($ua, 'Linux') => 'Linux', default => 'Appareil inconnu',
-        };
-        $browser = match (true) {
-            str_contains($ua, 'Edg/') => 'Edge', str_contains($ua, 'OPR/'), str_contains($ua, 'Opera') => 'Opera',
-            str_contains($ua, 'Firefox') => 'Firefox', str_contains($ua, 'Chrome') => 'Chrome',
-            str_contains($ua, 'Safari') => 'Safari', default => 'Navigateur',
-        };
-        return "$browser · $os";
+        return \App\Models\TrustedDevice::describeAgent($ua);
     }
 
     public function deleteAccount(Request $request)
     {
         $request->validate(['password' => 'required', 'confirm' => 'required|in:SUPPRIMER']);
         $user = Auth::user();
-        abort_unless(Hash::check($request->password, $user->password), 422, 'Mot de passe incorrect.');
+        $this->confirmPassword($user, $request->password);
         // Un compte d'administration ne se supprime pas lui-même : on évite de décapiter la plateforme
         abort_if($user->hasAnyRole(['super-admin', 'admin']), 403, 'Un compte administrateur ne peut pas être supprimé ici. Contactez un autre super-administrateur.');
         $user->tokens()->delete();
