@@ -60,7 +60,7 @@ class MarketplaceController extends Controller
         ]);
         $listing = Auth::user()->marketplaceListings()->create($validated);
         foreach ($request->file('images', []) as $i => $img) {
-            $listing->images()->create(['path'=>$img->store('marketplace/'.date('Y/m'),'public'),'sort_order'=>$i]);
+            $listing->images()->create(['path'=>$img->store('marketplace/'.date('Y/m'), media_disk()),'sort_order'=>$i]);
         }
         return response()->json(['listing_id'=>$listing->id], 201);
     }

@@ -137,19 +137,60 @@ Basculement via le sélecteur dans la navbar.
 
 ## 🚢 Déploiement production
 
+L'application a besoin de **quatre processus** (ou quatre services Coolify, avec la même image) :
+
+| Processus | Commande | Rôle |
+|-----------|----------|------|
+| Web | PHP-FPM + Nginx (ou `php artisan serve`) | Les pages du site. Santé : `GET /up` |
+| Temps réel | `php artisan reverb:start --host=0.0.0.0 --port=8080` | Messagerie instantanée, lives, appels |
+| File d'attente | `php artisan queue:work redis --sleep=3 --tries=3 --max-time=3600` | E-mails, notifications, rappels |
+| Planificateur | `php artisan schedule:work` | Stories expirées, messages éphémères, anniversaires, rappels d'événements, entretien |
+
+Sans le planificateur et le worker, les tâches planifiées ne s'exécutent pas et les e-mails ne partent pas.
+
+À chaque déploiement : `php artisan migrate --force` puis `php artisan optimize`.
+Le premier déploiement lance aussi `php artisan db:seed --force` (rôles, réglages, super administrateur).
+
+### Variables d'environnement
+
+Voir `.env.example`, commenté. Les points qui bloquent la mise en ligne s'ils sont oubliés :
+
+- **Base de données** : `DB_CONNECTION=pgsql`, hôte Neon (`…-pooler…`), `DB_SSLMODE=require`.
+- **Administrateur** : `ADMIN_PASSWORD` (12 caractères minimum) est **obligatoire** ; le seeder refuse de s'exécuter sans.
+  Aucun compte de démonstration n'est créé hors des environnements `local` et `staging`.
+- **Médias** : `MEDIA_DISK=s3` et les variables `AWS_*` (Cloudflare R2 ou AWS S3). Le disque d'un conteneur est
+  effacé à chaque déploiement : sans stockage objet, les photos et vidéos disparaissent.
+  `PRIVATE_DISK=s3_private` + `AWS_PRIVATE_BUCKET` : bucket **distinct et non public** pour les CV des candidats.
+- **E-mails** : `MAIL_MAILER=resend` + `RESEND_API_KEY`, ou `smtp` (Brevo, SES, Mailgun…). Sans fournisseur,
+  l'inscription fonctionne mais personne ne reçoit son e-mail de vérification.
+- **Proxy** : `TRUSTED_PROXIES=*` derrière Coolify (valeur par défaut). Sans cela, l'adresse IP des visiteurs et le
+  HTTPS sont mal détectés.
+- **Supervision** : `SENTRY_LARAVEL_DSN` pour recevoir les erreurs ; vide = désactivé.
+- **Variables réelles** : sur Coolify, saisir les variables dans l'interface (variables d'environnement du conteneur),
+  pas dans un fichier `.env` : `php artisan optimize` met la configuration en cache.
+
+### Limitation de débit
+
+Connexion (5 essais/minute par identifiant, 20 par IP), inscription, mot de passe oublié, double authentification,
+publications, commentaires, messages, envois de fichiers, signalements, recherche et toutes les opérations du
+portefeuille (5/minute et 40/heure : le code PIN n'a que 4 chiffres). Les limites sont définies dans
+`app/Providers/AppServiceProvider.php`.
+
+### Installation sur un serveur classique
+
 ```bash
-# Copier .env.example en .env et remplir les variables
-cp .env.example .env
-bash scripts/setup.sh   # Génère la clé, migre, seede
-# OU avec Docker
-docker-compose up -d
+cp .env.example .env     # puis remplir les variables ci-dessus
+bash scripts/setup.sh    # clé, migrations, seeders
 ```
 
 ---
 
-## 👤 Comptes par défaut
+## 👤 Comptes de démonstration (poste local uniquement)
+
+Créés seulement quand `APP_ENV` vaut `local` ou `staging` (installation XAMPP, voir plus haut).
+**Jamais en production.**
 
 | Rôle | Email | Mot de passe |
 |------|-------|-------------|
-| Super Admin | admin@attasabook.com | Admin@2024! |
+| Super Admin | admin@attasabook.com | Admin@2024! (`local` uniquement) |
 | Utilisateur démo | demo@attasabook.com | Demo@2024! |

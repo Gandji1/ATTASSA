@@ -6,6 +6,7 @@ use App\Models\Job;
 use App\Models\JobApplication;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
 
 class JobController extends Controller
 {
@@ -72,7 +73,7 @@ class JobController extends Controller
             'job_id'       => $job->id,
             'user_id'      => Auth::id(),
             'cover_letter' => $request->input('cover_letter'),
-            'cv_path'      => $request->hasFile('cv') ? $request->file('cv')->store('cv', 'public') : null,
+            'cv_path'      => $request->hasFile('cv') ? $request->file('cv')->store('cv', private_disk()) : null,
             'status'       => 'applied',
         ]);
         $job->increment('applications_count');
@@ -148,6 +149,28 @@ class JobController extends Controller
         $application->applicant?->notify(new \App\Notifications\JobApplicationStatusChanged($application));
 
         return response()->json(['status' => $application->status]);
+    }
+
+    /**
+     * Téléchargement du CV d'une candidature : réservé au candidat et au recruteur.
+     * Les CV d'avant la mise en place du disque privé restent lisibles depuis l'ancien disque média.
+     */
+    public function cv(JobApplication $application)
+    {
+        $application->loadMissing('job');
+        abort_unless(
+            $application->user_id === Auth::id() || $application->job->user_id === Auth::id(),
+            403
+        );
+        abort_unless($application->cv_path, 404);
+
+        $disque = Storage::disk(private_disk())->exists($application->cv_path)
+            ? Storage::disk(private_disk())
+            : Storage::disk(media_disk());
+        abort_unless($disque->exists($application->cv_path), 404);
+
+        $extension = pathinfo($application->cv_path, PATHINFO_EXTENSION);
+        return $disque->download($application->cv_path, 'CV-candidature-'.$application->id.'.'.$extension);
     }
 
     public function close(Job $job)

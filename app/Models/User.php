@@ -12,6 +12,17 @@ class User extends Authenticatable
 {
     use HasApiTokens, HasFactory, Notifiable, SoftDeletes, HasRoles;
 
+    /** Les e-mails système passent par la file d'attente (voir VerifyEmailQueued). */
+    public function sendEmailVerificationNotification(): void
+    {
+        $this->notify(new \App\Notifications\VerifyEmailQueued);
+    }
+
+    public function sendPasswordResetNotification($token): void
+    {
+        $this->notify(new \App\Notifications\ResetPasswordQueued($token));
+    }
+
     protected $fillable = [
         'first_name','last_name','username','email','phone','password',
         'avatar','cover_photo','bio','gender','birth_date','relationship_status',
@@ -46,12 +57,12 @@ class User extends Authenticatable
     {
         if (!$this->avatar) return asset('images/default-avatar.svg');
         if (str_starts_with($this->avatar, 'http')) return $this->avatar;
-        return asset('storage/'.$this->avatar);
+        return media_url($this->avatar) ?? '';
     }
 
     public function getCoverUrlAttribute(): string
     {
-        return $this->cover_photo ? asset('storage/'.$this->cover_photo) : asset('images/default-cover.svg');
+        return $this->cover_photo ? media_url($this->cover_photo) : asset('images/default-cover.svg');
     }
 
     public function getProfileUrlAttribute(): string

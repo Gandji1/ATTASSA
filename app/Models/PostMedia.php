@@ -23,14 +23,14 @@ class PostMedia extends Model
     public function getUrlAttribute(): string
     {
         if (str_starts_with($this->path, 'http')) return $this->path;
-        return asset('storage/'.$this->path);
+        return media_url($this->path) ?? '';
     }
 
     public function getThumbnailUrlAttribute(): ?string
     {
         if (!$this->thumbnail) return null;
         if (str_starts_with($this->thumbnail, 'http')) return $this->thumbnail;
-        return asset('storage/'.$this->thumbnail);
+        return media_url($this->thumbnail);
     }
 
     public function getDurationFormattedAttribute(): string

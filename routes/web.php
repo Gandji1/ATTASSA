@@ -30,22 +30,22 @@ Route::view('/privacy', 'legal.privacy')->name('privacy');
 Route::view('/community-standards', 'legal.community-standards')->name('community-standards');
 
 // ─── Authentification (invités) ───────────────────────────────────────────
-Route::middleware('guest')->name('auth.')->group(function () {
+Route::middleware(['guest', 'throttle:guest'])->name('auth.')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
-    Route::post('/login', [AuthController::class, 'login'])->name('login.post');
+    Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login')->name('login.post');
     Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
-    Route::post('/register', [AuthController::class, 'register'])->name('register.post');
+    Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:register')->name('register.post');
     Route::get('/two-factor', [AuthController::class, 'show2fa'])->name('2fa');
-    Route::post('/two-factor', [AuthController::class, 'verify2fa'])->name('2fa.verify');
+    Route::post('/two-factor', [AuthController::class, 'verify2fa'])->middleware('throttle:two-factor')->name('2fa.verify');
     Route::view('/forgot-password', 'auth.forgot-password')->name('forgot');
-    Route::post('/forgot-password', [AuthController::class, 'sendResetLink'])->name('forgot.send');
+    Route::post('/forgot-password', [AuthController::class, 'sendResetLink'])->middleware('throttle:password-reset')->name('forgot.send');
     Route::get('/reset-password/{token}', fn (string $token) => view('auth.reset-password', ['token' => $token]))->name('reset');
-    Route::post('/reset-password', [AuthController::class, 'resetPassword'])->name('reset.update');
+    Route::post('/reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:password-reset')->name('reset.update');
     Route::get('/auth/{provider}', [AuthController::class, 'redirectToProvider'])->whereIn('provider', ['google', 'apple'])->name('social');
     Route::get('/auth/{provider}/callback', [AuthController::class, 'handleProviderCallback'])->whereIn('provider', ['google', 'apple'])->name('social.callback');
 });
 
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('auth.logout');
     Route::view('/email/verify', 'auth.verify-email')->name('verification.notice');
     Route::get('/email/verify/{id}/{hash}', [AuthController::class, 'verifyEmail'])->middleware('signed')->name('verification.verify');
@@ -58,7 +58,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/saved', [FeedController::class, 'saved'])->name('feed.saved');
 
     // ─── Publications ─────────────────────────────────────────────────────
-    Route::post('/posts', [PostController::class, 'store'])->name('posts.store');
+    Route::post('/posts', [PostController::class, 'store'])->middleware('throttle:posts')->name('posts.store');
     Route::get('/posts/saved', [PostController::class, 'saved'])->name('posts.saved');
     Route::get('/posts/{post}', [PostController::class, 'show'])->name('posts.show');
     Route::put('/posts/{post}', [PostController::class, 'update'])->name('posts.update');
@@ -73,7 +73,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/posts/{post}/boost', [AdController::class, 'boostPost'])->name('posts.boost');
 
     // ─── Commentaires ─────────────────────────────────────────────────────
-    Route::post('/posts/{post}/comments', [CommentController::class, 'store'])->name('comments.store');
+    Route::post('/posts/{post}/comments', [CommentController::class, 'store'])->middleware('throttle:comments')->name('comments.store');
     Route::put('/comments/{comment}', [CommentController::class, 'update'])->name('comments.update');
     Route::delete('/comments/{comment}', [CommentController::class, 'destroy'])->name('comments.destroy');
     Route::post('/comments/{comment}/react', [CommentController::class, 'react'])->name('comments.react');
@@ -87,8 +87,8 @@ Route::middleware('auth')->group(function () {
     // ─── Profil ───────────────────────────────────────────────────────────
     Route::get('/profile/edit', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
-    Route::post('/profile/avatar', [ProfileController::class, 'updateAvatar'])->name('profile.avatar');
-    Route::post('/profile/cover', [ProfileController::class, 'updateCover'])->name('profile.cover');
+    Route::post('/profile/avatar', [ProfileController::class, 'updateAvatar'])->middleware('throttle:uploads')->name('profile.avatar');
+    Route::post('/profile/cover', [ProfileController::class, 'updateCover'])->middleware('throttle:uploads')->name('profile.cover');
     Route::get('/profile/activity', [ProfileController::class, 'activityLog'])->name('profile.activity');
     Route::post('/profile/work-education', [WorkEducationController::class, 'store'])->name('work-education.store');
     Route::put('/profile/work-education/{entry}', [WorkEducationController::class, 'update'])->name('work-education.update');
@@ -97,12 +97,12 @@ Route::middleware('auth')->group(function () {
     // ─── Amis & abonnements ───────────────────────────────────────────────
     Route::get('/friends', [FriendController::class, 'index'])->name('friends.index');
     Route::get('/friends/suggestions', [FriendController::class, 'suggestions'])->name('friends.suggestions');
-    Route::post('/friends/{user}/send', [FriendController::class, 'send'])->name('friends.send');
+    Route::post('/friends/{user}/send', [FriendController::class, 'send'])->middleware('throttle:social')->name('friends.send');
     Route::delete('/friends/{user}', [FriendController::class, 'unfriend'])->name('friends.unfriend');
     Route::post('/friendships/{friendship}/accept', [FriendController::class, 'accept'])->name('friendships.accept');
     Route::post('/friendships/{friendship}/decline', [FriendController::class, 'decline'])->name('friendships.decline');
     Route::delete('/friendships/{friendship}', [FriendController::class, 'cancel'])->name('friendships.cancel');
-    Route::post('/users/{user}/follow', [FriendController::class, 'follow'])->name('users.follow');
+    Route::post('/users/{user}/follow', [FriendController::class, 'follow'])->middleware('throttle:social')->name('users.follow');
     Route::post('/users/{user}/unfollow', [FriendController::class, 'unfollow'])->name('users.unfollow');
     Route::post('/users/{user}/block', [FriendController::class, 'block'])->name('users.block');
     Route::post('/users/{user}/unblock', [FriendController::class, 'unblock'])->name('users.unblock');
@@ -111,7 +111,7 @@ Route::middleware('auth')->group(function () {
 
     // ─── Messagerie ───────────────────────────────────────────────────────
     Route::get('/messages', [ConversationController::class, 'index'])->name('messages.index');
-    Route::post('/messages', [MessageController::class, 'store'])->name('messages.store');
+    Route::post('/messages', [MessageController::class, 'store'])->middleware('throttle:messages')->name('messages.store');
     Route::get('/messages/{conversation}', [ConversationController::class, 'show'])->name('messages.show');
     Route::get('/messages/{conversation}/messages', [MessageController::class, 'index'])->name('messages.list');
     Route::delete('/message/{message}', [MessageController::class, 'destroy'])->name('messages.destroy');
@@ -138,7 +138,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/pages', [PageController::class, 'store'])->name('pages.store');
     Route::get('/pages/{page}', [PageController::class, 'show'])->name('pages.show');
     Route::put('/pages/{page}', [PageController::class, 'update'])->name('pages.update');
-    Route::post('/pages/{page}/avatar', [PageController::class, 'updateAvatar'])->name('pages.avatar');
+    Route::post('/pages/{page}/avatar', [PageController::class, 'updateAvatar'])->middleware('throttle:uploads')->name('pages.avatar');
     Route::post('/pages/{page}/follow', [PageController::class, 'follow'])->name('pages.follow');
     Route::post('/pages/{page}/unfollow', [PageController::class, 'unfollow'])->name('pages.unfollow');
     Route::post('/pages/{page}/admins', [PageController::class, 'addAdmin'])->name('pages.admins');
@@ -179,11 +179,11 @@ Route::middleware('auth')->group(function () {
     Route::post('/live/{live}/react', [LiveController::class, 'react'])->name('lives.react');
     Route::post('/live/{live}/end', [LiveController::class, 'end'])->name('lives.end');
     Route::post('/live/{live}/invite', [LiveController::class, 'inviteGuest'])->name('lives.invite');
-    Route::post('/live/{live}/badges', [LiveBadgeController::class, 'buy'])->name('lives.badges.buy');
+    Route::post('/live/{live}/badges', [LiveBadgeController::class, 'buy'])->middleware('throttle:wallet')->name('lives.badges.buy');
 
     // ─── Stories ──────────────────────────────────────────────────────────
     Route::get('/stories', [StoryController::class, 'index'])->name('stories.index');
-    Route::post('/stories', [StoryController::class, 'store'])->name('stories.store');
+    Route::post('/stories', [StoryController::class, 'store'])->middleware('throttle:uploads')->name('stories.store');
     Route::get('/stories/archive', [StoryController::class, 'archive'])->name('stories.archive');
     Route::post('/stories/{story}/view', [StoryController::class, 'view'])->name('stories.view');
     Route::get('/stories/{story}/viewers', [StoryController::class, 'viewers'])->name('stories.viewers');
@@ -192,7 +192,7 @@ Route::middleware('auth')->group(function () {
     // ─── Reels ────────────────────────────────────────────────────────────
     Route::get('/reels', [ReelController::class, 'index'])->name('reels.index');
     Route::get('/reels/create', [ReelController::class, 'create'])->name('reels.create');
-    Route::post('/reels', [ReelController::class, 'store'])->name('reels.store');
+    Route::post('/reels', [ReelController::class, 'store'])->middleware('throttle:uploads')->name('reels.store');
     Route::post('/reels/{reel}/view', [ReelController::class, 'view'])->name('reels.view');
     Route::delete('/reels/{reel}', [ReelController::class, 'destroy'])->name('reels.destroy');
 
@@ -215,8 +215,8 @@ Route::middleware('auth')->group(function () {
     Route::delete('/notifications/{id}', [NotificationController::class, 'destroy'])->name('notifications.destroy');
 
     // ─── Recherche & hashtags ─────────────────────────────────────────────
-    Route::get('/search', [SearchController::class, 'index'])->name('search.index');
-    Route::get('/search/suggest', [SearchController::class, 'suggest'])->name('search.suggest');
+    Route::get('/search', [SearchController::class, 'index'])->middleware('throttle:search')->name('search.index');
+    Route::get('/search/suggest', [SearchController::class, 'suggest'])->middleware('throttle:search')->name('search.suggest');
     Route::get('/search/history', [SearchHistoryController::class, 'index'])->name('search.history');
     Route::delete('/search/history', [SearchHistoryController::class, 'clear'])->name('search.history.clear');
     Route::delete('/search/history/{entry}', [SearchHistoryController::class, 'remove'])->name('search.history.remove');
@@ -229,7 +229,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/marketplace/create', [MarketplaceController::class, 'create'])->name('marketplace.create');
     Route::get('/marketplace/selling', [MarketplaceController::class, 'seller'])->name('marketplace.seller');
     Route::get('/marketplace/filter', [MarketplaceController::class, 'filter'])->name('marketplace.filter');
-    Route::post('/marketplace', [MarketplaceController::class, 'store'])->name('marketplace.store');
+    Route::post('/marketplace', [MarketplaceController::class, 'store'])->middleware('throttle:uploads')->name('marketplace.store');
     Route::get('/marketplace/{listing}', [MarketplaceController::class, 'show'])->name('marketplace.show');
     Route::put('/marketplace/{listing}', [MarketplaceController::class, 'update'])->name('marketplace.update');
     Route::delete('/marketplace/{listing}', [MarketplaceController::class, 'destroy'])->name('marketplace.destroy');
@@ -246,6 +246,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/jobs/{job}/apply', [JobController::class, 'apply'])->name('jobs.apply');
     Route::post('/jobs/{job}/close', [JobController::class, 'close'])->name('jobs.close');
     Route::put('/job-applications/{application}', [JobController::class, 'updateApplication'])->name('jobs.applications.update');
+    Route::get('/job-applications/{application}/cv', [JobController::class, 'cv'])->name('jobs.applications.cv');
 
     // ─── Publicités ───────────────────────────────────────────────────────
     Route::get('/ads', [AdController::class, 'dashboard'])->name('ads.dashboard');
@@ -257,15 +258,15 @@ Route::middleware('auth')->group(function () {
     // ─── Monétisation & portefeuille ──────────────────────────────────────
     Route::get('/creator', [CreatorController::class, 'dashboard'])->name('creator.dashboard');
     Route::post('/creator/apply', [CreatorController::class, 'apply'])->name('creator.apply');
-    Route::post('/creator/withdraw', [CreatorController::class, 'withdraw'])->name('creator.withdraw');
-    Route::post('/stars', [StarController::class, 'send'])->name('stars.send');
-    Route::post('/tips', [TipController::class, 'store'])->name('tips.store');
+    Route::post('/creator/withdraw', [CreatorController::class, 'withdraw'])->middleware('throttle:wallet')->name('creator.withdraw');
+    Route::post('/stars', [StarController::class, 'send'])->middleware('throttle:wallet')->name('stars.send');
+    Route::post('/tips', [TipController::class, 'store'])->middleware('throttle:wallet')->name('tips.store');
     Route::get('/wallet', [WalletController::class, 'index'])->name('wallet.index');
-    Route::post('/wallet/topup', [WalletController::class, 'topup'])->name('wallet.topup');
-    Route::post('/wallet/send', [WalletController::class, 'send'])->name('wallet.send');
-    Route::post('/wallet/pin', [WalletController::class, 'setPin'])->name('wallet.pin');
+    Route::post('/wallet/topup', [WalletController::class, 'topup'])->middleware('throttle:wallet')->name('wallet.topup');
+    Route::post('/wallet/send', [WalletController::class, 'send'])->middleware('throttle:wallet')->name('wallet.send');
+    Route::post('/wallet/pin', [WalletController::class, 'setPin'])->middleware('throttle:wallet')->name('wallet.pin');
     Route::get('/payment-methods', [PaymentMethodController::class, 'index'])->name('payment-methods.index');
-    Route::post('/payment-methods', [PaymentMethodController::class, 'store'])->name('payment-methods.store');
+    Route::post('/payment-methods', [PaymentMethodController::class, 'store'])->middleware('throttle:wallet')->name('payment-methods.store');
     Route::post('/payment-methods/{method}/default', [PaymentMethodController::class, 'setDefault'])->name('payment-methods.default');
     Route::delete('/payment-methods/{method}', [PaymentMethodController::class, 'destroy'])->name('payment-methods.destroy');
 
@@ -276,7 +277,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/birthdays', [BirthdayController::class, 'index'])->name('birthdays.index');
 
     // ─── Signalements & recours ───────────────────────────────────────────
-    Route::post('/reports', [ReportController::class, 'store'])->name('reports.store');
+    Route::post('/reports', [ReportController::class, 'store'])->middleware('throttle:reports')->name('reports.store');
     Route::get('/reports/mine', [ReportController::class, 'mySentReports'])->name('reports.mine');
     Route::get('/appeals', [AppealController::class, 'index'])->name('appeals.index');
     Route::post('/appeals', [AppealController::class, 'store'])->name('appeals.store');
@@ -295,7 +296,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/settings/sessions', [SettingsController::class, 'sessions'])->name('settings.sessions');
     Route::delete('/settings/sessions/{id}', [SettingsController::class, 'revokeSession'])->name('settings.sessions.revoke');
     Route::delete('/settings/account', [SettingsController::class, 'deleteAccount'])->name('settings.account.delete');
-    Route::post('/settings/export', [DataExportController::class, 'request'])->name('settings.export');
+    Route::post('/settings/export', [DataExportController::class, 'request'])->middleware('throttle:reports')->name('settings.export');
     Route::post('/settings/deactivate', [DataExportController::class, 'deactivate'])->name('settings.deactivate');
 
     // ─── Administration ───────────────────────────────────────────────────

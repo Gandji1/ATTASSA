@@ -3,7 +3,6 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Storage;
 
 class DataExportController extends Controller
 {
@@ -28,11 +27,13 @@ class DataExportController extends Controller
         ];
 
         $filename = "attasabook_data_{$user->id}_" . now()->format('Y-m-d') . '.json';
-        Storage::disk('local')->put("exports/{$filename}", json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+        // Envoyé directement, sans fichier intermédiaire : le disque d'un conteneur
+        // de production est éphémère, et l'export contient des données personnelles.
+        $json = json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
 
-        return response()->download(storage_path("app/exports/{$filename}"), $filename, [
+        return response()->streamDownload(fn () => print($json), $filename, [
             'Content-Type' => 'application/json',
-        ])->deleteFileAfterSend();
+        ]);
     }
 
     public function deactivate(Request $request)

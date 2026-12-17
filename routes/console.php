@@ -1,4 +1,36 @@
 <?php
+
+use App\Jobs\BirthdayReminderJob;
+use App\Jobs\ProcessEphemeralMessagesJob;
+use App\Jobs\ProcessExpiredStoriesJob;
 use Illuminate\Support\Facades\Schedule;
 
-Schedule::command('inspire')->hourly();
+/*
+|--------------------------------------------------------------------------
+| Tâches planifiées
+|--------------------------------------------------------------------------
+| Laravel 11+ ne lit plus app/Console/Kernel.php : tout se déclare ici.
+| En production, un processus doit exécuter `php artisan schedule:work`
+| (ou `schedule:run` chaque minute) : voir README, section Déploiement.
+*/
+
+// Stories expirées → archive privée (chaque heure)
+Schedule::job(new ProcessExpiredStoriesJob)->hourly()->name('stories-expirees')->withoutOverlapping()->onOneServer();
+
+// Messages éphémères expirés (toutes les 5 minutes)
+Schedule::job(new ProcessEphemeralMessagesJob)->everyFiveMinutes()->name('messages-ephemeres')->withoutOverlapping()->onOneServer();
+
+// Rappels d'anniversaires (chaque jour à 8 h, heure de l'application)
+Schedule::job(new BirthdayReminderJob)->dailyAt('08:00')->name('anniversaires')->onOneServer();
+
+// Rappels d'événements (J-7 et J-1)
+Schedule::command('events:send-reminders --days=7')->dailyAt('09:00')->name('rappels-evenements-j7')->onOneServer();
+Schedule::command('events:send-reminders --days=1')->dailyAt('09:00')->name('rappels-evenements-j1')->onOneServer();
+
+// Entretien : tâches échouées et lots anciens (hebdomadaire)
+Schedule::command('queue:prune-failed --hours=336')->weekly()->onOneServer();
+Schedule::command('queue:prune-batches --hours=48 --unfinished=72')->daily()->onOneServer();
+
+// Nettoyage des tags de cache orphelins : uniquement avec le cache Redis
+Schedule::command('cache:prune-stale-tags')->weekly()->onOneServer()
+    ->when(fn () => config('cache.default') === 'redis');

@@ -58,7 +58,7 @@ class PageController extends Controller
     public function updateAvatar(Request $request, Page $page) {
         abort_unless($page->hasAdmin(Auth::id()), 403);
         $request->validate(['avatar'=>'required|image|max:5120']);
-        $path = $request->file('avatar')->store('pages/avatars','public');
+        $path = $request->file('avatar')->store('pages/avatars', media_disk());
         $page->update(['avatar'=>$path]);
         return response()->json(['avatar_url'=>$page->avatar_url]);
     }

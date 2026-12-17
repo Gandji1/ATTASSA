@@ -33,11 +33,34 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('admin', fn($u) => $u->hasRole(['super-admin','admin']));
         Gate::define('moderator', fn($u) => $u->hasRole(['super-admin','admin','moderator']));
 
-        // Rate limiters
-        RateLimiter::for('api',      fn(Request $r) => Limit::perMinute(120)->by($r->user()?->id ?: $r->ip()));
-        RateLimiter::for('posts',    fn(Request $r) => Limit::perHour(30)->by($r->user()?->id ?: $r->ip()));
-        RateLimiter::for('messages', fn(Request $r) => Limit::perMinute(60)->by($r->user()?->id ?: $r->ip()));
-        RateLimiter::for('login',    fn(Request $r) => Limit::perMinute(5)->by($r->string('email')->lower()));
+        // Limitation de débit. Clé : membre connecté, sinon adresse IP.
+        $par = fn (Request $r) => $r->user()?->id ?: $r->ip();
+
+        RateLimiter::for('global',  fn (Request $r) => Limit::perMinute(300)->by($par($r)));
+        RateLimiter::for('guest',   fn (Request $r) => Limit::perMinute(60)->by($r->ip()));
+        RateLimiter::for('api',     fn (Request $r) => Limit::perMinute(120)->by($par($r)));
+        RateLimiter::for('posts',   fn (Request $r) => Limit::perHour(30)->by($par($r)));
+        RateLimiter::for('comments', fn (Request $r) => Limit::perMinute(30)->by($par($r)));
+        RateLimiter::for('messages', fn (Request $r) => Limit::perMinute(60)->by($par($r)));
+        RateLimiter::for('uploads', fn (Request $r) => Limit::perHour(60)->by($par($r)));
+        RateLimiter::for('social',  fn (Request $r) => Limit::perHour(100)->by($par($r)));
+        RateLimiter::for('reports', fn (Request $r) => Limit::perHour(20)->by($par($r)));
+        RateLimiter::for('search',  fn (Request $r) => Limit::perMinute(60)->by($par($r)));
+
+        // Connexion : par identifiant ET par adresse IP (un attaquant qui change d'identifiant reste limité).
+        RateLimiter::for('login', fn (Request $r) => [
+            Limit::perMinute(5)->by(mb_strtolower((string) $r->input('login')).'|'.$r->ip()),
+            Limit::perMinute(20)->by('ip:'.$r->ip()),
+        ]);
+        RateLimiter::for('register',       fn (Request $r) => Limit::perHour(10)->by($r->ip()));
+        RateLimiter::for('password-reset', fn (Request $r) => Limit::perHour(5)->by(mb_strtolower((string) $r->input('email')).'|'.$r->ip()));
+        RateLimiter::for('two-factor',     fn (Request $r) => Limit::perMinute(5)->by($r->session()->get('2fa_user_id', $r->ip())));
+
+        // Portefeuille : le code PIN n'a que 4 chiffres, il faut empêcher de l'essayer en masse.
+        RateLimiter::for('wallet', fn (Request $r) => [
+            Limit::perMinute(5)->by('w:'.$par($r)),
+            Limit::perHour(40)->by('wh:'.$par($r)),
+        ]);
 
         // Blade directives
         Blade::directive('money', fn($e) => "<?php echo number_format({$e},0,',',' ').' XOF' ?>");

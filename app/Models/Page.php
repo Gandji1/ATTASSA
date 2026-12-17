@@ -15,8 +15,8 @@ class Page extends Model {
     public function lives()     { return $this->morphMany(Live::class,'liveable'); }
     public function jobs()      { return $this->hasMany(Job::class); }
     public function subscriptions(){ return $this->hasMany(PageSubscription::class); }
-    public function getAvatarUrlAttribute(): string { return $this->avatar ? asset('storage/'.$this->avatar) : asset('images/default-page.png'); }
-    public function getCoverUrlAttribute(): string  { return $this->cover_photo ? asset('storage/'.$this->cover_photo) : asset('images/default-cover.jpg'); }
+    public function getAvatarUrlAttribute(): string { return $this->avatar ? media_url($this->avatar) : asset('images/default-page.png'); }
+    public function getCoverUrlAttribute(): string  { return $this->cover_photo ? media_url($this->cover_photo) : asset('images/default-cover.jpg'); }
     public function getRouteKeyName(): string { return 'slug'; }
     public function hasAdmin(int $userId): bool { return $this->admins()->where('user_id',$userId)->exists(); }
     public function userRole(int $userId): ?string { return $this->admins()->where('user_id',$userId)->value('role'); }

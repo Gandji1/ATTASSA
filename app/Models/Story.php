@@ -36,7 +36,7 @@ class Story extends Model
 
     public function getMediaUrlAttribute(): ?string
     {
-        return $this->media_path ? asset('storage/'.$this->media_path) : null;
+        return $this->media_path ? media_url($this->media_path) : null;
     }
 
     public function getCreatedAtHumanAttribute(): string

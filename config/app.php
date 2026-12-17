@@ -11,6 +11,9 @@ return [
     'timezone' => env('APP_TIMEZONE', 'Africa/Abidjan'),
     'locale'   => env('APP_LOCALE', 'fr'),
     'fallback_locale' => 'fr',
+    // Mot de passe du super administrateur créé par les seeders (obligatoire en production).
+    'admin_password' => env('ADMIN_PASSWORD'),
+
     'faker_locale'    => 'fr_FR',
     'key'     => env('APP_KEY'),
     'cipher'  => 'AES-256-CBC',

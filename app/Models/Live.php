@@ -10,6 +10,6 @@ class Live extends Model {
     public function messages() { return $this->hasMany(LiveMessage::class)->orderBy('created_at'); }
     public function viewers()  { return $this->hasMany(LiveViewer::class); }
     public function badges()   { return $this->hasMany(LiveBadge::class); }
-    public function getThumbnailUrlAttribute(): ?string { return $this->thumbnail ? asset('storage/'.$this->thumbnail) : null; }
+    public function getThumbnailUrlAttribute(): ?string { return $this->thumbnail ? media_url($this->thumbnail) : null; }
     public function isLive(): bool { return $this->status === 'live'; }
 }

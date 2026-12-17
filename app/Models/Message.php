@@ -36,7 +36,7 @@ class Message extends Model
     // ─── Accessors ────────────────────────────────────────────────────────────
     public function getAttachmentUrlAttribute(): ?string
     {
-        return $this->attachment ? asset('storage/'.$this->attachment) : null;
+        return $this->attachment ? media_url($this->attachment) : null;
     }
 
     public function getDurationFormattedAttribute(): string

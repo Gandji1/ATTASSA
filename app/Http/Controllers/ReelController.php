@@ -38,7 +38,7 @@ class ReelController extends Controller
             'original_reel_id' => 'nullable|exists:reels,id',
         ]);
 
-        $chemin = $request->file('video')->store('reels/'.date('Y/m'), 'public');
+        $chemin = $request->file('video')->store('reels/'.date('Y/m'), media_disk());
 
         $post = Post::create([
             'user_id'      => Auth::id(),

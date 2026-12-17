@@ -12,8 +12,16 @@ class AdminUserSeeder extends Seeder
     {
         // Mot de passe admin : ADMIN_PASSWORD dans .env ; en local, valeur de démo ;
         // ailleurs, mot de passe aléatoire affiché une seule fois.
-        $adminPassword = env('ADMIN_PASSWORD') ?: (app()->environment('local') ? 'Admin@2024!' : \Illuminate\Support\Str::password(16));
-        if (!env('ADMIN_PASSWORD') && !app()->environment('local')) {
+        // En production, le mot de passe vient obligatoirement de ADMIN_PASSWORD : un mot de passe
+        // généré s'afficherait dans les journaux de déploiement.
+        if (app()->environment('production')) {
+            $fourni = (string) config('app.admin_password');
+            if (strlen($fourni) < 12) {
+                throw new \RuntimeException('ADMIN_PASSWORD (12 caractères minimum) est obligatoire en production.');
+            }
+        }
+        $adminPassword = config('app.admin_password') ?: (app()->environment('local') ? 'Admin@2024!' : \Illuminate\Support\Str::password(16));
+        if (!config('app.admin_password') && !app()->environment(['local', 'production'])) {
             $this->command?->warn("Mot de passe admin généré (à noter) : {$adminPassword}");
         }
 

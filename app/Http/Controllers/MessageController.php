@@ -41,7 +41,7 @@ class MessageController extends Controller
         $attachmentSize = null;
         if ($request->hasFile('attachments')) {
             $file = $request->file('attachments')[0];
-            $attachment = $file->store('messages/'.date('Y/m'), 'public');
+            $attachment = $file->store('messages/'.date('Y/m'), media_disk());
             $attachmentName = $file->getClientOriginalName();
             $attachmentSize = $file->getSize();
         }

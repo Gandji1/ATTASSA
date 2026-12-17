@@ -7,6 +7,6 @@ class Reel extends Model {
     public function post()         { return $this->belongsTo(Post::class); }
     public function originalReel() { return $this->belongsTo(Reel::class,'original_reel_id'); }
     public function remixes()      { return $this->hasMany(Reel::class,'original_reel_id'); }
-    public function getVideoUrlAttribute(): string { return asset('storage/'.$this->video_path); }
-    public function getThumbnailUrlAttribute(): ?string { return $this->thumbnail ? asset('storage/'.$this->thumbnail) : null; }
+    public function getVideoUrlAttribute(): string { return media_url($this->video_path) ?? ''; }
+    public function getThumbnailUrlAttribute(): ?string { return $this->thumbnail ? media_url($this->thumbnail) : null; }
 }

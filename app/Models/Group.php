@@ -16,8 +16,8 @@ class Group extends Model {
     public function events()       { return $this->morphMany(Event::class,'eventable'); }
     public function lives()        { return $this->morphMany(Live::class,'liveable'); }
     public function linkedPage()   { return $this->belongsTo(Page::class,'linked_page_id'); }
-    public function getAvatarUrlAttribute(): string { return $this->avatar ? asset('storage/'.$this->avatar) : asset('images/default-group.png'); }
-    public function getCoverUrlAttribute(): string  { return $this->cover_photo ? asset('storage/'.$this->cover_photo) : asset('images/default-cover.jpg'); }
+    public function getAvatarUrlAttribute(): string { return $this->avatar ? media_url($this->avatar) : asset('images/default-group.png'); }
+    public function getCoverUrlAttribute(): string  { return $this->cover_photo ? media_url($this->cover_photo) : asset('images/default-cover.jpg'); }
     public function getRouteKeyName(): string { return 'slug'; }
     public function userRole(int $userId): ?string { return $this->members()->where('user_id',$userId)->where('status','approved')->value('role'); }
     public function isMember(int $userId): bool { return $this->approvedMembers()->where('user_id',$userId)->exists(); }

@@ -60,7 +60,7 @@ class AdController extends Controller
         ]);
         $mediaPaths = [];
         foreach ($request->file('media', []) as $file) {
-            $mediaPaths[] = $file->store('ads/'.date('Y/m'),'public');
+            $mediaPaths[] = $file->store('ads/'.date('Y/m'), media_disk());
         }
         $ad = $adSet->ads()->create([...$validated,'media'=>$mediaPaths]);
         return response()->json($ad, 201);

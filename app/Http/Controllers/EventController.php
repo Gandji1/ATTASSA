@@ -41,7 +41,7 @@ class EventController extends Controller
         ]);
         $event = Auth::user()->events()->create([...$validated,'slug'=>$this->uniqueSlug($request->title),'eventable_type'=>'App\\Models\\User','eventable_id'=>Auth::id()]);
         if ($request->hasFile('cover')) {
-            $event->update(['cover_photo' => $request->file('cover')->store('events','public')]);
+            $event->update(['cover_photo' => $request->file('cover')->store('events', media_disk())]);
         }
         EventGuest::create(['event_id'=>$event->id,'user_id'=>Auth::id(),'status'=>'going']);
         return response()->json(['event_id'=>$event->id,'slug'=>$event->slug], 201);

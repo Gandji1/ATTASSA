@@ -11,7 +11,7 @@ class MediaService
     {
         $mime = $file->getMimeType();
         $type = $this->detectType($mime);
-        $path = $file->store("posts/{$type}s/".date('Y/m'), 'public');
+        $path = $file->store("posts/{$type}s/".date('Y/m'), media_disk());
         return $post->media()->create([
             'type'          => $type,
             'path'          => $path,
@@ -24,8 +24,8 @@ class MediaService
 
     public function deleteMedia(PostMedia $media): void
     {
-        Storage::disk('public')->delete($media->path);
-        if ($media->thumbnail) Storage::disk('public')->delete($media->thumbnail);
+        Storage::disk(media_disk())->delete($media->path);
+        if ($media->thumbnail) Storage::disk(media_disk())->delete($media->thumbnail);
         $media->delete();
     }
 

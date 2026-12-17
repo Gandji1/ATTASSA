@@ -3,6 +3,7 @@
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Request;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -13,6 +14,19 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->redirectGuestsTo(fn () => route('auth.login'));
+
+        // Derrière un reverse proxy (Coolify/Traefik, Vercel...), l'adresse IP du visiteur et le
+        // protocole HTTPS viennent des en-têtes X-Forwarded-*. Sans cette confiance, toutes les
+        // requêtes semblent venir du proxy (limitation de débit faussée) et en HTTP (cookies sécurisés,
+        // liens signés et redirections cassés). TRUSTED_PROXIES : '*' (défaut, l'application n'est
+        // joignable que par le proxy) ou une liste d'adresses/plages CIDR séparées par des virgules.
+        // X-Forwarded-Prefix n'est volontairement pas suivi : l'application est servie à la racine.
+        $proxies = trim((string) env('TRUSTED_PROXIES', '*'));
+        $middleware->trustProxies(
+            at: in_array($proxies, ['*', '**'], true) ? $proxies : array_values(array_filter(array_map('trim', explode(',', $proxies)))),
+            headers: Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_HOST
+                   | Request::HEADER_X_FORWARDED_PORT | Request::HEADER_X_FORWARDED_PROTO,
+        );
         $middleware->web(append: [
             \App\Http\Middleware\SetLocale::class,
             \App\Http\Middleware\EnsureUserNotBanned::class,
@@ -29,6 +43,9 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
+        // Remontée des erreurs vers Sentry (inactif tant que SENTRY_LARAVEL_DSN est vide).
+        \Sentry\Laravel\Integration::handles($exceptions);
+
         $exceptions->render(function (\Symfony\Component\HttpKernel\Exception\NotFoundHttpException $e, $request) {
             if ($request->expectsJson()) {
                 return response()->json(['message' => 'Ressource introuvable.'], 404);
