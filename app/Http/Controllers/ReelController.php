@@ -64,8 +64,8 @@ class ReelController extends Controller
     /** Incrémente le compteur de vues (appelé par le lecteur). */
     public function view(Reel $reel)
     {
-        $reel->increment('views_count');
-        return response()->json(['views_count' => $reel->views_count]);
+        app(\App\Services\ViewCounter::class)->register($reel, Auth::user(), 'reel');
+        return response()->json(['views_count' => $reel->fresh()->views_count]);
     }
 
     public function destroy(Reel $reel)

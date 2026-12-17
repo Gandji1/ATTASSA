@@ -34,3 +34,9 @@ Schedule::command('queue:prune-batches --hours=48 --unfinished=72')->daily()->on
 // Nettoyage des tags de cache orphelins : uniquement avec le cache Redis
 Schedule::command('cache:prune-stale-tags')->weekly()->onOneServer()
     ->when(fn () => config('cache.default') === 'redis');
+
+// Publicité : clôture et remboursement des budgets non dépensés (chaque heure)
+Schedule::command('ads:settle')->hourly()->name('pub-cloture')->withoutOverlapping()->onOneServer();
+
+// Gains créateurs : versement quotidien des vues valides
+Schedule::command('creator:accrue')->dailyAt('03:30')->name('gains-createurs')->withoutOverlapping()->onOneServer();

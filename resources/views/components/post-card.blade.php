@@ -94,6 +94,7 @@ $isSponsored = $post['is_sponsored'] ?? $post->is_sponsored ?? false;
                 @if(($user['id'] ?? $user->id ?? 0) === auth()->id())
                 <button onclick="document.getElementById('post-{{ $postId }}').classList.add('opacity-50');fetch('/posts/{{ $postId }}',{method:'DELETE',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}'}}).then(()=>document.getElementById('post-{{ $postId }}').remove())" class="dropdown-item danger">🗑️ Supprimer</button>
                 <button class="dropdown-item">✏️ Modifier</button>
+                <button onclick="const b=prompt('Budget du boost en XOF (min. {{ config('monetization.ads.min_budget') }}), retenu sur votre portefeuille :','{{ config('monetization.ads.min_budget') }}');if(!b)return;const d=prompt('Durée en jours (1 à 30) :','7');if(!d)return;fetch('/posts/{{ $postId }}/boost',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'},body:JSON.stringify({budget:parseFloat(b),duration_days:parseInt(d)})}).then(async r=>{const j=await r.json();window.toast(r.ok?'Boost soumis à validation':(j.message||'Erreur'),r.ok?'success':'error')})" class="dropdown-item">🚀 Booster</button>
                 @if($isPinned)
                 <button onclick="fetch('/posts/{{ $postId }}/unpin',{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}'}}).then(()=>location.reload())" class="dropdown-item">📌 Désépingler</button>
                 @else

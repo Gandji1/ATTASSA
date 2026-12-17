@@ -71,6 +71,7 @@
     <div id="feed-list" class="space-y-4">
         @forelse($posts as $post)
             @include('components.post-card', ['post' => $post])
+            @if($loop->iteration === 4 && !empty($sponsored)) @include('components.sponsored', ['sponsored' => $sponsored]) @endif
         @empty
         <div class="card text-center py-16">
             <div class="text-6xl mb-4">🌍</div>
@@ -81,9 +82,26 @@
         @endforelse
     </div>
 
+    {{-- Mesure des annonces : une impression est envoyée quand l'annonce est visible à moitié pendant 1 s --}}
+    <script>
+    (function(){
+        const seen=new Set();
+        const obs=new IntersectionObserver(es=>es.forEach(e=>{
+            const el=e.target;
+            if(e.isIntersecting&&e.intersectionRatio>=0.5){
+                el._t=setTimeout(()=>{const k=el.dataset.adKind+el.dataset.adId;if(seen.has(k))return;seen.add(k);
+                    fetch('/ads/'+el.dataset.adKind+'/'+el.dataset.adId+'/impression',{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}','Accept':'application/json'}});obs.unobserve(el)},1000);
+            } else clearTimeout(el._t);
+        }),{threshold:[0.5]});
+        const scan=()=>document.querySelectorAll('.sponsored-item:not([data-obs])').forEach(el=>{el.dataset.obs=1;obs.observe(el)});
+        scan();new MutationObserver(scan).observe(document.getElementById('feed-list'),{childList:true});
+    })();
+    </script>
+
     {{-- Pagination infinie --}}
     @if(method_exists($posts,'hasMorePages') && $posts->hasMorePages())
-    <div class="text-center mt-6" x-data="{loading:false}" x-intersect.once="loading=true;fetch('/feed/more?page={{ $posts->currentPage()+1 }}').then(r=>r.json()).then(d=>{loading=false;d.data?.forEach?.(p=>{const el=document.createElement('div');el.innerHTML=p.html||'';document.getElementById('feed-list').appendChild(el.firstElementChild)})})">
+    <div id="feed-sentinel" class="text-center mt-6" x-data="{loading:false, page:{{ $posts->currentPage()+1 }}, done:false}"
+         x-intersect="if(loading||done)return;loading=true;fetch('/feed/more?page='+page,{headers:{'Accept':'application/json'}}).then(r=>r.json()).then(d=>{(d.data||[]).forEach(p=>{const el=document.createElement('div');el.innerHTML=p.html||'';if(el.firstElementChild)document.getElementById('feed-list').appendChild(el.firstElementChild)});if(d.current_page>=d.last_page)done=true;else page=d.current_page+1;loading=false}).catch(()=>{loading=false})">
         <div x-show="loading" class="flex justify-center py-6">
             <div class="spinner" style="width:2rem;height:2rem;border-width:3px"></div>
         </div>

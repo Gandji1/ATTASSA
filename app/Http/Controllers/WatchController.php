@@ -56,7 +56,7 @@ class WatchController extends Controller
         abort_unless($post->type === 'video', 404);
         $this->authorize('view', $post);
 
-        $post->increment('views_count');
+        app(\App\Services\ViewCounter::class)->register($post, Auth::user(), 'post');
         WatchHistory::updateOrCreate(
             ['user_id' => Auth::id(), 'post_id' => $post->id],
             ['updated_at' => now()]

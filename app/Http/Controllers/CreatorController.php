@@ -18,14 +18,16 @@ class CreatorController extends Controller
         $program = $user->creatorProgram;
 
         $earnings = [
-            'reels'  => 0, // Calculé via vues × taux
-            'watch'  => 0,
+            'reels'  => \App\Models\CreatorEarning::where('user_id', $user->id)->where('source', 'reels')->sum('amount'),
+            'watch'  => \App\Models\CreatorEarning::where('user_id', $user->id)->where('source', 'watch')->sum('amount'),
             'badges' => LiveBadge::where('receiver_id', $user->id)->sum('amount'),
             'tips'   => Tip::where('receiver_id', $user->id)->sum('amount'),
             'stars'  => Star::where('receiver_id', $user->id)->sum('total_price'),
         ];
 
-        $balance = $program?->total_earnings ?? 0;
+        $balance = $user->wallet?->balance ?? 0;   // les gains sont versés sur le portefeuille
+        $pin_defined = (bool) $user->wallet?->pin_hash;
+        $methods = $user->paymentMethods()->whereIn('type', ['mobile_money', 'bank', 'paypal'])->get();
 
         $stats = [
             'reel_views'     => Reel::where('user_id', $user->id)->sum('views_count'),
@@ -36,7 +38,7 @@ class CreatorController extends Controller
             'stars_value'    => Star::where('receiver_id', $user->id)->sum('total_price'),
         ];
 
-        return view('creator.dashboard', compact('program', 'earnings', 'balance', 'stats'));
+        return view('creator.dashboard', compact('program', 'earnings', 'balance', 'stats', 'pin_defined', 'methods'));
     }
 
     public function apply()
@@ -44,21 +46,20 @@ class CreatorController extends Controller
         $user = Auth::user();
         abort_if($user->creatorProgram, 400, 'Déjà inscrit au programme.');
 
-        $followers   = $user->followers()->count();
-        $reelViews   = Reel::where('user_id', $user->id)->where('created_at', '>=', now()->subDays(60))->sum('views_count');
-        $watchViews  = Post::where('user_id', $user->id)->where('type', 'video')->where('created_at', '>=', now()->subDays(60))->sum('views_count');
-
-        $status = ($followers >= 1000 && ($reelViews + $watchViews) >= 10000) ? 'active' : 'pending';
+        $service   = app(\App\Services\CreatorEarningsService::class);
+        $followers = $user->followers()->count();
+        $elig      = $service->eligibility($user->id, $followers);
+        $status    = ($elig['followers'] && $elig['views_60days']) ? 'active' : 'pending';
+        $vues      = $service->currentViews($user->id);   // seules les vues futures seront rémunérées
 
         $program = CreatorProgram::create([
             'user_id'          => $user->id,
             'status'           => $status,
-            'eligibility_met'  => [
-                'followers'   => $followers >= 1000,
-                'views_60days'=> ($reelViews + $watchViews) >= 10000,
-            ],
+            'eligibility_met'  => $elig,
             'approved_at'      => $status === 'active' ? now() : null,
             'total_earnings'   => 0,
+            'reel_views_paid'  => $vues['reels'],
+            'watch_views_paid' => $vues['watch'],
         ]);
 
         return response()->json(['status' => $program->status]);
