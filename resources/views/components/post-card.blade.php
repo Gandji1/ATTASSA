@@ -45,6 +45,13 @@ $whenText  = is_string($createdAt) ? $createdAt : ($createdAt?->diffForHumans() 
 $profileKey = data_get($user, 'username') ?: $authorId;
 $userName   = data_get($user, 'full_name') ?? data_get($user, 'name') ?? '';
 $userAvatar = data_get($user, 'avatar_url') ?? data_get($user, 'avatar') ?? '/images/default-avatar.svg';
+// Publication faite au nom d'une page : l'identité affichée est celle de la page (l'auteur n'est cité qu'à lui-même)
+$pageEntity = ($isModel && $postable === \App\Models\Page::class && $post->relationLoaded('postable')) ? $post->postable : null;
+if ($pageEntity) {
+    $profileKey = null;
+    $userName   = $pageEntity->name;
+    $userAvatar = $pageEntity->avatar_url;
+}
 $isSaved = $me && $isModel ? \App\Models\SavedPost::where(['user_id' => $me->id, 'post_id' => $postId])->exists() : false;
 @endphp
 
@@ -72,15 +79,16 @@ $isSaved = $me && $isModel ? \App\Models\SavedPost::where(['user_id' => $me->id,
     <div class="post-header flex items-start gap-3">
         @if($user)
         <div class="relative">
-            <a href="/{{ $profileKey }}">
+            <a href="{{ $pageEntity ? route('pages.show', $pageEntity) : '/'.$profileKey }}">
                 <img src="{{ $userAvatar }}" alt="{{ $userName }}" class="avatar avatar-lg" itemprop="image">
             </a>
             @if(data_get($user, 'is_online'))<div class="online-dot"></div>@endif
         </div>
         <div class="flex-1 min-w-0">
             <div class="flex items-center gap-1 flex-wrap">
-                <a href="/{{ $profileKey }}" class="font-bold hover:underline" itemprop="author">{{ $userName }}</a>
-                @if(data_get($user, 'is_verified'))<span class="verified-icon text-[10px]" title="Compte vérifié">✓</span>@endif
+                <a href="{{ $pageEntity ? route('pages.show', $pageEntity) : '/'.$profileKey }}" class="font-bold hover:underline" itemprop="author">{{ $userName }}</a>
+                @if($pageEntity ? $pageEntity->is_verified : data_get($user, 'is_verified'))<span class="verified-icon text-[10px]" title="Compte vérifié">✓</span>@endif
+                @if($pageEntity && $isMine)<span class="text-xs text-muted">· publié par vous</span>@endif
                 @if($feeling)<span class="text-sm text-muted">se sent <span class="font-medium">{{ $feelingEmoji }} {{ $feeling }}</span></span>@endif
                 @if($location)<span class="text-sm text-muted">📍 {{ $location }}</span>@endif
             </div>
@@ -104,8 +112,10 @@ $isSaved = $me && $isModel ? \App\Models\SavedPost::where(['user_id' => $me->id,
                 <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/></svg>
             </button>
             <div x-show="open" x-cloak class="dropdown-menu" style="min-width:13rem" @click="open=false">
-                @if($isMine)
+                @if($isMine || ($isModel && $pageEntity && $me && $me->can('update', $post)))
                     <button @click="openEdit()" class="dropdown-item">✏️ Modifier</button>
+                @endif
+                @if($isMine)
                     @if($isProfilePost)
                         @if($isPinned)
                         <button onclick="act('/posts/{{ $postId }}/unpin').then(()=>location.reload())" class="dropdown-item">📌 Désépingler</button>
@@ -118,7 +128,7 @@ $isSaved = $me && $isModel ? \App\Models\SavedPost::where(['user_id' => $me->id,
                 <button @click="toggleSave()" class="dropdown-item"><span x-text="saved ? '🔖 Retirer des enregistrements' : '🔖 Enregistrer'">🔖 Enregistrer</span></button>
                 @if(! $isMine)
                     <button @click="hide()" class="dropdown-item">🚫 Masquer cette publication</button>
-                    @if($authorId)
+                    @if($authorId && ! $pageEntity)
                     <button onclick="act('/users/{{ $authorId }}/mute').then(()=>{toast('Vous ne verrez plus ses publications','success');document.querySelectorAll('#post-{{ $postId }}').forEach(e=>e.remove())})" class="dropdown-item">🔕 Masquer les publications de {{ e(data_get($user,'first_name') ?? 'cette personne') }}</button>
                     @endif
                     <button onclick="reportContent('App\\Models\\Post',{{ $postId }})" class="dropdown-item danger">🚩 Signaler</button>

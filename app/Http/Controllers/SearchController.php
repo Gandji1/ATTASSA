@@ -18,19 +18,19 @@ class SearchController extends Controller
 
         $results = ['users'=>collect(),'pages'=>collect(),'groups'=>collect(),'hashtags'=>collect(),'posts'=>collect()];
 
+        $type = in_array($type, ['all','people','pages','groups','hashtags','posts'], true) ? $type : 'all';
+        $q = mb_substr($q, 0, 100);
+
         if ($q) {
-            // Sauvegarder l'historique
+            // Historique : une seule ligne par requête (la plus récente remonte)
+            SearchHistory::where('user_id', Auth::id())->where('query', $q)->delete();
             SearchHistory::create(['user_id' => Auth::id(), 'query' => $q, 'type' => $type]);
 
             if (in_array($type, ['all','people'])) {
-                $results['users'] = User::where(fn($q2) =>
-                    $q2->whereLike('first_name', "%{$q}%")
-                       ->orWhereLike('last_name', "%{$q}%")
-                       ->orWhereLike('username', "%{$q}%")
-                )->where('is_active',true)->limit(10)->get();
+                $results['users'] = User::searchableBy(Auth::user(), $q)->limit(10)->get();
             }
             if (in_array($type, ['all','pages'])) {
-                $results['pages'] = Page::whereLike('name', "%{$q}%")->where('is_published',true)->limit(6)->get();
+                $results['pages'] = Page::whereLike('name', "%{$q}%")->where('is_published',true)->where('is_banned',false)->limit(6)->get();
             }
             if (in_array($type, ['all','groups'])) {
                 $results['groups'] = Group::whereLike('name', "%{$q}%")->where('privacy','!=','secret')->limit(6)->get();
@@ -39,13 +39,14 @@ class SearchController extends Controller
                 $results['hashtags'] = Hashtag::whereLike('name', "%{$q}%")->orderByDesc('posts_count')->limit(5)->get();
             }
             if (in_array($type, ['all','posts'])) {
-                $results['posts'] = \App\Models\Post::whereLike('content', "%{$q}%")
-                    ->where('privacy','public')
-                    ->with('user','media')
-                    ->withCount('reactions','allComments')
-                    ->latest()
+                // Seulement ce que la personne a le droit de voir (blocages, amis, groupes, programmation…)
+                $posts = \App\Models\Post::visibleTo(Auth::user())->forViewer(Auth::user())
+                    ->whereLike('posts.content', '%'.addcslashes($q, '%_\\').'%')
+                    ->with('user','media','poll.options','postable','sharedPost.user','sharedPost.media')
+                    ->orderByRaw('COALESCE(posts.published_at, posts.created_at) DESC')
                     ->limit(10)
                     ->get();
+                $results['posts'] = app(\App\Services\FeedService::class)->decorateCollection($posts, Auth::user());
             }
         }
 
@@ -61,13 +62,8 @@ class SearchController extends Controller
             return response()->json(['users'=>[],'pages'=>[],'groups'=>[],'hashtags'=>[]]);
         }
 
-        $users = User::select('id','first_name','last_name','username','avatar','is_verified','last_seen_at')
-            ->where(fn($q2) =>
-                $q2->whereLike('first_name', "%{$q}%")
-                   ->orWhereLike('last_name', "%{$q}%")
-                   ->orWhereLike('username', "%{$q}%")
-            )
-            ->where('is_active', true)
+        $users = User::select('users.id','users.first_name','users.last_name','users.username','users.avatar','users.is_verified','users.last_seen_at')
+            ->searchableBy(Auth::user(), $q)
             ->limit(5)
             ->get()
             ->map(fn($u) => [
@@ -83,7 +79,7 @@ class SearchController extends Controller
 
         $pages = Page::select('id','name','slug','avatar','category','followers_count','is_verified')
             ->whereLike('name', "%{$q}%")
-            ->where('is_published', true)
+            ->where('is_published', true)->where('is_banned', false)
             ->limit(3)
             ->get()
             ->map(fn($p) => [

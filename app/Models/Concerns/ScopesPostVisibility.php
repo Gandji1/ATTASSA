@@ -67,10 +67,17 @@ trait ScopesPostVisibility
                 // 4) Pages
                 ->orWhere(fn ($pg) => $pg->where('posts.postable_type', Page::class)
                     ->whereIn('posts.postable_id', Page::query()->where('is_published', true)->where('is_banned', false)->select('id'))
-                    ->where(fn ($w) => $w->where('posts.privacy', 'public')
-                        ->orWhere(fn ($f) => $f->where('posts.privacy', 'page_followers')->whereIn('posts.postable_id',
-                            \App\Models\PageFollower::where('user_id', $id)->select('page_id')))
-                        ->orWhereIn('posts.postable_id', \App\Models\PageAdmin::where('user_id', $id)->select('page_id'))));
+                    ->where(fn ($w) => $w
+                        // Publication réservée aux abonnés payants : abonnement actif ou équipe de la page uniquement
+                        ->where(fn ($pub) => $pub->where('posts.subscribers_only', false)
+                            ->orWhereIn('posts.postable_id', \App\Models\PageSubscription::where('user_id', $id)->where('status', 'active')->where('expires_at', '>', now())->select('page_id'))
+                            ->orWhereIn('posts.postable_id', \App\Models\Page::where('user_id', $id)->select('id'))
+                            ->orWhereIn('posts.postable_id', \App\Models\PageAdmin::where('user_id', $id)->select('page_id')))
+                        ->where(fn ($vis) => $vis->where('posts.privacy', 'public')
+                            ->orWhere(fn ($f) => $f->where('posts.privacy', 'page_followers')->whereIn('posts.postable_id',
+                                \App\Models\PageFollower::where('user_id', $id)->select('page_id')))
+                            ->orWhereIn('posts.postable_id', \App\Models\PageAdmin::where('user_id', $id)->select('page_id'))
+                            ->orWhereIn('posts.postable_id', \App\Models\Page::where('user_id', $id)->select('id')))));
             });
     }
 

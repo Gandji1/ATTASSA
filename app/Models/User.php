@@ -144,6 +144,45 @@ class User extends Authenticatable
      * Ce que $viewer peut voir de mon profil.
      * @return array{profile: bool, friends: bool}
      */
+    /**
+     * Membres trouvables par $viewer avec le texte $q : comptes actifs, non bannis, hors blocages (dans les deux sens).
+     * Nom / pseudo : toujours. E-mail ou téléphone exacts : seulement si la personne l'autorise
+     * (privacy_search_email / privacy_search_phone : tout le monde, amis uniquement, personne).
+     */
+    public function scopeSearchableBy($query, User $viewer, string $q)
+    {
+        $like = '%'.addcslashes($q, '%_\\').'%';
+        $digits = preg_replace('/\D+/', '', $q);
+        $isEmail = filter_var($q, FILTER_VALIDATE_EMAIL) !== false;
+        $isPhone = ! $isEmail && strlen($digits) >= 8 && preg_match('/^[+\d][\d\s().-]{6,}$/', $q);
+        $friends = static::friendIdsOf($viewer->id);
+
+        return $query->where('users.is_active', true)->where('users.is_banned', false)
+            ->whereNotIn('users.id', fn ($b) => $b->select('blocked_id')->from('user_blocks')->where('blocker_id', $viewer->id))
+            ->whereNotIn('users.id', fn ($b) => $b->select('blocker_id')->from('user_blocks')->where('blocked_id', $viewer->id))
+            ->where(function ($w) use ($like, $q, $isEmail, $isPhone, $digits, $friends) {
+                $w->whereLike('users.first_name', $like)->orWhereLike('users.last_name', $like)->orWhereLike('users.username', $like)
+                  ->orWhereRaw("LOWER(CONCAT(users.first_name, ' ', users.last_name)) LIKE ?", [mb_strtolower($like)]);
+                if ($isEmail) {
+                    $w->orWhere(fn ($e) => $e->whereRaw('LOWER(users.email) = ?', [mb_strtolower($q)])
+                        ->where(fn ($p) => $p->where('users.privacy_search_email', 'everyone')
+                            ->orWhere(fn ($f) => $f->where('users.privacy_search_email', 'friends')->whereIn('users.id', $friends))));
+                }
+                if ($isPhone) {
+                    $w->orWhere(fn ($e) => $e->whereRaw("REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(users.phone, ' ', ''), '-', ''), '+', ''), '(', ''), ')', '') = ?", [$digits])
+                        ->where(fn ($p) => $p->where('users.privacy_search_phone', 'everyone')
+                            ->orWhere(fn ($f) => $f->where('users.privacy_search_phone', 'friends')->whereIn('users.id', $friends))));
+                }
+            });
+    }
+
+    /** Sous-requête : identifiants des amis acceptés de $id. */
+    public static function friendIdsOf(int $id): \Closure
+    {
+        return fn ($q) => $q->select('receiver_id')->from('friendships')->where('sender_id', $id)->where('status', 'accepted')
+            ->union(\Illuminate\Support\Facades\DB::table('friendships')->select('sender_id')->where('receiver_id', $id)->where('status', 'accepted'));
+    }
+
     public function visibleTo(User $viewer): array
     {
         if ($viewer->id === $this->id || $viewer->hasRole(['super-admin', 'admin', 'moderator'])) {

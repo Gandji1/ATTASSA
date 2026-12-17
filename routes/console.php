@@ -43,3 +43,6 @@ Schedule::command('creator:accrue')->dailyAt('03:30')->name('gains-createurs')->
 
 // Appels : sonneries restées sans réponse → « manqué » (chaque minute)
 Schedule::command('calls:expire')->everyMinute()->name('appels-manques')->withoutOverlapping()->onOneServer();
+
+// Abonnements de pages : renouvellement des échéances du jour, expiration des autres (chaque jour à 3 h)
+Schedule::command('pages:renew-subscriptions')->dailyAt('03:00')->name('abonnements-pages')->withoutOverlapping()->onOneServer();

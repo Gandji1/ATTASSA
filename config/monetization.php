@@ -29,6 +29,10 @@ return [
         'price'         => (int) env('STAR_PRICE', 25),
         'creator_share' => (float) env('STAR_CREATOR_SHARE', 0.80),
     ],
+    // Abonnements payants de pages : part reversée au propriétaire de la page (le reste = commission plateforme)
+    // Prix minimum (XOF/mois) d'un abonnement payant de page
+    'page_subscription_min' => (int) env('PAGE_SUBSCRIPTION_MIN', 500),
+    'page_subscription_share' => (float) env('PAGE_SUBSCRIPTION_SHARE', 0.85),
     'badge_creator_share'  => (float) env('BADGE_CREATOR_SHARE', 0.80),
     'creator' => [
         'rate_per_1000_views' => (float) env('CREATOR_RATE_PER_1000_VIEWS', 100),

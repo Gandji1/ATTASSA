@@ -10,7 +10,7 @@ class CreatePostRequest extends FormRequest
     {
         return [
             'content'          => 'nullable|string|max:63206',
-            'privacy'          => 'in:public,friends,only_me,custom',
+            'privacy'          => 'in:public,friends,only_me,custom,page_followers',
             'privacy_custom'   => 'nullable|array',
             'privacy_custom.lists'    => 'nullable|array|max:30',
             'privacy_custom.lists.*'  => 'integer',
@@ -26,7 +26,8 @@ class CreatePostRequest extends FormRequest
             'location_lat'     => 'nullable|numeric',
             'location_lng'     => 'nullable|numeric',
             'link_url'         => 'nullable|url',
-            'postable_type'    => 'nullable|in:user,group',
+            'postable_type'    => 'nullable|in:user,group,page',
+            'subscribers_only' => 'nullable|boolean',
             'postable_id'      => 'nullable|integer',
             'scheduled_at'     => 'nullable|date|after:now',
             'attachments'      => 'nullable|array|max:10',
@@ -45,6 +46,20 @@ class CreatePostRequest extends FormRequest
                 } elseif ($group->isBanned(auth()->id())) {
                     $v->errors()->add('postable_id', 'Vous êtes exclu de ce groupe.');
                 }
+            }
+
+            // Publier au nom d'une page : rôle éditeur/administrateur, page non bannie
+            if ($this->input('postable_type') === 'page') {
+                $page = \App\Models\Page::find($this->input('postable_id'));
+                if (! $page || ! auth()->user()->can('publish', $page)) {
+                    $v->errors()->add('postable_id', 'Vous ne pouvez pas publier au nom de cette page.');
+                } elseif ($this->boolean('subscribers_only') && ! $page->hasPaidSubscription()) {
+                    $v->errors()->add('subscribers_only', 'Cette page n\'a pas d\'abonnement payant.');
+                } elseif (! in_array($this->input('privacy', 'public'), ['public', 'page_followers'], true)) {
+                    $v->errors()->add('privacy', 'Une publication de page est publique ou réservée aux abonnés de la page.');
+                }
+            } elseif ($this->boolean('subscribers_only')) {
+                $v->errors()->add('subscribers_only', 'Seules les pages à abonnement payant peuvent réserver une publication aux abonnés.');
             }
 
             // ATTENTION : utiliser input(), pas $this->content ni $this->link_url.

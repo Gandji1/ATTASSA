@@ -12,11 +12,11 @@ class Post extends Model {
         'location_name','location_lat','location_lng','link_url','link_title',
         'link_description','link_image','shared_post_id','shared_message',
         'is_pinned','is_sponsored','comments_disabled','reactions_disabled',
-        'tagged_with','tagged_users','views_count','shares_count','published_at','edited_at',
+        'tagged_with','tagged_users','views_count','shares_count','published_at','edited_at','subscribers_only',
     ];
     protected $casts = [
         'privacy_custom'=>'array','tagged_users'=>'array','is_pinned'=>'boolean',
-        'is_sponsored'=>'boolean','comments_disabled'=>'boolean','reactions_disabled'=>'boolean',
+        'is_sponsored'=>'boolean','subscribers_only'=>'boolean','comments_disabled'=>'boolean','reactions_disabled'=>'boolean',
         'published_at'=>'datetime','edited_at'=>'datetime','location_lat'=>'decimal:7','location_lng'=>'decimal:7',
     ];
 

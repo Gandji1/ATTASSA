@@ -20,13 +20,14 @@ class MoneyReceived extends Notification implements ShouldQueue
     public function via($n): array { return ['database']; }
 
     /** Pourboires et étoiles = revenus créateur ; virements = transactions. */
-    public function preferenceKey(): string { return in_array($this->type, ['tip', 'stars'], true) ? 'creator_earnings' : 'payments'; }
+    public function preferenceKey(): string { return in_array($this->type, ['tip', 'stars', 'page_subscription'], true) ? 'creator_earnings' : 'payments'; }
 
     public function toArray($n): array
     {
         $msg = match($this->type) {
             'tip'    => "💰 {$this->sender->full_name} vous a envoyé un pourboire de " . number_format($this->amount, 0, ',', ' ') . " XOF",
             'stars'  => "⭐ {$this->sender->full_name} vous a envoyé {$this->count} étoile(s) — " . number_format($this->amount, 0, ',', ' ') . " XOF",
+            'page_subscription' => "📰 {$this->sender->full_name} s'est abonné(e) à votre page : +" . number_format($this->amount, 0, ',', ' ') . " XOF",
             default  => "💳 {$this->sender->full_name} vous a envoyé " . number_format($this->amount, 0, ',', ' ') . " XOF",
         };
         return [

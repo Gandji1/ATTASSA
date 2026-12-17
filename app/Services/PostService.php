@@ -16,9 +16,15 @@ class PostService
         if ($group) {
             $data['postable_type'] = \App\Models\Group::class;
             $data['privacy'] = $group->privacy === 'public' ? 'public' : 'friends';
+        } elseif (($data['postable_type'] ?? null) === 'page' && ($page = \App\Models\Page::find($data['postable_id'] ?? 0))) {
+            // Publication au nom d'une page (les droits ont été vérifiés par CreatePostRequest)
+            $data['postable_type'] = \App\Models\Page::class;
+            $data['privacy'] = in_array($data['privacy'] ?? 'public', ['public', 'page_followers'], true) ? $data['privacy'] : 'public';
+            $data['subscribers_only'] = $page->hasPaidSubscription() && ! empty($data['subscribers_only']);
         } else {
             $data['postable_type'] = \App\Models\User::class;
             $data['postable_id']   = $user->id;
+            if (($data['privacy'] ?? null) === 'page_followers') $data['privacy'] = 'friends';
         }
 
         $post = $user->posts()->create([
@@ -34,6 +40,7 @@ class PostService
             'background_color'=> $data['background_color'] ?? null,
             'postable_type'   => $data['postable_type'] ?? 'App\\Models\\User',
             'postable_id'     => $data['postable_id'] ?? $user->id,
+            'subscribers_only'=> (bool) ($data['subscribers_only'] ?? false),
             'published_at'    => $data['scheduled_at'] ?? now(),
         ]);
 
@@ -48,6 +55,11 @@ class PostService
         // Mentions : seulement pour les publications déjà visibles (pas les programmées)
         if (! $post->published_at || $post->published_at->lte(now())) {
             app(MentionService::class)->notifyPost($post, $user);
+        }
+
+        // Publication d'une page : prévenir les abonnés qui ont activé les notifications (en tâche de fond)
+        if ($post->postable_type === \App\Models\Page::class && (! $post->published_at || $post->published_at->lte(now()))) {
+            \App\Jobs\NotifyPageFollowers::dispatch($post->id);
         }
 
         return $post->load('user','media');

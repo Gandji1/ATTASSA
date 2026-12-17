@@ -20,6 +20,7 @@
                 ['key'=>'group_activity',  'label'=>'Activité dans vos groupes',             'icon'=>'🏘️'],
                 ['key'=>'marketplace',     'label'=>'Offres sur vos annonces',               'icon'=>'🛍️'],
                 ['key'=>'jobs',            'label'=>'Candidatures et offres d\'emploi',      'icon'=>'💼'],
+                ['key'=>'page_updates',    'label'=>'Publications des pages suivies et équipe de page','icon'=>'📄'],
                 ['key'=>'games',           'label'=>'Défis de jeu',                          'icon'=>'♟️'],
             ],
             'money' => [

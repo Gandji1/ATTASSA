@@ -17,7 +17,14 @@ class PostPolicy
 
     public function update(User $user, Post $post): bool
     {
-        return $user->id === $post->user_id;
+        if ($user->id === $post->user_id) {
+            // Un auteur retiré de l'équipe de la page ne modifie plus ses anciennes publications
+            return $post->postable_type !== \App\Models\Page::class
+                || \App\Models\Page::find($post->postable_id)?->userCan($user->id, 'publish') === true;
+        }
+        // Les éditeurs et administrateurs d'une page peuvent corriger les publications de la page
+        return $post->postable_type === \App\Models\Page::class
+            && \App\Models\Page::find($post->postable_id)?->userCan($user->id, 'edit') === true;
     }
 
     public function delete(User $user, Post $post): bool
@@ -29,8 +36,8 @@ class PostPolicy
                 ->whereIn('role', ['admin', 'moderator'])->exists();
         }
         if ($post->postable_type === \App\Models\Page::class) {
-            return \App\Models\PageAdmin::where('page_id', $post->postable_id)->where('user_id', $user->id)
-                ->whereIn('role', ['admin', 'moderator'])->exists();
+            return \App\Models\Page::find($post->postable_id)?->userCan($user->id, 'moderate') === true
+                || \App\Models\Page::find($post->postable_id)?->userCan($user->id, 'edit') === true;
         }
         return false;
     }

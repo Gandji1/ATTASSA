@@ -36,12 +36,14 @@ class HonorNotificationPreferences
         \App\Notifications\StoryReplied::class     => 'stories',
         \App\Notifications\MarketplaceOffer::class => 'marketplace',
         \App\Notifications\JobApplicationStatusChanged::class => 'jobs',
+        \App\Notifications\PagePostPublished::class => 'page_updates',
+        \App\Notifications\PageTeamChanged::class   => 'page_updates',
     ];
 
     /** Toutes les clés de préférence reconnues. */
     public static function keys(): array
     {
-        return array_values(array_unique(array_merge(array_values(self::MAP), ['creator_earnings'])));
+        return array_values(array_unique(array_merge(array_values(self::MAP), ['creator_earnings', 'payments'])));
     }
 
     public function handle(NotificationSending $event): bool

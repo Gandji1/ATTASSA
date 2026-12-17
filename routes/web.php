@@ -158,6 +158,12 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::post('/pages', [PageController::class, 'store'])->name('pages.store');
     Route::get('/pages/{page}', [PageController::class, 'show'])->name('pages.show');
     Route::put('/pages/{page}', [PageController::class, 'update'])->name('pages.update');
+    Route::get('/pages/{page}/edit', [PageController::class, 'edit'])->name('pages.edit');
+    Route::delete('/pages/{page}', [PageController::class, 'destroy'])->name('pages.destroy');
+    Route::post('/pages/{page}/cover', [PageController::class, 'updateCover'])->middleware('throttle:uploads')->name('pages.cover');
+    Route::post('/pages/{page}/notifications', [PageController::class, 'toggleNotifications'])->name('pages.notifications');
+    Route::delete('/pages/{page}/admins/{user}', [PageController::class, 'removeAdmin'])->name('pages.admins.remove');
+    Route::post('/pages/{page}/posts/{post}/pin', [PageController::class, 'pinPost'])->name('pages.posts.pin');
     Route::post('/pages/{page}/avatar', [PageController::class, 'updateAvatar'])->middleware('throttle:uploads')->name('pages.avatar');
     Route::post('/pages/{page}/follow', [PageController::class, 'follow'])->name('pages.follow');
     Route::post('/pages/{page}/unfollow', [PageController::class, 'unfollow'])->name('pages.unfollow');
@@ -165,9 +171,11 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::get('/pages/{page}/stats', [PageController::class, 'stats'])->name('pages.stats');
     Route::get('/pages/{page}/reviews', [PageReviewController::class, 'index'])->name('pages.reviews');
     Route::post('/pages/{page}/reviews', [PageReviewController::class, 'store'])->name('pages.reviews.store');
+    Route::put('/pages/{page}/reviews', [PageReviewController::class, 'store'])->name('pages.reviews.update');
     Route::delete('/reviews/{review}', [PageReviewController::class, 'destroy'])->name('pages.reviews.destroy');
     Route::post('/pages/{page}/subscribe', [PageSubscriptionController::class, 'subscribe'])->name('pages.subscribe');
     Route::delete('/pages/{page}/subscribe', [PageSubscriptionController::class, 'cancel'])->name('pages.subscribe.cancel');
+    Route::post('/pages/{page}/subscribe/resume', [PageSubscriptionController::class, 'resume'])->name('pages.subscribe.resume');
 
     // ─── Groupes ──────────────────────────────────────────────────────────
     Route::get('/groups', [GroupController::class, 'index'])->name('groups.index');

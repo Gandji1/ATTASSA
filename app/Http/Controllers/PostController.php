@@ -34,7 +34,7 @@ class PostController extends Controller
     {
         $this->authorize('view', $post);
         $viewer = Auth::user();
-        $full = Post::forViewer($viewer)->with(['user', 'media', 'poll.options', 'sharedPost.user', 'sharedPost.media'])->findOrFail($post->id);
+        $full = Post::forViewer($viewer)->with(['user', 'media', 'poll.options', 'postable', 'sharedPost.user', 'sharedPost.media'])->findOrFail($post->id);
         app(\App\Services\FeedService::class)->decorateCollection(collect([$full]), $viewer);
         return view('feed.post', ['post' => $full]);
     }

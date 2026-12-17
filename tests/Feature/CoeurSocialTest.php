@@ -519,4 +519,37 @@ class CoeurSocialTest extends TestCase
         // un « # » dans une URL n'est pas un hashtag
         $this->assertStringNotContainsString('/hashtag/ancre', RichText::html('https://exemple.com/page#ancre'));
     }
+
+    // ───────────────────────── Recherche ─────────────────────────
+
+    public function test_la_recherche_respecte_blocages_et_confidentialite_email_telephone(): void
+    {
+        $moi = $this->membre(); $bloque = $this->membre(['first_name' => 'Zéphyrin']);
+        UserBlock::create(['blocker_id' => $moi->id, 'blocked_id' => $bloque->id]);
+        $this->actingAs($moi)->get('/search?q=Zéphyrin&type=people')->assertOk()->assertDontSee('/'.$bloque->username.'"', false);
+        $this->actingAs($this->membre())->get('/search?q=Zéphyrin&type=people')->assertOk()->assertSee('/'.$bloque->username.'"', false);
+
+        $visible = $this->membre(['first_name' => 'Visible', 'email' => 'visible@exemple.org', 'privacy_search_email' => 'everyone', 'phone' => '+22507000001', 'privacy_search_phone' => 'everyone']);
+        $cache   = $this->membre(['first_name' => 'Cachée', 'email' => 'cachee@exemple.org', 'privacy_search_email' => 'only_me', 'phone' => '+22507000002', 'privacy_search_phone' => 'only_me']);
+        $amiSeul = $this->membre(['first_name' => 'Amisseulement', 'email' => 'amis@exemple.org', 'privacy_search_email' => 'friends']);
+        $this->amis($moi, $amiSeul);
+
+        $this->actingAs($moi)->get('/search?q=visible@exemple.org&type=people')->assertSee('Visible');
+        $this->actingAs($moi)->get('/search?q=cachee@exemple.org&type=people')->assertDontSee('Cachée');
+        $this->actingAs($moi)->get('/search?q=amis@exemple.org&type=people')->assertSee('Amisseulement');
+        $this->actingAs($this->membre())->get('/search?q=amis@exemple.org&type=people')->assertDontSee('Amisseulement');
+        $this->actingAs($moi)->get('/search?q='.urlencode('+225 07 00 00 01').'&type=people')->assertSee('Visible');
+        $this->actingAs($moi)->get('/search?q='.urlencode('+22507000002').'&type=people')->assertDontSee('Cachée');
+        // un morceau d'e-mail ne révèle rien
+        $this->actingAs($moi)->get('/search?q=cachee@exemple&type=people')->assertDontSee('Cachée');
+    }
+
+    public function test_la_recherche_de_publications_respecte_la_visibilite(): void
+    {
+        $moi = $this->membre(); $autre = $this->membre();
+        $this->publier($autre, 'only_me', ['content' => 'secret-introuvable']);
+        $this->publier($autre, 'public', ['content' => 'public-trouvable']);
+        $r = $this->actingAs($moi)->get('/search?q=trouvable&type=posts')->assertOk();
+        $r->assertSee('public-trouvable')->assertDontSee('secret-introuvable');
+    }
 }
