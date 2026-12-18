@@ -56,7 +56,7 @@ class ProfileController extends Controller
         if ($user->avatar && !str_starts_with($user->avatar, 'http')) {
             Storage::disk(media_disk())->delete($user->avatar);
         }
-        $path = $request->file('avatar')->store('avatars/'.date('Y/m'), media_disk());
+        $path = app(\App\Services\ImageProcessor::class)->storePath($request->file('avatar'), 'avatars/'.date('Y/m'), 'avatar');
         $user->update(['avatar' => $path]);
         return response()->json(['avatar_url' => $user->avatar_url]);
     }
@@ -66,7 +66,7 @@ class ProfileController extends Controller
         $request->validate(['cover' => 'required|image|max:10240']);
         $user = Auth::user();
         if ($user->cover_photo) Storage::disk(media_disk())->delete($user->cover_photo);
-        $path = $request->file('cover')->store('covers/'.date('Y/m'), media_disk());
+        $path = app(\App\Services\ImageProcessor::class)->storePath($request->file('cover'), 'covers/'.date('Y/m'), 'cover');
         $user->update(['cover_photo' => $path]);
         return response()->json(['cover_url' => $user->cover_url]);
     }

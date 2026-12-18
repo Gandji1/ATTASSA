@@ -52,7 +52,7 @@ class AdController extends Controller
 
         $paths = [];
         foreach ($request->file('media', []) as $file) {
-            $paths[] = $file->store('ads/'.date('Y/m'), media_disk());
+            $paths[] = app(\App\Services\ImageProcessor::class)->storePath($file, 'ads/'.date('Y/m'), 'ad');
         }
 
         $campaign = $ads->createCampaign(Auth::user(),
@@ -138,7 +138,7 @@ class AdController extends Controller
         ]);
         $mediaPaths = [];
         foreach ($request->file('media', []) as $file) {
-            $mediaPaths[] = $file->store('ads/'.date('Y/m'), media_disk());
+            $mediaPaths[] = app(\App\Services\ImageProcessor::class)->storePath($file, 'ads/'.date('Y/m'), 'ad');
         }
         $ad = $adSet->ads()->create([...$validated,'media'=>$mediaPaths]);
         return response()->json($ad, 201);

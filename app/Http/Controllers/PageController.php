@@ -149,7 +149,7 @@ class PageController extends Controller
         $this->authorize('edit', $page);
         $request->validate(['avatar' => 'required|image|max:5120']);
         $old = $page->avatar;
-        $path = $request->file('avatar')->store('pages/avatars', media_disk());
+        $path = app(\App\Services\ImageProcessor::class)->storePath($request->file('avatar'), 'pages/avatars', 'avatar');
         $page->update(['avatar' => $path]);
         if ($old && ! str_starts_with($old, 'http')) Storage::disk(media_disk())->delete($old);
         return response()->json(['avatar_url' => $page->avatar_url]);
@@ -160,7 +160,7 @@ class PageController extends Controller
         $this->authorize('edit', $page);
         $request->validate(['cover' => 'required|image|max:10240']);
         $old = $page->cover_photo;
-        $path = $request->file('cover')->store('pages/covers', media_disk());
+        $path = app(\App\Services\ImageProcessor::class)->storePath($request->file('cover'), 'pages/covers', 'cover');
         $page->update(['cover_photo' => $path]);
         if ($old && ! str_starts_with($old, 'http')) Storage::disk(media_disk())->delete($old);
         return response()->json(['cover_url' => $page->cover_url]);

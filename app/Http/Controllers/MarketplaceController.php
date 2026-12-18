@@ -157,7 +157,7 @@ class MarketplaceController extends Controller
     private function storeImages(MarketplaceListing $listing, array $files, int $startOrder = 0): void
     {
         foreach (array_values($files) as $i => $img) {
-            $listing->images()->create(['path' => $img->store('marketplace/'.date('Y/m'), media_disk()), 'sort_order' => $startOrder + $i]);
+            $listing->images()->create(['path' => app(\App\Services\ImageProcessor::class)->storePath($img, 'marketplace/'.date('Y/m'), 'listing'), 'sort_order' => $startOrder + $i]);
         }
     }
 

@@ -13,7 +13,7 @@
 #                              n'est créé que si ADMIN_PASSWORD est défini
 #   MEDIA_DISK=public          crée le lien public/storage (stockage local seulement)
 #   REVERB_SERVER_PORT         port d'écoute de Reverb (défaut 8080)
-#   QUEUE_NAMES                files écoutées par le worker (défaut : default)
+#   QUEUE_NAMES                files écoutées par le worker (défaut : default,media ; « media » = traitement des vidéos)
 set -euo pipefail
 
 ROLE="${CONTAINER_ROLE:-web}"
@@ -92,9 +92,9 @@ case "$ROLE" in
         ;;
     queue)
         prepare_cache
-        log "démarrage du worker (files : ${QUEUE_NAMES:-default})"
+        log "démarrage du worker (files : ${QUEUE_NAMES:-default,media})"
         exec runuser -u www-data -- php artisan queue:work "${QUEUE_CONNECTION:-redis}" \
-            --queue="${QUEUE_NAMES:-default}" --sleep=3 --tries=3 --max-time=3600 --no-interaction
+            --queue="${QUEUE_NAMES:-default,media}" --sleep=3 --tries=3 --max-time=3600 --no-interaction
         ;;
     scheduler)
         prepare_cache

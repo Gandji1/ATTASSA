@@ -134,7 +134,7 @@ class EventController extends Controller
                 'user_id' => $me->id, 'slug' => $this->uniqueSlug($data['title']),
                 'eventable_type' => $owner ? get_class($owner) : User::class, 'eventable_id' => $owner?->id ?? $me->id,
             ]);
-            if ($request->hasFile('cover')) $event->update(['cover_photo' => $request->file('cover')->store('events', media_disk())]);
+            if ($request->hasFile('cover')) $event->update(['cover_photo' => app(\App\Services\ImageProcessor::class)->storePath($request->file('cover'), 'events', 'event')]);
             EventGuest::create(['event_id' => $event->id, 'user_id' => $me->id, 'status' => 'going']);
             $event->recount();
             return $event;
@@ -186,7 +186,7 @@ class EventController extends Controller
         $important = collect($watched)->contains(fn ($f) => $event->isDirty($f));
         if ($request->hasFile('cover')) {
             $old = $event->cover_photo;
-            $event->cover_photo = $request->file('cover')->store('events', media_disk());
+            $event->cover_photo = app(\App\Services\ImageProcessor::class)->storePath($request->file('cover'), 'events', 'event');
             if ($old && ! str_starts_with($old, 'http')) Storage::disk(media_disk())->delete($old);
         }
         $event->save();

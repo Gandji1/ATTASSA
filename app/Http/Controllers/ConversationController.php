@@ -167,7 +167,7 @@ class ConversationController extends Controller
             'avatar'      => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
         ]);
         if ($request->hasFile('avatar')) {
-            $data['avatar'] = $request->file('avatar')->store('conversations/avatars', media_disk());
+            $data['avatar'] = app(\App\Services\ImageProcessor::class)->storePath($request->file('avatar'), 'conversations/avatars', 'avatar');
         } else {
             unset($data['avatar']);
         }

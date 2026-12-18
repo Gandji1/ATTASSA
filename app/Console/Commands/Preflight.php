@@ -225,6 +225,18 @@ class Preflight extends Command
         if (media_disk() === private_disk() && $prod) {
             $this->bad($g, 'Séparation public/privé', 'MEDIA_DISK et PRIVATE_DISK identiques : les CV et pièces d\'identité seraient publics');
         }
+        // Traitement des médias : images (GD + WebP) et vidéos (ffmpeg)
+        $gd = extension_loaded('gd') ? gd_info() : [];
+        ! empty($gd['JPEG Support']) && ! empty($gd['PNG Support']) && ! empty($gd['WebP Support'])
+            ? $this->good($g, 'Traitement des images', 'GD avec JPEG, PNG et WebP')
+            : $this->bad($g, 'Traitement des images', 'extension GD (avec JPEG, PNG, WebP) absente : les photos ne pourraient pas être redimensionnées');
+        if (config('media.video.transcode')) {
+            app(\App\Services\VideoProcessor::class)->available()
+                ? $this->good($g, 'Traitement des vidéos', 'ffmpeg et ffprobe disponibles (file « media » : QUEUE_NAMES doit l\'inclure)')
+                : $this->caution($g, 'Traitement des vidéos', 'ffmpeg/ffprobe introuvables : les vidéos sont publiées telles quelles, sans aperçu ni conversion');
+        } else {
+            $this->info_($g, 'Traitement des vidéos', 'désactivé (VIDEO_TRANSCODE=false)');
+        }
         $url = media_url('preflight.txt');
         $this->info_($g, 'URL publique des médias', (string) $url);
         if ($prod && $url && ! str_starts_with($url, 'https://')) {

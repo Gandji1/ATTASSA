@@ -63,9 +63,10 @@ class MessageController extends Controller
         $attachmentSize = null;
         if ($request->hasFile('attachments')) {
             $file = $request->file('attachments')[0];
-            $attachment = $file->store('messages/'.date('Y/m'), media_disk());
+            $saved = app(\App\Services\ImageProcessor::class)->store($file, 'messages/'.date('Y/m'), 'message');
+            $attachment = $saved['path'];
             $attachmentName = $file->getClientOriginalName();
-            $attachmentSize = $file->getSize();
+            $attachmentSize = $saved['size'];
         }
 
         $message = $conv->messages()->create([

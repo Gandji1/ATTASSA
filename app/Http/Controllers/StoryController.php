@@ -34,7 +34,7 @@ class StoryController extends Controller
 
         $story = Auth::user()->stories()->create([
             'type'             => $data['type'] === 'image' ? 'photo' : $data['type'],
-            'media_path'       => $request->hasFile('media') ? $request->file('media')->store('stories', media_disk()) : null,
+            'media_path'       => $request->hasFile('media') ? app(\App\Services\ImageProcessor::class)->storePath($request->file('media'), 'stories', 'story') : null,
             'text_content'     => $data['text_content'] ?? null,
             'background_color' => $data['background_color'] ?? null,
             'text_color'       => $data['text_color'] ?? null,

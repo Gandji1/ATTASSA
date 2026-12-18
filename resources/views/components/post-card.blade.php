@@ -174,7 +174,7 @@ $isSaved = $me && $isModel
             <video src="{{ $url }}" poster="{{ $thumb !== $url ? $thumb : '' }}" class="w-full {{ $mCount === 1 ? 'bg-black' : 'h-full object-cover' }}" @if($mCount === 1) style="max-height:34rem" @endif controls playsinline preload="metadata"
                    x-on:play.once="fetch('/posts/{{ $postId }}/view',{method:'POST',headers:{'X-CSRF-TOKEN':window.csrfToken,'Accept':'application/json'}}).catch(()=>{})"></video>
             @else
-            <img src="{{ $url }}" alt="Media {{ $i+1 }}"
+            <img src="{{ $mCount > 1 ? $thumb : $url }}" alt="Media {{ $i+1 }}"
                  class="w-full h-full object-cover cursor-pointer hover:opacity-95 transition"
                  loading="lazy"
                  onclick="window.open('{{ $url }}','_blank')">

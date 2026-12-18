@@ -25,7 +25,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
     FPM_MAX_CHILDREN=20
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        nginx supervisor curl ca-certificates unzip procps \
+        nginx supervisor curl ca-certificates unzip procps ffmpeg \
         libpq-dev libzip-dev libicu-dev libonig-dev \
         libpng-dev libjpeg62-turbo-dev libwebp-dev libfreetype6-dev \
     && docker-php-ext-configure gd --with-jpeg --with-webp --with-freetype \

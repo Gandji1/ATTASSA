@@ -11,15 +11,25 @@ class MediaService
     {
         $mime = $file->getMimeType();
         $type = $this->detectType($mime);
-        $path = $file->store("posts/{$type}s/".date('Y/m'), media_disk());
-        return $post->media()->create([
+        $dir = "posts/{$type}s/".date('Y/m');
+        // Image : redressée, réduite, sans métadonnées, avec miniature. Autres fichiers : enregistrés tels quels.
+        $saved = $type === 'image'
+            ? app(ImageProcessor::class)->store($file, $dir, 'post', thumbnail: true)
+            : ['path' => $file->store($dir, media_disk()), 'thumbnail' => null, 'width' => null, 'height' => null, 'size' => $file->getSize()];
+        $media = $post->media()->create([
             'type'          => $type,
-            'path'          => $path,
+            'path'          => $saved['path'],
+            'thumbnail'     => $saved['thumbnail'],
+            'width'         => $saved['width'],
+            'height'        => $saved['height'],
             'original_name' => $file->getClientOriginalName(),
-            'size'          => $file->getSize(),
+            'size'          => $saved['size'],
             'mime_type'     => $mime,
             'sort_order'    => $order,
         ]);
+        // Vidéo : conversion et aperçu en tâche de fond (file « media »), une fois la publication enregistrée
+        if ($type === 'video') \App\Jobs\ProcessPostVideoJob::dispatch($media)->afterCommit();
+        return $media;
     }
 
     public function deleteMedia(PostMedia $media): void

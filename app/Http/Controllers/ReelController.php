@@ -85,7 +85,7 @@ class ReelController extends Controller
             ], [$request->file('video')]);
             $post->update(['type' => 'reel']);
 
-            $thumb = $request->hasFile('thumbnail') ? $request->file('thumbnail')->store('reels/thumbs/' . date('Y/m'), media_disk()) : null;
+            $thumb = $request->hasFile('thumbnail') ? app(\App\Services\ImageProcessor::class)->storePath($request->file('thumbnail'), 'reels/thumbs/' . date('Y/m'), 'thumb') : null;
             $media = $post->media->first();
             $media?->update(['duration' => $data['duration'], 'thumbnail' => $thumb]);
 
