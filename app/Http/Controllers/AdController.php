@@ -134,7 +134,7 @@ class AdController extends Controller
             'cta_button'     =>'nullable|string|max:40',
             'destination_url'=>'nullable|url',
             'media'          =>'nullable|array',
-            'media.*'        =>'file|max:51200',
+            'media.*'        =>'file|mimes:jpg,jpeg,png,webp,gif,mp4,webm|max:51200',
         ]);
         $mediaPaths = [];
         foreach ($request->file('media', []) as $file) {

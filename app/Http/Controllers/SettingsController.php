@@ -229,10 +229,13 @@ class SettingsController extends Controller
         $this->confirmPassword($user, $request->password);
         // Un compte d'administration ne se supprime pas lui-même : on évite de décapiter la plateforme
         abort_if($user->hasAnyRole(['super-admin', 'admin']), 403, 'Un compte administrateur ne peut pas être supprimé ici. Contactez un autre super-administrateur.');
-        $user->tokens()->delete();
-        \DB::table('sessions')->where('user_id', $user->id)->delete();
+        $eraser = app(\App\Services\AccountEraser::class);
+        $blockers = $eraser->blockers($user);
+        if ($blockers) {
+            return response()->json(['message' => $blockers[0], 'blockers' => $blockers], 422);
+        }
         Auth::logout();
-        $user->delete();
+        $eraser->erase($user);
         $request->session()->invalidate();
         $request->session()->regenerateToken();
         return response()->json(['deleted' => true]);

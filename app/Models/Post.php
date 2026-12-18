@@ -63,6 +63,10 @@ class Post extends Model {
                 ->where('reactable_type', 'App\\Models\\Post')
                 ->where('user_id', $userId)
                 ->limit(1),
+            'is_saved' => \App\Models\SavedPost::selectRaw('true')
+                ->whereColumn('post_id', 'posts.id')
+                ->where('user_id', $userId)
+                ->limit(1),
         ]);
     }
 

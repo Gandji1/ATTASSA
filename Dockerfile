@@ -34,6 +34,15 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && apt-get clean && rm -rf /var/lib/apt/lists/* /tmp/pear \
     && rm -f /etc/nginx/sites-enabled/default /etc/nginx/conf.d/default.conf
 
+# Client PostgreSQL pour les sauvegardes (db:backup). pg_dump doit être de version >= celle du serveur
+# (Neon : voir la version du projet) : ajuster avec --build-arg PG_CLIENT_VERSION=17 (Coolify : « Build args »).
+ARG PG_CLIENT_VERSION=17
+RUN install -d /usr/share/postgresql-common/pgdg \
+    && curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc \
+    && echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt bookworm-pgdg main" > /etc/apt/sources.list.d/pgdg.list \
+    && apt-get update && apt-get install -y --no-install-recommends "postgresql-client-${PG_CLIENT_VERSION}" \
+    && apt-get clean && rm -rf /var/lib/apt/lists/*
+
 COPY docker/php.ini /usr/local/etc/php/conf.d/zz-attasa.ini
 COPY docker/php-fpm.conf /usr/local/etc/php-fpm.d/zzz-attasa.conf
 COPY docker/nginx.conf /etc/nginx/nginx.conf

@@ -52,7 +52,10 @@ if ($pageEntity) {
     $userName   = $pageEntity->name;
     $userAvatar = $pageEntity->avatar_url;
 }
-$isSaved = $me && $isModel ? \App\Models\SavedPost::where(['user_id' => $me->id, 'post_id' => $postId])->exists() : false;
+// « Enregistré » est déjà dans la requête du fil (Post::forViewer) ; sinon on interroge la base.
+$isSaved = $me && $isModel
+    ? (array_key_exists('is_saved', $post->getAttributes()) ? (bool) $post->is_saved : \App\Models\SavedPost::where(['user_id' => $me->id, 'post_id' => $postId])->exists())
+    : false;
 @endphp
 
 <article class="post-card mb-3" id="post-{{ $postId }}"

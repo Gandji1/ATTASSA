@@ -243,7 +243,7 @@
             {{-- Suppression --}}
             <div x-show="tab==='delete'" x-cloak class="card space-y-3">
                 <h2 class="text-lg font-bold border-b pb-3 text-red-600" style="border-color:var(--c-border)">Supprimer le compte</h2>
-                <p class="text-sm text-muted">Votre profil, vos publications et vos données seront supprimés. Cette action est irréversible.</p>
+                <p class="text-sm text-muted">Vos publications, commentaires, messages envoyés, amis, photos, vidéos et documents sont effacés, et votre compte est anonymisé. Cette action est irréversible. Sont conservés, sans aucune donnée d'identité : l'historique de votre portefeuille (obligation comptable) et les signalements ou sanctions. Il faut d'abord retirer votre solde et attendre la fin des retraits, campagnes publicitaires ou billets d'événement en cours.</p>
                 <form class="space-y-3" onsubmit="event.preventDefault();if(confirm('Supprimer définitivement votre compte ?'))act('/settings/account','DELETE',Object.fromEntries(new FormData(this))).then(()=>location='/login')">
                     <input type="password" name="password" placeholder="Votre mot de passe" class="input-field" required>
                     <input type="text" name="confirm" placeholder="Tapez SUPPRIMER pour confirmer" class="input-field" required>

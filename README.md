@@ -232,6 +232,44 @@ Il faut alors lancer soi-même (systemd/Supervisor) PHP-FPM + nginx, `reverb:sta
 
 À chaque déploiement : `php artisan migrate --force` puis `php artisan optimize` (faits automatiquement par l'image Docker).
 
+### Sauvegardes et restauration
+
+- **Neon** garde un historique et permet de revenir à un instant donné (*Restore*, selon la durée de rétention du forfait).
+- **Copie indépendante** : `php artisan db:backup` (planifiée chaque nuit à 02 h 15 en production) fait un `pg_dump`
+  compressé, le relit avec `pg_restore --list`, le dépose dans `backups/db/` du **disque privé** (bucket R2/S3 non public)
+  et ne garde que les `BACKUP_KEEP` plus récentes (14 par défaut). Elle utilise l'hôte direct `DB_MIGRATION_HOST`.
+  Un échec sort en erreur (visible dans les journaux et Sentry). Test manuel : `attasa-entrypoint php artisan db:backup`.
+- **Restaurer** dans une base vide (récupérer le fichier `.dump` du bucket) :
+  ```bash
+  createdb attasabook_restore
+  pg_restore --no-owner --dbname=attasabook_restore attasa-AAAAMMJJ-HHMMSS.dump
+  ```
+  Puis pointer `DB_DATABASE`/`DB_HOST` vers cette base. Faites un essai de restauration une fois par trimestre.
+- Les **médias** vivent sur R2/S3 : activer le versionnage du bucket (ou la réplication) côté Cloudflare/AWS.
+- `pg_dump` doit être de version ≥ celle du serveur : `--build-arg PG_CLIENT_VERSION=…` dans le Dockerfile (17 par défaut).
+
+### Sécurité et performances (durcissement)
+
+- **En-têtes** posés par l'application (`SecurityHeaders`) : `nosniff`, anti-clickjacking (`frame-ancestors`), `Referrer-Policy`,
+  `Permissions-Policy`, HSTS en HTTPS de production. nginx isole en plus les fichiers envoyés (`/storage/`, CSP `sandbox`) et
+  n'exécute que `index.php`.
+- **Fichiers envoyés** : types autorisés listés partout (messagerie, publicités, publications, stories, reels…) ; jamais de HTML, SVG ni script.
+- **Index** : la migration `…000027_foreign_key_indexes` indexe toutes les clés étrangères (PostgreSQL ne le fait pas seul).
+- **Requêtes** : fil d'actualité 97 → 23 requêtes SQL, liste des conversations 23 → 4, recherche 52 → 12, profil 25 → 9
+  (jeu de 40 membres, 150 publications). `PerformanceTest` empêche le retour des requêtes en boucle.
+- **Charge** (nginx + PHP-FPM, 8 requêtes simultanées, 1 machine d'essai à ressources limitées, 0 erreur) : 50 à 160 requêtes/s selon la page,
+  p99 ≤ 250 ms sur le fil. À refaire sur l'infrastructure réelle avant un lancement public ; la limitation de débit (300 requêtes/min par
+  membre) répond `429` au-delà.
+
+### Effacement du compte (RGPD)
+
+*Paramètres → Supprimer le compte* efface réellement les données personnelles (publications, commentaires, messages
+envoyés, amis, médias et fichiers, CV, pièces d'identité…) et anonymise le compte. Sont **conservés**, rattachés au compte
+anonymisé : portefeuille et historique financier (obligation comptable), signalements, sanctions et recours.
+La suppression est refusée tant qu'il reste un solde, un retrait en cours, une campagne publicitaire financée ou des
+billets d'événement non reversés. Pages et groupes sont transmis à un autre administrateur, ou supprimés s'il n'y en a pas.
+L'export de données (RGPD art. 15/20) est dans *Paramètres → Mes données*.
+
 ### Variables d'environnement
 
 Voir `.env.example`, commenté. Les points qui bloquent la mise en ligne s'ils sont oubliés :

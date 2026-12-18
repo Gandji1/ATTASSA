@@ -12,6 +12,15 @@ use Illuminate\Support\Facades\Storage;
 
 class MessageController extends Controller
 {
+    private const ATTACHMENT_MIMES = [
+        'image/jpeg', 'image/png', 'image/gif', 'image/webp', 'video/*', 'audio/*',
+        'application/pdf', 'text/plain', 'text/csv', 'application/zip',
+        'application/msword', 'application/vnd.ms-excel', 'application/vnd.ms-powerpoint',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    ];
+
     public function index(Conversation $conversation, Request $request)
     {
         abort_unless($conversation->participants()->where('user_id', Auth::id())->exists(), 403);
@@ -35,8 +44,9 @@ class MessageController extends Controller
             'content'         => 'nullable|string|max:20000',
             'reply_to_id'     => 'nullable|exists:messages,id',
             'attachments'     => 'nullable|array|max:10',
-            'attachments.*'   => 'file|max:102400',
-            'gif_url'         => 'nullable|url',
+            // Types autorisés : jamais de HTML, SVG, JavaScript ni exécutable (XSS stocké depuis le domaine du site).
+            'attachments.*'   => ['file', 'max:102400', 'mimetypes:'.implode(',', self::ATTACHMENT_MIMES)],
+            'gif_url'         => 'nullable|url:https|max:500',
             'type'            => 'in:text,image,video,audio,file,gif',
         ]);
 

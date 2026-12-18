@@ -52,6 +52,8 @@ class FeedService
      */
     public function decorate(LengthAwarePaginator $posts, User $viewer): LengthAwarePaginator
     {
+        // Ces publications viennent toutes d'une requête Post::visibleTo($viewer) (fil, profil, page).
+        $posts->getCollection()->each->markSeenBy($viewer);
         $this->decorateCollection($posts->getCollection(), $viewer);
         return $posts;
     }
@@ -62,11 +64,13 @@ class FeedService
         $sharedIds  = $collection->pluck('shared_post_id')->filter()->unique()->values();
         $visibleShared = $sharedIds->isEmpty() ? collect() : Post::visibleTo($viewer)->whereIn('posts.id', $sharedIds)->pluck('posts.id');
 
-        return $collection->transform(function (Post $post) use ($visibleShared) {
+        return $collection->transform(function (Post $post) use ($visibleShared, $viewer) {
             $post->comments_count = $post->all_comments_count ?? $post->comments_count;
             if ($post->shared_post_id && ! $visibleShared->contains($post->shared_post_id)) {
                 $post->setRelation('sharedPost', null);
                 $post->shared_unavailable = true;
+            } elseif ($post->shared_post_id && $post->relationLoaded('sharedPost') && $post->sharedPost) {
+                $post->sharedPost->markSeenBy($viewer);
             }
             return $post;
         });

@@ -23,7 +23,17 @@ class ConversationController extends Controller
             ->whereIn('conversation_id', $conversations->pluck('id'))
             ->whereRaw('messages.id = (select max(m2.id) from messages m2 where m2.conversation_id = messages.conversation_id and m2.is_deleted_for_all = false and not exists (select 1 from message_deletions d where d.message_id = m2.id and d.user_id = ?))', [$user->id])
             ->get()->keyBy('conversation_id');
-        $conversations = $conversations->map(fn ($c) => $this->formatConversation($c, $user, $last->get($c->id)));
+        // Messages non lus de toutes les conversations en UNE requête (et non une par conversation).
+        $unread = \App\Models\Message::query()
+            ->join('conversation_participants as cp', fn ($j) => $j->on('cp.conversation_id', '=', 'messages.conversation_id')->where('cp.user_id', $user->id))
+            ->whereIn('messages.conversation_id', $conversations->pluck('id'))
+            ->where('messages.sender_id', '!=', $user->id)
+            ->where('messages.is_deleted_for_all', false)
+            ->where(fn ($q) => $q->whereNull('cp.last_read_at')->orWhereColumn('messages.created_at', '>', 'cp.last_read_at'))
+            ->groupBy('messages.conversation_id')
+            ->selectRaw('messages.conversation_id, count(*) as n')
+            ->get()->pluck('n', 'conversation_id');
+        $conversations = $conversations->map(fn ($c) => $this->formatConversation($c, $user, $last->get($c->id), (int) ($unread[$c->id] ?? 0)));
         return view('messages.index', compact('conversations'));
     }
 
@@ -94,7 +104,7 @@ class ConversationController extends Controller
         abort_unless($conversation->participants()->where('user_id', Auth::id())->exists(), 403);
     }
 
-    private function formatConversation(Conversation $conv, User $user, ?\App\Models\Message $last = null): array
+    private function formatConversation(Conversation $conv, User $user, ?\App\Models\Message $last = null, ?int $unread = null): array
     {
         $other = $conv->type === 'private'
             ? $conv->participants->firstWhere('id', '!=', $user->id)
@@ -107,7 +117,7 @@ class ConversationController extends Controller
             'is_online'     => $other?->is_online,
             'last_message'  => $last ? ($last->content ?: ($last->attachment ? '📎 Pièce jointe' : ($last->gif_url ? 'GIF' : null))) : null,
             'last_at'       => $last?->created_at,
-            'unread_count'  => $conv->unreadCountFor($user->id),
+            'unread_count'  => $unread ?? $conv->unreadCountFor($user->id),
             'is_muted'      => (bool) $conv->pivot->is_muted,
         ];
     }

@@ -52,3 +52,7 @@ Schedule::command('events:settle-tickets')->hourly()->name('billets-evenements')
 
 // Tendances : hashtags les plus utilisés sur les dernières 24 h (chaque heure)
 Schedule::command('hashtags:trending')->hourly()->name('tendances')->withoutOverlapping()->onOneServer();
+
+// Sauvegarde de la base chaque nuit (copie indépendante de Neon, sur le disque privé). Désactivable : BACKUP_ENABLED=false.
+Schedule::command('db:backup --keep='.config('backup.keep'))->dailyAt('02:15')->name('sauvegarde-base')->onOneServer()
+    ->when(fn () => (bool) config('backup.enabled'));

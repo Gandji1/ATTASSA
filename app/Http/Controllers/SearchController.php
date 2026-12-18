@@ -46,6 +46,7 @@ class SearchController extends Controller
                     ->orderByRaw('COALESCE(posts.published_at, posts.created_at) DESC')
                     ->limit(10)
                     ->get();
+                $posts->each->markSeenBy(Auth::user());   // issues de visibleTo
                 $results['posts'] = app(\App\Services\FeedService::class)->decorateCollection($posts, Auth::user());
             }
         }

@@ -94,8 +94,31 @@ trait ScopesPostVisibility
             ->whereColumn('pa.post_id', 'posts.id')->where('pa.mode', $mode);
     }
 
+    /** Résultats de visibilité déjà établis pour CETTE instance (par lecteur) : une carte de publication pose 3 questions. */
+    protected array $visibilityMemo = [];
+
+    public static function bootScopesPostVisibility(): void
+    {
+        // Toute modification de la publication invalide les réponses mémorisées.
+        static::saved(fn ($post) => $post->visibilityMemo = []);
+    }
+
     public function canBeSeenBy(User $viewer): bool
     {
-        return $this->exists && static::query()->whereKey($this->getKey())->visibleTo($viewer)->exists();
+        if (! $this->exists) {
+            return false;
+        }
+        return $this->visibilityMemo[$viewer->getKey()]
+            ??= static::query()->whereKey($this->getKey())->visibleTo($viewer)->exists();
+    }
+
+    /**
+     * À n'appeler que pour une publication issue d'une requête déjà filtrée par visibleTo($viewer) :
+     * évite de reposer la même question à la base pour chaque bouton de la carte.
+     */
+    public function markSeenBy(User $viewer): static
+    {
+        $this->visibilityMemo[$viewer->getKey()] = true;
+        return $this;
     }
 }
