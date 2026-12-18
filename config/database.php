@@ -35,6 +35,9 @@ return [
             'search_path'    => 'public',
             // Neon exige SSL en production : DB_SSLMODE=require
             'sslmode'        => env('DB_SSLMODE', 'prefer'),
+            // Neon met la base en veille après quelques minutes sans trafic : la première connexion
+            // peut prendre plusieurs secondes. Délai de connexion en secondes (PDO::ATTR_TIMEOUT).
+            'options'        => extension_loaded('pdo_pgsql') ? [\PDO::ATTR_TIMEOUT => (int) env('DB_CONNECT_TIMEOUT', 15)] : [],
         ],
     ],
     'migrations' => ['table'=>'migrations','update_date_on_publish'=>true],

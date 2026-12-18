@@ -151,6 +151,24 @@ la base sur **Neon** (PostgreSQL), les médias sur **Cloudflare R2 / AWS S3**, l
 
 Sans le worker, les e-mails ne partent pas ; sans le planificateur, les abonnements, règlements et rappels ne tournent pas.
 
+### Neon : ce qu'il faut relever
+
+Dans la console Neon, *Connect* du projet (base et rôle de l'application, pas le rôle propriétaire du projet si vous en avez créé un autre) :
+
+| Variable Coolify | Valeur à copier |
+|------------------|-----------------|
+| `DB_HOST` | hôte avec **`-pooler`** (ex. `ep-xxx-pooler.eu-central-1.aws.neon.tech`) : trafic web, worker, planificateur |
+| `DB_MIGRATION_HOST` | le même hôte **sans** `-pooler` : migrations au démarrage et `db:backup` |
+| `DB_DATABASE` / `DB_USERNAME` / `DB_PASSWORD` | base, rôle et mot de passe affichés |
+| `DB_SSLMODE` | `require` |
+| `DB_PORT` | `5432` |
+| `PG_CLIENT_VERSION` (build arg) | version majeure PostgreSQL du projet Neon (`pg_dump` doit être ≥ au serveur) |
+
+Points propres à Neon : la base se met **en veille** après quelques minutes sans trafic (première requête plus lente ; délai de connexion
+`DB_CONNECT_TIMEOUT=15` s) ; l'extension `pg_trgm` (recherche) est créée par la migration, ce qui demande un rôle autorisé à créer des extensions
+(le rôle par défaut de Neon l'est) ; le plan gratuit limite stockage, temps de calcul et durée de l'historique de restauration. Ne mettez jamais ces
+valeurs dans le dépôt ni dans une conversation : uniquement dans les variables d'environnement Coolify. Validation : `app:preflight` (section « Base de données »).
+
 ### Déploiement sur Coolify (pas à pas)
 
 1. **Neon** : créer le projet. Relever deux chaînes de connexion : l'hôte *pooled* (`…-pooler….neon.tech`) et l'hôte
