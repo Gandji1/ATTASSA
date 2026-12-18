@@ -81,6 +81,10 @@ class MessageController extends Controller
             'sent_at'         => now(),
         ]);
 
+        if ($message->type === 'video' && \App\Jobs\ProcessStoredVideoJob::isVideoPath($message->attachment)) {
+            \App\Jobs\ProcessStoredVideoJob::dispatch(\App\Models\Message::class, $message->id)->afterCommit();
+        }
+
         // Un nouveau message sort la conversation des archives des autres participants.
         \DB::table('conversation_participants')->where('conversation_id', $conv->id)->where('user_id', '!=', Auth::id())->where('is_archived', true)->update(['is_archived' => false]);
 

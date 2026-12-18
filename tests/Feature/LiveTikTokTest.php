@@ -446,4 +446,72 @@ class LiveTikTokTest extends TestCase
         $this->actingAs($host)->postJson('/live', ['privacy' => 'public', 'goal_amount' => 10])->assertStatus(422);
         $this->actingAs($host)->postJson('/live', ['privacy' => 'public', 'slow_mode_seconds' => 7])->assertStatus(422);
     }
+
+    // ── Notification « est en direct » ─────────────────────────────────────
+
+    private function reseau(): array
+    {
+        $host = User::factory()->create();
+        $ami = User::factory()->create(); $abonne = User::factory()->create(); $bloque = User::factory()->create(); $etranger = User::factory()->create();
+        Friendship::create(['sender_id' => $ami->id, 'receiver_id' => $host->id, 'status' => 'accepted']);
+        Friendship::create(['sender_id' => $host->id, 'receiver_id' => $bloque->id, 'status' => 'accepted']);
+        \App\Models\Follow::create(['follower_id' => $abonne->id, 'following_id' => $host->id]);
+        \App\Models\Follow::create(['follower_id' => $bloque->id, 'following_id' => $host->id]);
+        UserBlock::create(['blocker_id' => $host->id, 'blocked_id' => $bloque->id]);
+        return [$host, $ami, $abonne, $bloque, $etranger];
+    }
+
+    private function nbLiveStarted(User $u): int
+    {
+        return $u->notifications()->where('type', \App\Notifications\LiveStarted::class)->count();
+    }
+
+    public function test_un_live_public_previent_amis_et_abonnes_sauf_bloques(): void
+    {
+        [$host, $ami, $abonne, $bloque, $etranger] = $this->reseau();
+
+        $this->actingAs($host)->postJson('/live', ['title' => 'Soirée', 'privacy' => 'public'])->assertCreated();
+
+        $this->assertSame(1, $this->nbLiveStarted($ami));
+        $this->assertSame(1, $this->nbLiveStarted($abonne));
+        $this->assertSame(0, $this->nbLiveStarted($bloque));
+        $this->assertSame(0, $this->nbLiveStarted($etranger));
+        $this->assertSame(0, $this->nbLiveStarted($host));
+        $data = $ami->notifications()->first()->data;
+        $this->assertSame('live_started', $data['type']);
+        $this->assertStringContainsString('Soirée', $data['message']);
+    }
+
+    public function test_un_live_amis_ne_previent_que_les_amis_et_seulement_moi_personne(): void
+    {
+        [$host, $ami, $abonne] = $this->reseau();
+        $this->actingAs($host)->postJson('/live', ['privacy' => 'friends'])->assertCreated();
+        $this->assertSame(1, $this->nbLiveStarted($ami));
+        $this->assertSame(0, $this->nbLiveStarted($abonne));
+
+        $this->actingAs($host)->postJson('/live', ['privacy' => 'only_me'])->assertCreated();
+        $this->assertSame(1, $this->nbLiveStarted($ami), 'pas de nouvelle notification');
+    }
+
+    public function test_un_live_programme_previent_au_demarrage_une_seule_fois(): void
+    {
+        [$host, $ami] = $this->reseau();
+        $r = $this->actingAs($host)->postJson('/live', ['privacy' => 'public', 'scheduled_at' => now()->addHour()->toDateTimeString()])->assertCreated();
+        $this->assertSame(0, $this->nbLiveStarted($ami), 'rien tant que le live n\'a pas commencé');
+
+        $id = $r->json('live_id');
+        $this->actingAs($host)->postJson("/live/{$id}/start")->assertOk();
+        $this->assertSame(1, $this->nbLiveStarted($ami));
+
+        \App\Jobs\NotifyLiveStarted::dispatchSync($id);
+        $this->assertSame(1, $this->nbLiveStarted($ami), 'une seule fois par live');
+    }
+
+    public function test_la_preference_lives_coupe_la_notification(): void
+    {
+        [$host, $ami] = $this->reseau();
+        $this->actingAs($ami)->putJson('/settings/notifications', ['notifications' => ['lives' => false]])->assertOk();
+        $this->actingAs($host)->postJson('/live', ['privacy' => 'public'])->assertCreated();
+        $this->assertSame(0, $this->nbLiveStarted($ami));
+    }
 }

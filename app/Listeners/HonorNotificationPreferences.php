@@ -25,6 +25,7 @@ class HonorNotificationPreferences
         \App\Notifications\BirthdayReminder::class => 'birthdays',
         \App\Notifications\BirthdayWishReceived::class => 'birthdays',
         \App\Notifications\LiveInvited::class      => 'lives',
+        \App\Notifications\LiveStarted::class      => 'lives',
         \App\Notifications\EventInvited::class     => 'events',
         \App\Notifications\EventReminder::class    => 'events',
         \App\Notifications\EventChanged::class     => 'events',

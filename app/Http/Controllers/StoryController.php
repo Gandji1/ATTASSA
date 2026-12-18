@@ -42,6 +42,10 @@ class StoryController extends Controller
             'expires_at'       => now()->addDay(),
         ]);
 
+        if ($story->type === 'video' && \App\Jobs\ProcessStoredVideoJob::isVideoPath($story->media_path)) {
+            \App\Jobs\ProcessStoredVideoJob::dispatch(Story::class, $story->id)->afterCommit();
+        }
+
         return $request->expectsJson()
             ? response()->json(['story' => $story->load('user')], 201)
             : redirect()->route('feed.index')->with('success', 'Story publiée pour 24 h.');

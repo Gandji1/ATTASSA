@@ -60,7 +60,16 @@ class AdController extends Controller
             ['name'=>$v['name'].' — ensemble','audience'=>$v['audience'] ?? null,'placements'=>['feed'],'bid_amount'=>$v['bid_amount'] ?? null],
             ['name'=>$v['name'].' — annonce','format'=>$v['format'] ?? 'image','headline'=>$v['headline'],'body'=>$v['body'] ?? null,'cta_button'=>$v['cta_button'] ?? null,'destination_url'=>$v['destination_url'] ?? null,'media'=>$paths]
         );
+        \App\Models\Ad::whereHas('adSet', fn ($q) => $q->where('campaign_id', $campaign->id))->get()->each(fn ($ad) => $this->transcodeVideos($ad));
         return response()->json($campaign, 201);
+    }
+
+    /** Convertit les vidéos d'une annonce en MP4 720 p (file « media »). */
+    private function transcodeVideos(\App\Models\Ad $ad): void
+    {
+        foreach (($ad->media ?? []) as $i => $path) {
+            if (\App\Jobs\ProcessStoredVideoJob::isVideoPath($path)) \App\Jobs\ProcessStoredVideoJob::dispatch(\App\Models\Ad::class, $ad->id, $i)->afterCommit();
+        }
     }
 
     public function campaignAction(Request $request, AdCampaign $campaign, AdService $ads) {
@@ -141,6 +150,7 @@ class AdController extends Controller
             $mediaPaths[] = app(\App\Services\ImageProcessor::class)->storePath($file, 'ads/'.date('Y/m'), 'ad');
         }
         $ad = $adSet->ads()->create([...$validated,'media'=>$mediaPaths]);
+        $this->transcodeVideos($ad);
         return response()->json($ad, 201);
     }
 

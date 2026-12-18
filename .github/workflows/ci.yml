@@ -90,6 +90,12 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+      # Tailwind lit aussi les vues de pagination de vendor/ : sans composer install, le CSS compilé diffère de celui du poste de dev
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          coverage: none
+      - run: composer install --no-interaction --no-progress --prefer-dist --no-scripts
       - uses: actions/setup-node@v4
         with:
           node-version: 22

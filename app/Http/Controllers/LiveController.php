@@ -116,6 +116,7 @@ class LiveController extends Controller
             'liveable_type'  => 'App\\Models\\User',
             'liveable_id'    => Auth::id(),
         ]);
+        if ($live->status === 'live') \App\Jobs\NotifyLiveStarted::dispatch($live->id)->afterCommit();
         return response()->json(['live_id' => $live->id, 'url' => route('lives.show', $live)], 201);
     }
 
@@ -125,6 +126,7 @@ class LiveController extends Controller
         abort_unless($live->status === 'scheduled', 409, 'Ce live ne peut pas être démarré.');
         $live->update(['status' => 'live', 'started_at' => now()]);
         broadcast(new LiveStateChanged($live, 'started'));
+        \App\Jobs\NotifyLiveStarted::dispatch($live->id)->afterCommit();
         return response()->json(['started' => true]);
     }
 
