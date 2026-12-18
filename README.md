@@ -181,9 +181,23 @@ Sans le worker, les e-mails ne partent pas ; sans le planificateur, les abonneme
    idempotents (rôles, réglages, administrateur) puis sert le site. Déployer ensuite reverb, queue et scheduler.
 8. Déclarer les webhooks : CinetPay → `https://attasabook.com/webhooks/cinetpay`, LiveKit → `https://attasabook.com/webhooks/livekit`.
 
+### Contrôle de mise en ligne : `app:preflight`
+
+Après chaque changement de variables ou de service, lancer dans le conteneur *web* (terminal Coolify) :
+
+```bash
+attasa-entrypoint php artisan app:preflight
+```
+
+La commande utilise les vraies variables du conteneur et vérifie : clés et HTTPS, connexion Neon (SSL, hôte direct, migrations,
+rôles, administrateur), Redis, cache, sessions, file d'attente et tâches échouées, **battement du planificateur**, écriture/lecture/suppression
+sur les disques média et privé (R2/S3), transport e-mail, joignabilité de Reverb et de LiveKit, configuration CinetPay, Google/Apple,
+sauvegarde. `✗` = bloquant (code de sortie 1), `⚠` = à regarder, `·` = information. Options : `--json`, `--strict`, `--skip-network`.
+Elle affiche aussi les adresses de webhook à déclarer chez CinetPay et LiveKit.
+
 Variables de pilotage du conteneur : `RUN_MIGRATIONS` (`true`/`false`), `RUN_SEEDERS`, `DB_MIGRATION_HOST`,
 `FPM_MAX_CHILDREN` (défaut 20), `QUEUE_NAMES`, `REVERB_SERVER_PORT`.
-La commande d'un conteneur peut aussi être remplacée : `attasa-entrypoint php artisan tinker`.
+La commande d'un conteneur peut aussi être remplacée : `attasa-entrypoint php artisan app:preflight`.
 
 > **Plusieurs instances web** : possible (sessions et cache sont dans Redis, médias dans R2/S3). Garder **une seule**
 > instance `reverb`, `scheduler` ; plusieurs `queue` sont possibles. Pour plusieurs instances Reverb, activer

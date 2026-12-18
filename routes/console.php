@@ -56,3 +56,7 @@ Schedule::command('hashtags:trending')->hourly()->name('tendances')->withoutOver
 // Sauvegarde de la base chaque nuit (copie indépendante de Neon, sur le disque privé). Désactivable : BACKUP_ENABLED=false.
 Schedule::command('db:backup --keep='.config('backup.keep'))->dailyAt('02:15')->name('sauvegarde-base')->onOneServer()
     ->when(fn () => (bool) config('backup.enabled'));
+
+// Battement du planificateur : lu par `app:preflight` pour vérifier que le service « scheduler » tourne.
+Schedule::call(fn () => \Illuminate\Support\Facades\Cache::put('scheduler:heartbeat', now()->toIso8601String(), 600))
+    ->everyMinute()->name('battement-planificateur');
