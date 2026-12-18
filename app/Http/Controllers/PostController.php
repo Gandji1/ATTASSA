@@ -57,6 +57,7 @@ class PostController extends Controller
         if ($post->postable_type !== \App\Models\User::class) {
             unset($data['privacy'], $data['privacy_custom']);
         }
+        if (array_key_exists('content', $data)) $data['content'] = app(\App\Services\WordFilterService::class)->apply($data['content']);
         $contentChanged = array_key_exists('content', $data) && $data['content'] !== $post->content;
         $mentions = app(\App\Services\MentionService::class);
         $dejaMentionnes = collect($mentions->resolve($post->content, Auth::user()))->pluck('id')->all();

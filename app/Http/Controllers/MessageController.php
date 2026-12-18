@@ -72,7 +72,7 @@ class MessageController extends Controller
             'sender_id'       => Auth::id(),
             'reply_to_id'     => $request->reply_to_id,
             'type'            => $attachment ? $this->detectType($attachmentName) : ($request->gif_url ? 'gif' : 'text'),
-            'content'         => $request->content,
+            'content'         => app(\App\Services\WordFilterService::class)->apply($request->content),
             'attachment'      => $attachment,
             'attachment_name' => $attachmentName,
             'attachment_size' => $attachmentSize,

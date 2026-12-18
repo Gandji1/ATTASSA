@@ -54,7 +54,7 @@ class CommentController extends Controller
         $comment = $post->allComments()->create([
             'user_id'         => $viewer->id,
             'parent_id'       => $parent?->id,
-            'content'         => $validated['content'] ?? null,
+            'content'         => app(\App\Services\WordFilterService::class)->apply($validated['content'] ?? null),
             'gif_url'         => $validated['gif_url'] ?? null,
             'mentioned_users' => $mentioned ?: null,
         ]);
@@ -84,7 +84,7 @@ class CommentController extends Controller
     {
         $this->authorize('update', $comment);
         $request->validate(['content' => 'required|string|max:8000']);
-        $comment->update(['content' => $request->content, 'edited_at' => now()]);
+        $comment->update(['content' => app(\App\Services\WordFilterService::class)->apply($request->content), 'edited_at' => now()]);
         return response()->json($this->format($comment->fresh('user'), $comment->post, Auth::user()));
     }
 

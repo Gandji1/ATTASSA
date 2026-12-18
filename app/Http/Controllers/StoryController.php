@@ -70,6 +70,7 @@ class StoryController extends Controller
         abort_unless($story->canBeViewedBy($me), 403);
         abort_if($story->user_id === $me->id, 422, 'Vous ne pouvez pas répondre à votre propre story.');
 
+        $data['content'] = app(\App\Services\WordFilterService::class)->apply($data['content'] ?? null);
         $conv = Conversation::privateBetween($me, $story->user);
         $texte = ($data['emoji'] ?? null)
             ? "{$data['emoji']} a réagi à votre story"

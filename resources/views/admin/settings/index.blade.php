@@ -29,6 +29,17 @@
                         </select>
                     @elseif($s->type === 'integer')
                         <input id="set-{{ $s->key }}" type="number" name="settings[{{ $s->key }}]" value="{{ $s->value }}" class="input-field">
+                    @elseif($s->key === 'banned_words')
+                        <div>
+                            <textarea id="set-{{ $s->key }}" name="settings[{{ $s->key }}]" rows="5" class="input-field" placeholder="Un mot ou une expression par ligne">{{ implode("\n", (array) json_decode((string) $s->value, true)) }}</textarea>
+                            <p class="text-xs text-muted mt-1">Mots entiers, sans tenir compte de la casse (500 maximum).</p>
+                        </div>
+                    @elseif($s->key === 'word_filter_mode')
+                        <select id="set-{{ $s->key }}" name="settings[{{ $s->key }}]" class="input-field">
+                            <option value="mask" @selected($s->value === 'mask')>Masquer les mots (***) et publier</option>
+                            <option value="reject" @selected($s->value === 'reject')>Refuser le texte</option>
+                            <option value="off" @selected($s->value === 'off')>Désactivé</option>
+                        </select>
                     @elseif($s->type === 'text')
                         <textarea id="set-{{ $s->key }}" name="settings[{{ $s->key }}]" rows="3" class="input-field">{{ $s->value }}</textarea>
                     @else

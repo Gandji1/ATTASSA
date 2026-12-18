@@ -31,6 +31,7 @@ class SettingsSeeder extends Seeder
             ['key'=>'creator_program_enabled',  'value'=>'1',                   'type'=>'boolean','group'=>'features','label'=>'Programme créateur'],
             ['key'=>'watch_enabled',            'value'=>'1',                   'type'=>'boolean','group'=>'features','label'=>'Watch activé'],
             ['key'=>'rooms_enabled',            'value'=>'1',                   'type'=>'boolean','group'=>'features','label'=>'Rooms activées'],
+            ['key'=>'word_filter_mode',         'value'=>'mask',                'type'=>'string', 'group'=>'moderation','label'=>'Filtre de mots interdits (mask = masquer, reject = refuser, off = désactivé)'],
             ['key'=>'banned_words',             'value'=>'[]',                  'type'=>'json',   'group'=>'moderation','label'=>'Mots interdits'],
         ];
 

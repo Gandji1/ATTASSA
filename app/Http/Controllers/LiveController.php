@@ -144,7 +144,7 @@ class LiveController extends Controller
         $request->validate(['message'=>'required|string|max:500']);
         abort_unless($live->canBeWatchedBy(Auth::user()), 403);
         abort_if($live->status !== 'live' || !$live->allow_comments, 403);
-        $msg = $live->messages()->create(['user_id'=>Auth::id(),'content'=>$request->message]);
+        $msg = $live->messages()->create(['user_id'=>Auth::id(),'content'=>app(\App\Services\WordFilterService::class)->apply($request->message, 'message')]);
         broadcast(new LiveMessageEvent($live, $msg))->toOthers();
         return response()->json(LiveMessageEvent::payload($msg));
     }

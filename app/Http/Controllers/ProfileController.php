@@ -44,6 +44,7 @@ class ProfileController extends Controller
             'hometown'            => 'nullable|string|max:100',
             'username'            => 'nullable|string|max:50|regex:/^[a-zA-Z0-9._]+$/|unique:users,username,'.$user->id,
         ]);
+        $validated['bio'] = app(\App\Services\WordFilterService::class)->apply($validated['bio'] ?? null, 'bio');
         $user->update($validated);
         return response()->json(['success' => true, 'user' => $user->fresh()]);
     }
