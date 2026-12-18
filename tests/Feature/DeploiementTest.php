@@ -84,7 +84,7 @@ class DeploiementTest extends TestCase
         $this->assertStringContainsString('migrate --force', $entry);
         // Redémarrage : la configuration mise en cache lors du démarrage précédent est purgée AVANT les migrations,
         // et les commandes ponctuelles tournent sous www-data.
-        $this->assertLessThan(strpos($entry, 'migrate --force'), strpos($entry, 'rm -f bootstrap/cache/*.php'));
+        $this->assertLessThan(strpos($entry, 'artisan migrate --force'), strpos($entry, 'rm -f bootstrap/cache/*.php'));
         $this->assertStringContainsString('exec runuser -u www-data -- "$@"', $entry);
 
         $docker = file_get_contents(base_path('Dockerfile'));
