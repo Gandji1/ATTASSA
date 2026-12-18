@@ -31,7 +31,6 @@
         "laravel-echo": "^1.16.1",
         "livekit-client": "^2.26.3",
         "pusher-js": "^8.4.0",
-        "swiper": "^11.1.4",
         "wavesurfer.js": "^7.8.4"
     }
 }

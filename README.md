@@ -333,6 +333,13 @@ Voir `.env.example`, commenté. Les points qui bloquent la mise en ligne s'ils s
   Les retraits sont validés à la main par un administrateur (Admin → Finance) puis payés hors plateforme.
 - **LiveKit** (lives avec invités, appels audio/vidéo) : `LIVEKIT_URL` (wss://…), `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`.
   Webhook à déclarer côté LiveKit : `https://VOTRE-DOMAINE/webhooks/livekit`. Sans ces variables, lives et appels répondent « indisponible ».
+- **Lives « façon TikTok »** (`/live`) : écran vertical plein cadre, cœurs en rafale, cadeaux virtuels payés avec le portefeuille
+  (catalogue et prix dans `config/live.php`, 80 % reversés au créateur, niveaux de fan, combos, animations plein écran pour les gros cadeaux),
+  objectif de cadeaux, duels entre l'hôte et un invité, message épinglé, mode lent, modérateurs, silence/expulsion, signalement d'un live,
+  glisser (ou molette / flèches) pour passer au live suivant, grille de découverte, studio de préparation (aperçu caméra, filtres,
+  compte à rebours 3-2-1, objectif, programmation) et bilan de fin. Le temps réel passe par Reverb ; sans Reverb, un instantané est relu toutes les 10 s.
+  Les filtres sont appliqués dans un canvas (Chrome, Edge, Firefox ; pas Safari) et la caméra filtrée est publiée à la place de la caméra brute.
+  Pas d'enregistrement/replay des lives (il faudrait LiveKit Egress).
 - **Échecs** : défis ouverts Lichess, sans clé ni compte.
 - **Tâches planifiées ajoutées** : `ads:settle` (toutes les heures), `creator:accrue` (03 h 30), `calls:expire` (chaque minute).
 
