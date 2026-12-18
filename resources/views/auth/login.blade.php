@@ -6,13 +6,13 @@
     <h2 class="text-2xl font-bold text-center md:hidden font-brand gradient-text-brand">attasabook</h2>
     <form method="POST" action="{{ route('auth.login.post') }}" class="space-y-3">
         @csrf
-        <input type="text" name="login" value="{{ old('login') }}" class="input w-full" placeholder="Email ou téléphone" required autofocus>
-        <input type="password" name="password" class="input w-full" placeholder="Mot de passe" required>
+        <input type="text" name="login" value="{{ old('login') }}" class="input w-full" placeholder="Numéro de téléphone" autocomplete="username" inputmode="tel" required autofocus>
+        <input type="password" name="password" class="input w-full" placeholder="Mot de passe" autocomplete="current-password" required>
         @error('login')<p class="text-sm" style="color:#dc2626">{{ $message }}</p>@enderror
         @if(session('banned_appeal') || $errors->has('banned'))<p class="text-sm"><a href="{{ route('appeals.guest') }}" class="text-primary">Contester cette décision (recours)</a></p>@endif
         @if(session('status'))<p class="text-sm" style="color:#16a34a">{{ session('status') }}</p>@endif
         @error('password')<p class="text-sm" style="color:#dc2626">{{ $message }}</p>@enderror
-        <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="remember" value="1"> Se souvenir de moi</label>
+        <p class="text-xs text-muted">Vous restez connecté sur cet appareil jusqu'à ce que vous vous déconnectiez.</p>
         <button class="btn btn-primary btn-full btn-lg w-full">Se connecter</button>
     </form>
     <div class="text-center"><a href="{{ route('auth.forgot') }}" class="text-sm text-primary">Mot de passe oublié ?</a></div>

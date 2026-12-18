@@ -1,30 +1,43 @@
 <?php
 namespace App\Http\Requests\Auth;
+use App\Support\Phone;
 use Illuminate\Foundation\Http\FormRequest;
 
 class RegisterRequest extends FormRequest
 {
     public function authorize(): bool { return true; }
 
+    /** Le numéro est enregistré sous sa forme canonique (+indicatif…), l'e-mail en minuscules (ou absent). */
+    protected function prepareForValidation(): void
+    {
+        $phone = Phone::normalize($this->input('phone'));
+        $email = trim((string) $this->input('email'));
+        $this->merge([
+            'phone' => $phone ?? trim((string) $this->input('phone')),
+            'email' => $email === '' ? null : mb_strtolower($email),
+        ]);
+    }
+
     public function rules(): array
     {
         return [
             'first_name'            => 'required|string|max:50',
             'last_name'             => 'required|string|max:50',
+            'phone'                 => ['required', 'string', 'regex:/^\+[0-9]{8,15}$/', 'unique:users,phone'],
             'email'                 => 'nullable|email|max:255|unique:users,email',
-            'phone'                 => 'nullable|string|max:20|unique:users,phone',
             'password'              => 'required|string|min:8|confirmed',
             'gender'                => 'nullable|in:male,female,other',
             'birth_date'            => 'nullable|date|before:-13 years',
         ];
     }
 
-    public function withValidator($validator): void
+    public function messages(): array
     {
-        $validator->after(function ($v) {
-            if (!$this->email && !$this->phone) {
-                $v->errors()->add('email', 'Email ou numéro de téléphone requis.');
-            }
-        });
+        return [
+            'phone.required' => 'Le numéro de téléphone est obligatoire.',
+            'phone.regex'    => 'Numéro de téléphone invalide (exemple : +229 01 97 44 15 42).',
+            'phone.unique'   => 'Ce numéro de téléphone a déjà un compte. Connectez-vous.',
+            'email.unique'   => 'Cette adresse e-mail est déjà utilisée.',
+        ];
     }
 }

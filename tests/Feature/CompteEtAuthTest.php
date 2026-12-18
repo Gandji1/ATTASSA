@@ -462,24 +462,86 @@ class CompteEtAuthTest extends TestCase
     {
         Setting::set('allow_register', '0');
         $this->get('/register')->assertStatus(403)->assertSee('Inscriptions fermées');
-        $this->post('/register', ['first_name' => 'A', 'last_name' => 'B', 'email' => 'a@b.test', 'password' => 'abcdefgh1', 'password_confirmation' => 'abcdefgh1'])->assertStatus(403);
+        $this->post('/register', ['first_name' => 'A', 'last_name' => 'B', 'phone' => '+22901974415', 'password' => 'abcdefgh1', 'password_confirmation' => 'abcdefgh1'])->assertStatus(403);
         $this->assertSame(0, User::where('email', 'a@b.test')->count());
         Setting::set('allow_register', '1');
         $this->get('/register')->assertOk();
     }
 
-    public function test_inscription_ouvre_une_session_neuve_et_envoie_la_verification(): void
+    public function test_inscription_par_telephone_ouvre_la_session_sans_rien_confirmer(): void
     {
         \Illuminate\Support\Facades\Notification::fake();
-        $this->post('/register', ['first_name' => 'Awa', 'last_name' => 'Koné', 'email' => 'awa2@example.com', 'password' => 'abcdefgh1', 'password_confirmation' => 'abcdefgh1'])->assertRedirect(route('feed.index'));
-        $u = User::where('email', 'awa2@example.com')->firstOrFail();
+        $this->post('/register', ['first_name' => 'Awa', 'last_name' => 'Koné', 'phone' => '01 97 44 15 42', 'password' => 'abcdefgh1', 'password_confirmation' => 'abcdefgh1'])->assertRedirect(route('feed.index'));
+        $u = User::where('phone', '+2290197441542')->firstOrFail();
+        $this->assertNull($u->email);
         $this->assertAuthenticatedAs($u);
-        \Illuminate\Support\Facades\Notification::assertSentTo($u, \App\Notifications\VerifyEmailQueued::class);
         $this->assertTrue($u->hasRole('user'));
+        // Aucun blocage : le fil s'ouvre tout de suite
+        $this->actingAs($u)->get('/')->assertOk();
+        \Illuminate\Support\Facades\Notification::assertNothingSent();
+    }
+
+    public function test_e_mail_facultatif_a_l_inscription_et_verification_seulement_si_exigee(): void
+    {
+        \Illuminate\Support\Facades\Notification::fake();
+        $this->post('/register', ['first_name' => 'Awa', 'last_name' => 'Koné', 'phone' => '+22507000111', 'email' => 'Awa2@Example.com', 'password' => 'abcdefgh1', 'password_confirmation' => 'abcdefgh1'])->assertRedirect(route('feed.index'));
+        $u = User::where('email', 'awa2@example.com')->firstOrFail();
+        \Illuminate\Support\Facades\Notification::assertNothingSent();
+
+        // Exigée dans l'administration : le lien est envoyé
+        \Illuminate\Support\Facades\Auth::logout();
+        Setting::set('require_email_verification', '1');
+        $this->post('/register', ['first_name' => 'Ben', 'last_name' => 'K', 'phone' => '+22507000222', 'email' => 'ben@example.com', 'password' => 'abcdefgh1', 'password_confirmation' => 'abcdefgh1'])->assertRedirect(route('feed.index'));
+        \Illuminate\Support\Facades\Notification::assertSentTo(User::where('email', 'ben@example.com')->firstOrFail(), \App\Notifications\VerifyEmailQueued::class);
+    }
+
+    public function test_le_telephone_est_obligatoire_valide_et_unique_a_l_inscription(): void
+    {
+        $base = ['first_name' => 'Awa', 'last_name' => 'K', 'password' => 'abcdefgh1', 'password_confirmation' => 'abcdefgh1'];
+        $this->post('/register', $base + ['email' => 'seul@example.com'])->assertSessionHasErrors('phone');
+        $this->post('/register', $base + ['phone' => 'abc'])->assertSessionHasErrors('phone');
+        $this->post('/register', $base + ['phone' => '123'])->assertSessionHasErrors('phone');
+        $this->post('/register', $base + ['phone' => '+229 01 97 44 15 42'])->assertRedirect(route('feed.index'));
+        \Illuminate\Support\Facades\Auth::logout();
+        // Même numéro écrit autrement : refusé
+        $this->post('/register', $base + ['phone' => '0197441542'])->assertSessionHasErrors('phone');
+        $this->post('/register', $base + ['phone' => '00229 0197441542'])->assertSessionHasErrors('phone');
+    }
+
+    public function test_connexion_par_numero_de_telephone_quel_que_soit_le_format_et_session_persistante(): void
+    {
+        $u = $this->membre(['email' => null, 'phone' => '+2290197441542', 'password' => \Illuminate\Support\Facades\Hash::make('secret-123')]);
+        foreach (['+229 01 97 44 15 42', '0197441542', '01-97-44-15-42', '00229 0197441542', '2290197441542'] as $saisie) {
+            \Illuminate\Support\Facades\Auth::logout();
+            $rep = $this->post('/login', ['login' => $saisie, 'password' => 'secret-123']);
+            $rep->assertRedirect(route('feed.index'));
+            $this->assertAuthenticatedAs($u);
+            // Cookie « se souvenir de moi » posé sans rien cocher : la connexion survit à la fin de la session
+            $this->assertTrue(collect($rep->headers->getCookies())->contains(fn ($c) => str_starts_with($c->getName(), 'remember_web_') && $c->getExpiresTime() > now()->addYear()->timestamp), "cookie persistant absent pour $saisie");
+        }
+        \Illuminate\Support\Facades\Auth::logout();
+        $this->post('/login', ['login' => '0197441542', 'password' => 'faux-mot-de-passe'])->assertSessionHasErrors('login');
+        $this->assertGuest();
+    }
+
+    public function test_l_ancien_identifiant_e_mail_fonctionne_encore(): void
+    {
+        $u = $this->membre(['email' => 'vieux@example.com', 'password' => \Illuminate\Support\Facades\Hash::make('secret-123')]);
+        $this->post('/login', ['login' => 'Vieux@Example.com', 'password' => 'secret-123'])->assertRedirect(route('feed.index'));
+        $this->assertAuthenticatedAs($u);
+    }
+
+    public function test_mot_de_passe_oublie_par_telephone_envoie_a_l_e_mail_du_compte(): void
+    {
+        \Illuminate\Support\Facades\Notification::fake();
+        $u = $this->membre(['email' => 'oubli2@example.com', 'phone' => '+2290197441599']);
+        $this->post('/forgot-password', ['email' => '01 97 44 15 99'])->assertRedirect();
+        \Illuminate\Support\Facades\Notification::assertSentTo($u, \App\Notifications\ResetPasswordQueued::class);
     }
 
     public function test_e_mail_non_confirme_est_renvoye_vers_la_page_de_verification(): void
     {
+        Setting::set('require_email_verification', '1');
         $u = $this->membre(['email_verified_at' => null]);
         $this->actingAs($u)->get('/')->assertRedirect(route('verification.notice'));
         $this->actingAs($u)->getJson('/marketplace')->assertStatus(403)->assertJsonPath('verification_required', true);
@@ -493,6 +555,7 @@ class CompteEtAuthTest extends TestCase
 
     public function test_un_lien_de_verification_valide_debloque_le_compte(): void
     {
+        Setting::set('require_email_verification', '1');
         $u = $this->membre(['email_verified_at' => null]);
         $url = \Illuminate\Support\Facades\URL::temporarySignedRoute('verification.verify', now()->addHour(), ['id' => $u->id, 'hash' => sha1($u->email)]);
         $this->actingAs($u)->get($url)->assertRedirect(route('feed.index'));
@@ -502,6 +565,7 @@ class CompteEtAuthTest extends TestCase
 
     public function test_compte_sans_e_mail_n_est_pas_bloque_par_la_verification(): void
     {
+        Setting::set('require_email_verification', '1');
         $u = $this->membre(['email' => null, 'phone' => '+22507000000', 'email_verified_at' => null]);
         $this->actingAs($u)->get('/')->assertOk();
     }

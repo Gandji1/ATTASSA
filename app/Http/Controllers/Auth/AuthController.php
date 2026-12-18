@@ -10,6 +10,7 @@ use App\Models\TrustedDevice;
 use App\Models\User;
 use App\Models\Wallet;
 use App\Services\TwoFactorService;
+use App\Support\Phone;
 use App\Support\SocialAuth;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Foundation\Auth\EmailVerificationRequest;
@@ -56,7 +57,8 @@ class AuthController extends Controller
             return $user;
         });
 
-        if ($user->email) $user->sendEmailVerificationNotification();
+        // L'e-mail est facultatif : le lien de confirmation n'est envoyé que si l'administration l'exige (réglage « Vérification email »).
+        if ($user->email && Setting::enabled('require_email_verification', false)) $user->sendEmailVerificationNotification();
 
         $request->session()->regenerate();
         Auth::login($user, true);
@@ -67,17 +69,18 @@ class AuthController extends Controller
     // ─── Connexion ────────────────────────────────────────────────────────────
     public function login(LoginRequest $request)
     {
-        $field       = filter_var($request->login, FILTER_VALIDATE_EMAIL) ? 'email' : 'phone';
-        $credentials = [$field => $request->login, 'password' => $request->password];
+        // Identifiant : le numéro de téléphone (avec ou sans indicatif, espaces tolérés) ; l'e-mail et le pseudo restent acceptés.
+        $login = trim((string) $request->login);
+        $user  = $this->findByLogin($login);
+        $credentials = ['password' => $request->password];
 
         // On vérifie le mot de passe SANS ouvrir de session : tant que la 2FA n'est pas passée, personne n'est connecté.
-        $provider = Auth::guard()->getProvider();
-        $user     = $provider->retrieveByCredentials($credentials);
-        if (! $user || ! $provider->validateCredentials($user, $credentials)) {
-            return back()->withErrors(['login' => __('auth.failed')])->withInput();
+        if (! $user || ! Auth::guard()->getProvider()->validateCredentials($user, $credentials)) {
+            return back()->withErrors(['login' => __('auth.failed')])->onlyInput('login');
         }
 
-        return $this->finishLogin($request, $user, $request->boolean('remember'), true);
+        // La connexion reste ouverte sur l'appareil jusqu'à la déconnexion (cookie « se souvenir de moi » systématique).
+        return $this->finishLogin($request, $user, true, true);
     }
 
     /**
@@ -165,10 +168,14 @@ class AuthController extends Controller
     // ─── Mot de passe oublié ──────────────────────────────────────────────────
     public function sendResetLink(Request $request)
     {
-        $request->validate(['email' => 'required|email']);
-        Password::sendResetLink($request->only('email'));
-        // Même réponse que le compte existe ou non : on ne révèle pas quelles adresses sont inscrites
-        return back()->with('status', 'Si un compte correspond à cette adresse, un lien de réinitialisation vient d\'être envoyé.');
+        $request->validate(['email' => 'required|string|max:255']);
+        // On peut saisir son numéro de téléphone ou son e-mail ; le lien part toujours à l'adresse e-mail enregistrée sur le compte
+        $user = $this->findByLogin(trim((string) $request->input('email')));
+        if ($user && $user->email) {
+            Password::sendResetLink(['email' => $user->email]);
+        }
+        // Même réponse que le compte existe ou non : on ne révèle pas quels comptes sont inscrits
+        return back()->with('status', 'Si un compte correspond et possède une adresse e-mail, un lien de réinitialisation vient d\'être envoyé.');
     }
 
     public function resetPassword(Request $request)
@@ -378,6 +385,18 @@ class AuthController extends Controller
     }
 
     // ─── Helpers ─────────────────────────────────────────────────────────────
+    /** Compte correspondant à l'identifiant saisi : e-mail, sinon téléphone, sinon pseudo. */
+    private function findByLogin(string $login): ?User
+    {
+        if ($login === '') return null;
+        if (filter_var($login, FILTER_VALIDATE_EMAIL)) {
+            return User::where('email', mb_strtolower($login))->first();
+        }
+        $candidates = Phone::candidates($login);
+        if ($candidates && ($user = User::whereIn('phone', $candidates)->first())) return $user;
+        return User::where('username', ltrim($login, '@'))->first();
+    }
+
     private function generateUsername(string $first, string $last): string
     {
         $base = Str::slug($first . '.' . $last, '.') ?: 'membre';

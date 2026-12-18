@@ -265,9 +265,10 @@ class SocleProductionTest extends TestCase
     public function test_l_inscription_envoie_l_e_mail_de_verification(): void
     {
         Notification::fake();
+        \App\Models\Setting::set('require_email_verification', '1');
 
         $this->post('/register', [
-            'first_name' => 'Awa', 'last_name' => 'Kone', 'email' => 'awa@exemple.test',
+            'first_name' => 'Awa', 'last_name' => 'Kone', 'phone' => '+22507123456', 'email' => 'awa@exemple.test',
             'password' => 'MotDePasse#2026', 'password_confirmation' => 'MotDePasse#2026',
             'terms' => '1', 'birth_date' => '1990-01-01',
         ]);

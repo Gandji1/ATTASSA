@@ -65,7 +65,7 @@ class EnforceSiteSettings
 
         if ($user && $user->email && ! $user->hasVerifiedEmail()
             && ! $this->matches($name, self::OPEN_UNVERIFIED)
-            && Setting::enabled('require_email_verification', true)) {
+            && Setting::enabled('require_email_verification', false)) {
             if ($request->expectsJson()) {
                 return response()->json(['message' => 'Confirmez votre adresse e-mail pour continuer.', 'verification_required' => true], 403);
             }

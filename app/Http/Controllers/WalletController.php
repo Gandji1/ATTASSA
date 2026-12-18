@@ -110,7 +110,7 @@ class WalletController extends Controller
 
         $id = trim($data['receiver_identifier']);
         $receiver = User::where('is_active', true)->where('is_banned', false)->where(function ($q) use ($id) {
-            $q->where('email', mb_strtolower($id))->orWhere('phone', $id)->orWhere('username', ltrim($id, '@'));
+            $q->where('email', mb_strtolower($id))->orWhereIn('phone', \App\Support\Phone::candidates($id) ?: [$id])->orWhere('username', ltrim($id, '@'));
         })->first();
         abort_unless($receiver, 422, 'Aucun membre ne correspond à ce destinataire.');
         abort_if($receiver->id === $sender->id, 422, 'Impossible de vous envoyer de l\'argent à vous-même.');

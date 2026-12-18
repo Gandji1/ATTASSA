@@ -13,7 +13,7 @@ class SettingsSeeder extends Seeder
             ['key'=>'site_description',        'value'=>'Réseau social complet','type'=>'string','group'=>'general', 'label'=>'Description'],
             ['key'=>'maintenance_mode',         'value'=>'0',                   'type'=>'boolean','group'=>'general', 'label'=>'Mode maintenance'],
             ['key'=>'allow_register',           'value'=>'1',                   'type'=>'boolean','group'=>'general', 'label'=>'Inscription ouverte'],
-            ['key'=>'require_email_verification','value'=>'1',                  'type'=>'boolean','group'=>'general', 'label'=>'Vérification email'],
+            ['key'=>'require_email_verification','value'=>'0',                  'type'=>'boolean','group'=>'general', 'label'=>'Vérification email'],
             ['key'=>'max_image_size_mb',        'value'=>'10',                  'type'=>'integer','group'=>'media',   'label'=>'Taille max image (Mo)'],
             ['key'=>'max_video_size_mb',        'value'=>'500',                 'type'=>'integer','group'=>'media',   'label'=>'Taille max vidéo (Mo)'],
             ['key'=>'max_files_per_post',       'value'=>'10',                  'type'=>'integer','group'=>'media',   'label'=>'Fichiers max par post'],
