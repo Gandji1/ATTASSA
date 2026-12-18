@@ -48,6 +48,11 @@ return Application::configure(basePath: dirname(__DIR__))
             'permission' => \Spatie\Permission\Middleware\PermissionMiddleware::class,
             'verified'   => \Illuminate\Auth\Middleware\EnsureEmailIsVerified::class,
         ]);
+
+        // Les rôles et permissions sont contrôlés AVANT la résolution des modèles de la route : sinon un membre sans droit
+        // reçoit un 404 (ou 200) selon que l'enregistrement existe, ce qui révèle son existence.
+        $middleware->prependToPriorityList(before: \Illuminate\Routing\Middleware\SubstituteBindings::class, prepend: \Spatie\Permission\Middleware\RoleMiddleware::class);
+        $middleware->prependToPriorityList(before: \Illuminate\Routing\Middleware\SubstituteBindings::class, prepend: \Spatie\Permission\Middleware\PermissionMiddleware::class);
     })
     ->withExceptions(function (Exceptions $exceptions) {
         // Remontée des erreurs vers Sentry (inactif tant que SENTRY_LARAVEL_DSN est vide).

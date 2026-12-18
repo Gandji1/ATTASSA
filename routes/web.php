@@ -4,10 +4,9 @@
 |--------------------------------------------------------------------------
 | Attasa Book — routes web
 |--------------------------------------------------------------------------
-| Fichier RECONSTRUIT : l'original livré dans l'archive était corrompu
-| (contenu binaire). Les routes ont été déduites des méthodes des
-| contrôleurs, des noms utilisés via route() et des URLs appelées en
-| JavaScript (fetch/axios) dans les vues.
+| Le fichier a été reconstruit à partir des contrôleurs, des vues et du JavaScript ; il est désormais
+| contrôlé par les tests : chaque route pointe vers une méthode existante (SmokeTest), aucune route privée
+| n'est accessible à un visiteur (RoutesProtegeesTest) et chaque module a ses tests fonctionnels.
 */
 
 use App\Http\Controllers\{

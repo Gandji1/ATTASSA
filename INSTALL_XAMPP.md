@@ -26,12 +26,11 @@ Ouvrir phpMyAdmin → Créer la base `attasabook` (charset : utf8mb4_unicode_ci)
 
 ---
 
-## Étape 3 — Importer la base de données
+## Étape 3 — Créer la base de données
 
-Dans phpMyAdmin → Sélectionner `attasabook` → Importer → choisir :
-```
-database/attasabook_backup.sql
-```
+Dans phpMyAdmin, créez une base vide `attasabook` (interclassement `utf8mb4_unicode_ci`).
+Ne rien importer : les tables sont créées à l'étape suivante par `php artisan migrate --seed`,
+qui est la seule source de vérité du schéma.
 
 ---
 

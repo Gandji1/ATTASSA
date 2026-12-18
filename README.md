@@ -17,6 +17,8 @@ Le navigateur s'ouvre tout seul sur **http://127.0.0.1:8000** :
 | Super Admin | admin@attasabook.com | Admin@2024! |
 | Démo | demo@attasabook.com | Demo@2024! |
 
+_Comptes de démonstration créés uniquement en `local`/`staging` ; en production, l'administrateur n'existe que si `ADMIN_PASSWORD` est défini._
+
 ⚠️ **Laissez la fenêtre noire ouverte** : la fermer arrête le site.
 Pour relancer plus tard, double-cliquez à nouveau sur le même fichier.
 
@@ -74,8 +76,10 @@ sur les deux moteurs : `DB_CONNECTION=pgsql` (défaut de `.env.example`) ou `mys
 
 - Neon : `DB_HOST=<projet>-pooler.<région>.aws.neon.tech`, `DB_SSLMODE=require`.
 - Le mode strict est actif par défaut (`DB_STRICT=true`), comme sur PostgreSQL.
-- Les tests utilisent PostgreSQL (`attasabook_test`). Pour MySQL :
-  `DB_CONNECTION=mysql php artisan test`.
+- La suite de tests complète passe sur **PostgreSQL 16** et sur **MariaDB 10.11** (MySQL 8 n'a pas été essayé,
+  mais ses fonctions SQL utilisées sont les mêmes). Seuls les tests de sauvegarde (`db:backup`, PostgreSQL uniquement) sont ignorés sur MariaDB.
+  Pour essayer MySQL/MariaDB : `DB_CONNECTION=mysql php artisan test`.
+- Le schéma vient uniquement des migrations (`php artisan migrate --seed`) : aucun dump SQL n'est versionné.
 
 ### Voir la base de données
 
