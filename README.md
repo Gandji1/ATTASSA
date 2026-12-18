@@ -198,6 +198,7 @@ valeurs dans le dépôt ni dans une conversation : uniquement dans les variables
    | `REVERB_APP_ID` / `_KEY` / `_SECRET` | trois valeurs aléatoires, identiques sur web et reverb |
    | `ADMIN_PASSWORD` | 12 caractères minimum (crée `admin@attasabook.com` au premier démarrage) |
    | `MEDIA_DISK=s3`, `PRIVATE_DISK=s3_private`, `AWS_*` | R2/S3 (voir `.env.example`) |
+   | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | (facultatif) notifications push : générer **une fois** avec `attasa-entrypoint php artisan webpush:keys` ; sans elles le bouton push n'est pas proposé |
 
 7. Déployer **d'abord le service web** : il applique les migrations (`RUN_MIGRATIONS=true`, défaut), les seeders
    idempotents (rôles, réglages, administrateur) puis sert le site. Déployer ensuite reverb, queue et scheduler.
@@ -218,7 +219,7 @@ sauvegarde. `✗` = bloquant (code de sortie 1), `⚠` = à regarder, `·` = inf
 Elle affiche aussi les adresses de webhook à déclarer chez CinetPay et LiveKit.
 
 Variables de pilotage du conteneur : `RUN_MIGRATIONS` (`true`/`false`), `RUN_SEEDERS`, `DB_MIGRATION_HOST`,
-`FPM_MAX_CHILDREN` (défaut 20), `QUEUE_NAMES`, `REVERB_SERVER_PORT`.
+`FPM_MAX_CHILDREN` (défaut 20), `QUEUE_NAMES` (défaut `default,media` : la file `media` convertit les vidéos avec ffmpeg, présent dans l'image), `REVERB_SERVER_PORT`.
 La commande d'un conteneur peut aussi être remplacée : `attasa-entrypoint php artisan app:preflight`.
 
 > **Plusieurs instances web** : possible (sessions et cache sont dans Redis, médias dans R2/S3). Garder **une seule**
@@ -360,3 +361,11 @@ Créés seulement quand `APP_ENV` vaut `local` ou `staging` (installation XAMPP,
 |------|-------|-------------|
 | Super Admin | admin@attasabook.com | Admin@2024! (`local` uniquement) |
 | Utilisateur démo | demo@attasabook.com | Demo@2024! |
+
+## Médias, consentement, notifications et intégration continue
+
+- **Images** : toute photo JPEG/PNG/WebP est décodée puis ré-encodée (redressée, réduite, sans EXIF/GPS) avec miniature pour les publications ; les GIF sont conservés tels quels. Réglages : `config/media.php`.
+- **Vidéos** (publications et reels) : tâche `ProcessPostVideoJob` sur la file `media` : MP4 H.264/AAC 720 p au plus, démarrage rapide, sans métadonnées, aperçu et durée réels ; la vidéo d'origine reste en place si la conversion échoue. `VIDEO_TRANSCODE=false` désactive.
+- **Consentement** : bandeau « Tout accepter / Tout refuser / Personnaliser », journal des choix (`cookie_consents`), ciblage publicitaire (genre, âge, ville) seulement avec accord. Aucun script ni police tiers (polices hébergées).
+- **Notifications** : cloche, e-mail (opt-in par catégorie, un par 10 min, lien de désinscription) et push navigateur (`public/sw.js`, VAPID), plus push des nouveaux messages aux membres hors ligne.
+- **CI** : `.github/workflows/ci.yml` exécute la suite sur PostgreSQL 16 et MariaDB 10.11, vérifie que `public/build` est à jour et la syntaxe PHP.
