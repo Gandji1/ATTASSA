@@ -36,9 +36,10 @@ if [ "$CMD" = "healthcheck" ]; then
     exit $?
 fi
 
-# Toute autre commande (ex. `attasa-entrypoint php artisan tinker`) est exécutée telle quelle.
+# Toute autre commande (ex. `attasa-entrypoint php artisan app:preflight`) est exécutée sous www-data :
+# les fichiers qu'elle crée (cache, journaux, médias) restent lisibles par le serveur web.
 if [ "$CMD" != "serve" ]; then
-    exec "$@"
+    exec runuser -u www-data -- "$@"
 fi
 
 if [ -z "${APP_KEY:-}" ]; then
@@ -49,6 +50,11 @@ fi
 # Le dossier storage peut être un volume monté (droits parfois root) : on rétablit les droits.
 mkdir -p storage/logs storage/framework/cache/data storage/framework/sessions storage/framework/views storage/app/public bootstrap/cache
 chown -R www-data:www-data storage bootstrap/cache 2>/dev/null || true
+
+# Un conteneur redémarré (variables corrigées sans reconstruction) garde son disque : la configuration
+# mise en cache au démarrage précédent doit disparaître AVANT toute commande (migrations comprises),
+# sinon les nouvelles variables d'environnement sont ignorées.
+rm -f bootstrap/cache/*.php
 
 prepare_cache() {
     # Cache de configuration/routes/vues/événements, avec les variables d'environnement RÉELLES du conteneur.
