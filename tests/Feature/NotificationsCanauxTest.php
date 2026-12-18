@@ -30,6 +30,7 @@ class NotificationsCanauxTest extends TestCase
         parent::setUp();
         $this->seed(RolesSeeder::class);
         Cache::flush();
+        \Illuminate\Support\Facades\Storage::fake(media_disk());   // jamais d'écriture sur le vrai disque pendant les tests
         config(['webpush.public_key' => 'BPublicKeyDeTest', 'webpush.private_key' => 'cleprivee']);
     }
 

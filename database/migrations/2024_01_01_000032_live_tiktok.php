@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /** Lives « façon TikTok » : cadeaux avec combos, objectif, message épinglé, modération, mode lent, duels. */
@@ -58,11 +59,19 @@ return new class extends Migration
             $table->index(['live_id', 'sender_id']);
             $table->index(['receiver_id', 'sender_id']);
         });
+        // Reste d'un retour arrière MySQL : l'index composite sert de nouveau d'index à la clé étrangère
+        if (Schema::hasIndex('live_badges', 'live_badges_receiver_fk_tmp')) {
+            Schema::table('live_badges', fn (Blueprint $t) => $t->dropIndex('live_badges_receiver_fk_tmp'));
+        }
     }
 
     public function down(): void
     {
         Schema::table('live_badges', function (Blueprint $table) {
+            // MySQL/MariaDB utilisent l'index composite comme index de la clé étrangère : on en recrée un simple avant de le retirer
+            if (in_array(DB::getDriverName(), ['mysql', 'mariadb'], true) && ! Schema::hasIndex('live_badges', 'live_badges_receiver_fk_tmp')) {
+                $table->index('receiver_id', 'live_badges_receiver_fk_tmp');
+            }
             $table->dropIndex(['live_id', 'sender_id']);
             $table->dropIndex(['receiver_id', 'sender_id']);
             $table->dropColumn(['quantity', 'battle_id']);

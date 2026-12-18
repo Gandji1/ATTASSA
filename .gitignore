@@ -21,3 +21,7 @@
 .DS_Store
 Thumbs.db
 /storage/framework/testing/
+
+# Fichiers téléversés (jamais versionnés)
+/storage/app/public/*
+!/storage/app/public/.gitkeep

@@ -3,6 +3,7 @@
     "type": "module",
     "scripts": {
         "dev": "vite",
+        "prebuild": "node -e \"const fs=require('fs');const d='storage/framework/views';if(fs.existsSync(d))fs.readdirSync(d).filter(f=>f.endsWith('.php')).forEach(f=>fs.unlinkSync(d+'/'+f))\"",
         "build": "vite build",
         "preview": "vite preview"
     },
