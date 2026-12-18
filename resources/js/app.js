@@ -928,7 +928,11 @@ function lkErrorMessage(e) {
     const n = e?.name || '';
     if (n === 'NotAllowedError' || n === 'PermissionDeniedError') return 'Autorisez la caméra et le micro dans votre navigateur.';
     if (n === 'NotFoundError' || n === 'DevicesNotFoundError') return 'Aucune caméra ou aucun micro détecté.';
-    return e?.message || 'Connexion impossible.';
+    const m = String(e?.message || '');
+    if (/pc connection|ice|timeout|timed out|websocket|signal/i.test(m)) {
+        return 'Connexion vidéo impossible depuis ce réseau. Essayez en Wi-Fi ou avec un autre réseau mobile, puis réessayez.';
+    }
+    return m || 'Connexion impossible.';
 }
 
 /* Page d'un live : voir resources/js/live.js */
