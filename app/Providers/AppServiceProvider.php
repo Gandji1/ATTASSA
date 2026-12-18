@@ -56,6 +56,7 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('ads', fn (Request $r) => Limit::perMinute(240)->by($r->user()?->id ?: $r->ip()));
         RateLimiter::for('calls', fn (Request $r) => Limit::perMinute(30)->by($r->user()?->id ?: $r->ip()));
         RateLimiter::for('live-react', fn (Request $r) => Limit::perMinute(90)->by($r->user()?->id ?: $r->ip()));
+        RateLimiter::for('live-gift', fn (Request $r) => Limit::perMinute(40)->by($r->user()?->id ?: $r->ip()));
         RateLimiter::for('live-snapshot', fn (Request $r) => Limit::perMinute(30)->by($r->user()?->id ?: $r->ip()));
         RateLimiter::for('pixel', fn (Request $r) => Limit::perMinute(240)->by($r->ip().'|'.$r->route('pixelId')));
         RateLimiter::for('webhooks', fn (Request $r) => Limit::perMinute(120)->by($r->ip()));

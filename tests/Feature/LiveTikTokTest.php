@@ -401,4 +401,49 @@ class LiveTikTokTest extends TestCase
         $this->assertSame(3, Live::fanLevel(5000));
         $this->assertSame(5, Live::fanLevel(1_000_000));
     }
+
+    // ── Pages ───────────────────────────────────────────────────────────────
+
+    public function test_les_pages_du_live_s_affichent_pour_hote_spectateur_et_live_termine(): void
+    {
+        $host = $this->riche(0); $fan = $this->riche(); $ami = User::factory()->create();
+        Friendship::create(['sender_id' => $fan->id, 'receiver_id' => $ami->id, 'status' => 'accepted']);
+        $live = $this->live($host);
+        $live->update(['goal_label' => 'Micro', 'goal_amount' => 1000, 'pinned_message_id' => null]);
+        $msg = $live->messages()->create(['user_id' => $fan->id, 'content' => 'Coucou <script>alert(1)</script>']);
+        $this->live($ami);
+
+        $r = $this->actingAs($fan)->get("/live/{$live->id}")->assertOk()->assertSee('lv-root', false)->assertSee('liveRoom', false);
+        $r->assertDontSee('<script>alert(1)</script>', false);     // le contenu des messages est échappé dans le JSON de la page
+        $this->actingAs($host)->get("/live/{$live->id}")->assertOk()->assertSee('Terminer le live', false);
+        $this->actingAs($fan)->get('/live')->assertOk()->assertSee('lv-card-grid', false)->assertSee('AMI');
+        $this->actingAs($host)->get('/live/create')->assertOk()->assertSee('liveStudio', false);
+
+        $live->update(['status' => 'ended']);
+        $this->actingAs($fan)->get("/live/{$live->id}")->assertOk()->assertSee('Le live est terminé');
+    }
+
+    public function test_un_live_programme_apparait_dans_la_liste_de_l_hote(): void
+    {
+        $host = User::factory()->create();
+        $s = $this->live($host, 'public', 'scheduled');
+        $s->update(['title' => 'Concert privé', 'scheduled_at' => now()->addDay()]);
+        $this->actingAs($host)->get('/live')->assertOk()->assertSee('Concert privé');
+    }
+
+    public function test_creation_d_un_live_avec_objectif_et_reglages_et_filtre_de_mots(): void
+    {
+        $host = User::factory()->create();
+        $r = $this->actingAs($host)->postJson('/live', [
+            'title' => 'Mon live', 'privacy' => 'public', 'goal_label' => 'Un ampli', 'goal_amount' => 2500,
+            'slow_mode_seconds' => 5, 'allow_comments' => true, 'allow_reactions' => false,
+        ])->assertCreated();
+        $live = Live::find($r->json('live_id'));
+        $this->assertEquals(2500, (float) $live->goal_amount);
+        $this->assertSame('Un ampli', $live->goal_label);
+        $this->assertSame(5, $live->slow_mode_seconds);
+        $this->assertFalse($live->allow_reactions);
+        $this->actingAs($host)->postJson('/live', ['privacy' => 'public', 'goal_amount' => 10])->assertStatus(422);
+        $this->actingAs($host)->postJson('/live', ['privacy' => 'public', 'slow_mode_seconds' => 7])->assertStatus(422);
+    }
 }

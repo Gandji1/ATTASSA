@@ -29,7 +29,8 @@ class LiveController extends Controller
     public function index() {
         $lives = Live::discoverFor(Auth::user());
         $amis = Auth::user()->friends()->pluck('users.id');
-        return view('lives.index', compact('lives', 'amis'));
+        $scheduled = Auth::user()->lives()->where('status', 'scheduled')->orderBy('scheduled_at')->get();
+        return view('lives.index', compact('lives', 'amis', 'scheduled'));
     }
 
     /** Live suivant / précédent (glisser vers le haut / le bas, façon TikTok). */
@@ -72,8 +73,7 @@ class LiveController extends Controller
         $invite  = $isHost ? null : $live->guests()->where('user_id', $me->id)->first();
         $guests  = $live->guests()->with('user')->whereIn('status', ['invited', 'joined'])->get();
         $amis    = $isHost ? $me->friends()->select('users.id', 'first_name', 'last_name', 'username')->limit(100)->get() : collect();
-        $recent = $live->messages()->reorder()->with('user')->latest('id')->limit(30)->get()->reverse()->values()
-            ->map(fn ($m) => LiveMessageEvent::payload($m));
+        $recent = LiveMessageEvent::payloads($live, $live->messages()->reorder()->with('user')->latest('id')->limit(30)->get()->reverse()->values());
         return view('lives.show', [
             'live' => $live, 'isHost' => $isHost, 'invite' => $invite, 'guests' => $guests, 'amis' => $amis,
             'livekitReady' => $this->livekit->isConfigured(),

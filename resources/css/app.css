@@ -6,6 +6,7 @@
 /* Polices servies par nos propres serveurs (aucune requête vers un tiers : pas d'adresse IP transmise à Google) */
 @import '@fontsource-variable/inter';
 @import '@fontsource-variable/plus-jakarta-sans';
+@import './live.css';
 
 @tailwind base;
 @tailwind components;

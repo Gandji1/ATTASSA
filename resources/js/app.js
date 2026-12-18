@@ -4,6 +4,7 @@
  */
 
 import './bootstrap.js';
+import { registerLive } from './live.js';
 import Alpine from 'alpinejs';
 import persist  from '@alpinejs/persist';
 import collapse from '@alpinejs/collapse';
@@ -830,7 +831,8 @@ Alpine.data('storyViewer', (stories) => ({
    LIVEKIT : helpers communs (lives + appels)
    Le SDK est chargé à la demande (chunk séparé) : il n'alourdit pas les autres pages.
 ───────────────────────────────────────────────────────────── */
-const jsonHeaders = () => ({ 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': window.csrfToken });
+// X-Socket-ID : Laravel n'envoie pas les diffusions « toOthers » à l'onglet qui a émis la requête (pas de doublon d'affichage)
+const jsonHeaders = () => ({ 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': window.csrfToken, ...(window.Echo?.socketId?.() ? { 'X-Socket-ID': window.Echo.socketId() } : {}) });
 
 async function postJson(url, body) {
     const r = await fetch(url, { method: 'POST', headers: jsonHeaders(), body: JSON.stringify(body || {}), credentials: 'same-origin' });
@@ -839,7 +841,7 @@ async function postJson(url, body) {
 }
 
 /** Connexion à une salle LiveKit + gestion des tuiles vidéo/audio dans `stage`. */
-async function lkOpen({ url, token, stage, audioHost, onState, onRemote }) {
+async function lkOpen({ url, token, stage, audioHost, onState, onRemote, hostIdentity }) {
     const { Room, RoomEvent, Track } = await import('livekit-client');
     const room = new Room({ adaptiveStream: true, dynacast: true });
     const tiles = new Map();
@@ -850,6 +852,7 @@ async function lkOpen({ url, token, stage, audioHost, onState, onRemote }) {
             t = document.createElement('div');
             t.className = 'lk-tile';
             t.dataset.identity = participant.identity;
+            if (hostIdentity) t.style.order = participant.identity === hostIdentity ? '0' : '1';
             const label = document.createElement('span');
             label.className = 'lk-label';
             label.textContent = participant.name || participant.identity;
@@ -906,143 +909,8 @@ function lkErrorMessage(e) {
     return e?.message || 'Connexion impossible.';
 }
 
-/* ─────────────────────────────────────────────────────────────
-   COMPOSANT : LIVE (hôte, invités, spectateurs) — LiveKit
-───────────────────────────────────────────────────────────── */
-Alpine.data('liveRoom', (cfg) => ({
-    id: cfg.id, isHost: cfg.isHost, status: cfg.status, ready: cfg.ready,
-    role: cfg.isHost ? 'host' : 'viewer', invite: cfg.invite, guests: cfg.guests || [],
-    reactions: cfg.reactions || 0, message: '', badges: {}, badgesOpen: false, badgeMsg: '',
-    room: null, connection: 'idle', tiles: 0, audioBlocked: false, micOn: true, camOn: true,
-    error: '', floating: [], inviting: false,
-
-    async init() {
-        this.listen();
-        window.addEventListener('pagehide', () => {
-            if (this.isHost) return;
-            const fd = new FormData(); fd.append('_token', window.csrfToken);
-            navigator.sendBeacon(`/live/${this.id}/leave`, fd);
-        });
-        if (this.status === 'live' && this.ready) await this.connect();
-    },
-
-    listen() {
-        if (!window.Echo) return;
-        window.Echo.private(`live.${this.id}`)
-            .listen('.LiveMessage', (e) => this.addMessage(e.message))
-            .listen('.LiveReaction', (e) => {
-                const emoji = { like: '👍', love: '❤️', haha: '😂', wow: '😮', sad: '😢', angry: '😡' }[e.type] || '❤️';
-                this.reactions++;
-                const f = { id: Date.now() + Math.random(), emoji, x: 10 + Math.random() * 80 };
-                this.floating.push(f);
-                setTimeout(() => { this.floating = this.floating.filter(x => x.id !== f.id); }, 2200);
-            })
-            .listen('.LiveState', async (e) => {
-                if (e.change === 'ended') { this.status = 'ended'; await this.disconnect(); }
-                else if (e.change === 'started') { this.status = 'live'; if (this.ready && !this.room) await this.connect(); }
-                else if (e.change === 'guest_joined') {
-                    if (!this.guests.find(g => g.id === e.user_id)) this.guests.push({ id: e.user_id, name: e.user_name, status: 'joined' });
-                    else this.guests.find(g => g.id === e.user_id).status = 'joined';
-                } else if (e.change === 'guest_left') {
-                    this.guests = this.guests.filter(g => g.id !== e.user_id);
-                    // L'invité retiré par l'hôte repasse en spectateur
-                    if (e.user_id == window.authUserId && this.role === 'guest') { this.role = 'viewer'; await this.reconnect(); }
-                }
-            });
-    },
-
-    async connect() {
-        if (this.room || !this.ready) return;
-        this.error = ''; this.connection = 'connecting';
-        const { ok, data } = await postJson(`/live/${this.id}/token`);
-        if (!ok) { this.connection = 'idle'; this.error = data.message || 'Impossible de rejoindre le live.'; return; }
-        this.role = data.role;
-        try {
-            this.room = await lkOpen({
-                url: data.url, token: data.token, stage: this.$refs.stage, audioHost: this.$refs.audio,
-                onState: (k, v) => { if (k === 'tiles') this.tiles = v; if (k === 'connection') this.connection = v; if (k === 'audio') this.audioBlocked = !v; },
-            });
-            if (data.role !== 'viewer') await this.startPublishing();
-        } catch (e) {
-            this.error = lkErrorMessage(e);
-            await this.disconnect();
-        }
-    },
-
-    async startPublishing() {
-        try {
-            await this.room.localParticipant.setMicrophoneEnabled(true);
-            await this.room.localParticipant.setCameraEnabled(true);
-            this.micOn = true; this.camOn = true;
-        } catch (e) { this.error = lkErrorMessage(e); }
-    },
-
-    async disconnect() {
-        const r = this.room; this.room = null;
-        if (r) { try { await r.disconnect(); } catch {} }
-        if (this.$refs.stage) this.$refs.stage.querySelectorAll('.lk-tile').forEach(t => t.remove());
-        this.tiles = 0; this.connection = 'idle';
-    },
-    async reconnect() { await this.disconnect(); await this.connect(); },
-    enableAudio() { this.room?.startAudio(); this.audioBlocked = false; },
-
-    async toggleMic() { this.micOn = !this.micOn; await this.room?.localParticipant.setMicrophoneEnabled(this.micOn); },
-    async toggleCam() { this.camOn = !this.camOn; await this.room?.localParticipant.setCameraEnabled(this.camOn); },
-
-    addMessage(m) {
-        document.getElementById('chat-empty')?.remove();
-        const el = document.createElement('div'); el.className = 'live-chat-msg text-sm';
-        el.innerHTML = '<b></b> <span></span>';
-        el.querySelector('b').textContent = m.user?.first_name || '';
-        el.querySelector('span').textContent = m.content;
-        const list = document.getElementById('live-chat'); list.appendChild(el); list.scrollTop = list.scrollHeight;
-        while (list.children.length > 200) list.firstChild.remove();
-    },
-    async send() {
-        const txt = this.message.trim(); if (!txt) return; this.message = '';
-        const { ok, data } = await postJson(`/live/${this.id}/message`, { message: txt });
-        if (ok) this.addMessage(data); else window.toast?.(data.message || 'Message non envoyé', 'error');
-    },
-    async react(type) { const { ok } = await postJson(`/live/${this.id}/react`, { type }); if (ok) { this.reactions++; this.floating.push({ id: Date.now(), emoji: '❤️', x: 50 }); setTimeout(() => this.floating.shift(), 2200); } },
-
-    async loadBadges() { this.badgesOpen = true; const r = await fetch('/live/badges', { headers: { Accept: 'application/json' } }); if (r.ok) this.badges = await r.json(); },
-    async buy(type) {
-        const { ok, data } = await postJson(`/live/${this.id}/badges`, { badge_type: type, quantity: 1 });
-        this.badgeMsg = ok ? 'Badge envoyé. Nouveau solde : ' + data.balance + ' XOF' : (data.message || 'Solde insuffisant.');
-    },
-
-    async start() { const { ok, data } = await postJson(`/live/${this.id}/start`); if (ok) { this.status = 'live'; await this.connect(); } else this.error = data.message || 'Démarrage impossible.'; },
-    async end() {
-        if (!window.confirm('Terminer ce live ?')) return;
-        await postJson(`/live/${this.id}/end`);
-        await this.disconnect();
-        window.location.href = '/live';
-    },
-
-    async inviteFriend(userId, name) {
-        if (!userId) return;
-        const { ok, data } = await postJson(`/live/${this.id}/invite`, { user_id: Number(userId) });
-        if (ok) { if (!this.guests.find(g => g.id == userId)) this.guests.push({ id: Number(userId), name, status: 'invited' }); window.toast?.('Invitation envoyée', 'success'); }
-        else window.toast?.(data.message || 'Invitation impossible', 'error');
-    },
-    async removeGuest(userId) {
-        const { ok } = await postJson(`/live/${this.id}/guests/${userId}/remove`);
-        if (ok) this.guests = this.guests.filter(g => g.id !== userId);
-    },
-    async acceptInvite() {
-        const { ok, data } = await postJson(`/live/${this.id}/guest/accept`);
-        if (!ok) { this.error = data.message || 'Invitation expirée.'; return; }
-        this.invite = { status: 'joined' };
-        await this.reconnect(); // nouveau jeton avec le droit de publier
-    },
-    async declineInvite() {
-        await postJson(`/live/${this.id}/guest/decline`);
-        const wasGuest = this.role === 'guest';
-        this.invite = null;
-        if (wasGuest) { this.role = 'viewer'; await this.reconnect(); }
-    },
-    async leaveStage() { await this.declineInvite(); },
-}));
+/* Page d'un live : voir resources/js/live.js */
+registerLive(Alpine, { postJson, lkOpen, lkErrorMessage });
 
 /* ─────────────────────────────────────────────────────────────
    COMPOSANT : PAGE D'APPEL (1:1, groupe, salon ouvert) — LiveKit

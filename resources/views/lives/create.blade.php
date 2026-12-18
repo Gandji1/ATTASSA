@@ -1,32 +1,60 @@
-{{-- Vue réécrite (l'original était corrompu) --}}
 @extends('layouts.app')
-@section('title','Démarrer un live')
+@section('title','Passer en direct')
 @section('content')
-<div class="max-w-2xl mx-auto px-4 py-6" x-data="{err:''}">
-    <a href="{{ route('lives.index') }}" class="text-sm text-primary">← Lives</a>
-    <h1 class="text-2xl font-bold mt-2 mb-4">Démarrer un live</h1>
+<div class="lv-root" x-data="liveStudio">
+  <div class="lv-stage">
+    {{-- Aperçu caméra --}}
+    <div x-ref="preview" class="lv-preview" :class="{ mirror: facing==='user' }"></div>
+    <div class="lv-poster" x-show="camState!=='ready'" x-cloak>
+        <div class="lv-poster-inner">
+            <div class="text-5xl">📷</div>
+            <p class="text-sm opacity-90" x-show="camState==='loading'">Ouverture de la caméra…</p>
+            <p class="text-sm" x-show="camState==='error'" x-text="camError" style="color:#fca5a5"></p>
+            <button class="btn btn-primary btn-sm" x-show="camState==='error'" @click="openCamera()">Réessayer</button>
+        </div>
+    </div>
+    <div class="lv-shade-top"></div><div class="lv-shade-bottom"></div>
 
-    <form class="card card-body space-y-3" @submit.prevent="
-        fetch('/live',{method:'POST',headers:{'X-CSRF-TOKEN':window.csrfToken,'Accept':'application/json','Content-Type':'application/json'},
-        body:JSON.stringify(Object.fromEntries(new FormData($el)))})
-        .then(r=>r.json().then(d=>{ if(!r.ok) throw new Error(d.message||'Erreur'); window.location.href=d.url; }))
-        .catch(e=>err=e.message)">
-        <div><label class="input-label">Titre</label>
-            <input name="title" class="input w-full" maxlength="100" placeholder="De quoi allez-vous parler ?"></div>
-        <div><label class="input-label">Description</label>
-            <textarea name="description" rows="3" maxlength="500" class="textarea w-full"></textarea></div>
-        <div><label class="input-label">Qui peut regarder ?</label>
-            <select name="privacy" class="select w-full">
-                <option value="public">Tout le monde</option>
-                <option value="friends">Mes amis</option>
-                <option value="only_me">Moi uniquement (test)</option>
-            </select></div>
-        <div><label class="input-label">Programmer (optionnel)</label>
-            <input type="datetime-local" name="scheduled_at" class="input w-full"></div>
-        <p x-show="err" x-text="err" class="text-sm" style="color:#dc2626"></p>
-        <p class="text-xs text-muted">Vous diffusez directement depuis votre navigateur (caméra + micro) — aucun logiciel à installer.</p>
-        <button class="btn btn-primary w-full">🔴 Démarrer</button>
+    <div class="lv-top">
+        <a href="{{ route('lives.index') }}" class="lv-icon-btn" aria-label="Fermer">✕</a>
+        <div class="lv-top-right">
+            <button class="lv-icon-btn" @click="flip()" aria-label="Retourner la caméra">🔄</button>
+        </div>
+    </div>
+
+    {{-- Filtres --}}
+    <div class="lv-studio-filters" data-no-swipe>
+        <template x-for="(f,k) in filters" :key="k">
+            <button :class="{ on: filterKey===k }" @click="setFilter(k)"><span x-text="f.emoji"></span><small x-text="f.label"></small></button>
+        </template>
+    </div>
+    <p class="lv-studio-note" x-show="!filtersOk" x-cloak>Les filtres ne sont pas pris en charge par ce navigateur (utilisez Chrome, Edge ou Firefox).</p>
+
+    {{-- Formulaire --}}
+    <form class="lv-studio-form" @submit.prevent="go()">
+        <input x-model="form.title" class="lv-input" maxlength="100" placeholder="Donnez un titre à votre live…">
+        <div class="lv-privacy">
+            <button type="button" :class="{ on: form.privacy==='public' }" @click="form.privacy='public'">🌍 Tout le monde</button>
+            <button type="button" :class="{ on: form.privacy==='friends' }" @click="form.privacy='friends'">👥 Amis</button>
+            <button type="button" :class="{ on: form.privacy==='only_me' }" @click="form.privacy='only_me'">🔒 Moi (test)</button>
+        </div>
+        <button type="button" class="lv-more-toggle" @click="more=!more" x-text="more ? '− Moins d\'options' : '+ Plus d\'options (objectif, mode lent, programmation)'"></button>
+        <div x-show="more" x-cloak class="lv-more">
+            <textarea x-model="form.description" rows="2" maxlength="500" class="lv-input" style="border-radius:.8rem" placeholder="Description (optionnel)"></textarea>
+            <div class="grid grid-cols-2 gap-2">
+                <input x-model="form.goal_amount" type="number" min="100" step="100" class="lv-input" placeholder="Objectif cadeaux (XOF)">
+                <input x-model="form.goal_label" class="lv-input" maxlength="60" placeholder="Intitulé de l'objectif">
+            </div>
+            <select x-model="form.slow_mode_seconds" class="lv-input"><option value="0">Mode lent : désactivé</option>@foreach(config('live.slow_mode_options') as $s)@if($s>0)<option value="{{ $s }}">Mode lent : {{ $s }} s</option>@endif @endforeach</select>
+            <label class="lv-switch"><input type="checkbox" x-model="form.allow_comments"> Commentaires</label>
+            <label class="lv-switch"><input type="checkbox" x-model="form.allow_reactions"> Cœurs</label>
+            <label class="block text-xs opacity-80">Programmer pour plus tard (optionnel)<input x-model="form.scheduled_at" type="datetime-local" class="lv-input"></label>
+        </div>
+        <p x-show="err" x-text="err" class="text-sm" style="color:#fca5a5"></p>
+        <button class="lv-go" :disabled="starting" x-text="form.scheduled_at ? '📅 Programmer' : '🔴 GO LIVE'"></button>
     </form>
 
+    <div class="lv-countdown" x-show="countdown>0" x-cloak><span :key="countdown" x-text="countdown"></span></div>
+  </div>
 </div>
 @endsection

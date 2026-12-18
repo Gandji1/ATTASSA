@@ -97,7 +97,7 @@ class Live extends Model {
         $amis = $me->friends()->pluck('users.id');
         $kicked = LiveRestriction::where('user_id', $me->id)->where('type', 'kick')->active()->pluck('live_id');
 
-        return static::where('status', 'live')->with('user')
+        return static::where('status', 'live')->with('user')->withCount(['viewers as watching_count' => fn ($q) => $q->whereNull('left_at')])
             ->whereNotIn('user_id', $bloques)->whereNotIn('id', $kicked)
             ->where(fn ($q) => $q->where('privacy', 'public')
                 ->orWhere('user_id', $me->id)
