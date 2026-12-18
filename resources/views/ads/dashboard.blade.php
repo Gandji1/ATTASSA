@@ -57,10 +57,10 @@
                 <div class="flex items-center gap-2">
                     <span class="px-3 py-1 rounded-full text-xs font-bold {{ match($campaign->status){'active'=>'bg-green-100 text-green-800','paused'=>'bg-yellow-100 text-yellow-800','pending_review'=>'bg-blue-100 text-blue-800','rejected'=>'bg-red-100 text-red-800',default=>'bg-surface text-muted'} }}">{{ ['active'=>'Active','paused'=>'En pause','pending_review'=>'En validation','rejected'=>'Rejetée','completed'=>'Terminée','cancelled'=>'Annulée'][$campaign->status] ?? $campaign->status }}</span>
                     @foreach(['active'=>[['pause','Pause']],'paused'=>[['resume','Reprendre']]][$campaign->status] ?? [] as [$act,$lib])
-                        <button class="text-xs btn-ghost" onclick="fetch('{{ route('ads.campaigns.action',$campaign) }}',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'},body:JSON.stringify({action:'{{ $act }}'})}).then(()=>location.reload())">{{ $lib }}</button>
+                        <button class="text-xs btn-ghost" onclick="act('{{ route('ads.campaigns.action',$campaign) }}','POST',{action:'{{ $act }}'}).then(()=>location.reload()).catch(()=>{})">{{ $lib }}</button>
                     @endforeach
                     @if(in_array($campaign->status,['active','paused','pending_review']))
-                        <button class="text-xs btn-ghost" style="color:#dc2626" onclick="if(confirm('Annuler la campagne ? Le budget non dépensé sera remboursé.'))fetch('{{ route('ads.campaigns.action',$campaign) }}',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'},body:JSON.stringify({action:'cancel'})}).then(()=>location.reload())">Annuler</button>
+                        <button class="text-xs btn-ghost" style="color:#dc2626" onclick="if(confirm('Annuler la campagne ? Le budget non dépensé sera remboursé.'))act('{{ route('ads.campaigns.action',$campaign) }}','POST',{action:'cancel'}).then(()=>location.reload()).catch(()=>{})">Annuler</button>
                     @endif
                 </div>
             </div>

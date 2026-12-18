@@ -8,7 +8,7 @@
             <p class="text-muted text-sm">Gagnez de l'argent avec votre contenu sur Attasa Book</p>
         </div>
         @if(!$program)
-        <button onclick="fetch('/creator/apply',{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}'}}).then(()=>location.reload())" class="btn-primary">Postuler au programme</button>
+        <button onclick="act('/creator/apply','POST').then(()=>location.reload()).catch(()=>{})" class="btn-primary">Postuler au programme</button>
         @else
         <span class="badge {{ $program->status==='active'?'bg-green-500':'' }}">{{ ucfirst($program->status) }}</span>
         @endif

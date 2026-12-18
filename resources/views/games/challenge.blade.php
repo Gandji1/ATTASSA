@@ -13,7 +13,7 @@
             <p class="text-xs text-muted mb-3">Expire {{ $challenge->expires_at->diffForHumans() }}.</p>
             <div class="flex gap-2 justify-center">
                 <button class="btn-primary px-6" @click="fetch('{{ route('games.challenges.accept', $challenge) }}',{method:'POST',headers:{'Accept':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'}}).then(async r=>{const d=await r.json();if(r.ok&&d.url){window.open(d.url,'_blank','noopener');location.reload()}else err=d.message||'Erreur'})">Accepter et jouer</button>
-                <button class="btn-ghost px-6" @click="fetch('{{ route('games.challenges.decline', $challenge) }}',{method:'POST',headers:{'Accept':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'}}).then(()=>location.reload())">Décliner</button>
+                <button class="btn-ghost px-6" @click="act('{{ route('games.challenges.decline', $challenge) }}','POST').then(()=>location.reload()).catch(()=>{})">Décliner</button>
             </div>
             <p class="text-sm text-red-600 mt-2" x-text="err"></p>
         @elseif($st === 'pending')

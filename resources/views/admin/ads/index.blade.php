@@ -40,11 +40,11 @@
                         <div class="flex gap-1">
                             @if($c->status === 'pending_review')
                             <button class="text-xs btn-ghost" style="color:#16a34a"
-                                onclick="fetch('/admin/ads/{{ $c->id }}/approve',{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}','Accept':'application/json'}}).then(()=>location.reload())">✓ Approuver</button>
+                                onclick="act('/admin/ads/{{ $c->id }}/approve','POST').then(()=>location.reload()).catch(()=>{})">✓ Approuver</button>
                             @endif
                             @if($c->status === 'pending_review')
                             <button class="text-xs btn-ghost" style="color:#dc2626"
-                                onclick="const r=prompt('Motif du rejet :');if(r)fetch('/admin/ads/{{ $c->id }}/reject',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}','Accept':'application/json'},body:JSON.stringify({reason:r})}).then(()=>location.reload())">✕ Rejeter</button>
+                                onclick="const r=prompt('Motif du rejet :');if(r)act('/admin/ads/{{ $c->id }}/reject','POST',{reason:r}).then(()=>location.reload()).catch(()=>{})">✕ Rejeter</button>
                             @endif
                         </div>
                     </td>
@@ -67,8 +67,8 @@
                 <td class="p-3"><span class="badge {{ $couleurs[$b->status] ?? 'badge-muted' }}">{{ $libelles[$b->status] ?? $b->status }}</span></td>
                 <td class="p-3">
                     @if($b->status === 'pending_review')
-                    <button class="text-xs btn-ghost" style="color:#16a34a" onclick="fetch('/admin/boosts/{{ $b->id }}/approve',{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}','Accept':'application/json'}}).then(()=>location.reload())">✓ Approuver</button>
-                    <button class="text-xs btn-ghost" style="color:#dc2626" onclick="const r=prompt('Motif du rejet :');if(r)fetch('/admin/boosts/{{ $b->id }}/reject',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}','Accept':'application/json'},body:JSON.stringify({reason:r})}).then(()=>location.reload())">✕ Rejeter</button>
+                    <button class="text-xs btn-ghost" style="color:#16a34a" onclick="act('/admin/boosts/{{ $b->id }}/approve','POST').then(()=>location.reload()).catch(()=>{})">✓ Approuver</button>
+                    <button class="text-xs btn-ghost" style="color:#dc2626" onclick="const r=prompt('Motif du rejet :');if(r)act('/admin/boosts/{{ $b->id }}/reject','POST',{reason:r}).then(()=>location.reload()).catch(()=>{})">✕ Rejeter</button>
                     @endif
                 </td>
             </tr>

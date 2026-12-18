@@ -23,7 +23,7 @@
             @endfor
         </div>
         <textarea x-model="comment" class="textarea-field mb-3" rows="3" placeholder="Partagez votre expérience…"></textarea>
-        <button @click="if(rating===0)return alert('Sélectionnez une note');fetch('{{ route('pages.reviews.store', $page) }}',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'},body:JSON.stringify({rating,comment})}).then(()=>location.reload())" class="btn-primary">Publier l'avis</button>
+        <button @click="if(rating===0)return alert('Sélectionnez une note');act('{{ route('pages.reviews.store', $page) }}','POST',{rating,comment}).then(()=>location.reload()).catch(()=>{})" class="btn-primary">Publier l'avis</button>
     </div>
     @endif
 

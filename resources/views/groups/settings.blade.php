@@ -6,7 +6,7 @@
     <div class="space-y-4">
         <div class="card card-body">
             <h3 class="font-bold mb-4">Informations générales</h3>
-            <form class="space-y-3" onsubmit="event.preventDefault();fetch('/groups/{{ $group->slug }}',{method:'PUT',headers:{'Content-Type':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'},body:JSON.stringify({name:this.querySelector('[name=name]').value,description:this.querySelector('[name=description]').value})}).then(()=>alert('Sauvegardé !'))">
+            <form class="space-y-3" onsubmit="event.preventDefault();act('/groups/{{ $group->slug }}','PUT',{name:this.querySelector('[name=name]').value,description:this.querySelector('[name=description]').value}).then(()=>toast('Groupe enregistré','success')).catch(()=>{})">
                 <div><label class="text-sm font-medium text-muted mb-1 block">Nom du groupe</label><input type="text" name="name" value="{{ $group->name }}" class="input-field"></div>
                 <div><label class="text-sm font-medium text-muted mb-1 block">Description</label><textarea name="description" class="textarea-field" rows="3">{{ $group->description }}</textarea></div>
                 <div><label class="text-sm font-medium text-muted mb-1 block">Règles du groupe</label>
@@ -22,7 +22,7 @@
         </div>
         <div class="card card-body">
             <h3 class="font-bold mb-4 text-red-600">Zone de danger</h3>
-            <button onclick="if(confirm('Supprimer définitivement ce groupe ? Cette action est irréversible.'))fetch('/admin/groups/{{ $group->id }}',{method:'DELETE',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}'}}).then(()=>window.location='/groups')" class="btn-ghost text-red-600 border border-red-200">🗑️ Supprimer le groupe</button>
+            <button onclick="if(confirm('Supprimer définitivement ce groupe ? Cette action est irréversible.'))act('/admin/groups/{{ $group->id }}','DELETE').then(()=>window.location='/groups').catch(()=>{})" class="btn-ghost text-red-600 border border-red-200">🗑️ Supprimer le groupe</button>
         </div>
     </div>
 </div>

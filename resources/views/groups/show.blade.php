@@ -64,7 +64,7 @@
             <div class="flex items-center justify-between mb-2">
                 <span class="text-xs font-bold text-primary">📢 Annonce</span>
                 @if($isStaff)
-                <button onclick="fetch('{{ route('groups.unannounce', [$group, $annonce->post_id]) }}',{method:'DELETE',headers:{'Accept':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'}}).then(()=>location.reload())" class="text-xs text-muted hover:underline">Désépingler</button>
+                <button onclick="act('{{ route('groups.unannounce', [$group, $annonce->post_id]) }}','DELETE').then(()=>location.reload()).catch(()=>{})" class="text-xs text-muted hover:underline">Désépingler</button>
                 @endif
             </div>
             @include('components.post-card', ['post' => $annonce->post])

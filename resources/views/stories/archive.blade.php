@@ -8,7 +8,7 @@
     <div class="flex flex-wrap gap-2 mb-4">
         @foreach($highlights as $hl)
         <span class="px-3 py-1 rounded-full bg-surface text-sm">⭐ {{ $hl->title }} ({{ $hl->stories_count }})
-            <button type="button" class="ml-1 text-red-600" onclick="if(confirm('Supprimer cette mise à la une ?'))fetch('{{ route('highlights.destroy',$hl) }}',{method:'DELETE',headers:{'Accept':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'}}).then(()=>location.reload())">✕</button></span>
+            <button type="button" class="ml-1 text-red-600" onclick="if(confirm('Supprimer cette mise à la une ?'))act('{{ route('highlights.destroy',$hl) }}','DELETE').then(()=>location.reload()).catch(()=>{})">✕</button></span>
         @endforeach
     </div>
     @endif

@@ -40,13 +40,13 @@
                         <div class="flex gap-1">
                             @if($g->is_active)
                             <button class="text-xs btn-ghost" style="color:#b45309"
-                                onclick="if(confirm('Suspendre ce groupe ?'))fetch('{{ route('admin.groups.suspend', $g) }}',{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}','Accept':'application/json'}}).then(()=>location.reload())">Suspendre</button>
+                                onclick="if(confirm('Suspendre ce groupe ?'))act('{{ route('admin.groups.suspend', $g) }}','POST').then(()=>location.reload()).catch(()=>{})">Suspendre</button>
                             @else
                             <button class="text-xs btn-ghost" style="color:#16a34a"
-                                onclick="fetch('{{ route('admin.groups.restore', $g) }}',{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}','Accept':'application/json'}}).then(()=>location.reload())">Réactiver</button>
+                                onclick="act('{{ route('admin.groups.restore', $g) }}','POST').then(()=>location.reload()).catch(()=>{})">Réactiver</button>
                             @endif
                             <button class="text-xs btn-ghost" style="color:#dc2626"
-                                onclick="if(confirm('Supprimer définitivement ce groupe ?'))fetch('{{ route('admin.groups.destroy', $g) }}',{method:'DELETE',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}','Accept':'application/json'}}).then(()=>location.reload())">Supprimer</button>
+                                onclick="if(confirm('Supprimer définitivement ce groupe ?'))act('{{ route('admin.groups.destroy', $g) }}','DELETE').then(()=>location.reload()).catch(()=>{})">Supprimer</button>
                         </div>
                     </td>
                 </tr>

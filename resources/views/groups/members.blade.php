@@ -39,7 +39,7 @@
             <img src="{{ $b->user->avatar_url }}" class="avatar avatar-sm">
             <div class="flex-1"><p class="font-semibold text-sm">{{ $b->user->full_name }}</p>
             <p class="text-xs text-muted">{{ $b->banned_until ? "Jusqu'au ".$b->banned_until->format('d/m/Y') : 'Définitif' }}{{ $b->reason ? ' · '.$b->reason : '' }} · par {{ $b->bannedBy?->full_name }}</p></div>
-            <button onclick="fetch('{{ route('groups.unban', [$group, $b->user_id]) }}',{method:'DELETE',headers:{'Accept':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'}}).then(()=>location.reload())" class="btn-ghost text-xs">Réintégrer</button>
+            <button onclick="act('{{ route('groups.unban', [$group, $b->user_id]) }}','DELETE').then(()=>location.reload()).catch(()=>{})" class="btn-ghost text-xs">Réintégrer</button>
         </div>
         @endforeach
     </div>

@@ -32,7 +32,7 @@
     <div class="card card-body mb-4">
         <div class="flex items-center justify-between mb-3">
             <h3 class="font-bold">Recherches récentes</h3>
-            <button onclick="fetch('/search/history',{method:'DELETE',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}'}}).then(()=>location.reload())" class="text-sm text-danger hover:underline">Effacer</button>
+            <button onclick="act('/search/history','DELETE').then(()=>location.reload()).catch(()=>{})" class="text-sm text-danger hover:underline">Effacer</button>
         </div>
         <div class="space-y-1">
             @foreach($history as $h)
