@@ -136,7 +136,7 @@ class ModerationService
         $t = $report->reportable;
         $type = class_basename($report->reportable_type);
         $labels = ['Post' => 'Publication', 'Comment' => 'Commentaire', 'User' => 'Profil', 'Page' => 'Page', 'Group' => 'Groupe', 'Event' => 'Événement',
-            'MarketplaceListing' => 'Annonce', 'Message' => 'Message privé', 'Job' => 'Offre d\'emploi'];
+            'MarketplaceListing' => 'Annonce', 'Message' => 'Message privé', 'Job' => 'Offre d\'emploi', 'Live' => 'Live'];
         $excerpt = match (true) {
             $t === null => null,
             $t instanceof User => $t->full_name.' (@'.$t->username.')',
@@ -202,6 +202,20 @@ class ModerationService
     {
         if ($target instanceof Page) { $target->update(['is_published' => false, 'is_banned' => true]); return "Votre page « {$target->name} »"; }
         if ($target instanceof Group) { $target->update(['is_active' => false, 'is_banned' => true]); return "Votre groupe « {$target->name} »"; }
+        if ($target instanceof \App\Models\Live) {
+            // Un live signalé est coupé immédiatement (salle fermée, spectateurs déconnectés), puis marqué « annulé »
+            $wasLive = $target->status === 'live';
+            $target->update(['status' => 'cancelled', 'ended_at' => $target->ended_at ?? now()]);
+            if ($wasLive) {
+                \App\Models\LiveViewer::where('live_id', $target->id)->whereNull('left_at')->update(['left_at' => now()]);
+                $target->guests()->whereIn('status', ['invited', 'joined'])->update(['status' => 'left']);
+                $target->battles()->where('status', 'active')->get()->each->finish();
+                $lk = app(\App\Services\LiveKit\LiveKitService::class);
+                $lk->deleteRoom($lk->liveRoom($target->id));
+                broadcast(new \App\Events\LiveStateChanged($target, 'ended'));
+            }
+            return 'Votre live'.($target->title ? " « {$target->title} »" : '');
+        }
         $label = match (true) {
             $target instanceof Post => 'Votre publication', $target instanceof Comment => 'Votre commentaire',
             $target instanceof Event => "Votre événement « {$target->title} »", $target instanceof MarketplaceListing => "Votre annonce « {$target->title} »",
@@ -217,6 +231,7 @@ class ModerationService
     {
         if ($target instanceof Page) { $target->update(['is_published' => true, 'is_banned' => false]); return; }
         if ($target instanceof Group) { $target->update(['is_active' => true, 'is_banned' => false]); return; }
+        if ($target instanceof \App\Models\Live) { if ($target->status === 'cancelled') $target->update(['status' => 'ended']); return; }
         if ($target && method_exists($target, 'trashed') && $target->trashed()) $target->restore();
     }
 

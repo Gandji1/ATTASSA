@@ -1,0 +1,76 @@
+<?php
+namespace App\Services\Live;
+
+use App\Events\LiveMessageEvent;
+use App\Models\Live;
+use App\Models\LiveBadge;
+use App\Models\LiveMessage;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+
+/** État « temps réel » d'un live (audience, cadeaux, objectif, épingle, duel…) et résumé de fin. */
+class LiveStateService
+{
+    /** Meilleurs donateurs de ce live (montant cumulé), du plus généreux au moins généreux. */
+    public function topGifters(Live $live, int $n = 3): array
+    {
+        $rows = LiveBadge::where('live_id', $live->id)->select('sender_id', DB::raw('SUM(amount) as total'))
+            ->groupBy('sender_id')->orderByDesc('total')->limit($n)->get();
+        if ($rows->isEmpty()) return [];
+        $users = User::whereIn('id', $rows->pluck('sender_id'))->get()->keyBy('id');
+        return $rows->map(fn ($r) => [
+            'id' => $r->sender_id, 'name' => $users[$r->sender_id]->full_name ?? '—',
+            'avatar' => $users[$r->sender_id]->avatar_url ?? null, 'total' => (float) $r->total,
+        ])->all();
+    }
+
+    public function goal(Live $live): ?array
+    {
+        if (! $live->goal_amount) return null;
+        $amount = (float) $live->goal_amount;
+        $total = (float) $live->gifts_total;
+        return ['label' => $live->goal_label, 'amount' => $amount, 'progress' => min(1, $amount > 0 ? $total / $amount : 0), 'reached' => $total >= $amount];
+    }
+
+    public function pinned(Live $live): ?array
+    {
+        if (! $live->pinned_message_id) return null;
+        $m = LiveMessage::where('live_id', $live->id)->find($live->pinned_message_id);
+        return $m ? LiveMessageEvent::payload($m) : null;
+    }
+
+    public function snapshot(Live $live, ?User $me = null): array
+    {
+        $battle = $live->status === 'live' ? $live->activeBattle() : null;
+        return [
+            'status' => $live->status,
+            'viewers' => $live->currentViewersCount(),
+            'peak_viewers' => (int) $live->peak_viewers,
+            'likes' => (int) $live->reactions_count,
+            'gifts_total' => (float) $live->gifts_total,
+            'goal' => $this->goal($live),
+            'pinned' => $this->pinned($live),
+            'top_gifters' => $this->topGifters($live),
+            'battle' => $battle?->payload(),
+            'slow_mode' => (int) $live->slow_mode_seconds,
+            'allow_comments' => (bool) $live->allow_comments,
+            'allow_reactions' => (bool) $live->allow_reactions,
+            'muted' => $me ? (bool) $live->restrictionOf($me, 'mute') : false,
+        ];
+    }
+
+    /** Bilan affiché à l'hôte à la fin du live. */
+    public function summary(Live $live): array
+    {
+        $end = $live->ended_at ?? now();
+        return [
+            'duration_seconds' => $live->started_at ? max(0, (int) $live->started_at->diffInSeconds($end)) : 0,
+            'total_viewers' => (int) $live->total_viewers,
+            'peak_viewers' => (int) $live->peak_viewers,
+            'likes' => (int) $live->reactions_count,
+            'gifts_total' => (float) $live->gifts_total,
+            'comments' => $live->messages()->count(),
+            'top_gifters' => $this->topGifters($live, 5),
+        ];
+    }
+}

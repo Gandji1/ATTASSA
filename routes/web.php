@@ -13,7 +13,7 @@ use App\Http\Controllers\{
     AdController, AppealController, BirthdayController, CallController, CommentController,
     ConversationController, CreatorController, DataExportController, EventController,
     FeedController, FriendController, FriendListController, GamesController, GroupController, HashtagController,
-    JobController, LiveBadgeController, LiveController, MarketplaceController, MessageController,
+    JobController, LiveBadgeController, LiveController, LiveModerationController, MarketplaceController, MessageController,
     NotificationController, PageController, PageReviewController, PageSubscriptionController,
     PaymentMethodController, PollController, PostController, PostViewController, ProfileController, ReelController,
     StoryHighlightController, ReportController, SearchController, SearchHistoryController, SettingsController, StarController,
@@ -261,6 +261,7 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::post('/live', [LiveController::class, 'store'])->name('lives.store');
     Route::get('/live/badges', [LiveBadgeController::class, 'catalog'])->name('lives.badges');
     Route::get('/live/stats', [LiveController::class, 'stats'])->name('lives.stats');
+    Route::get('/live/next', [LiveController::class, 'next'])->name('lives.next');
     Route::get('/live/{live}', [LiveController::class, 'show'])->name('lives.show');
     Route::post('/live/{live}/start', [LiveController::class, 'start'])->name('lives.start');
     Route::post('/live/{live}/token', [LiveController::class, 'token'])->middleware('throttle:calls')->name('lives.token');
@@ -268,8 +269,19 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::post('/live/{live}/guest/accept', [LiveController::class, 'acceptGuest'])->name('lives.guest.accept');
     Route::post('/live/{live}/guest/decline', [LiveController::class, 'declineGuest'])->name('lives.guest.decline');
     Route::post('/live/{live}/guests/{user}/remove', [LiveController::class, 'removeGuest'])->name('lives.guests.remove');
-    Route::post('/live/{live}/message', [LiveController::class, 'sendMessage'])->name('lives.message');
-    Route::post('/live/{live}/react', [LiveController::class, 'react'])->name('lives.react');
+    Route::post('/live/{live}/message', [LiveController::class, 'sendMessage'])->middleware('throttle:messages')->name('lives.message');
+    Route::post('/live/{live}/react', [LiveController::class, 'react'])->middleware('throttle:live-react')->name('lives.react');
+    Route::get('/live/{live}/snapshot', [LiveController::class, 'snapshot'])->middleware('throttle:live-snapshot')->name('lives.snapshot');
+    Route::post('/live/{live}/thumbnail', [LiveController::class, 'thumbnail'])->middleware('throttle:uploads')->name('lives.thumbnail');
+    Route::patch('/live/{live}/settings', [LiveModerationController::class, 'settings'])->name('lives.settings');
+    Route::post('/live/{live}/pin/{message}', [LiveModerationController::class, 'pin'])->name('lives.pin');
+    Route::delete('/live/{live}/pin', [LiveModerationController::class, 'unpin'])->name('lives.unpin');
+    Route::delete('/live/{live}/messages/{message}', [LiveModerationController::class, 'deleteMessage'])->name('lives.messages.delete');
+    Route::post('/live/{live}/restrict/{user}', [LiveModerationController::class, 'restrict'])->name('lives.restrict');
+    Route::delete('/live/{live}/restrict/{user}', [LiveModerationController::class, 'lift'])->name('lives.lift');
+    Route::post('/live/{live}/moderators/{user}', [LiveModerationController::class, 'toggleModerator'])->name('lives.moderators.toggle');
+    Route::post('/live/{live}/battle', [LiveModerationController::class, 'battleStart'])->name('lives.battle.start');
+    Route::post('/live/{live}/battle/end', [LiveModerationController::class, 'battleEnd'])->name('lives.battle.end');
     Route::post('/live/{live}/end', [LiveController::class, 'end'])->name('lives.end');
     Route::post('/live/{live}/invite', [LiveController::class, 'inviteGuest'])->name('lives.invite');
     Route::post('/live/{live}/badges', [LiveBadgeController::class, 'buy'])->middleware('throttle:wallet')->name('lives.badges.buy');
