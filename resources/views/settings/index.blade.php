@@ -185,17 +185,13 @@
             {{-- Thème --}}
             <div x-show="tab==='theme'" x-cloak class="card card-body">
                 <h2 class="text-lg font-bold border-b pb-3 mb-4" style="border-color:var(--c-border)">Apparence</h2>
-                <div class="grid grid-cols-2 gap-4">
-                    <div class="border-2 rounded-xl p-4 cursor-pointer text-center transition" :class="$store.theme.current==='orange'?'border-orange-500':'border-surface'" style="border-color:var(--c-border)" @click="$store.theme.toggle('orange')">
-                        <div class="w-12 h-12 rounded-full bg-orange-500 mx-auto mb-2 flex items-center justify-center text-white font-bold">A</div>
-                        <p class="font-semibold">Thème Orange</p>
-                        <p class="text-xs text-muted">Primaire orange · Accent bleu</p>
-                    </div>
-                    <div class="border-2 rounded-xl p-4 cursor-pointer text-center transition" :class="$store.theme.current==='blue'?'border-blue-500':''" style="border-color:var(--c-border)" @click="$store.theme.toggle('blue')">
-                        <div class="w-12 h-12 rounded-full mx-auto mb-2 flex items-center justify-center text-white font-bold" style="background:#1877F2">A</div>
-                        <p class="font-semibold">Thème Bleu</p>
-                        <p class="text-xs text-muted">Primaire bleu · Accent orange</p>
-                    </div>
+                <p class="text-sm text-muted mb-4">Choisissez la couleur de votre application. Votre choix est enregistré sur votre compte et vous le retrouvez sur tous vos appareils.</p>
+                @include('partials.theme-picker')
+                <div class="mt-5 pt-4 border-t flex flex-wrap items-center gap-3" style="border-color:var(--c-border)">
+                    <button type="button" class="btn btn-ghost" @click="$store.theme.toggleDark()">
+                        <span x-text="$store.theme.isDark() ? '☀️ Passer en mode clair' : '🌙 Passer en mode sombre'"></span>
+                    </button>
+                    <span class="text-xs text-muted">Le mode sombre garde la couleur que vous avez choisie.</span>
                 </div>
             </div>
 

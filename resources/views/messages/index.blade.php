@@ -1,4 +1,5 @@
 @extends('layouts.app')
+@section('no_bottom_nav', '1')
 @section('title','Messages')
 @section('content')
 <div class="flex h-[calc(100vh-3.5rem)]" x-data="messagesHome()">

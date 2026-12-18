@@ -73,7 +73,7 @@ class ProfileController extends Controller
 
     public function updateTheme(Request $request)
     {
-        $request->validate(['theme' => 'required|in:orange,blue']);
+        $request->validate(['theme' => ['required', \Illuminate\Validation\Rule::in(array_keys(config('themes.themes')))]]);
         Auth::user()->update(['theme' => $request->theme]);
         return response()->json(['theme' => $request->theme]);
     }

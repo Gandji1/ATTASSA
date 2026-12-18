@@ -1,4 +1,5 @@
 @extends('layouts.app')
+@section('no_bottom_nav', '1')
 @section('title','Messages')
 @section('content')
 @php

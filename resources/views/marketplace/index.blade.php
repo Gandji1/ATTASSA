@@ -5,7 +5,7 @@
 <div class="max-w-6xl mx-auto px-4 py-6">
     <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
         <h1 class="text-2xl font-bold">Marketplace</h1>
-        <div class="flex gap-2">
+        <div class="flex flex-wrap gap-2">
             <a href="{{ route('marketplace.index', ['tab'=>'saved']) }}" class="btn {{ $tab==='saved' ? 'btn-primary' : 'btn-ghost' }}">★ Enregistrées</a>
             <a href="{{ route('marketplace.seller') }}" class="btn btn-ghost">Mes annonces</a>
             <a href="{{ route('marketplace.create') }}" class="btn btn-primary">+ Vendre un article</a>

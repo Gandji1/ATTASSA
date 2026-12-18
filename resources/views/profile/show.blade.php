@@ -4,19 +4,19 @@
 <div class="max-w-4xl mx-auto">
     {{-- Couverture & Avatar --}}
     <div class="relative">
-        <img src="{{ $profile->cover_url }}" alt="Photo de couverture" class="w-full h-64 object-cover rounded-b-xl">
+        <img src="{{ $profile->cover_url }}" alt="Photo de couverture" data-profile-cover class="w-full h-40 sm:h-64 object-cover rounded-b-xl">
         @if($is_owner)
         <label class="absolute bottom-3 right-3 btn-ghost text-sm cursor-pointer">
-            <input type="file" class="hidden" accept="image/*" onchange="const fd=new FormData();fd.append('cover',$event.target.files[0]);fetch('/profile/cover',{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}'},body:fd}).then(r=>r.json()).then(d=>this.closest('.relative').querySelector('img').src=d.cover_url)">
+            <input type="file" class="hidden" accept="image/*" onchange="uploadProfileImage(this, 'cover')">
             📷 Modifier
         </label>
         @endif
         <div class="absolute -bottom-16 left-6">
             <div class="relative">
-                <img src="{{ $profile->avatar_url }}" class="avatar avatar-2xl border-4 border-white shadow-lg">
+                <img src="{{ $profile->avatar_url }}" class="avatar avatar-2xl border-4 border-white shadow-lg" @if($is_owner) data-profile-avatar @endif>
                 @if($is_owner)
                 <label class="absolute bottom-1 right-1 w-8 h-8 bg-surface rounded-full flex items-center justify-center cursor-pointer border border-border shadow text-sm">
-                    <input type="file" class="hidden" accept="image/*" onchange="const fd=new FormData();fd.append('avatar',$event.target.files[0]);fetch('/profile/avatar',{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}'},body:fd}).then(r=>r.json()).then(d=>this.closest('.relative').querySelector('img').src=d.avatar_url)">
+                    <input type="file" class="hidden" accept="image/*" onchange="uploadProfileImage(this, 'avatar')">
                     📷
                 </label>
                 @endif

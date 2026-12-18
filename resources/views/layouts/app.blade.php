@@ -41,12 +41,41 @@
     @vite(['resources/css/app.css','resources/js/app.js'])
     @stack('head')
 </head>
-<body class="h-full" x-data x-init="$store.theme.init(); $store.notifications.init()">
+<body class="h-full @auth @if(! View::hasSection('no_bottom_nav')) has-bottom-nav @endif @endauth" x-data x-init="$store.theme.init(); $store.notifications.init()">
+
+@auth
+@php
+$navLinks = [
+    ['route'=>'friends.*',     'href'=>route('friends.index'),      'icon'=>'👥', 'label'=>__('app.friends')],
+    ['route'=>'messages.*',    'href'=>route('messages.index'),     'icon'=>'💬', 'label'=>__('app.messages')],
+    ['route'=>'groups.*',      'href'=>route('groups.index'),       'icon'=>'🏘️', 'label'=>__('app.groups')],
+    ['route'=>'pages.*',       'href'=>route('pages.index'),        'icon'=>'📄', 'label'=>__('app.pages')],
+    ['route'=>'events.*',      'href'=>route('events.index'),       'icon'=>'📅', 'label'=>__('app.events')],
+    ['route'=>'lives.*',       'href'=>route('lives.index'),        'icon'=>'🔴', 'label'=>__('app.live')],
+    ['route'=>'stories.*',     'href'=>route('stories.index'),      'icon'=>'📸', 'label'=>__('app.stories')],
+    ['route'=>'reels.*',       'href'=>route('reels.index'),        'icon'=>'🎬', 'label'=>__('app.reels')],
+    ['route'=>'marketplace.*', 'href'=>route('marketplace.index'),  'icon'=>'🛒', 'label'=>__('app.marketplace')],
+    ['route'=>'jobs.*',        'href'=>route('jobs.index'),         'icon'=>'💼', 'label'=>__('app.jobs')],
+    ['route'=>'watch.*',       'href'=>route('watch.index'),        'icon'=>'▶️',  'label'=>__('app.watch')],
+    ['route'=>'birthdays.*',   'href'=>route('birthdays.index'),    'icon'=>'🎂', 'label'=>__('app.birthdays')],
+    ['route'=>'games.*',       'href'=>route('games.index'),        'icon'=>'🎮', 'label'=>__('app.games')],
+    ['route'=>'wallet.*',      'href'=>route('wallet.index'),       'icon'=>'💳', 'label'=>'Attasa Pay'],
+    ['route'=>'ads.*',         'href'=>route('ads.dashboard'),      'icon'=>'📣', 'label'=>__('app.ads')],
+];
+@endphp
+@endauth
 
 {{-- ═══════════════════════════════════════════════════════════ --}}
 {{-- NAVBAR                                                       --}}
 {{-- ═══════════════════════════════════════════════════════════ --}}
 <nav class="navbar" x-data="globalSearch()" id="main-navbar">
+    {{-- Menu complet (tablette ; sur téléphone : onglet « Menu » de la barre du bas) --}}
+    @auth
+    <button type="button" class="navbar-icon hidden md:flex lg:hidden" style="min-width:2.5rem;padding:.4rem" @click="$store.menu.open = true" aria-label="Ouvrir le menu">
+        <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+    </button>
+    @endauth
+
     {{-- Logo --}}
     <a href="{{ route('feed.index') }}" class="navbar-brand mr-2" aria-label="{{ config('app.name') }}">
         <svg width="28" height="28" viewBox="0 0 40 40" fill="none" class="inline mr-1.5" aria-hidden="true">
@@ -146,14 +175,25 @@
 
     {{-- Droite --}}
     <div class="flex items-center gap-1 ml-auto">
-        {{-- Toggle thème --}}
-        <div class="theme-toggle hidden sm:flex mr-1">
-            <button class="theme-opt" :class="$store.theme.current==='orange'?'active':''"
-                    @click="$store.theme.toggle('orange')" aria-label="Thème orange">🟠</button>
-            <button class="theme-opt" :class="$store.theme.current==='blue'?'active':''"
-                    @click="$store.theme.toggle('blue')" aria-label="Thème bleu">🔵</button>
-            <button class="theme-opt" :class="['dark','dark-blue'].includes($store.theme.current)?'active':''"
-                    @click="$store.theme.toggleDark()" aria-label="Mode sombre">🌙</button>
+        {{-- Recherche (téléphone) --}}
+        @auth
+        <a href="{{ route('search.index') }}" class="navbar-icon sm:hidden" style="min-width:2.5rem;padding:.4rem" aria-label="{{ __('app.search') }}">
+            <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path stroke-linecap="round" d="M21 21l-4.35-4.35"/></svg>
+        </a>
+        @endauth
+        {{-- Couleur de l'application (tablette / ordinateur ; sur téléphone : menu) --}}
+        <div class="relative hidden sm:block" x-data="{open:false}" @click.outside="open=false" @keydown.escape="open=false">
+            <button type="button" class="navbar-icon" style="min-width:2.5rem;padding:.4rem" @click="open=!open"
+                    aria-label="Couleur de l'application" data-tooltip="Couleur de l'application" :aria-expanded="open" id="theme-menu-button">
+                <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3a9 9 0 100 18c1.1 0 1.5-.8 1.5-1.5 0-.5-.3-.9-.5-1.2-.3-.4-.5-.8-.5-1.3 0-1 .8-1.5 1.5-1.5H16a5 5 0 005-5c0-4.4-4-8.5-9-8.5z"/><circle cx="7.5" cy="11" r="1" fill="currentColor"/><circle cx="10.5" cy="7" r="1" fill="currentColor"/><circle cx="15" cy="7.5" r="1" fill="currentColor"/></svg>
+            </button>
+            <div x-show="open" x-cloak class="dropdown-menu p-3 space-y-3" style="width:17rem;right:0;left:auto">
+                <p class="font-bold text-sm">🎨 Couleur de l'application</p>
+                @include('partials.theme-picker')
+                <button type="button" class="btn btn-ghost btn-sm w-full" @click="$store.theme.toggleDark()">
+                    <span x-text="$store.theme.isDark() ? '☀️ Passer en mode clair' : '🌙 Passer en mode sombre'"></span>
+                </button>
+            </div>
         </div>
 
         {{-- Messages --}}
@@ -213,7 +253,7 @@
             <button @click="open=!open"
                     class="flex items-center rounded-full transition-all hover:ring-2 ring-white ring-offset-1 ring-offset-transparent ml-1"
                     aria-label="Menu profil" aria-expanded="open">
-                <img src="{{ auth()->user()->avatar_url }}" alt="{{ auth()->user()->full_name }}"
+                <img src="{{ auth()->user()->avatar_url }}" alt="{{ auth()->user()->full_name }}" data-me-avatar
                      class="avatar avatar-md cursor-pointer" style="border-color:rgba(255,255,255,.5)">
             </button>
 
@@ -221,7 +261,7 @@
                 {{-- Profil --}}
                 <a href="{{ route('profile.show', auth()->user()->username ?? auth()->user()->id) }}"
                    class="flex items-center gap-3 p-3 hover:bg-hover transition-colors">
-                    <img src="{{ auth()->user()->avatar_url }}" class="avatar avatar-lg">
+                    <img src="{{ auth()->user()->avatar_url }}" class="avatar avatar-lg" data-me-avatar>
                     <div class="min-w-0">
                         <div class="font-bold truncate-1">{{ auth()->user()->full_name }}</div>
                         <div class="text-sm text-muted">@{{ auth()->user()->username }}</div>
@@ -291,30 +331,12 @@
         <a href="{{ route('profile.show', auth()->user()->username ?? auth()->user()->id) }}"
            class="sidebar-link mb-1" style="font-weight:700">
             <div class="avatar-online">
-                <img src="{{ auth()->user()->avatar_url }}" class="avatar avatar-md">
+                <img src="{{ auth()->user()->avatar_url }}" class="avatar avatar-md" data-me-avatar>
             </div>
             <span class="truncate-1">{{ auth()->user()->full_name }}</span>
         </a>
         <div class="sidebar-divider"></div>
 
-        @php
-        $navLinks = [
-            ['route'=>'friends.*',     'href'=>route('friends.index'),      'icon'=>'👥', 'label'=>__('app.friends')],
-            ['route'=>'messages.*',    'href'=>route('messages.index'),     'icon'=>'💬', 'label'=>__('app.messages')],
-            ['route'=>'groups.*',      'href'=>route('groups.index'),       'icon'=>'🏘️', 'label'=>__('app.groups')],
-            ['route'=>'pages.*',       'href'=>route('pages.index'),        'icon'=>'📄', 'label'=>__('app.pages')],
-            ['route'=>'events.*',      'href'=>route('events.index'),       'icon'=>'📅', 'label'=>__('app.events')],
-            ['route'=>'lives.*',       'href'=>route('lives.index'),        'icon'=>'🔴', 'label'=>__('app.live')],
-            ['route'=>'stories.*',     'href'=>route('stories.index'),      'icon'=>'📸', 'label'=>__('app.stories')],
-            ['route'=>'marketplace.*', 'href'=>route('marketplace.index'),  'icon'=>'🛒', 'label'=>__('app.marketplace')],
-            ['route'=>'jobs.*',        'href'=>route('jobs.index'),         'icon'=>'💼', 'label'=>__('app.jobs')],
-            ['route'=>'watch.*',       'href'=>route('watch.index'),        'icon'=>'▶️',  'label'=>__('app.watch')],
-            ['route'=>'birthdays.*',   'href'=>route('birthdays.index'),    'icon'=>'🎂', 'label'=>__('app.birthdays')],
-            ['route'=>'games.*',       'href'=>route('games.index'),        'icon'=>'🎮', 'label'=>__('app.games')],
-            ['route'=>'wallet.*',      'href'=>route('wallet.index'),       'icon'=>'💳', 'label'=>'Attasa Pay'],
-            ['route'=>'ads.*',         'href'=>route('ads.dashboard'),      'icon'=>'📣', 'label'=>__('app.ads')],
-        ];
-        @endphp
 
         @foreach($navLinks as $link)
         @continue(! \App\Http\Middleware\EnforceSiteSettings::routeEnabled($link['route']))
@@ -362,6 +384,11 @@
         @stack('sidebar_right')
     </aside>
 </div>
+
+{{-- Navigation mobile / tablette : barre du bas + menu complet --}}
+@auth
+@include('partials.mobile-nav')
+@endauth
 
 {{-- Appels : lancement (événement start-call) et appel entrant --}}
 @auth

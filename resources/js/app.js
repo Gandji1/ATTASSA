@@ -6,6 +6,7 @@
 import './bootstrap.js';
 import { registerLive } from './live.js';
 import { registerPwa } from './pwa.js';
+import './profile-images.js';
 import Alpine from 'alpinejs';
 import persist  from '@alpinejs/persist';
 import collapse from '@alpinejs/collapse';
@@ -22,6 +23,13 @@ Alpine.plugin(morph);
 /* ─────────────────────────────────────────────────────────────
    STORE : THÈME DUAL
 ───────────────────────────────────────────────────────────── */
+// Couleur de la barre du navigateur par thème — à garder synchrone avec config/themes.php
+// et les blocs [data-theme] de resources/css/app.css (vérifié par tests/Feature/ThemesTest.php).
+const THEME_COLORS = {
+    orange: '#F97316', blue: '#1877F2', green: '#16A34A', purple: '#7C3AED', rose: '#E11D48', teal: '#0D9488',
+    dark: '#242526', 'dark-blue': '#242526', 'dark-green': '#242526', 'dark-purple': '#242526', 'dark-rose': '#242526', 'dark-teal': '#242526',
+};
+
 Alpine.store('theme', {
     current: Alpine.$persist('orange').as('attasa_theme'),
 
@@ -39,32 +47,37 @@ Alpine.store('theme', {
     },
 
     apply(theme) {
+        if (!THEME_COLORS[theme]) theme = 'orange';
         this.current = theme;
         document.documentElement.setAttribute('data-theme', theme);
-        // Couleur de la navbar mobile (meta theme-color)
-        const colors = { orange:'#F97316', blue:'#1877F2', dark:'#242526', 'dark-blue':'#242526' };
+        // Couleur de la barre du navigateur mobile (meta theme-color)
         let meta = document.querySelector('meta[name="theme-color"]');
         if (!meta) { meta = document.createElement('meta'); meta.name='theme-color'; document.head.appendChild(meta); }
-        meta.content = colors[theme] || colors.orange;
+        meta.content = THEME_COLORS[theme];
     },
+
+    isDark() { return this.current.startsWith('dark'); },
 
     toggle(t) {
         this.apply(t);
         fetch('/settings/theme', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': window.csrfToken },
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': window.csrfToken },
             body: JSON.stringify({ theme: t }),
         }).catch(() => {});
     },
 
+    /** Bascule clair ⇄ sombre en gardant la couleur choisie. */
     toggleDark() {
-        const t = this.current === 'dark' ? 'orange'
-                : this.current === 'dark-blue' ? 'blue'
-                : this.current === 'blue' ? 'dark-blue'
-                : 'dark';
+        const c = this.current;
+        const t = c.startsWith('dark') ? (c === 'dark' ? 'orange' : c.slice(5))
+                                       : (c === 'orange' ? 'dark' : 'dark-' + c);
         this.toggle(t);
     },
 });
+
+/* Menu complet (mobile / tablette) */
+Alpine.store('menu', { open: false });
 
 /* ─────────────────────────────────────────────────────────────
    STORE : NOTIFICATIONS
