@@ -335,9 +335,9 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
         },
         async publishFiltered() {
             const { LocalVideoTrack } = await import('livekit-client');
-            this.cam = new FilteredCamera({ facing: this.facing, filter: this.filterKey });
+            this.cam = window.noReactive(new FilteredCamera({ facing: this.facing, filter: this.filterKey }));
             await this.cam.start();
-            this.camTrack = new LocalVideoTrack(this.cam.track);
+            this.camTrack = window.noReactive(new LocalVideoTrack(this.cam.track));
             await this.room.localParticipant.publishTrack(this.camTrack, { source: 'camera', name: 'camera', simulcast: true });
         },
         async disconnect() {
@@ -459,7 +459,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             try {
                 if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error('Votre navigateur ne permet pas d\'accéder à la caméra (HTTPS requis).'), { name: 'NotSupported' });
                 this.cam?.stop();
-                this.cam = new FilteredCamera({ facing: this.facing, filter: this.filterKey });
+                this.cam = window.noReactive(new FilteredCamera({ facing: this.facing, filter: this.filterKey }));
                 await this.cam.start();
                 this.$refs.preview.replaceChildren(this.cam.canvas);
                 this.camState = 'ready';

@@ -854,6 +854,14 @@ async function postJson(url, body) {
     return { ok: r.ok, status: r.status, data };
 }
 
+/**
+ * Les objets LiveKit (salle, pistes) ne doivent JAMAIS passer par la réactivité d'Alpine : une fois enveloppés
+ * dans un Proxy, structuredClone() et les champs privés échouent (« #<Object> could not be cloned ») et la caméra
+ * ne démarre pas. __v_skip est le drapeau « markRaw » de la réactivité Vue utilisée par Alpine.
+ */
+function noReactive(obj) { Object.defineProperty(obj, '__v_skip', { value: true, configurable: true }); return obj; }
+window.noReactive = noReactive;
+
 /** Connexion à une salle LiveKit + gestion des tuiles vidéo/audio dans `stage`. */
 async function lkOpen({ url, token, stage, audioHost, onState, onRemote, hostIdentity }) {
     const { Room, RoomEvent, Track } = await import('livekit-client');
@@ -913,7 +921,7 @@ async function lkOpen({ url, token, stage, audioHost, onState, onRemote, hostIde
     onState?.('audio', room.canPlaybackAudio);
     // Participants déjà présents : leurs pistes arrivent par TrackSubscribed
     room.remoteParticipants.forEach(p => onRemote?.(p, true));
-    return room;
+    return noReactive(room);
 }
 
 function lkErrorMessage(e) {
@@ -930,7 +938,7 @@ registerLive(Alpine, { postJson, lkOpen, lkErrorMessage });
    COMPOSANT : PAGE D'APPEL (1:1, groupe, salon ouvert) — LiveKit
 ───────────────────────────────────────────────────────────── */
 Alpine.data('callRoom', (cfg) => ({
-    id: cfg.id, type: cfg.type, roomToken: cfg.roomToken, status: 'connecting', error: '',
+    id: cfg.id, type: cfg.type, roomToken: cfg.roomToken, status: 'connecting', error: '', endReason: '',
     room: null, muted: false, videoOff: false, sharing: false, duration: 0, _timer: null, remote: 0, audioBlocked: false,
 
     async init() {

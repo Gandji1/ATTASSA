@@ -68,6 +68,18 @@ return Application::configure(basePath: dirname(__DIR__))
             return response()->view('errors.404', [], 404);
         });
 
+        // PostgreSQL refuse « /marketplace/abc » (texte dans une colonne numérique) avec une erreur SQL : pour le visiteur,
+        // c'est simplement une page introuvable, pas une erreur serveur 500.
+        $exceptions->render(function (\Illuminate\Database\QueryException $e, $request) {
+            $etat = $e->errorInfo[0] ?? $e->getCode();
+            if (in_array($etat, ['22P02', '22003'], true) && $request->route()?->parameters()) {
+                if ($request->expectsJson()) {
+                    return response()->json(['message' => 'Ressource introuvable.'], 404);
+                }
+                return response()->view('errors.404', [], 404);
+            }
+        });
+
         $exceptions->render(function (\Illuminate\Auth\AuthenticationException $e, $request) {
             if ($request->expectsJson()) {
                 return response()->json(['message' => 'Non authentifié.'], 401);

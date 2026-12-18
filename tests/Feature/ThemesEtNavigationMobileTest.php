@@ -126,4 +126,16 @@ class ThemesEtNavigationMobileTest extends TestCase
         $this->assertNotSame($a, $a2);
         Storage::disk('s3')->assertMissing($old);
     }
+
+    public static function adressesAvecIdentifiantInvalide(): array
+    {
+        return ['annonce' => ['/marketplace/abc'], 'live' => ['/live/abc'], 'événement' => ['/events/abc'], 'emploi' => ['/jobs/abc']];
+    }
+
+    // Une adresse par test : après une erreur SQL, PostgreSQL abandonne la transaction du test.
+    #[\PHPUnit\Framework\Attributes\DataProvider('adressesAvecIdentifiantInvalide')]
+    public function test_un_identifiant_non_numerique_donne_404_et_non_500(string $url): void
+    {
+        $this->actingAs($this->membre())->getJson($url)->assertNotFound();
+    }
 }
