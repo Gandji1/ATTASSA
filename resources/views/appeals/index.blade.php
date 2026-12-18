@@ -9,13 +9,13 @@
     <h1 class="text-2xl font-bold mb-6">⚖️ Recours</h1>
 
     @if($warnings->count())
-    <div class="card mb-4">
+    <div class="card card-body mb-4">
         <h3 class="font-bold mb-2">Avertissements reçus</h3>
         <ul class="text-sm space-y-1">@foreach($warnings as $w)<li>{{ $w->created_at->format('d/m/Y') }} — {{ $w->reason }}</li>@endforeach</ul>
     </div>
     @endif
 
-    <div class="card mb-6">
+    <div class="card card-body mb-6">
         <h3 class="font-bold mb-2">Contester une décision</h3>
         <p class="text-sm text-muted mb-4">Si vous estimez qu'une décision de modération est injuste, vous pouvez la contester dans les {{ config('moderation.appeal_window_days') }} jours.</p>
         @if($contestable->isEmpty() && $warnings->isEmpty())
@@ -36,7 +36,7 @@
 
     <div class="space-y-3">
         @forelse($appeals as $appeal)
-        <div class="card">
+        <div class="card card-body">
             <div class="flex items-start justify-between">
                 <div>
                     <p class="font-semibold text-sm">{{ $types[$appeal->type] ?? $appeal->type }}</p>

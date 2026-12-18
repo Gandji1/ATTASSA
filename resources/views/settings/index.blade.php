@@ -17,7 +17,7 @@
         <div class="flex-1 min-w-0">
             {{-- Compte --}}
             <div x-show="tab==='account'" class="space-y-4">
-                <div class="card space-y-4">
+                <div class="card card-body space-y-4">
                     <h2 class="text-lg font-bold border-b pb-3" style="border-color:var(--c-border)">Informations du compte</h2>
                     <form class="space-y-3" onsubmit="event.preventDefault();const f=Object.fromEntries(new FormData(this));act('/profile','PUT',f).then(()=>toast('Profil mis à jour','success'))">
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -30,7 +30,7 @@
                         <a href="{{ route('profile.edit') }}" class="btn-ghost ml-2">Plus d'informations (ville, travail, études…)</a>
                     </form>
                 </div>
-                <div class="card space-y-3">
+                <div class="card card-body space-y-3">
                     <h2 class="text-lg font-bold border-b pb-3" style="border-color:var(--c-border)">Adresse e-mail</h2>
                     <p class="text-sm text-muted">Adresse actuelle : <b>{{ $u->email }}</b> — {!! $u->email_verified_at ? '<span class="text-green-600">vérifiée</span>' : '<span class="text-orange-600">non vérifiée</span>' !!}</p>
                     <form class="space-y-3" onsubmit="event.preventDefault();act('/settings/email','PUT',Object.fromEntries(new FormData(this))).then(d=>{toast(d.message||'Adresse inchangée','success');this.reset()})">
@@ -42,7 +42,7 @@
             </div>
 
             {{-- Confidentialité --}}
-            <div x-show="tab==='privacy'" x-cloak class="card space-y-4">
+            <div x-show="tab==='privacy'" x-cloak class="card card-body space-y-4">
                 <h2 class="text-lg font-bold border-b pb-3" style="border-color:var(--c-border)">Confidentialité</h2>
                 <a href="{{ route('verification.create') }}" class="block p-3 rounded-xl bg-surface text-sm">✔️ {{ $u->is_verified ? 'Votre compte est vérifié' : 'Demander le badge de vérification' }} →</a>
                 <form class="space-y-4" onsubmit="event.preventDefault();const f=Object.fromEntries(new FormData(this));['show_online_status','show_read_receipts'].forEach(k=>f[k]=f[k]==='1');act('/settings/privacy','PUT',f).then(()=>toast('Confidentialité enregistrée','success'))">
@@ -72,7 +72,7 @@
             </div>
 
             {{-- Sécurité --}}
-            <div x-show="tab==='security'" x-cloak class="card space-y-6" x-data="{qr:null, secret:null, codes:null}">
+            <div x-show="tab==='security'" x-cloak class="card card-body space-y-6" x-data="{qr:null, secret:null, codes:null}">
                 <h2 class="text-lg font-bold border-b pb-3" style="border-color:var(--c-border)">Sécurité & 2FA</h2>
                 <div>
                     <h3 class="font-semibold mb-3">{{ $hasPassword ? 'Changer le mot de passe' : 'Définir un mot de passe' }}</h3>
@@ -120,7 +120,7 @@
             </div>
 
             {{-- Appareils de confiance & comptes reliés (fait partie de l'onglet Sécurité) --}}
-            <div x-show="tab==='security'" x-cloak class="card space-y-6 mt-4">
+            <div x-show="tab==='security'" x-cloak class="card card-body space-y-6 mt-4">
                 @if($u->two_factor_enabled)
                 <div>
                     <h3 class="font-semibold mb-1">Appareils de confiance</h3>
@@ -166,7 +166,7 @@
             </div>
 
             {{-- Blocages & masquages --}}
-            <div x-show="tab==='blocking'" x-cloak class="card space-y-4">
+            <div x-show="tab==='blocking'" x-cloak class="card card-body space-y-4">
                 <h2 class="text-lg font-bold border-b pb-3" style="border-color:var(--c-border)">Blocages & masquages</h2>
                 <p class="text-sm text-muted">Vous avez bloqué <b>{{ $blockedCount }}</b> compte(s) et masqué <b>{{ $mutedCount }}</b> compte(s) de votre fil.</p>
                 <a href="{{ route('friends.index') }}#blocked" class="btn-ghost inline-block">Gérer les comptes bloqués et masqués →</a>
@@ -174,7 +174,7 @@
             </div>
 
             {{-- Thème --}}
-            <div x-show="tab==='theme'" x-cloak class="card">
+            <div x-show="tab==='theme'" x-cloak class="card card-body">
                 <h2 class="text-lg font-bold border-b pb-3 mb-4" style="border-color:var(--c-border)">Apparence</h2>
                 <div class="grid grid-cols-2 gap-4">
                     <div class="border-2 rounded-xl p-4 cursor-pointer text-center transition" :class="$store.theme.current==='orange'?'border-orange-500':'border-surface'" style="border-color:var(--c-border)" @click="$store.theme.toggle('orange')">
@@ -191,7 +191,7 @@
             </div>
 
             {{-- Langue --}}
-            <div x-show="tab==='language'" x-cloak class="card">
+            <div x-show="tab==='language'" x-cloak class="card card-body">
                 <h2 class="text-lg font-bold border-b pb-3 mb-4" style="border-color:var(--c-border)">Langue</h2>
                 <form method="POST" action="{{ route('settings.language') }}" class="space-y-3">
                     @csrf @method('PUT')
@@ -205,7 +205,7 @@
             </div>
 
             {{-- Sessions --}}
-            <div x-show="tab==='sessions'" x-cloak class="card space-y-3">
+            <div x-show="tab==='sessions'" x-cloak class="card card-body space-y-3">
                 <h2 class="text-lg font-bold border-b pb-3" style="border-color:var(--c-border)">Sessions actives</h2>
                 @forelse($sessions as $s)
                 <div class="flex items-center gap-3 p-3 rounded-xl bg-surface">
@@ -226,7 +226,7 @@
             </div>
 
             {{-- Mes données --}}
-            <div x-show="tab==='data'" x-cloak class="card space-y-4">
+            <div x-show="tab==='data'" x-cloak class="card card-body space-y-4">
                 <h2 class="text-lg font-bold border-b pb-3" style="border-color:var(--c-border)">Mes données</h2>
                 <div>
                     <h3 class="font-semibold mb-1">Télécharger une copie de mes données</h3>
@@ -241,7 +241,7 @@
             </div>
 
             {{-- Suppression --}}
-            <div x-show="tab==='delete'" x-cloak class="card space-y-3">
+            <div x-show="tab==='delete'" x-cloak class="card card-body space-y-3">
                 <h2 class="text-lg font-bold border-b pb-3 text-red-600" style="border-color:var(--c-border)">Supprimer le compte</h2>
                 <p class="text-sm text-muted">Vos publications, commentaires, messages envoyés, amis, photos, vidéos et documents sont effacés, et votre compte est anonymisé. Cette action est irréversible. Sont conservés, sans aucune donnée d'identité : l'historique de votre portefeuille (obligation comptable) et les signalements ou sanctions. Il faut d'abord retirer votre solde et attendre la fin des retraits, campagnes publicitaires ou billets d'événement en cours.</p>
                 <form class="space-y-3" onsubmit="event.preventDefault();if(confirm('Supprimer définitivement votre compte ?'))act('/settings/account','DELETE',Object.fromEntries(new FormData(this))).then(()=>location='/login')">

@@ -8,13 +8,13 @@
     </div>
     <p class="text-sm text-muted mb-6">Collez le code d'un pixel sur votre site : Attasa Book compte les visites et les conversions (achat, inscription…) et les rattache à la publicité dont le visiteur est venu. Aucune adresse IP n'est conservée.</p>
 
-    <form class="card flex gap-2 mb-6" x-on:submit.prevent="busy=true;act('{{ route('ads.pixels.store') }}','POST',{name}).then(()=>location.reload()).catch(()=>busy=false)">
+    <form class="card card-body flex gap-2 mb-6" x-on:submit.prevent="busy=true;act('{{ route('ads.pixels.store') }}','POST',{name}).then(()=>location.reload()).catch(()=>busy=false)">
         <input x-model="name" maxlength="80" class="input-field flex-1" placeholder="Nom du pixel (ex. Boutique en ligne)" required data-pixel-name>
         <button class="btn-primary" :disabled="busy" data-pixel-create>Créer un pixel</button>
     </form>
 
     @forelse($pixels as $pixel)
-    <div class="card mb-4 space-y-3" data-pixel="{{ $pixel->pixel_id }}">
+    <div class="card card-body mb-4 space-y-3" data-pixel="{{ $pixel->pixel_id }}">
         <div class="flex items-center gap-2 flex-wrap">
             <h2 class="font-bold flex-1">{{ $pixel->name }}</h2>
             <span class="text-xs text-muted">{{ number_format($pixel->events_count, 0, ',', ' ') }} événements · dernier : {{ $pixel->last_event_at?->diffForHumans() ?? 'aucun' }}</span>

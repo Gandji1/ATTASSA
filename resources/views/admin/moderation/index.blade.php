@@ -4,7 +4,7 @@
 @php $actions = ['dismiss'=>'Rejeté','warn'=>'Avertissement','remove'=>'Contenu retiré','suspend'=>'Compte suspendu']; @endphp
 <div class="max-w-5xl mx-auto px-4 py-6" x-data="moderation()">
     <h1 class="text-2xl font-bold mb-6">🚩 Modération</h1>
-    <form method="GET" class="card mb-4 flex flex-wrap gap-3">
+    <form method="GET" class="card card-body mb-4 flex flex-wrap gap-3">
         <select name="status" class="input-field w-40">
             @foreach(['pending'=>'En attente','resolved'=>'Résolus','dismissed'=>'Rejetés'] as $k=>$l)<option value="{{ $k }}" @selected(request('status','pending')===$k)>{{ $l }}</option>@endforeach
         </select>
@@ -15,7 +15,7 @@
     <div class="space-y-3">
         @forelse($reports as $report)
         @php $d = $moderation->describe($report); $n = $counts[$report->reportable_type.'#'.$report->reportable_id] ?? 1; @endphp
-        <div class="card" data-report="{{ $report->id }}">
+        <div class="card card-body" data-report="{{ $report->id }}">
             <div class="flex flex-wrap items-start justify-between gap-4">
                 <div class="min-w-0 flex-1">
                     <p class="text-sm"><strong>{{ $d['label'] }} #{{ $report->reportable_id }}</strong>

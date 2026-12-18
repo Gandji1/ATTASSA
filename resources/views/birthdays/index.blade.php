@@ -5,7 +5,7 @@
     <h1 class="text-2xl font-bold mb-6">🎂 Anniversaires</h1>
 
     @if($isMyBirthday)
-    <div class="card mb-6 text-center border-2" style="border-color:var(--c-primary)">
+    <div class="card card-body mb-6 text-center border-2" style="border-color:var(--c-primary)">
         <p class="text-4xl mb-2">🎉</p>
         <h2 class="font-bold text-lg">Joyeux anniversaire {{ auth()->user()->first_name }} !</h2>
         @forelse($myWishes as $w)
@@ -21,7 +21,7 @@
     @endif
 
     @if($todayBirthdays->count())
-    <div class="card mb-6 border-2" style="border-color:var(--c-primary)">
+    <div class="card card-body mb-6 border-2" style="border-color:var(--c-primary)">
         <h2 class="font-bold text-lg mb-4 flex items-center gap-2">🎉 Aujourd'hui</h2>
         <div class="space-y-4">
             @foreach($todayBirthdays as $user)
@@ -47,7 +47,7 @@
     @endif
 
     @if($upcomingBirthdays->count())
-    <div class="card mb-6">
+    <div class="card card-body mb-6">
         <h2 class="font-bold mb-4">📅 Prochainement</h2>
         <div class="space-y-3">
             @foreach($upcomingBirthdays as $user)

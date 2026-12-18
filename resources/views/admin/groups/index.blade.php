@@ -6,7 +6,7 @@
 <div class="max-w-6xl mx-auto px-4 py-6">
     <h1 class="text-2xl font-bold mb-6">👪 Gestion des groupes</h1>
 
-    <form method="GET" class="card mb-4 flex flex-wrap gap-3">
+    <form method="GET" class="card card-body mb-4 flex flex-wrap gap-3">
         <input type="text" name="q" value="{{ request('q') }}" placeholder="Nom du groupe…" class="input-field flex-1">
         <select name="privacy" class="input-field w-40">
             <option value="">Toutes</option>

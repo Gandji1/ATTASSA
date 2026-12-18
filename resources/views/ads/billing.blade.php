@@ -7,14 +7,14 @@
         <a href="{{ route('ads.dashboard') }}" class="btn-ghost text-sm">← Campagnes</a>
     </div>
     <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-        <div class="card text-center"><p class="text-2xl font-bold text-primary">{{ number_format($wallet->balance,0,',',' ') }}</p><p class="text-xs text-muted">XOF disponibles (portefeuille)</p></div>
-        <div class="card text-center"><p class="text-2xl font-bold">{{ number_format($enCours,0,',',' ') }}</p><p class="text-xs text-muted">XOF réservés en cours</p></div>
-        <div class="card text-center"><p class="text-2xl font-bold text-green-600">{{ number_format($account->total_spent,0,',',' ') }}</p><p class="text-xs text-muted">XOF dépensés au total</p></div>
-        <div class="card text-center"><p class="text-2xl font-bold">{{ $account->spending_limit ? number_format($account->spending_limit,0,',',' ').' XOF' : 'Illimitée' }}</p><p class="text-xs text-muted">Limite de dépenses</p></div>
+        <div class="card card-body text-center"><p class="text-2xl font-bold text-primary">{{ number_format($wallet->balance,0,',',' ') }}</p><p class="text-xs text-muted">XOF disponibles (portefeuille)</p></div>
+        <div class="card card-body text-center"><p class="text-2xl font-bold">{{ number_format($enCours,0,',',' ') }}</p><p class="text-xs text-muted">XOF réservés en cours</p></div>
+        <div class="card card-body text-center"><p class="text-2xl font-bold text-green-600">{{ number_format($account->total_spent,0,',',' ') }}</p><p class="text-xs text-muted">XOF dépensés au total</p></div>
+        <div class="card card-body text-center"><p class="text-2xl font-bold">{{ $account->spending_limit ? number_format($account->spending_limit,0,',',' ').' XOF' : 'Illimitée' }}</p><p class="text-xs text-muted">Limite de dépenses</p></div>
     </div>
     <p class="text-sm text-muted mb-4">Le budget d'une campagne est retenu sur votre portefeuille à sa création, consommé aux affichages (CPM) ou aux clics (CPC), et le reliquat vous est remboursé à la fin ou en cas de refus. <a class="underline" href="{{ route('wallet.index') }}">Recharger mon portefeuille</a></p>
 
-    <div class="card mb-4 overflow-x-auto">
+    <div class="card card-body mb-4 overflow-x-auto">
         <h3 class="font-bold mb-4">Campagnes</h3>
         <table class="w-full text-sm"><thead><tr class="text-muted border-b" style="border-color:var(--c-border)"><th class="text-left p-2">Campagne</th><th class="text-right p-2">Budget</th><th class="text-right p-2">Dépensé</th><th class="text-right p-2">Statut</th></tr></thead><tbody>
         @forelse($campaigns as $c)
@@ -28,7 +28,7 @@
         </tbody></table>
     </div>
 
-    <div class="card">
+    <div class="card card-body">
         <h3 class="font-bold mb-4">Mouvements publicitaires</h3>
         @forelse($ledger as $t)
         <div class="flex items-center justify-between py-2 border-b last:border-0" style="border-color:var(--c-border)">

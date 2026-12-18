@@ -16,7 +16,7 @@
                 @unless($canApply) Vous pourrez en déposer une nouvelle {{ $last->reviewed_at->addDays($cooldown)->diffForHumans() }}.@endunless</div>
         @endif
         @if($canApply)
-        <form class="card space-y-3" enctype="multipart/form-data"
+        <form class="card card-body space-y-3" enctype="multipart/form-data"
               @submit.prevent="busy=true;err='';fetch('{{ route('verification.store') }}',{method:'POST',headers:{'Accept':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'},body:new FormData($event.target)}).then(async r=>{const d=await r.json();if(r.ok)location.reload();else{err=d.message||(d.errors?Object.values(d.errors)[0][0]:'Erreur');busy=false}}).catch(()=>{err='Réseau indisponible';busy=false})">
             <select name="category" class="input-field" required>@foreach($categories as $k=>$l)<option value="{{ $k }}">{{ $l }}</option>@endforeach</select>
             <textarea name="reason" rows="4" minlength="30" maxlength="2000" class="textarea-field" placeholder="Pourquoi votre compte doit-il être vérifié ? (liens, presse, activité…)" required></textarea>

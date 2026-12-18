@@ -114,7 +114,7 @@
         {{-- Colonne gauche --}}
         <div class="lg:col-span-1 space-y-4">
             {{-- À propos résumé --}}
-            <div class="card">
+            <div class="card card-body">
                 <h3 class="section-title">À propos</h3>
                 @if($profile->current_city)<p class="text-sm flex items-center gap-2 mb-2">🏙️ Vit à <strong>{{ $profile->current_city }}</strong></p>@endif
                 @if($profile->hometown)<p class="text-sm flex items-center gap-2 mb-2">🏠 Originaire de <strong>{{ $profile->hometown }}</strong></p>@endif
@@ -130,13 +130,13 @@
             </div>
             {{-- Highlights stories --}}
             @if(isset($story_highlights) && $story_highlights->count())
-            <div class="card">
+            <div class="card card-body">
                 <h3 class="section-title">Points forts</h3>
                 <div class="flex gap-3 overflow-x-auto no-scrollbar">
                     @foreach($story_highlights as $hl)
                     <div class="flex-shrink-0 text-center cursor-pointer" @click="$dispatch('open-highlight',{id:{{ $hl->id }}})">
                         <div class="w-14 h-14 rounded-full story-ring mx-auto mb-1 overflow-hidden">
-                            <img src="{{ $hl->cover_url ?? $hl->stories->first()?->media_url ?? asset('images/default-avatar.png') }}" class="w-full h-full object-cover">
+                            <img src="{{ $hl->cover_url ?? $hl->stories->first()?->media_url ?? asset('images/default-avatar.svg') }}" class="w-full h-full object-cover">
                         </div>
                         <p class="text-xs truncate w-14">{{ $hl->title }}</p>
                     </div>
@@ -150,7 +150,7 @@
         {{-- Publications --}}
         <div class="lg:col-span-2 space-y-4">
             @if($is_owner)
-            <div class="card">
+            <div class="card card-body">
                 <div class="flex items-center gap-3">
                     <img src="{{ auth()->user()->avatar_url }}" class="avatar avatar-md">
                     <button @click="$dispatch('open-create-post')" class="flex-1 text-left px-4 py-2 rounded-full text-muted bg-surface hover:bg-hover text-sm transition">

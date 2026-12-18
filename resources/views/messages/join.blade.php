@@ -2,7 +2,7 @@
 @section('title','Rejoindre le groupe')
 @section('content')
 <div class="max-w-md mx-auto px-4 py-12 text-center" x-data="{busy:false, err:''}">
-    <img src="{{ $conversation->avatar_url ?? asset('images/default-group.png') }}" class="avatar avatar-xl mx-auto mb-4" alt="">
+    <img src="{{ $conversation->avatar_url ?? asset('images/default-group.svg') }}" class="avatar avatar-xl mx-auto mb-4" alt="">
     <h1 class="text-2xl font-bold mb-1">{{ $conversation->name }}</h1>
     <p class="text-muted mb-1">{{ $count }} membre{{ $count > 1 ? 's' : '' }}</p>
     @if($conversation->description)<p class="text-sm mb-4">{{ $conversation->description }}</p>@endif

@@ -7,7 +7,7 @@
 
     <div class="space-y-3 mb-6">
         @forelse($methods as $method)
-        <div class="card flex items-center gap-4">
+        <div class="card card-body flex items-center gap-4">
             <span class="text-3xl">{{ $method->type === 'mobile_money' ? '📱' : '🏦' }}</span>
             <div class="flex-1 min-w-0">
                 <p class="font-semibold truncate">{{ $method->label }} {{ $method->masked }}</p>
@@ -27,7 +27,7 @@
 
     <p class="text-sm text-red-600 mb-3" x-text="err" x-show="err" x-cloak></p>
 
-    <div class="card">
+    <div class="card card-body">
         <h3 class="font-bold mb-4">Ajouter un moyen de paiement</h3>
         <div class="flex gap-2 mb-4">
             <button type="button" @click="type='mobile_money';err=''" :class="type==='mobile_money'?'btn-primary':'btn-ghost'" class="flex-1">📱 Mobile Money</button>

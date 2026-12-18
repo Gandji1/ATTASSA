@@ -113,7 +113,7 @@
 {{-- Tendances --}}
 @php $tendances = \App\Models\TrendingTopic::where('type', 'hashtag')->orderByDesc('count')->orderBy('topic')->limit(8)->get(); @endphp
 @if($tendances->count())
-<div class="card mb-4" data-trending>
+<div class="card card-body mb-4" data-trending>
     <div class="section-header"><span class="section-title">🔥 Tendances</span></div>
     <div class="space-y-2">
         @foreach($tendances as $t)
@@ -127,7 +127,7 @@
 @endif
 {{-- Suggestions d'amis --}}
 @if(!empty($suggestions) && count($suggestions))
-<div class="card mb-4">
+<div class="card card-body mb-4">
     <div class="section-header">
         <span class="section-title">Personnes à connaître</span>
         <a href="{{ route('friends.index') }}" class="section-action">Voir tout</a>
@@ -158,7 +158,7 @@
 
 {{-- Anniversaires du jour --}}
 @if(!empty($birthdays) && count($birthdays))
-<div class="card mb-4">
+<div class="card card-body mb-4">
     <div class="flex items-center gap-2 mb-3">
         <span class="text-xl">🎂</span>
         <span class="font-bold">Anniversaires aujourd'hui</span>
@@ -177,7 +177,7 @@
 
 {{-- Événements à venir --}}
 @if(!empty($upcomingEvents) && count($upcomingEvents))
-<div class="card">
+<div class="card card-body">
     <div class="section-header mb-3">
         <span class="font-bold">📅 Événements à venir</span>
         <a href="{{ route('events.index') }}" class="section-action">Voir</a>

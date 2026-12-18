@@ -9,7 +9,7 @@
     </div>
     <div class="space-y-3">
         @forelse($appeals as $a)
-        <div class="card" data-appeal="{{ $a->id }}">
+        <div class="card card-body" data-appeal="{{ $a->id }}">
             <div class="flex flex-wrap items-start justify-between gap-3">
                 <div class="min-w-0 flex-1">
                     <p class="font-semibold text-sm">{{ $a->user->full_name }} · {{ $types[$a->type] ?? $a->type }}

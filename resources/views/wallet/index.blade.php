@@ -24,7 +24,7 @@
             <div class="text-2xl mb-1">📋</div><p class="text-sm font-semibold">Historique</p>
         </button>
     </div>
-    <div x-show="tab==='topup'" x-cloak class="card mb-6" x-data="{amount:'', busy:false, err:''}">
+    <div x-show="tab==='topup'" x-cloak class="card card-body mb-6" x-data="{amount:'', busy:false, err:''}">
         <h3 class="font-bold mb-4">Recharger mon portefeuille</h3>
         @if($topupDisponible)
         <p class="text-sm text-muted mb-3">Paiement sécurisé par Mobile Money ou carte bancaire. Montant de {{ number_format(config('monetization.topup.min'),0,',',' ') }} à {{ number_format(config('monetization.topup.max'),0,',',' ') }} XOF, par multiples de {{ config('monetization.topup.step') }}.</p>
@@ -37,7 +37,7 @@
         <p class="text-sm text-muted">La recharge n'est pas encore disponible. Revenez bientôt.</p>
         @endif
     </div>
-    <div x-show="tab==='withdraw'" x-cloak class="card mb-6" x-data="{busy:false, err:'', ok:''}">
+    <div x-show="tab==='withdraw'" x-cloak class="card card-body mb-6" x-data="{busy:false, err:'', ok:''}">
         <h3 class="font-bold mb-2">Demander un retrait @if($wallet->pin_hash)<button type="button" @click="tab='pin'" class="text-xs text-primary underline font-normal ml-2">Changer mon PIN</button>@endif</h3>
         <p class="text-sm text-muted mb-3">Minimum {{ number_format(config('monetization.withdrawal.min'),0,',',' ') }} XOF. Le montant est réservé immédiatement ; un administrateur effectue le versement, ou vous rembourse en cas de refus.</p>
         @if(!$wallet->pin_hash)
@@ -66,7 +66,7 @@
         @endforeach
         @endif
     </div>
-    <div x-show="tab==='send'" x-cloak class="card mb-6" x-data="{busy:false, err:'', ok:''}">
+    <div x-show="tab==='send'" x-cloak class="card card-body mb-6" x-data="{busy:false, err:'', ok:''}">
         <h3 class="font-bold mb-2">Envoyer de l'argent</h3>
         <p class="text-sm text-muted mb-3">De {{ number_format(config('monetization.transfer.min'),0,',',' ') }} à {{ number_format(config('monetization.transfer.max'),0,',',' ') }} XOF par envoi, à un membre identifié par son e-mail, son téléphone ou son @pseudo. L'envoi est immédiat et ne peut pas être annulé.</p>
         @if(!$wallet->pin_hash)
@@ -81,7 +81,7 @@
         </form>
         @endif
     </div>
-    <div x-show="tab==='pin'" x-cloak class="card mb-6" x-data="{busy:false, err:'', ok:''}">
+    <div x-show="tab==='pin'" x-cloak class="card card-body mb-6" x-data="{busy:false, err:'', ok:''}">
         <h3 class="font-bold mb-2">{{ $wallet->pin_hash ? 'Changer mon code PIN' : 'Choisir mon code PIN' }}</h3>
         <p class="text-sm text-muted mb-3">Le PIN à 4 chiffres protège vos envois et vos retraits. Après {{ config('monetization.pin.max_attempts') }} erreurs, il est verrouillé {{ config('monetization.pin.lock_minutes') }} minutes.</p>
         <form class="space-y-3" @submit.prevent="busy=true;err='';ok='';const f=$event.target;fetch('{{ route('wallet.pin') }}',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'},body:JSON.stringify({pin:f.pin.value,pin_confirmation:f.pin2.value,password:f.password?f.password.value:null})}).then(async r=>{const d=await r.json().catch(()=>({}));if(r.ok){ok='Code PIN enregistré.';setTimeout(()=>location.reload(),900)}else{err=d.message||(d.errors?Object.values(d.errors)[0][0]:'Enregistrement impossible.')}busy=false}).catch(()=>{err='Réseau indisponible, réessayez.';busy=false})">
@@ -92,7 +92,7 @@
             <button type="submit" class="btn-primary w-full py-3" :disabled="busy">Enregistrer</button>
         </form>
     </div>
-    <div class="card">
+    <div class="card card-body">
         <h3 class="font-bold mb-4">Historique des transactions</h3>
         <div class="space-y-2">
             @forelse($transactions as $tx)

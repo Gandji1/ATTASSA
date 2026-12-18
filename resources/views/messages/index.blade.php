@@ -33,7 +33,7 @@
             @foreach($conversations as $conv)
             <a href="{{ route('messages.show', $conv['id']) }}" data-name="{{ mb_strtolower($conv['name'] ?? '') }}" x-show="!q || $el.dataset.name.includes(q.toLowerCase())" class="flex items-center gap-3 p-3 hover:bg-surface transition cursor-pointer {{ request()->route()->parameter('conversation') == $conv['id'] ? 'bg-surface' : '' }}">
                 <div class="relative">
-                    <img src="{{ $conv['avatar'] ?? asset('images/default-avatar.png') }}" class="avatar avatar-md">
+                    <img src="{{ $conv['avatar'] ?? asset('images/default-avatar.svg') }}" class="avatar avatar-md">
                     @if($conv['is_online']??false)<div class="online-dot"></div>@endif
                 </div>
                 <div class="flex-1 min-w-0">
@@ -58,7 +58,7 @@
 
     {{-- Nouvelle conversation --}}
     <div x-show="modal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4" style="background:rgba(0,0,0,.5)" @keydown.escape.window="modal=false" @click.self="modal=false">
-        <div class="card w-full max-w-md max-h-[85vh] flex flex-col">
+        <div class="card p-5 w-full max-w-md max-h-[85vh] flex flex-col">
             <div class="flex items-center justify-between mb-3">
                 <h3 class="font-bold text-lg" x-text="group ? 'Nouveau groupe' : 'Nouvelle conversation'"></h3>
                 <button type="button" @click="modal=false" class="btn-ghost p-1">✕</button>

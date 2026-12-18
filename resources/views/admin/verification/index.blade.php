@@ -11,7 +11,7 @@
     </div>
     <div class="space-y-3">
     @forelse($requests as $r)
-        <div class="card">
+        <div class="card card-body">
             <div class="flex items-start gap-3">
                 <img src="{{ $r->verifiable?->avatar_url ?? asset('images/default-avatar.svg') }}" class="avatar avatar-md">
                 <div class="flex-1 min-w-0">

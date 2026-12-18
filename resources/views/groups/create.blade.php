@@ -3,7 +3,7 @@
 @section('content')
 <div class="max-w-xl mx-auto px-4 py-6">
     <h1 class="text-2xl font-bold mb-6">Créer un groupe</h1>
-    <div class="card">
+    <div class="card card-body">
         <form onsubmit="event.preventDefault();fetch('/groups',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'},body:JSON.stringify({name:this.name.value,privacy:this.privacy.value,description:this.description.value,category:this.category.value})}).then(r=>r.json()).then(d=>window.location='/groups/'+d.slug)" class="space-y-4">
             <div><label class="text-sm font-medium text-muted mb-1 block">Nom du groupe *</label><input type="text" name="name" class="input-field" required placeholder="Nom de votre groupe"></div>
             <div><label class="text-sm font-medium text-muted mb-1 block">Confidentialité</label>

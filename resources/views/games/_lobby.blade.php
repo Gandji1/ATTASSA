@@ -1,7 +1,7 @@
 {{-- Salon d'échecs : défier un ami, défis reçus, historique réel --}}
 <div x-data="{ busy:false, err:'', user:'', minutes:10, inc:0 }">
     @if($received->isNotEmpty())
-    <div class="card mb-6">
+    <div class="card card-body mb-6">
         <h3 class="font-bold mb-3">♟️ Défis reçus</h3>
         @foreach($received as $c)
         <div class="flex items-center gap-3 py-2 border-b last:border-0" style="border-color:var(--c-border)">
@@ -13,7 +13,7 @@
     </div>
     @endif
 
-    <div class="card mb-6">
+    <div class="card card-body mb-6">
         <h3 class="font-bold mb-1">Défier un ami aux échecs</h3>
         <p class="text-xs text-muted mb-3">La partie se joue sur Lichess, sans compte. Vous jouez les blancs ; votre ami reçoit une notification.</p>
         @if($friends->isEmpty())
@@ -33,7 +33,7 @@
         @endif
     </div>
 
-    <div class="card">
+    <div class="card card-body">
         <h3 class="font-bold mb-3">Historique de vos défis</h3>
         @forelse($history as $c)
         @php $moi = $c->challenger_id === auth()->id(); $autre = $moi ? $c->opponent : $c->challenger; $st = $c->effectiveStatus(); @endphp

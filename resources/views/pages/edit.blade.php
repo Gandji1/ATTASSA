@@ -13,7 +13,7 @@
     </div>
 
     {{-- Statistiques --}}
-    <div class="card" x-data="{s:null}" x-init="act('{{ route('pages.stats', $page) }}','GET',null,{silent:true}).then(d=>s=d).catch(()=>{})">
+    <div class="card card-body" x-data="{s:null}" x-init="act('{{ route('pages.stats', $page) }}','GET',null,{silent:true}).then(d=>s=d).catch(()=>{})">
         <h2 class="font-bold mb-3">Statistiques</h2>
         <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-center" x-show="s" x-cloak>
             <div><div class="text-xl font-bold" x-text="s?.followers">0</div><div class="text-xs text-muted">Abonnés</div></div>
@@ -28,7 +28,7 @@
 
     @if($canEdit)
     {{-- Informations --}}
-    <form class="card space-y-3" id="page-info" x-data="{busy:false,err:'',ok:false}"
+    <form class="card card-body space-y-3" id="page-info" x-data="{busy:false,err:'',ok:false}"
           x-on:submit.prevent="busy=true;err='';ok=false;const f=$event.target;const b={name:f.name.value,category:f.category.value,description:f.description.value||null,website:f.website.value||null,phone:f.phone.value||null,email:f.email.value||null,address:f.address.value||null,price_range:f.price_range.value||null,action_button:f.action_button.value||null,action_button_url:f.action_button_url.value||null};@if($canTeam) b.is_published=f.is_published.checked; @endif act('{{ route('pages.update', $page) }}','PUT',b,{silent:true}).then(()=>{ok=true;toast('Page mise à jour','success')}).catch(e=>err=e.message).finally(()=>busy=false)">
         <h2 class="font-bold">Informations</h2>
         <div class="grid md:grid-cols-2 gap-3">
@@ -56,7 +56,7 @@
     </form>
 
     {{-- Images --}}
-    <div class="card space-y-3">
+    <div class="card card-body space-y-3">
         <h2 class="font-bold">Photo et couverture</h2>
         @foreach(['avatar' => ['Photo de la page', route('pages.avatar', $page)], 'cover' => ['Photo de couverture', route('pages.cover', $page)]] as $field => [$label, $url])
         <div class="flex items-center gap-3 flex-wrap">
@@ -70,7 +70,7 @@
 
     @if($canTeam)
     {{-- Abonnement payant --}}
-    <div class="card space-y-3" x-data="{price:{{ (int) $page->subscription_price }},busy:false}">
+    <div class="card card-body space-y-3" x-data="{price:{{ (int) $page->subscription_price }},busy:false}">
         <h2 class="font-bold">Abonnement payant</h2>
         <p class="text-sm text-muted">Les abonnés paient chaque mois et accèdent aux publications « réservées aux abonnés ». Vous recevez {{ (int) round(config('monetization.page_subscription_share') * 100) }} % du montant sur votre portefeuille ; le reste est la commission de la plateforme. Prix minimum : {{ number_format(config('monetization.page_subscription_min'), 0, ',', ' ') }} XOF. Laissez 0 pour désactiver.</p>
         <div class="flex items-center gap-2">
@@ -88,7 +88,7 @@
     </div>
 
     {{-- Équipe --}}
-    <div class="card space-y-3" x-data="{q:'',res:[],role:'editor',err:'',
+    <div class="card card-body space-y-3" x-data="{q:'',res:[],role:'editor',err:'',
             async search(){ if(this.q.trim().length<2){this.res=[];return} try{ const d=await act('/search/suggest?q='+encodeURIComponent(this.q),'GET',null,{silent:true}); this.res=d.users||[] }catch(e){} },
             async add(u){ try{ await act('{{ route('pages.admins', $page) }}','POST',{user_id:u.id,role:this.role},{silent:true}); location.reload() }catch(e){ this.err=e.message } }}">
         <h2 class="font-bold">Équipe</h2>
@@ -114,7 +114,7 @@
     @endif
 
     @can('delete', $page)
-    <div class="card border border-red-200">
+    <div class="card card-body border border-red-200">
         <h2 class="font-bold text-red-600 mb-1">Zone sensible</h2>
         <p class="text-sm text-muted mb-3">Supprimer la page met fin aux abonnements payants (aucun nouveau prélèvement).</p>
         <button type="button" class="btn-ghost text-red-600" onclick="if(confirm('Supprimer définitivement cette page ?'))act('{{ route('pages.destroy', $page) }}','DELETE').then(()=>location.href='{{ route('pages.index') }}')">🗑️ Supprimer la page</button>

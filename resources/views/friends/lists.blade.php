@@ -9,14 +9,14 @@
     </div>
     <p class="text-sm text-muted mb-6">Les listes servent à choisir qui voit une publication : « Amis proches », « Amis sauf… », audience personnalisée.</p>
 
-    <form @submit.prevent="create()" class="card flex gap-2 mb-6">
+    <form @submit.prevent="create()" class="card card-body flex gap-2 mb-6">
         <input x-model="newName" maxlength="60" placeholder="Nom de la nouvelle liste" class="input flex-1" required>
         <button class="btn-primary">Créer</button>
     </form>
 
     <div class="space-y-4">
         <template x-for="list in lists" :key="list.id">
-            <div class="card">
+            <div class="card card-body">
                 <div class="flex items-center gap-2 mb-3">
                     <input x-model="list.name" @change="rename(list)" maxlength="60" class="input font-semibold flex-1">
                     <span class="text-xs text-muted" x-text="list.members.length + ' ami(s)'"></span>

@@ -4,10 +4,10 @@
 <div class="max-w-6xl mx-auto px-4 py-6">
     <h1 class="text-2xl font-bold mb-6">💰 Finances & Transactions</h1>
     <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-        <div class="card text-center"><p class="text-2xl font-bold text-green-600">{{ number_format($stats['revenue_today'],0,',',' ') }}</p><p class="text-xs text-muted">XOF today</p></div>
-        <div class="card text-center"><p class="text-2xl font-bold text-primary">{{ number_format($stats['revenue_month'],0,',',' ') }}</p><p class="text-xs text-muted">XOF ce mois</p></div>
-        <div class="card text-center"><p class="text-2xl font-bold">{{ number_format($stats['revenue_total'],0,',',' ') }}</p><p class="text-xs text-muted">XOF total</p></div>
-        <div class="card text-center"><p class="text-2xl font-bold">{{ number_format($stats['total_balance_held'],0,',',' ') }}</p><p class="text-xs text-muted">XOF en portefeuilles</p></div>
+        <div class="card card-body text-center"><p class="text-2xl font-bold text-green-600">{{ number_format($stats['revenue_today'],0,',',' ') }}</p><p class="text-xs text-muted">XOF today</p></div>
+        <div class="card card-body text-center"><p class="text-2xl font-bold text-primary">{{ number_format($stats['revenue_month'],0,',',' ') }}</p><p class="text-xs text-muted">XOF ce mois</p></div>
+        <div class="card card-body text-center"><p class="text-2xl font-bold">{{ number_format($stats['revenue_total'],0,',',' ') }}</p><p class="text-xs text-muted">XOF total</p></div>
+        <div class="card card-body text-center"><p class="text-2xl font-bold">{{ number_format($stats['total_balance_held'],0,',',' ') }}</p><p class="text-xs text-muted">XOF en portefeuilles</p></div>
     </div>
     @if(session('success'))<div class="mb-4 p-3 rounded-xl bg-green-50 text-green-800 text-sm">{{ session('success') }}</div>@endif
     <div class="card overflow-x-auto mb-6">

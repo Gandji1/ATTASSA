@@ -3,7 +3,7 @@
 @section('content')
 <div class="max-w-xl mx-auto px-4 py-6">
     <h1 class="text-2xl font-bold mb-6">Créer une page</h1>
-    <form class="card space-y-4" x-data="{busy:false,err:''}"
+    <form class="card card-body space-y-4" x-data="{busy:false,err:''}"
           x-on:submit.prevent="busy=true;err='';const f=$event.target;act('{{ route('pages.store') }}','POST',{name:f.name.value,category:f.category.value,description:f.description.value,website:f.website.value||null,phone:f.phone.value||null,email:f.email.value||null},{silent:true}).then(d=>window.location='/pages/'+d.slug).catch(e=>{err=e.message;busy=false})">
         <div><label class="text-sm font-medium text-muted mb-1 block">Nom de la page *</label><input type="text" name="name" class="input-field" maxlength="75" required></div>
         <div><label class="text-sm font-medium text-muted mb-1 block">Catégorie *</label>

@@ -1,4 +1,4 @@
-<div class="card" x-data='{ saving:false, prefs: @json((object) (auth()->user()->notification_preferences ?? [])) }'>
+<div class="card card-body" x-data='{ saving:false, prefs: @json((object) (auth()->user()->notification_preferences ?? [])) }'>
         <form @submit.prevent="saving=true;fetch('/settings/notifications',{method:'PUT',headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'},body:JSON.stringify({notifications:prefs})}).then(r=>{saving=false;window.toast(r.ok?'Préférences sauvegardées':'Échec de la sauvegarde',r.ok?'success':'error')})">
         @foreach([
             'general' => [

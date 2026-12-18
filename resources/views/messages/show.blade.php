@@ -10,7 +10,7 @@ $other = $conversation->type === 'private' ? $conversation->participants->firstW
         <div x-data="convPanel({{ $conversation->id }}, {{ $conversation->type === 'group' ? 'true' : 'false' }})" x-init="load()">
         <div class="flex items-center gap-3 p-3 border-b shadow-sm" style="border-color:var(--c-border);background:var(--c-card)">
             <a href="{{ route('messages.index') }}" class="btn-ghost p-2" title="Retour aux messages">←</a>
-            <img src="{{ $other?->avatar_url ?? $conversation->avatar_url ?? asset('images/default-group.png') }}" class="avatar avatar-md">
+            <img src="{{ $other?->avatar_url ?? $conversation->avatar_url ?? asset('images/default-group.svg') }}" class="avatar avatar-md">
             <div class="flex-1 min-w-0">
                 <p class="font-bold truncate" x-text="info.name || @js($other?->full_name ?? $conversation->name)">{{ $other?->full_name ?? $conversation->name }}</p>
                 <p class="text-xs text-muted" x-show="partnerTyping">En train d'écrire…</p>

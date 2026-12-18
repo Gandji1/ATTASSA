@@ -3,7 +3,7 @@
 @section('content')
 <div class="max-w-4xl mx-auto px-4 py-6" x-data="announcements()">
     <h1 class="text-2xl font-bold mb-6">📢 Annonces système</h1>
-    <div class="card mb-6">
+    <div class="card card-body mb-6">
         <h2 class="font-bold mb-3">Nouvelle annonce</h2>
         <form class="space-y-3" x-on:submit.prevent="create($el)">
             <input name="title" class="input-field w-full" placeholder="Titre" maxlength="100" required>
@@ -19,7 +19,7 @@
     </div>
     <div class="space-y-3">
         @forelse($announcements as $a)
-        <div class="card flex flex-wrap items-center gap-3">
+        <div class="card card-body flex flex-wrap items-center gap-3">
             <div class="flex-1 min-w-0">
                 <p class="font-semibold">{{ $a->title }} <span class="badge badge-muted">{{ $types[$a->type] ?? $a->type }}</span>
                     @if($a->is_active && (!$a->ends_at || $a->ends_at->isFuture()) && (!$a->starts_at || $a->starts_at->isPast()))<span class="badge badge-success">En ligne</span>@else<span class="badge badge-muted">Inactive</span>@endif</p>

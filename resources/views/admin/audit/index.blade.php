@@ -3,7 +3,7 @@
 @section('content')
 <div class="max-w-6xl mx-auto px-4 py-6">
     <h1 class="text-2xl font-bold mb-6">🧾 Journal d'audit</h1>
-    <form method="GET" class="card mb-4 flex flex-wrap gap-3">
+    <form method="GET" class="card card-body mb-4 flex flex-wrap gap-3">
         <select name="action" class="input-field w-56"><option value="">Toutes les actions</option>
             @foreach($actions as $a)@php $short = substr($a, 6); @endphp<option value="{{ $short }}" @selected(request('action')===$short)>{{ $short }}</option>@endforeach</select>
         <input type="number" name="actor" value="{{ request('actor') }}" placeholder="ID de l'acteur" class="input-field w-40">

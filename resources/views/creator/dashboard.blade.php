@@ -17,19 +17,19 @@
     @if($program && $program->status === 'active')
     {{-- Statistiques revenus --}}
     <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-        <div class="card text-center">
+        <div class="card card-body text-center">
             <p class="text-3xl font-bold text-primary">{{ number_format($earnings['reels'],0,',',' ') }}</p>
             <p class="text-xs text-muted mt-1">XOF Reels</p>
         </div>
-        <div class="card text-center">
+        <div class="card card-body text-center">
             <p class="text-3xl font-bold text-accent">{{ number_format($earnings['watch'],0,',',' ') }}</p>
             <p class="text-xs text-muted mt-1">XOF Watch</p>
         </div>
-        <div class="card text-center">
+        <div class="card card-body text-center">
             <p class="text-3xl font-bold" style="color:#f59e0b">{{ number_format($earnings['badges'],0,',',' ') }}</p>
             <p class="text-xs text-muted mt-1">XOF Badges</p>
         </div>
-        <div class="card text-center">
+        <div class="card card-body text-center">
             <p class="text-3xl font-bold" style="color:#10b981">{{ number_format($earnings['tips'],0,',',' ') }}</p>
             <p class="text-xs text-muted mt-1">XOF Pourboires</p>
         </div>
@@ -37,7 +37,7 @@
 
     <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
         {{-- Solde & virement --}}
-        <div class="card">
+        <div class="card card-body">
             <h3 class="font-bold mb-4">Solde créateur</h3>
             <div class="rounded-xl p-5 text-white mb-4" style="background:linear-gradient(135deg,var(--c-primary),var(--c-accent))">
                 <p class="text-sm opacity-80 mb-1">Disponible au virement</p>
@@ -60,7 +60,7 @@
         </div>
 
         {{-- Stats performance --}}
-        <div class="card">
+        <div class="card card-body">
             <h3 class="font-bold mb-4">Performance du contenu</h3>
             <div class="space-y-3">
                 <div class="flex justify-between items-center text-sm py-2 border-b" style="border-color:var(--c-border)">
@@ -84,7 +84,7 @@
     </div>
 
     {{-- Étoiles (Stars) --}}
-    <div class="card mb-6">
+    <div class="card card-body mb-6">
         <h3 class="font-bold mb-3">⭐ Étoiles reçues</h3>
         <p class="text-sm text-muted mb-4">Les étoiles sont achetées par vos abonnés et converties en revenus.</p>
         <div class="flex items-center gap-6">

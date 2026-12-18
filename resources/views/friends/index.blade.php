@@ -19,7 +19,7 @@
     <div x-show="tab==='requests'">
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             @forelse($requests as $req)
-            <div class="card flex items-center gap-3">
+            <div class="card card-body flex items-center gap-3">
                 <img src="{{ $req->sender->avatar_url }}" class="avatar avatar-md">
                 <div class="flex-1 min-w-0">
                     <a href="{{ $req->sender->profile_url }}" class="font-semibold hover:underline">{{ $req->sender->full_name }}</a>
@@ -89,7 +89,7 @@
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             @forelse($muted as $m)
             @if($m->muted)
-            <div class="card flex items-center gap-3">
+            <div class="card card-body flex items-center gap-3">
                 <img src="{{ $m->muted->avatar_url }}" class="avatar avatar-md">
                 <a href="{{ $m->muted->profile_url }}" class="flex-1 font-semibold hover:underline truncate">{{ $m->muted->full_name }}</a>
                 <button onclick="act('/users/{{ $m->muted->id }}/unmute').then(()=>this.closest('.card').remove())" class="btn-ghost text-xs py-1.5">Réafficher</button>
@@ -107,7 +107,7 @@
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             @forelse($blocked as $b)
             @if($b->blocked)
-            <div class="card flex items-center gap-3">
+            <div class="card card-body flex items-center gap-3">
                 <img src="{{ $b->blocked->avatar_url }}" class="avatar avatar-md">
                 <span class="flex-1 font-semibold truncate">{{ $b->blocked->full_name }}</span>
                 <button onclick="act('/users/{{ $b->blocked->id }}/unblock').then(()=>this.closest('.card').remove())" class="btn-ghost text-xs py-1.5">Débloquer</button>

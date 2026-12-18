@@ -15,7 +15,7 @@
     </div>
 
     @if(!$userReview)
-    <div class="card mb-6" x-data="{rating:0,comment:''}">
+    <div class="card card-body mb-6" x-data="{rating:0,comment:''}">
         <h3 class="font-bold mb-3">Donnez votre avis</h3>
         <div class="flex gap-2 mb-3">
             @for($i=1;$i<=5;$i++)
@@ -29,7 +29,7 @@
 
     <div class="space-y-4">
         @forelse($reviews as $review)
-        <div class="card">
+        <div class="card card-body">
             <div class="flex items-start gap-3">
                 <img src="{{ $review->user->avatar_url }}" class="avatar avatar-sm">
                 <div class="flex-1">

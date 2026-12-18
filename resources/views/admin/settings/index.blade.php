@@ -13,7 +13,7 @@
         .catch(e=>err=e.message)">
 
         @forelse($settings as $groupe => $lignes)
-        <div class="card">
+        <div class="card card-body">
             <h2 class="font-bold mb-3">{{ $titres[$groupe] ?? ucfirst($groupe) }}</h2>
             <div class="space-y-3">
                 @foreach($lignes as $s)
@@ -49,7 +49,7 @@
         </div>
     </form>
 
-    <div class="card mt-8 flex items-center justify-between">
+    <div class="card card-body mt-8 flex items-center justify-between">
         <div><h2 class="font-bold">📢 Annonces système</h2><p class="text-sm text-muted">Bandeaux affichés à tous les membres.</p></div>
         <a href="{{ route('admin.announcements.index') }}" class="btn-primary">Gérer les annonces</a>
     </div>

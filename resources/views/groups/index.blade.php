@@ -10,7 +10,7 @@
     <h2 class="text-lg font-semibold mb-3">Mes groupes</h2>
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
         @foreach($myGroups as $group)
-        <a href="{{ route('groups.show', $group) }}" class="card flex items-center gap-3 hover:shadow-card-hover transition">
+        <a href="{{ route('groups.show', $group) }}" class="card card-body flex items-center gap-3 hover:shadow-card-hover transition">
             <img src="{{ $group->avatar_url }}" class="avatar avatar-md rounded-lg">
             <div class="flex-1 min-w-0">
                 <p class="font-semibold truncate">{{ $group->name }}</p>
@@ -23,7 +23,7 @@
     <h2 class="text-lg font-semibold mb-3">Groupes suggérés</h2>
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
         @foreach($suggestions as $group)
-        <div class="card flex items-center gap-3">
+        <div class="card card-body flex items-center gap-3">
             <img src="{{ $group->avatar_url }}" class="avatar avatar-md rounded-lg">
             <div class="flex-1 min-w-0">
                 <a href="{{ route('groups.show', $group) }}" class="font-semibold hover:underline block truncate">{{ $group->name }}</a>

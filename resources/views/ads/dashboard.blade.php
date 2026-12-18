@@ -9,12 +9,12 @@
         <button @click="showForm=!showForm" class="btn-primary">+ Nouvelle campagne</button>
     </div>
     <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-        <div class="card text-center"><p class="text-2xl font-bold text-primary">{{ number_format($account->total_spent,0,',',' ') }}</p><p class="text-xs text-muted">XOF dépensés</p></div>
-        <div class="card text-center"><p class="text-2xl font-bold">{{ $campaigns->total() }}</p><p class="text-xs text-muted">Campagnes</p></div>
-        <div class="card text-center"><p class="text-2xl font-bold text-green-600">{{ $campaigns->where('status','active')->count() }}</p><p class="text-xs text-muted">Actives</p></div>
-        <div class="card text-center"><p class="text-2xl font-bold">{{ number_format($campaigns->sum('impressions')) }}</p><p class="text-xs text-muted">Impressions</p></div>
+        <div class="card card-body text-center"><p class="text-2xl font-bold text-primary">{{ number_format($account->total_spent,0,',',' ') }}</p><p class="text-xs text-muted">XOF dépensés</p></div>
+        <div class="card card-body text-center"><p class="text-2xl font-bold">{{ $campaigns->total() }}</p><p class="text-xs text-muted">Campagnes</p></div>
+        <div class="card card-body text-center"><p class="text-2xl font-bold text-green-600">{{ $campaigns->where('status','active')->count() }}</p><p class="text-xs text-muted">Actives</p></div>
+        <div class="card card-body text-center"><p class="text-2xl font-bold">{{ number_format($campaigns->sum('impressions')) }}</p><p class="text-xs text-muted">Impressions</p></div>
     </div>
-    <div x-show="showForm" x-cloak class="card mb-6" x-data="{err:'',busy:false}">
+    <div x-show="showForm" x-cloak class="card card-body mb-6" x-data="{err:'',busy:false}">
         <h3 class="font-bold mb-1">Créer une campagne</h3>
         <p class="text-sm text-muted mb-4">Le budget total est retenu sur votre portefeuille ({{ number_format($wallet->balance,0,',',' ') }} XOF disponibles) et le reste non dépensé vous est remboursé à la fin. <a href="{{ route('ads.billing') }}" class="underline">Centre de facturation</a></p>
         <form class="grid grid-cols-2 gap-3" enctype="multipart/form-data"
@@ -51,7 +51,7 @@
     </div>
     <div class="space-y-3">
         @forelse($campaigns as $campaign)
-        <div class="card">
+        <div class="card card-body">
             <div class="flex items-center justify-between mb-3">
                 <div><h3 class="font-bold">{{ $campaign->name }}</h3><p class="text-xs text-muted">{{ ucfirst($campaign->objective) }} · depuis {{ $campaign->starts_at->format('d M Y') }}</p></div>
                 <div class="flex items-center gap-2">

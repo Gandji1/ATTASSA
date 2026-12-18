@@ -3,7 +3,7 @@
 @section('content')
 <div class="max-w-6xl mx-auto px-4 py-6">
     <h1 class="text-2xl font-bold mb-6">👥 Gestion des utilisateurs</h1>
-    <form method="GET" class="card mb-4 flex gap-3">
+    <form method="GET" class="card card-body mb-4 flex gap-3">
         <input type="text" name="q" value="{{ request('q') }}" placeholder="Nom, email…" class="input-field flex-1">
         <select name="status" class="input-field w-40"><option value="">Tous</option><option value="banned" {{ request('status')==='banned'?'selected':'' }}>Bannis</option><option value="verified" {{ request('status')==='verified'?'selected':'' }}>Vérifiés</option><option value="new" {{ request('status')==='new'?'selected':'' }}>Nouveaux</option><option value="warned" {{ request('status')==='warned'?'selected':'' }}>Avertis</option><option value="staff" {{ request('status')==='staff'?'selected':'' }}>Équipe</option></select>
         <button type="submit" class="btn-primary">Filtrer</button>

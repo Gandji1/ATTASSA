@@ -16,7 +16,7 @@ class Group extends Model {
     public function events()       { return $this->morphMany(Event::class,'eventable'); }
     public function lives()        { return $this->morphMany(Live::class,'liveable'); }
     public function linkedPage()   { return $this->belongsTo(Page::class,'linked_page_id'); }
-    public function getAvatarUrlAttribute(): string { return $this->avatar ? media_url($this->avatar) : asset('images/default-group.png'); }
+    public function getAvatarUrlAttribute(): string { return $this->avatar ? media_url($this->avatar) : asset('images/default-group.svg'); }
     public function getCoverUrlAttribute(): string  { return $this->cover_photo ? media_url($this->cover_photo) : asset('images/default-cover.svg'); }
     public function getRouteKeyName(): string { return 'slug'; }
     public function userRole(int $userId): ?string { return $this->members()->where('user_id',$userId)->where('status','approved')->value('role'); }

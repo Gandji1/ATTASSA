@@ -12,7 +12,7 @@
         @endforeach
     </div>
     @endif
-    <div x-show="sel.length" x-cloak class="card mb-4 flex items-center gap-2">
+    <div x-show="sel.length" x-cloak class="card card-body mb-4 flex items-center gap-2">
         <input type="text" x-model="title" maxlength="40" placeholder="Titre (ex. Voyage)" class="input-field flex-1">
         <button type="button" class="btn-primary" :disabled="!title.trim()" @click="save()">Créer (<span x-text="sel.length"></span>)</button>
         <span class="text-sm text-red-600" x-text="msg"></span>

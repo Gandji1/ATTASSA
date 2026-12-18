@@ -15,12 +15,12 @@
     <img src="{{ $event->cover_url }}" alt="" class="w-full h-64 object-cover rounded-xl mb-6">
 
     @if($event->is_cancelled)
-    <div class="card mb-4 border border-red-200 bg-red-50 text-red-700 text-sm" data-testid="cancelled">
+    <div class="card card-body mb-4 border border-red-200 bg-red-50 text-red-700 text-sm" data-testid="cancelled">
         <strong>Cet événement est annulé.</strong>@if($event->cancel_reason) {{ $event->cancel_reason }}@endif
     </div>
     @endif
 
-    <div class="card mb-4">
+    <div class="card card-body mb-4">
         <div class="flex items-start justify-between gap-2">
             <h1 class="text-2xl font-bold mb-2">{{ $event->title }}</h1>
             @if($canEdit)
@@ -75,11 +75,11 @@
     </div>
 
     @if($event->description)
-    <div class="card mb-4"><h3 class="font-bold mb-2">Description</h3><p class="text-sm whitespace-pre-line">{{ $event->description }}</p></div>
+    <div class="card card-body mb-4"><h3 class="font-bold mb-2">Description</h3><p class="text-sm whitespace-pre-line">{{ $event->description }}</p></div>
     @endif
 
     @if($going->count())
-    <div class="card mb-4" x-data="{all:false,list:[],tab:'going',async load(s){ this.tab=s; const d=await act('{{ route('events.guests', $event) }}?status='+s,'GET',null,{silent:true}); this.list=d.data; this.all=true }}">
+    <div class="card card-body mb-4" x-data="{all:false,list:[],tab:'going',async load(s){ this.tab=s; const d=await act('{{ route('events.guests', $event) }}?status='+s,'GET',null,{silent:true}); this.list=d.data; this.all=true }}">
         <div class="flex items-center justify-between mb-3"><h3 class="font-bold">Participants</h3>
             <span class="text-sm"><button type="button" class="text-primary hover:underline" x-on:click="load('going')">Tout voir</button>@if($canEdit) · <button type="button" class="text-primary hover:underline" x-on:click="load('invited')">Invités</button>@endif</span></div>
         <div class="flex flex-wrap gap-3" x-show="!all">
@@ -93,7 +93,7 @@
 
     @if($canEdit && $open)
     {{-- Invitations + co-organisateurs --}}
-    <div class="card mb-4 space-y-3" x-data="{q:'',res:[],sel:[],msg:'',
+    <div class="card card-body mb-4 space-y-3" x-data="{q:'',res:[],sel:[],msg:'',
             async search(){ try{ this.res = await act('{{ route('events.invitable', $event) }}?q='+encodeURIComponent(this.q),'GET',null,{silent:true}) }catch(e){} },
             async send(){ if(!this.sel.length) return; try{ const d=await act('{{ route('events.invite', $event) }}','POST',{user_ids:this.sel}); this.msg=d.invited+' invitation(s) envoyée(s)'; this.sel=[]; this.search() }catch(e){} },
             async addCo(id){ try{ await act('{{ route('events.co.add', $event) }}','POST',{user_id:id}); location.reload() }catch(e){} }}" x-init="search()">

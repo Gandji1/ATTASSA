@@ -68,7 +68,7 @@
     {{-- Publications --}}
     <div x-show="tab==='posts'" class="mt-4 max-w-xl mx-auto space-y-4 px-2">
         @if($canPublish)
-        <form class="card space-y-2" x-data="{busy:false,err:'',subOnly:false}" x-on:submit.prevent="busy=true;err='';const fd=new FormData($event.target);fd.set('postable_type','page');fd.set('postable_id','{{ $page->id }}');fd.set('subscribers_only',subOnly?1:0);fetch('{{ route('posts.store') }}',{method:'POST',headers:{'Accept':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'},body:fd}).then(async r=>{const d=await r.json();if(r.ok)location.reload();else{err=d.message||(d.errors?Object.values(d.errors)[0][0]:'Erreur');busy=false}}).catch(()=>{err='Erreur réseau';busy=false})">
+        <form class="card card-body space-y-2" x-data="{busy:false,err:'',subOnly:false}" x-on:submit.prevent="busy=true;err='';const fd=new FormData($event.target);fd.set('postable_type','page');fd.set('postable_id','{{ $page->id }}');fd.set('subscribers_only',subOnly?1:0);fetch('{{ route('posts.store') }}',{method:'POST',headers:{'Accept':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'},body:fd}).then(async r=>{const d=await r.json();if(r.ok)location.reload();else{err=d.message||(d.errors?Object.values(d.errors)[0][0]:'Erreur');busy=false}}).catch(()=>{err='Erreur réseau';busy=false})">
             <textarea name="content" rows="2" class="textarea-field" placeholder="Publier au nom de {{ $page->name }}…" required></textarea>
             <input type="file" name="attachments[]" accept="image/*,video/*" multiple class="text-xs">
             <div class="flex items-center gap-3 flex-wrap">
@@ -103,7 +103,7 @@
 
     {{-- À propos --}}
     <div x-show="tab==='about'" x-cloak class="mt-4 max-w-xl mx-auto px-2">
-        <div class="card space-y-2 text-sm">
+        <div class="card card-body space-y-2 text-sm">
             @if($page->description)<p>{{ $page->description }}</p>@endif
             <p><span class="text-muted">Catégorie :</span> {{ $page->category }}</p>
             @if($page->address)<p>📍 {{ $page->address }}</p>@endif
@@ -118,7 +118,7 @@
     {{-- Avis --}}
     <div x-show="tab==='reviews'" x-cloak class="mt-4 max-w-xl mx-auto px-2 space-y-3">
         @if(! $userRole)
-        <div class="card" x-data="{rating:{{ (int) ($myReview->rating ?? 0) }},comment:@js($myReview->comment ?? ''),busy:false,err:''}">
+        <div class="card card-body" x-data="{rating:{{ (int) ($myReview->rating ?? 0) }},comment:@js($myReview->comment ?? ''),busy:false,err:''}">
             <h3 class="font-bold mb-2">{{ $myReview ? 'Modifier votre avis' : 'Donnez votre avis' }}</h3>
             <div class="flex gap-1 mb-2">
                 @for($i=1;$i<=5;$i++)<button type="button" x-on:click="rating={{ $i }}" :class="rating>={{ $i }}?'text-yellow-400':'text-gray-300'" class="text-3xl" aria-label="{{ $i }} étoile(s)">★</button>@endfor
@@ -130,7 +130,7 @@
         </div>
         @endif
         @forelse($reviews as $review)
-        <div class="card">
+        <div class="card card-body">
             <div class="flex items-center gap-2 mb-1">
                 <img src="{{ $review->user->avatar_url }}" class="avatar avatar-sm" alt="">
                 <a href="/{{ $review->user->username }}" class="font-semibold text-sm hover:underline">{{ $review->user->full_name }}</a>

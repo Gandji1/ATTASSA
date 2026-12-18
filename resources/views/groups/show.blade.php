@@ -60,7 +60,7 @@
     <div class="mt-4 max-w-xl mx-auto space-y-4 px-2">
         {{-- Annonces épinglées --}}
         @foreach($announcements as $annonce)
-        <div class="card border-l-4" style="border-left-color:var(--c-primary)">
+        <div class="card card-body border-l-4" style="border-left-color:var(--c-primary)">
             <div class="flex items-center justify-between mb-2">
                 <span class="text-xs font-bold text-primary">📢 Annonce</span>
                 @if($isStaff)
@@ -73,7 +73,7 @@
 
         {{-- Publier dans le groupe --}}
         @if($isMember && !$ban)
-        <form class="card space-y-2" x-data="{busy:false,err:''}" @submit.prevent="busy=true;err='';const fd=new FormData($event.target);fd.set('postable_type','group');fd.set('postable_id','{{ $group->id }}');fd.set('privacy','public');fetch('{{ route('posts.store') }}',{method:'POST',headers:{'Accept':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'},body:fd}).then(async r=>{const d=await r.json();if(r.ok)location.reload();else{err=d.message||(d.errors?Object.values(d.errors)[0][0]:'Erreur');busy=false}})">
+        <form class="card card-body space-y-2" x-data="{busy:false,err:''}" @submit.prevent="busy=true;err='';const fd=new FormData($event.target);fd.set('postable_type','group');fd.set('postable_id','{{ $group->id }}');fd.set('privacy','public');fetch('{{ route('posts.store') }}',{method:'POST',headers:{'Accept':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'},body:fd}).then(async r=>{const d=await r.json();if(r.ok)location.reload();else{err=d.message||(d.errors?Object.values(d.errors)[0][0]:'Erreur');busy=false}})">
             <textarea name="content" rows="2" class="textarea-field" placeholder="Écrire dans {{ $group->name }}…" required></textarea>
             @if($sections->count())
             <select name="group_section_id" class="input-field text-sm"><option value="">Sans rubrique</option>@foreach($sections as $sec)<option value="{{ $sec->id }}" @selected($section?->id === $sec->id)>{{ $sec->name }}</option>@endforeach</select>

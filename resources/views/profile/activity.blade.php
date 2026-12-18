@@ -3,7 +3,7 @@
 @section('content')
 <div class="max-w-3xl mx-auto px-4 py-6">
     <h1 class="text-2xl font-bold mb-6">📋 Journal d'activité</h1>
-    <div class="card">
+    <div class="card card-body">
         <p class="text-sm text-muted mb-4">Toutes vos activités sur Attasa Book — uniquement visible par vous.</p>
         <div class="space-y-3">
             @forelse($logs as $log)

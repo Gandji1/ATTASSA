@@ -4,7 +4,7 @@
 @php $v = fn ($k, $d = '') => old($k, $event?->{$k} ?? $d); $dt = fn ($d) => $d ? $d->format('Y-m-d\TH:i') : ''; @endphp
 <div class="max-w-2xl mx-auto px-4 py-6">
     <h1 class="text-2xl font-bold mb-6">{{ $event ? 'Modifier l\'événement' : 'Créer un événement' }}</h1>
-    <form class="card space-y-4" enctype="multipart/form-data"
+    <form class="card card-body space-y-4" enctype="multipart/form-data"
           x-data="{busy:false,err:'',type:@js($v('type','in_person')),paid:@js((bool) ($event?->is_paid)),mode:@js($event?->ticket_url ? 'external' : 'wallet'),owner:@js(($preset['eventable_type'] ?? null) ? ($preset['eventable_type'].':'.($preset['eventable_id'] ?? '')) : 'user')}"
           x-on:submit.prevent="busy=true;err='';const fd=new FormData($event.target);
               if(!paid){fd.delete('ticket_price');fd.delete('ticket_url');fd.set('is_paid','0')}else{fd.set('is_paid','1'); if(mode==='wallet')fd.delete('ticket_url'); else fd.delete('ticket_price')}

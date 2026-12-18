@@ -11,7 +11,7 @@
     </div>
 
     @if($pendingMembers->count() && $isAdmin)
-    <div class="card mb-6">
+    <div class="card card-body mb-6">
         <h3 class="font-bold mb-3">⏳ Demandes en attente ({{ $pendingMembers->count() }})</h3>
         <div class="space-y-3">
             @foreach($pendingMembers as $member)
@@ -32,7 +32,7 @@
     @endif
 
     @if($bans->isNotEmpty())
-    <div class="card mb-6">
+    <div class="card card-body mb-6">
         <h3 class="font-bold mb-3">🚫 Membres exclus ({{ $bans->count() }})</h3>
         @foreach($bans as $b)
         <div class="flex items-center gap-3 py-2 border-b last:border-0" style="border-color:var(--c-border)">
@@ -45,7 +45,7 @@
     </div>
     @endif
 
-    <div class="card">
+    <div class="card card-body">
         <div class="flex items-center justify-between mb-4">
             <h3 class="font-bold">Tous les membres</h3>
             <input type="text" placeholder="Rechercher…" class="input-field w-48 text-sm" oninput="const q=this.value.toLowerCase();document.querySelectorAll('[data-member-name]').forEach(el=>el.closest('.flex').style.display=el.textContent.toLowerCase().includes(q)?'':'none')">
