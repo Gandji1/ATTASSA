@@ -30,6 +30,12 @@ Route::view('/privacy', 'legal.privacy')->name('privacy');
 Route::get('/notifications/email/{user}/{key}', [NotificationController::class, 'unsubscribeEmail'])->whereNumber('user')->where('key', '[a-z_]+')->middleware(['signed', 'throttle:20,1'])->name('notifications.unsubscribe');
 Route::get('/cookies', [\App\Http\Controllers\CookieConsentController::class, 'policy'])->name('cookies');
 Route::post('/cookies/consent', [\App\Http\Controllers\CookieConsentController::class, 'store'])->middleware('throttle:30,1')->name('cookies.consent');
+// ─── Installation : PWA (manifeste, hors ligne), page /installer, téléchargements, liaison Android ───
+Route::get('/installer', [\App\Http\Controllers\InstallerController::class, 'page'])->name('installer');
+Route::get('/installer/telecharger/{platform}', [\App\Http\Controllers\InstallerController::class, 'download'])->middleware('throttle:60,1')->name('installer.download');
+Route::get('/manifest.webmanifest', [\App\Http\Controllers\InstallerController::class, 'manifest'])->name('pwa.manifest');
+Route::get('/.well-known/assetlinks.json', [\App\Http\Controllers\InstallerController::class, 'assetLinks'])->name('pwa.assetlinks');
+Route::get('/offline', [\App\Http\Controllers\InstallerController::class, 'offline'])->name('pwa.offline');
 Route::view('/community-standards', 'legal.community-standards')->name('community-standards');
 
 // ─── Notification du prestataire de paiement (sans session, sans CSRF) ───

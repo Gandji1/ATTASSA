@@ -5,6 +5,7 @@
 
 import './bootstrap.js';
 import { registerLive } from './live.js';
+import { registerPwa } from './pwa.js';
 import Alpine from 'alpinejs';
 import persist  from '@alpinejs/persist';
 import collapse from '@alpinejs/collapse';
@@ -1218,4 +1219,5 @@ if ('requestIdleCallback' in window) {
 ───────────────────────────────────────────────────────────── */
 // window.Alpine doit exister AVANT start() : les scripts de page enregistrent leurs composants sur « alpine:init »
 window.Alpine = Alpine;
+registerPwa(Alpine);
 Alpine.start();

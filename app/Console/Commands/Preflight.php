@@ -308,6 +308,16 @@ class Preflight extends Command
         } else {
             $this->caution($g, 'Notifications push', 'désactivées (aucune clé VAPID) : générer avec « php artisan webpush:keys » pour les activer');
         }
+        // Applications installables (page /installer)
+        $dl = array_filter(config('installers.downloads'));
+        $fp = config('installers.android.fingerprints');
+        if (! $dl) {
+            $this->caution($g, 'Applications installables', 'aucun lien de téléchargement : la page /installer annonce « bientôt disponible » (INSTALLERS_GITHUB_REPO ou INSTALLER_*_URL)');
+        } elseif ((isset($dl['android']) || isset($dl['play'])) && ! $fp) {
+            $this->caution($g, 'Application Android', 'ANDROID_SHA256_FINGERPRINTS vide : Android affichera une barre d\'adresse (voir installers/README.md)');
+        } else {
+            $this->good($g, 'Applications installables', count($dl).' lien(s) configuré(s)'.($fp ? ', empreinte Android déclarée' : ''));
+        }
         $cp = config('services.cinetpay');
         $set = array_filter([$cp['api_key'] ?? null, $cp['site_id'] ?? null, $cp['secret_key'] ?? null]);
         if (count($set) === 3) {

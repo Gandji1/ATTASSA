@@ -25,3 +25,13 @@ Thumbs.db
 # Fichiers téléversés (jamais versionnés)
 /storage/app/public/*
 !/storage/app/public/.gitkeep
+
+# Installateurs
+/installers/desktop/node_modules/
+/installers/desktop/dist/
+/installers/android/.gradle/
+/installers/android/build/
+/installers/android/app/build/
+/installers/android/local.properties
+*.keystore
+*.jks

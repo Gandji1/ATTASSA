@@ -1,0 +1,146 @@
+name: Applications (Android et ordinateur)
+
+# Construit l'application Android (activité web de confiance) et l'application de bureau (Windows, macOS, Linux).
+#  - pull request qui touche installers/ : compilation de contrôle (rien n'est publié) ;
+#  - étiquette « v* » (ex. v1.0.0) : compilation + publication dans une release GitHub
+#    sous des noms de fichiers fixes (utilisés par la page /installer du site : voir config/installers.php).
+# Signature (facultative mais indispensable pour ne plus voir d'avertissements) : voir installers/README.md.
+on:
+  pull_request:
+    paths: ['installers/**', '.github/workflows/apps.yml', 'config/installers.php']
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apps-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  SITE_URL: ${{ vars.APP_URL || 'https://attasabook.com' }}
+
+jobs:
+  android:
+    name: Android (APK + AAB)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: installers/android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.14.3' }
+
+      - name: Clé de signature présente ?
+        id: key
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KS" ] && [ -n "$PW" ]; then
+            echo "$KS" | base64 -d > "$RUNNER_TEMP/attasa-release.jks"
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=APK non signé::Secrets ANDROID_KEYSTORE_* absents : seule la compilation de contrôle (debug) est faite, aucun APK publiable n'est produit. Voir installers/README.md."
+          fi
+
+      - name: Contrôle (compilation debug + lint)
+        run: gradle --no-daemon --console=plain -PSITE_URL="$SITE_URL" assembleDebug lintDebug
+
+      - name: APK et AAB signés
+        if: steps.key.outputs.present == 'true'
+        env:
+          ANDROID_KEYSTORE_FILE: ${{ runner.temp }}/attasa-release.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          VC="${{ github.run_number }}"
+          VN="${GITHUB_REF_NAME#v}"; case "$GITHUB_REF" in refs/tags/v*) ;; *) VN="0.0.${{ github.run_number }}";; esac
+          gradle --no-daemon --console=plain -PSITE_URL="$SITE_URL" -PVERSION_CODE="$VC" -PVERSION_NAME="$VN" assembleRelease bundleRelease
+          mkdir -p ../../out
+          cp app/build/outputs/apk/release/app-release.apk ../../out/Attasa-Book.apk
+          cp app/build/outputs/bundle/release/app-release.aab ../../out/Attasa-Book.aab
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs ../../out/Attasa-Book.apk | grep -E "SHA-256|Verifies"
+
+      - uses: actions/upload-artifact@v4
+        if: steps.key.outputs.present == 'true'
+        with:
+          name: android
+          path: out/*
+          if-no-files-found: error
+
+  desktop:
+    name: Ordinateur (${{ matrix.label }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest,  label: Linux,   script: dist:linux }
+          - { os: windows-latest, label: Windows, script: dist:win }
+          - { os: macos-latest,   label: macOS,   script: dist:mac }
+    defaults:
+      run:
+        working-directory: installers/desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22', cache: npm, cache-dependency-path: installers/desktop/package-lock.json }
+      - run: npm ci --no-audit --no-fund
+      - name: Règles de sécurité (tests)
+        run: npm test
+      - name: Adresse du site
+        shell: bash
+        run: npm pkg set attasa.url="$SITE_URL"
+      - name: Version (étiquette)
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: npm version --no-git-tag-version "${GITHUB_REF_NAME#v}"
+      - name: Installateur
+        shell: bash
+        env:
+          # Signature Windows / macOS : facultative ; sans elle les systèmes affichent un avertissement à l'installation
+          CSC_LINK: ${{ matrix.label == 'Windows' && secrets.WIN_CSC_LINK || matrix.label == 'macOS' && secrets.MAC_CSC_LINK || '' }}
+          CSC_KEY_PASSWORD: ${{ matrix.label == 'Windows' && secrets.WIN_CSC_KEY_PASSWORD || matrix.label == 'macOS' && secrets.MAC_CSC_KEY_PASSWORD || '' }}
+          APPLE_ID: ${{ matrix.label == 'macOS' && secrets.APPLE_ID || '' }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ matrix.label == 'macOS' && secrets.APPLE_APP_SPECIFIC_PASSWORD || '' }}
+          APPLE_TEAM_ID: ${{ matrix.label == 'macOS' && secrets.APPLE_TEAM_ID || '' }}
+        run: |
+          [ -z "$CSC_LINK" ] && unset CSC_LINK CSC_KEY_PASSWORD && export CSC_IDENTITY_AUTO_DISCOVERY=false
+          [ -z "$APPLE_ID" ] && unset APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID
+          npm run ${{ matrix.script }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.label }}
+          path: |
+            installers/desktop/dist/Attasa-Book*
+            installers/desktop/dist/latest*.yml
+          if-no-files-found: error
+
+  release:
+    name: Publication
+    needs: [android, desktop]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: artefacts, merge-multiple: true }
+      - run: ls -la artefacts
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: artefacts/*
+          generate_release_notes: true
+          fail_on_unmatched_files: true

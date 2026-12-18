@@ -1,0 +1,70 @@
+import groovy.json.JsonOutput
+
+plugins {
+    id 'com.android.application'
+}
+
+def siteUrl = (findProperty('SITE_URL') ?: 'https://attasabook.com').toString().replaceAll('/+$', '')
+if (!siteUrl.startsWith('https://')) throw new GradleException("SITE_URL doit commencer par https:// (reçu : ${siteUrl})")
+def siteHost = new URI(siteUrl).host
+
+android {
+    namespace 'com.attasabook.app'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId = (findProperty('APP_ID') ?: 'com.attasabook.app').toString()
+        minSdk 23
+        targetSdk 35
+        versionCode = (findProperty('VERSION_CODE') ?: '1').toString().toInteger()
+        versionName = (findProperty('VERSION_NAME') ?: '1.0.0').toString()
+
+        manifestPlaceholders = [
+            siteUrl : siteUrl,
+            siteHost: siteHost,
+        ]
+        resValue 'string', 'app_name', (findProperty('APP_NAME') ?: 'Attasa Book').toString()
+        resValue 'color', 'theme_color', (findProperty('THEME_COLOR') ?: '#F97316').toString()
+        resValue 'color', 'background_color', (findProperty('BACKGROUND_COLOR') ?: '#FFFFFF').toString()
+        // Déclaration qui lie l'application au site (voir aussi /.well-known/assetlinks.json côté site)
+        resValue 'string', 'asset_statements', JsonOutput.toJson([[
+            relation: ['delegate_permission/common.handle_all_urls'],
+            target  : [namespace: 'web', site: siteUrl],
+        ]])
+    }
+
+    signingConfigs {
+        release {
+            def ks = System.getenv('ANDROID_KEYSTORE_FILE')
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('ANDROID_KEY_ALIAS')
+                keyPassword System.getenv('ANDROID_KEY_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            // Sans clé de signature fournie, la version « release » reste non signée (refusée par Android) : le workflow l'indique clairement.
+            if (System.getenv('ANDROID_KEYSTORE_FILE')) signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    buildFeatures { buildConfig false }
+    lint { abortOnError true; warningsAsErrors false }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.6.0'
+    // La bibliothèque tire une version alpha d'androidx.browser qui exige l'API 36 : on fige la dernière stable.
+    implementation('androidx.browser:browser') { version { strictly '1.8.0' } }
+}

@@ -8,12 +8,17 @@
     @auth<meta name="auth-user-id" content="{{ auth()->id() }}">@endauth
     <meta name="apple-mobile-web-app-capable"          content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="theme-color" content="{{ config('installers.theme_color') }}">
+    <meta name="mobile-web-app-capable"                content="yes">
+    <meta name="apple-mobile-web-app-title"            content="{{ config('app.name') }}">
+    <link rel="manifest" href="/manifest.webmanifest">
 
     <title>@yield('title', __('app.name').' – '.config('app.name'))</title>
     <meta name="description" content="@yield('description', __('app.tagline'))">
 
     {{-- Favicon --}}
     <link rel="icon"             href="/favicon.svg" type="image/svg+xml">
+    <link rel="icon"             href="/icons/favicon-32.png" type="image/png" sizes="32x32">
     <link rel="alternate icon"   href="/favicon.ico">
     <link rel="apple-touch-icon" href="/images/apple-touch-icon.png">
 
@@ -321,6 +326,7 @@
         @endforeach
 
         <div class="sidebar-divider"></div>
+        <a href="{{ route('installer') }}" class="sidebar-link" x-data x-show="!$store.pwa.standalone" x-cloak><span class="text-xl w-6 text-center flex-shrink-0">📲</span><span class="truncate-1">Installer l'application</span></a>
         <div class="px-3 py-2 text-xs text-muted">
             <a href="{{ route('community-standards') }}" class="hover:underline">{{ __('app.community_standards') }}</a> ·
             <a href="{{ route('terms') }}" class="hover:underline">CGU</a> ·
@@ -380,6 +386,7 @@
 <div id="toast-container" class="toast-container" x-data></div>
 
 @include('partials.cookie-consent')
+@include('partials.pwa')
 
 {{-- Stacks globaux --}}
 @stack('modals')

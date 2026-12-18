@@ -1,0 +1,92 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+
+/** Installation de l'application : page /installer, téléchargements, manifeste PWA, page hors ligne, liaison Android. */
+class InstallerController extends Controller
+{
+    public const PLATFORMS = ['android', 'play', 'windows', 'macos', 'linux', 'linux_deb'];
+
+    public function page()
+    {
+        $liens = [];
+        foreach (self::PLATFORMS as $p) {
+            $liens[$p] = config("installers.downloads.$p") ? route('installer.download', $p) : null;
+        }
+        $renderer = new \BaconQrCode\Renderer\ImageRenderer(new \BaconQrCode\Renderer\RendererStyle\RendererStyle(180, 1), new \BaconQrCode\Renderer\Image\SvgImageBackEnd());
+        $qr = (new \BaconQrCode\Writer($renderer))->writeString(route('installer'));
+        return view('installer', ['liens' => $liens, 'nom' => config('app.name'), 'qr' => $qr]);
+    }
+
+    /** Redirige vers le fichier : les membres restent sur le domaine du site tant qu'ils n'ont pas cliqué sur « Télécharger ». */
+    public function download(string $platform): RedirectResponse
+    {
+        abort_unless(in_array($platform, self::PLATFORMS, true), 404);
+        $url = config("installers.downloads.$platform");
+        abort_unless(is_string($url) && preg_match('#^https://#i', $url), 404, 'Ce téléchargement n\'est pas encore disponible.');
+        return redirect()->away($url, 302, ['Cache-Control' => 'no-store']);
+    }
+
+    public function manifest(): JsonResponse
+    {
+        $nom = config('app.name');
+        $icone = fn (string $f, int $s, string $purpose = 'any') => ['src' => "/icons/$f", 'sizes' => "{$s}x{$s}", 'type' => 'image/png', 'purpose' => $purpose];
+        $raccourci = fn (string $n, string $court, string $url) => ['name' => $n, 'short_name' => $court, 'url' => $url,
+            'icons' => [['src' => '/icons/icon-192.png', 'sizes' => '192x192', 'type' => 'image/png']]];
+
+        $data = [
+            'id'               => '/',
+            'name'             => $nom,
+            'short_name'       => $nom,
+            'description'      => __('app.tagline'),
+            'lang'             => 'fr',
+            'dir'              => 'ltr',
+            'start_url'        => '/?source=pwa',
+            'scope'            => '/',
+            'display'          => 'standalone',
+            'display_override' => ['standalone', 'minimal-ui'],
+            'orientation'      => 'any',
+            'theme_color'      => config('installers.theme_color'),
+            'background_color' => config('installers.background_color'),
+            'categories'       => ['social', 'entertainment'],
+            'icons'            => [
+                $icone('icon-192.png', 192), $icone('icon-512.png', 512),
+                $icone('maskable-192.png', 192, 'maskable'), $icone('maskable-512.png', 512, 'maskable'),
+            ],
+            'shortcuts'        => [
+                $raccourci('Lives en direct', 'Lives', '/live?source=shortcut'),
+                $raccourci('Messages', 'Messages', '/messages?source=shortcut'),
+                $raccourci('Reels', 'Reels', '/reels?source=shortcut'),
+                $raccourci('Notifications', 'Alertes', '/notifications?source=shortcut'),
+            ],
+            'launch_handler'   => ['client_mode' => ['navigate-existing', 'auto']],
+            'prefer_related_applications' => false,
+        ];
+        if (is_file(public_path('icons/screenshot-wide.png'))) {
+            $data['screenshots'] = [
+                ['src' => '/icons/screenshot-wide.png', 'sizes' => '1280x720', 'type' => 'image/png', 'form_factor' => 'wide', 'label' => 'Fil d\'actualité'],
+                ['src' => '/icons/screenshot-narrow.png', 'sizes' => '540x960', 'type' => 'image/png', 'form_factor' => 'narrow', 'label' => 'Lives en direct'],
+            ];
+        }
+        return response()->json($data, 200, ['Content-Type' => 'application/manifest+json', 'Cache-Control' => 'public, max-age=3600'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    }
+
+    /** Déclaration Digital Asset Links : lie l'application Android au site (sans elle, Android affiche une barre d'adresse). */
+    public function assetLinks(): JsonResponse
+    {
+        $empreintes = config('installers.android.fingerprints');
+        $data = $empreintes ? [[
+            'relation' => ['delegate_permission/common.handle_all_urls'],
+            'target'   => ['namespace' => 'android_app', 'package_name' => config('installers.android.package'), 'sha256_cert_fingerprints' => $empreintes],
+        ]] : [];
+        return response()->json($data, 200, ['Cache-Control' => 'public, max-age=3600'], JSON_UNESCAPED_SLASHES);
+    }
+
+    public function offline()
+    {
+        return response()->view('offline', [], 200)->header('Cache-Control', 'no-cache');
+    }
+}
