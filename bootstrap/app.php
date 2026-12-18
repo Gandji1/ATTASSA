@@ -40,6 +40,7 @@ return Application::configure(basePath: dirname(__DIR__))
             \App\Http\Middleware\EnsureUserNotBanned::class,
             \App\Http\Middleware\EnforceSiteSettings::class,
             \App\Http\Middleware\TrackLastSeen::class,
+            \App\Http\Middleware\MarkAuthenticatedResponses::class,
         ]);
 
         $middleware->alias([

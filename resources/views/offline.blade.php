@@ -14,6 +14,10 @@
         img{width:88px;height:88px;border-radius:22px}
         h1{font-size:1.4rem;margin:20px 0 8px}
         p{margin:0 0 24px;color:#6b7280;line-height:1.5}
+        .list{margin:0 0 24px;padding:0;list-style:none;text-align:left}
+        .list a{display:flex;justify-content:space-between;gap:12px;padding:12px 14px;border-radius:14px;text-decoration:none;color:inherit;background:rgba(249,115,22,.08);margin-bottom:8px;font-weight:600}
+        .list small{color:#9ca3af;font-weight:400;white-space:nowrap}
+        h2{font-size:1rem;margin:0 0 10px;text-align:left}
         button{appearance:none;border:0;border-radius:999px;background:linear-gradient(135deg,#fb923c,#ea580c);color:#fff;font-weight:700;font-size:1rem;padding:14px 32px;cursor:pointer}
     </style>
 </head>
@@ -21,11 +25,39 @@
     <main class="card">
         <img src="/icons/icon-192.png" alt="">
         <h1>Vous êtes hors ligne</h1>
-        <p>{{ config('app.name') }} a besoin d'Internet pour afficher vos amis, vos messages et les lives. Vérifiez votre connexion : la page se rechargera toute seule dès qu'elle reviendra.</p>
+        <p>Cette page n'est pas disponible sans connexion : elle n'a pas été consultée dans la dernière heure, ou elle nécessite Internet (messages, paiements, lives en direct). La page se rechargera toute seule dès que la connexion reviendra.</p>
+        <section id="cached" hidden>
+            <h2>Disponible hors ligne</h2>
+            <ul class="list" id="cached-list"></ul>
+        </section>
         <button type="button" onclick="location.reload()">Réessayer</button>
     </main>
     <script>
         addEventListener('online', () => location.reload());
+        // Pages consultées il y a moins d'1 h (copies conservées par le mode hors ligne)
+        (async () => {
+            try {
+                const c = await caches.open('attasa-offline-pages');
+                const rows = [];
+                for (const req of await c.keys()) {
+                    const res = await c.match(req, { ignoreVary: true });
+                    const ts = Number(res && res.headers.get('x-attasa-cached-at'));
+                    const left = Math.round(60 - (Date.now() - ts) / 60000);
+                    if (!ts || left <= 0 || !(res.headers.get('content-type') || '').includes('text/html')) continue;
+                    rows.push({ url: req.url, left, title: decodeURIComponent(res.headers.get('x-attasa-title') || '') || new URL(req.url).pathname });
+                }
+                if (!rows.length) return;
+                rows.sort((a, b) => (new URL(a.url).pathname === '/' ? -1 : 0) - (new URL(b.url).pathname === '/' ? -1 : 0) || b.left - a.left);
+                const ul = document.getElementById('cached-list');
+                for (const r of rows.slice(0, 12)) {
+                    const a = document.createElement('a'); a.href = r.url;
+                    const t = document.createElement('span'); t.textContent = r.title.replace(/\s*[–-]\s*Attasa Book$/, '');
+                    const m = document.createElement('small'); m.textContent = 'encore ' + r.left + ' min';
+                    a.append(t, m); const li = document.createElement('li'); li.appendChild(a); ul.appendChild(li);
+                }
+                document.getElementById('cached').hidden = false;
+            } catch (e) {}
+        })();
     </script>
 </body>
 </html>

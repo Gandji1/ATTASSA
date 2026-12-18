@@ -19,6 +19,16 @@ Trois façons d'installer l'application, toutes branchées sur le **même site**
 | Windows / macOS | Construits par GitHub Actions (impossibles sur Linux) ; **signature** = certificat à acheter |
 | iOS | Pas d'application App Store sans compte Apple Developer (99 $/an) : la PWA fait le travail |
 
+## Mode hors ligne (toutes les applications)
+
+Un membre connecté peut, **sans réseau**, revoir pendant **1 heure** (le délai repart à chaque visite en ligne) les pages, publications, images et vidéos qu'il a consultées, ainsi que la liste des lives. Réglages : *Paramètres → Mode hors ligne* (activer/désactiver, vidéos en Wi-Fi seulement / toujours / jamais, effacer).
+
+- Réseau d'abord : en ligne, le contenu est toujours le plus récent ; la copie ne sert que si la connexion tombe.
+- Jamais conservées : paiements (Attasa Pay), réglages, messagerie privée, administration, authentification, pages de visiteur. Tout est effacé à la déconnexion, au changement de compte ou si la session expire.
+- Limites : 300 Mo de médias maximum par appareil, 80 Mo par vidéo. Publier, aimer, commenter, envoyer un message ou payer demandent une connexion (refus avec message clair).
+- **Lives en direct** : un direct est un flux temps réel, il ne peut pas être vu hors ligne ; hors ligne on voit la liste des lives. (Les rediffusions demanderaient d'enregistrer les lives côté serveur : non fait.)
+- **Médias sur un autre domaine (Cloudflare R2 / S3)** : pour que les *vidéos* soient conservables, le domaine des médias doit répondre avec l'en-tête CORS `Access-Control-Allow-Origin: https://votre-site` (R2 : bucket → Settings → CORS policy, méthode GET, en-tête `Range`). Sans cela, les images et publications restent disponibles hors ligne mais pas les vidéos.
+
 ## 1. Application Android
 
 1. Générez la clé **une seule fois** (gardez le fichier en lieu sûr : le perdre interdit toute mise à jour) :

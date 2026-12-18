@@ -111,6 +111,7 @@
         <div class="grid sm:grid-cols-2 gap-x-8 gap-y-2 text-sm">
             <p><strong>Même compte, mêmes données.</strong> L'application affiche votre site sécurisé ({{ parse_url(config('app.url'), PHP_URL_HOST) ?: request()->getHost() }}) : rien n'est dupliqué sur l'appareil.</p>
             <p><strong>Permissions à la demande.</strong> Caméra et micro uniquement pour les lives et appels ; notifications seulement si vous les activez.</p>
+            <p><strong>Consultable sans réseau.</strong> Connecté, vous revoyez hors ligne pendant 1 h les publications, images et vidéos déjà consultées (les lives en direct demandent Internet).</p>
             <p><strong>Toujours à jour.</strong> Les nouveautés du site arrivent sans mise à jour manuelle.</p>
             <p><strong>Rien de plus que le site.</strong> L'application n'accède ni à vos contacts ni à vos fichiers, et n'ajoute aucun traqueur : vos choix de cookies et de confidentialité s'appliquent.</p>
         </div>

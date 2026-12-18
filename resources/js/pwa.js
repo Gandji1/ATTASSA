@@ -2,7 +2,10 @@
  * Installation de l'application (PWA) : enregistre le service worker, capte l'invite d'installation du navigateur
  * et expose le magasin Alpine « pwa » utilisé par le bandeau et la page /installer.
  */
+import { registerOffline } from './offline.js';
+
 export function registerPwa(Alpine) {
+    registerOffline(Alpine);
     const ua = navigator.userAgent || '';
     const inDesktopApp = /AttasaDesktop\//.test(ua);
     const inAndroidApp = (document.referrer || '').startsWith('android-app://');

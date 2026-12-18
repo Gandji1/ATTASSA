@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('title','Paramètres')
 @section('content')
-@php $u = auth()->user(); $tabs = ['account'=>'Compte','privacy'=>'Confidentialité','notifications'=>'Notifications','security'=>'Sécurité & 2FA','blocking'=>'Blocages & masquages','theme'=>'Apparence','language'=>'Langue','sessions'=>'Sessions actives','data'=>'Mes données','delete'=>'Supprimer le compte']; @endphp
+@php $u = auth()->user(); $tabs = ['account'=>'Compte','privacy'=>'Confidentialité','notifications'=>'Notifications','offline'=>'Mode hors ligne','security'=>'Sécurité & 2FA','blocking'=>'Blocages & masquages','theme'=>'Apparence','language'=>'Langue','sessions'=>'Sessions actives','data'=>'Mes données','delete'=>'Supprimer le compte']; @endphp
 <div class="max-w-5xl mx-auto px-4 py-6" x-data="{tab: (location.hash||'#account').slice(1)}" x-init="if(!@js(array_keys($tabs)).includes(tab)) tab='account'" @hashchange.window="tab=location.hash.slice(1)||'account'">
     <h1 class="text-2xl font-bold mb-6">Paramètres</h1>
     <div class="flex flex-col md:flex-row gap-6">
@@ -73,6 +73,11 @@
             {{-- Notifications --}}
             <div x-show="tab==='notifications'" x-cloak>
                 @include('settings._notifications')
+            </div>
+
+            {{-- Mode hors ligne --}}
+            <div x-show="tab==='offline'" x-cloak>
+                @include('settings._offline')
             </div>
 
             {{-- Sécurité --}}

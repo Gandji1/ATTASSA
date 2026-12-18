@@ -148,4 +148,42 @@ class InstallationApplicationTest extends TestCase
         config(['installers.android.fingerprints' => ['AA:BB']]);
         $this->assertSame('ok', $statut());
     }
+
+    // ── Mode hors ligne ─────────────────────────────────────────────────────
+
+    public function test_seules_les_reponses_d_un_membre_connecte_sont_marquees_pour_le_hors_ligne(): void
+    {
+        $this->get('/login')->assertOk()->assertHeaderMissing('X-Attasa-Auth');
+        $this->get('/installer')->assertOk()->assertHeaderMissing('X-Attasa-Auth');
+        $this->actingAs(User::factory()->create())->get('/')->assertOk()->assertHeader('X-Attasa-Auth', '1');
+    }
+
+    public function test_le_service_worker_borne_le_hors_ligne_a_une_heure_et_exclut_les_pages_sensibles(): void
+    {
+        $sw = file_get_contents(public_path('sw.js'));
+        $this->assertStringContainsString('const TTL = 60 * 60 * 1000;', $sw);
+        $this->assertStringContainsString("x-attasa-auth') === '1'", $sw, 'seules les pages de membre connecté sont conservées');
+        $this->assertSame(1, preg_match('/^const DENY = .*$/m', $sw, $m), 'liste d\'exclusion présente');
+        $m[1] = $m[0];
+        foreach (['settings', 'wallet', 'messages', 'admin', 'payments?', 'login', 'logout', 'ads'] as $mot) {
+            $this->assertStringContainsString($mot, $m[1], "« $mot » ne doit jamais être conservé hors ligne");
+        }
+        $this->assertStringContainsString("d.type === 'clear'", $sw);
+        $this->assertStringContainsString('MEDIA_BUDGET', $sw);
+        $this->assertStringContainsString("status: 206", $sw, 'lecture vidéo par plages hors ligne');
+    }
+
+    public function test_le_reglage_hors_ligne_est_dans_les_parametres(): void
+    {
+        $this->actingAs(User::factory()->create())->get('/settings')->assertOk()
+            ->assertSee('data-offline-settings', false)->assertSee('Mode hors ligne')->assertSee('Lives en direct')->assertSee('data-offline-clear', false);
+    }
+
+    public function test_les_routes_servies_au_service_worker_existent(): void
+    {
+        // adresses de lecture rejouables hors ligne (JSON_OK du service worker) : elles doivent exister côté serveur
+        foreach (['/feed/more', '/feed/chronological'] as $uri) {
+            $this->assertTrue(collect(\Illuminate\Support\Facades\Route::getRoutes())->contains(fn ($r) => '/'.$r->uri() === $uri && in_array('GET', $r->methods())), $uri);
+        }
+    }
 }
