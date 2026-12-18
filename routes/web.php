@@ -26,6 +26,8 @@ use Illuminate\Support\Facades\Route;
 // ─── Pages légales (publiques) ────────────────────────────────────────────
 Route::view('/terms', 'legal.terms')->name('terms');
 Route::view('/privacy', 'legal.privacy')->name('privacy');
+// Désinscription en un clic d'un type d'e-mail de notification : lien signé, sans connexion
+Route::get('/notifications/email/{user}/{key}', [NotificationController::class, 'unsubscribeEmail'])->whereNumber('user')->where('key', '[a-z_]+')->middleware(['signed', 'throttle:20,1'])->name('notifications.unsubscribe');
 Route::get('/cookies', [\App\Http\Controllers\CookieConsentController::class, 'policy'])->name('cookies');
 Route::post('/cookies/consent', [\App\Http\Controllers\CookieConsentController::class, 'store'])->middleware('throttle:30,1')->name('cookies.consent');
 Route::view('/community-standards', 'legal.community-standards')->name('community-standards');
@@ -321,6 +323,8 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::post('/notifications/mark-all-read', [NotificationController::class, 'markAllRead'])->name('notifications.read-all');
     Route::post('/notifications/{id}/read', [NotificationController::class, 'markRead'])->name('notifications.read');
     Route::delete('/notifications/{id}', [NotificationController::class, 'destroy'])->name('notifications.destroy');
+    Route::post('/push/subscribe', [\App\Http\Controllers\PushSubscriptionController::class, 'store'])->middleware('throttle:20,1')->name('push.subscribe');
+    Route::delete('/push/subscribe', [\App\Http\Controllers\PushSubscriptionController::class, 'destroy'])->middleware('throttle:20,1')->name('push.unsubscribe');
 
     // ─── Recherche & hashtags ─────────────────────────────────────────────
     Route::get('/search', [SearchController::class, 'index'])->middleware('throttle:search')->name('search.index');

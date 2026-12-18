@@ -1,0 +1,119 @@
+name: CI
+
+on:
+  push:
+    branches: [master, main, 'claude/**']
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Suite complète sur PostgreSQL 16 (la base de production : Neon)
+  tests-postgresql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: attasabook_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      APP_KEY: base64:MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+      DB_CONNECTION: pgsql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 5432
+      DB_DATABASE: attasabook_test
+      DB_USERNAME: postgres
+      DB_PASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: gd, exif, intl, zip, bcmath, mbstring, pdo_pgsql, pgsql, pcntl
+          coverage: none
+      - name: Outils système (ffmpeg pour les tests vidéo, pg_dump pour les tests de sauvegarde)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg postgresql-client
+      - uses: actions/cache@v4
+        with:
+          path: ~/.composer/cache
+          key: composer-${{ hashFiles('composer.lock') }}
+      - run: composer install --no-interaction --no-progress --prefer-dist
+      - name: Migrations (contrôle qu'elles s'exécutent sur une base vierge)
+        run: php artisan migrate --force
+      - name: Tests
+        run: php vendor/bin/phpunit
+
+  # La même suite sur MariaDB 10.11 : le schéma ne doit pas dépendre d'un seul moteur
+  tests-mariadb:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_DATABASE: attasabook_test
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd "healthcheck.sh --connect --innodb_initialized" --health-interval 5s --health-timeout 5s --health-retries 15
+    env:
+      APP_KEY: base64:MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: attasabook_test
+      DB_USERNAME: root
+      DB_PASSWORD: root
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: gd, exif, intl, zip, bcmath, mbstring, pdo_mysql, pcntl
+          coverage: none
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - run: composer install --no-interaction --no-progress --prefer-dist
+      - run: php vendor/bin/phpunit
+
+  # public/build est versionné : le build doit correspondre aux sources (sinon « npm run build » a été oublié)
+  assets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Les fichiers compilés versionnés sont à jour
+        run: |
+          git add -A public/build
+          if ! git diff --cached --quiet -- public/build; then
+            echo "::error::public/build n'est pas à jour : lancez « npm run build » et commitez le résultat."
+            git diff --cached --stat -- public/build
+            exit 1
+          fi
+
+  # Contrôles statiques légers
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with: { php-version: '8.3', coverage: none }
+      - run: composer validate --no-check-publish --no-interaction
+      - name: Aucune erreur de syntaxe PHP
+        run: |
+          if find app routes database config tests bootstrap -name '*.php' -print0 | xargs -0 -n1 -P4 php -l 2>&1 | grep -v '^No syntax errors'; then exit 1; fi

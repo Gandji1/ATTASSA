@@ -299,6 +299,15 @@ class Preflight extends Command
     private function integrations(): void
     {
         $g = 'Services tiers';
+        // Notifications push (Web Push / VAPID)
+        $pub = (string) config('webpush.public_key'); $priv = (string) config('webpush.private_key');
+        if ($pub !== '' && $priv !== '') {
+            $this->good($g, 'Notifications push', 'clés VAPID présentes');
+        } elseif ($pub !== '' || $priv !== '') {
+            $this->bad($g, 'Notifications push', 'VAPID_PUBLIC_KEY et VAPID_PRIVATE_KEY doivent être renseignées ensemble');
+        } else {
+            $this->caution($g, 'Notifications push', 'désactivées (aucune clé VAPID) : générer avec « php artisan webpush:keys » pour les activer');
+        }
         $cp = config('services.cinetpay');
         $set = array_filter([$cp['api_key'] ?? null, $cp['site_id'] ?? null, $cp['secret_key'] ?? null]);
         if (count($set) === 3) {

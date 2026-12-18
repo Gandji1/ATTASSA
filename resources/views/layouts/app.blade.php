@@ -324,7 +324,9 @@
         <div class="px-3 py-2 text-xs text-muted">
             <a href="{{ route('community-standards') }}" class="hover:underline">{{ __('app.community_standards') }}</a> ·
             <a href="{{ route('terms') }}" class="hover:underline">CGU</a> ·
-            <a href="{{ route('privacy') }}" class="hover:underline">{{ __('app.privacy') }}</a>
+            <a href="{{ route('privacy') }}" class="hover:underline">{{ __('app.privacy') }}</a> ·
+            <a href="{{ route('cookies') }}" class="hover:underline">Cookies</a> ·
+            <a href="#" class="hover:underline" onclick="event.preventDefault();window.dispatchEvent(new Event('cookie-settings'))">Mes choix</a>
             <p class="mt-2">© {{ date('Y') }} Attasa Book</p>
         </div>
         @endauth

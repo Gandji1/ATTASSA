@@ -35,6 +35,8 @@ class User extends Authenticatable
 
     protected $hidden = ['password','remember_token','two_factor_secret','two_factor_recovery_codes'];
 
+    public function pushSubscriptions() { return $this->hasMany(PushSubscription::class); }
+
     protected $casts = [
         'email_verified_at'         => 'datetime',
         'phone_verified_at'         => 'datetime',

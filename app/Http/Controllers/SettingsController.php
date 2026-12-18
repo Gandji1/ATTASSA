@@ -99,7 +99,7 @@ class SettingsController extends Controller
 
     public function updateNotifications(Request $request)
     {
-        $keys  = \App\Listeners\HonorNotificationPreferences::keys();
+        $keys  = \App\Listeners\HonorNotificationPreferences::allKeys();
         $data  = $request->validate(['notifications' => 'required|array', 'notifications.*' => 'boolean']);
         // On ne garde que les clés connues, en booléens
         $prefs = collect($data['notifications'])->only($keys)->map(fn ($v) => (bool) $v)->all();

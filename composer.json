@@ -13,6 +13,7 @@
         "laravel/sanctum": "^4.0",
         "laravel/socialite": "^5.15",
         "league/flysystem-aws-s3-v3": "^3.0",
+        "minishlink/web-push": "^11.0",
         "resend/resend-php": "^1.21",
         "sentry/sentry-laravel": "^4.31",
         "socialiteproviders/apple": "^6.1",
