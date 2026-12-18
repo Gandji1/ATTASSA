@@ -234,6 +234,7 @@ class User extends Authenticatable
     {
         return $this->belongsToMany(Conversation::class, 'conversation_participants')
             ->withPivot('role','is_muted','is_archived','last_read_at','joined_at','left_at')
+            ->wherePivotNull('left_at')   // une conversation quittée n'apparaît plus
             ->withTimestamps();
     }
 

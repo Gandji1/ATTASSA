@@ -21,6 +21,27 @@ return [
     'withdrawal' => [
         'min'         => (int) env('WITHDRAWAL_MIN', 5000),
         'fee_percent' => (float) env('WITHDRAWAL_FEE_PERCENT', 0),
+        // Moyens de réception proposés (les cartes ne sont jamais enregistrées : elles servent seulement à la recharge, chez CinetPay).
+        'max_methods' => 5,
+        'mobile_money_providers' => [
+            'orange_money' => 'Orange Money',
+            'mtn_momo'     => 'MTN MoMo',
+            'wave'         => 'Wave',
+            'moov_money'   => 'Moov Money',
+            'free_money'   => 'Free Money',
+        ],
+    ],
+
+    // Envoi d'argent entre membres (XOF)
+    'transfer' => [
+        'min' => (int) env('TRANSFER_MIN', 100),
+        'max' => (int) env('TRANSFER_MAX', 500000),
+    ],
+
+    // Code PIN du portefeuille : verrouillage après des essais ratés (4 chiffres = 10 000 combinaisons).
+    'pin' => [
+        'max_attempts' => 5,
+        'lock_minutes' => 30,
     ],
 
     // Revenus du créateur

@@ -19,7 +19,7 @@
                 <tr class="border-b" style="border-color:var(--c-border)">
                     <td class="p-3">{{ $w->user->full_name ?? '—' }}<br><span class="text-xs text-muted">{{ $w->reference }}</span></td>
                     <td class="p-3 font-bold">{{ number_format($w->net_amount,0,',',' ') }} {{ $w->currency }}</td>
-                    <td class="p-3 text-xs">@foreach((array) $w->destination as $k=>$v)@if(is_scalar($v))<div>{{ $k }} : {{ $v }}</div>@endif @endforeach</td>
+                    <td class="p-3 text-xs">@foreach((array) $w->destination as $k=>$v)@if(is_scalar($v))<div>{{ $k }} : {{ $v }}</div>@endif @endforeach @if($w->status==='pending' && $w->paymentMethod?->account_number)<div class="font-semibold">compte : {{ $w->paymentMethod->account_number }}</div>@endif</td>
                     <td class="p-3 text-muted">{{ $w->created_at->format('d/m/Y H:i') }}</td>
                     <td class="p-3">
                         <form method="POST" action="{{ route('admin.finance.withdrawals.pay', $w) }}" class="flex gap-2 mb-2">@csrf

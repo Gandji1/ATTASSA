@@ -17,7 +17,7 @@ class WithdrawalService
     public function request(User $user, float $amount, PaymentMethod $method): WithdrawalRequest
     {
         abort_unless($method->user_id === $user->id, 403);
-        abort_unless(in_array($method->type, ['mobile_money', 'bank', 'paypal', 'card'], true) && ($method->phone || $method->email || $method->last_four), 422,
+        abort_unless(in_array($method->type, ['mobile_money', 'bank', 'paypal', 'card'], true) && ($method->phone || $method->email || $method->last_four || $method->account_number), 422,
             'Ce moyen de paiement ne permet pas de recevoir de l\'argent.');
 
         $min = (float) config('monetization.withdrawal.min');

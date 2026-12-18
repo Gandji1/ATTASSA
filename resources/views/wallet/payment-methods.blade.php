@@ -1,44 +1,71 @@
 @extends('layouts.app')
 @section('title','Méthodes de paiement')
 @section('content')
-<div class="max-w-2xl mx-auto px-4 py-6">
-    <h1 class="text-2xl font-bold mb-6">💳 Méthodes de paiement</h1>
+<div class="max-w-2xl mx-auto px-4 py-6" x-data="paymentMethods()">
+    <h1 class="text-2xl font-bold mb-2">💳 Moyens de réception</h1>
+    <p class="text-sm text-muted mb-6">Ces comptes servent à <strong>recevoir</strong> vos retraits (gains et solde). Pour <strong>recharger</strong> par carte bancaire ou Mobile Money, utilisez « Recharger » dans Attasa Pay : le paiement se fait sur la page sécurisée du prestataire et aucune donnée de carte n'est jamais enregistrée chez nous.</p>
+
     <div class="space-y-3 mb-6">
         @forelse($methods as $method)
         <div class="card flex items-center gap-4">
-            <span class="text-3xl">{{ $method->type === 'card' ? '💳' : ($method->type === 'mobile_money' ? '📱' : '🏦') }}</span>
-            <div class="flex-1">
-                <p class="font-semibold">{{ $method->brand ?? $method->provider }} {{ $method->last_four ? '••••'.$method->last_four : $method->phone }}</p>
-                <p class="text-sm text-muted">{{ ucfirst($method->type) }}@if($method->is_default) · <span class="text-primary font-medium">Par défaut</span>@endif</p>
+            <span class="text-3xl">{{ $method->type === 'mobile_money' ? '📱' : '🏦' }}</span>
+            <div class="flex-1 min-w-0">
+                <p class="font-semibold truncate">{{ $method->label }} {{ $method->masked }}</p>
+                <p class="text-sm text-muted">{{ $method->type === 'bank' ? 'Compte bancaire' : 'Mobile Money' }}@if($method->name) · {{ $method->name }}@endif @if($method->is_default) · <span class="text-primary font-medium">Par défaut</span>@endif</p>
             </div>
             <div class="flex gap-2">
                 @if(!$method->is_default)
-                <button onclick="fetch('/payment-methods/{{ $method->id }}/default',{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}'}}).then(()=>location.reload())" class="btn-ghost text-xs">Par défaut</button>
+                <button @click="act('/payment-methods/{{ $method->id }}/default','POST')" class="btn-ghost text-xs">Par défaut</button>
                 @endif
-                <button onclick="if(confirm('Supprimer cette méthode ?'))fetch('/payment-methods/{{ $method->id }}',{method:'DELETE',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}'}}).then(()=>location.reload())" class="btn-ghost text-xs text-red-500">Supprimer</button>
+                <button @click="if(confirm('Supprimer ce moyen de paiement ?')) act('/payment-methods/{{ $method->id }}','DELETE')" class="btn-ghost text-xs text-red-500">Supprimer</button>
             </div>
         </div>
         @empty
-        <div class="card text-center py-8 text-muted">Aucune méthode de paiement ajoutée.</div>
+        <div class="card text-center py-8 text-muted">Aucun moyen de paiement enregistré.</div>
         @endforelse
     </div>
-    <div class="card" x-data="{type:'mobile_money'}">
-        <h3 class="font-bold mb-4">Ajouter une méthode</h3>
+
+    <p class="text-sm text-red-600 mb-3" x-text="err" x-show="err" x-cloak></p>
+
+    <div class="card">
+        <h3 class="font-bold mb-4">Ajouter un moyen de paiement</h3>
         <div class="flex gap-2 mb-4">
-            <button @click="type='mobile_money'" :class="type==='mobile_money'?'btn-primary':'btn-ghost'" class="flex-1">📱 Mobile Money</button>
-            <button @click="type='card'" :class="type==='card'?'btn-primary':'btn-ghost'" class="flex-1">💳 Carte bancaire</button>
+            <button type="button" @click="type='mobile_money';err=''" :class="type==='mobile_money'?'btn-primary':'btn-ghost'" class="flex-1">📱 Mobile Money</button>
+            <button type="button" @click="type='bank';err=''" :class="type==='bank'?'btn-primary':'btn-ghost'" class="flex-1">🏦 Compte bancaire</button>
         </div>
-        <form class="space-y-3" x-show="type==='mobile_money'" onsubmit="event.preventDefault();fetch('/payment-methods',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'},body:JSON.stringify({type:'mobile_money',provider:this.querySelector('[name=provider]').value,phone:this.querySelector('[name=phone]').value,name:this.querySelector('[name=name]').value})}).then(()=>location.reload())">
-            <select name="provider" class="input-field"><option value="orange_money">Orange Money</option><option value="mtn_momo">MTN MoMo</option><option value="wave">Wave</option><option value="free_money">Free Money</option><option value="moov_money">Moov Money</option></select>
-            <input type="tel" name="phone" class="input-field" placeholder="Numéro Mobile Money" required>
-            <input type="text" name="name" class="input-field" placeholder="Nom du compte">
-            <button type="submit" class="btn-primary w-full">Ajouter</button>
+        <form class="space-y-3" x-show="type==='mobile_money'" @submit.prevent="save({type:'mobile_money',provider:f.provider,phone:f.phone,name:f.holder})">
+            <select x-model="f.provider" class="input-field" required>
+                @foreach($providers as $key => $label)<option value="{{ $key }}">{{ $label }}</option>@endforeach
+            </select>
+            <input type="tel" x-model="f.phone" class="input-field" placeholder="Numéro Mobile Money (ex. +2250700000000)" required>
+            <input type="text" x-model="f.holder" class="input-field" placeholder="Nom du compte (facultatif)" maxlength="100">
+            <button type="submit" class="btn-primary w-full" :disabled="busy">Ajouter</button>
         </form>
-        <form class="space-y-3" x-show="type==='card'" x-cloak onsubmit="event.preventDefault();alert('Intégration Stripe disponible prochainement')">
-            <input type="text" class="input-field" placeholder="Numéro de carte" maxlength="19">
-            <div class="grid grid-cols-2 gap-3"><input type="text" class="input-field" placeholder="MM/AA" maxlength="5"><input type="text" class="input-field" placeholder="CVV" maxlength="4"></div>
-            <button type="submit" class="btn-primary w-full">Ajouter la carte</button>
+        <form class="space-y-3" x-show="type==='bank'" x-cloak @submit.prevent="save({type:'bank',provider:f.bank,name:f.holder,account_number:f.account})">
+            <input type="text" x-model="f.bank" class="input-field" placeholder="Nom de la banque" maxlength="30" required>
+            <input type="text" x-model="f.holder" class="input-field" placeholder="Titulaire du compte" maxlength="100" required>
+            <input type="text" x-model="f.account" class="input-field" placeholder="IBAN ou numéro de compte (RIB)" maxlength="40" required autocomplete="off">
+            <button type="submit" class="btn-primary w-full" :disabled="busy">Ajouter</button>
         </form>
     </div>
 </div>
+<script>
+function paymentMethods(){
+    return {
+        type:'mobile_money', busy:false, err:'',
+        f:{provider:@json(array_key_first($providers)),phone:'',holder:'',bank:'',account:''},
+        async call(url, method, body){
+            this.busy=true; this.err='';
+            try{
+                const r=await fetch(url,{method,headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':document.querySelector('meta[name=csrf-token]').content},body:body?JSON.stringify(body):undefined});
+                const d=await r.json().catch(()=>({}));
+                if(!r.ok){ this.err=d.message||(d.errors?Object.values(d.errors)[0][0]:'Opération impossible.'); this.busy=false; return false; }
+                location.reload(); return true;
+            }catch(e){ this.err='Réseau indisponible, réessayez.'; this.busy=false; return false; }
+        },
+        act(url, method){ return this.call(url, method); },
+        save(payload){ return this.call('/payment-methods','POST',payload); }
+    };
+}
+</script>
 @endsection

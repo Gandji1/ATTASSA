@@ -156,9 +156,11 @@ class SocleProductionTest extends TestCase
         Wallet::forUser($moi)->credit(5000, 'test');
         Wallet::whereKey($moi->wallet->id)->update(['pin_hash' => bcrypt('1234')]);
 
-        for ($i = 0; $i < 5; $i++) {
+        // Quatre erreurs de PIN, puis la cinquième verrouille le portefeuille (423) ; ensuite le limiteur de débit répond 429.
+        for ($i = 0; $i < 4; $i++) {
             $this->actingAs($moi)->postJson('/wallet/send', ['receiver_identifier' => $autre->email, 'amount' => 100, 'pin' => '0000'])->assertStatus(400);
         }
+        $this->actingAs($moi)->postJson('/wallet/send', ['receiver_identifier' => $autre->email, 'amount' => 100, 'pin' => '0000'])->assertStatus(423);
         $this->actingAs($moi)->postJson('/wallet/send', ['receiver_identifier' => $autre->email, 'amount' => 100, 'pin' => '1234'])->assertStatus(429);
     }
 

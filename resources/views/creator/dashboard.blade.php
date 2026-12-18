@@ -50,7 +50,7 @@
                 <p class="text-sm text-muted">Ajoutez un moyen de paiement (Mobile Money, banque) pour recevoir vos retraits.</p>
             @else
             <form class="space-y-2" x-data="{err:'',ok:''}" @submit.prevent="err='';ok='';const f=$event.target;fetch('{{ route('creator.withdraw') }}',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'},body:JSON.stringify({amount:f.amount.value,payment_method_id:f.payment_method_id.value,pin:f.pin.value})}).then(async r=>{const d=await r.json();if(r.ok){ok='Demande enregistrée ('+d.reference+').';setTimeout(()=>location.reload(),1200)}else{err=d.message||'Erreur'}})">
-                <select name="payment_method_id" class="input-field">@foreach($methods as $m)<option value="{{ $m->id }}">{{ ($m->name ?: ucfirst(str_replace('_',' ',$m->type))).($m->phone ? ' · '.$m->phone : '') }}</option>@endforeach</select>
+                <select name="payment_method_id" class="input-field">@foreach($methods as $m)<option value="{{ $m->id }}">{{ $m->label }} {{ $m->masked }}</option>@endforeach</select>
                 <input type="number" name="amount" class="input-field" placeholder="Montant (XOF)" min="{{ config('monetization.withdrawal.min') }}" required>
                 <input type="password" name="pin" inputmode="numeric" maxlength="4" class="input-field text-center tracking-widest" placeholder="PIN" required>
                 <p class="text-sm text-red-600" x-show="err" x-text="err"></p><p class="text-sm text-green-600" x-show="ok" x-text="ok"></p>

@@ -56,6 +56,22 @@ class Conversation extends Model
         return $this->avatar ? media_url($this->avatar) : null;
     }
 
+    /** Participants actuels (ceux qui n'ont pas quitté la conversation). */
+    public function activeParticipants() { return $this->participants()->wherePivotNull('left_at'); }
+
+    public function hasActiveMember(int $userId): bool
+    {
+        return $this->activeParticipants()->where('users.id', $userId)->exists();
+    }
+
+    public function isAdminOf(int $userId): bool
+    {
+        return $this->activeParticipants()->where('users.id', $userId)->wherePivot('role', 'admin')->exists();
+    }
+
+    /** Limite d'une discussion de groupe (créateur compris). */
+    public const MAX_MEMBERS = 250;
+
     // ─── Scopes ───────────────────────────────────────────────────────────────
     public function scopeForUser($query, int $userId)
     {

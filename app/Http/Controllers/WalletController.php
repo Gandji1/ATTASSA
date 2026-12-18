@@ -11,7 +11,7 @@ class WalletController extends Controller
 {
     public function index() {
         $user = Auth::user();
-        $wallet = $user->wallet ?? Wallet::create(['user_id'=>Auth::id()]);
+        $wallet = Wallet::forUser($user);
         $transactions = $wallet->transactions()->latest()->paginate(20);
         $withdrawals  = $user->withdrawalRequests()->latest()->limit(10)->get();
         $methods      = $user->paymentMethods()->whereIn('type', ['mobile_money', 'bank', 'paypal'])->get();
@@ -81,8 +81,8 @@ class WalletController extends Controller
         ]);
         $user   = Auth::user();
         $wallet = $user->wallet;
-        abort_unless($wallet && $wallet->pin_hash, 422, 'Définissez d\'abord votre code PIN.');
-        abort_unless($wallet->checkPin($data['pin']), 400, 'PIN incorrect.');
+        abort_unless($wallet, 422, 'Définissez d\'abord votre code PIN.');
+        $wallet->verifyPin($data['pin']);
 
         $method = $user->paymentMethods()->findOrFail($data['payment_method_id']);
         $retrait = $withdrawals->request($user, (float) $data['amount'], $method);
@@ -90,24 +90,57 @@ class WalletController extends Controller
         return response()->json(['reference' => $retrait->reference, 'net_amount' => $retrait->net_amount, 'balance' => $wallet->fresh()->balance], 201);
     }
 
+    /** Envoi d'argent à un autre membre (e-mail, téléphone ou @pseudo), protégé par le PIN. */
     public function send(Request $request) {
-        $request->validate(['receiver_identifier'=>'required|string','amount'=>'required|numeric|min:100','pin'=>'required|string']);
+        $cfg = config('monetization.transfer');
+        $data = $request->validate([
+            'receiver_identifier' => 'required|string|max:190',
+            'amount'              => ['required', 'integer', 'min:'.$cfg['min'], 'max:'.$cfg['max']],
+            'pin'                 => 'required|string',
+        ], [
+            'amount.integer' => 'Le montant doit être un nombre entier de XOF.',
+            'amount.min'     => 'Le montant minimum est de '.number_format($cfg['min'], 0, ',', ' ').' XOF.',
+            'amount.max'     => 'Le montant maximum par envoi est de '.number_format($cfg['max'], 0, ',', ' ').' XOF.',
+        ]);
         $sender = Auth::user();
         $wallet = $sender->wallet;
-        abort_unless($wallet && $wallet->checkPin($request->pin), 400, 'PIN incorrect.');
-        $receiver = User::where('email',$request->receiver_identifier)->orWhere('phone',$request->receiver_identifier)->firstOrFail();
-        abort_if($receiver->id === $sender->id, 400, 'Impossible de vous envoyer à vous-même.');
+        abort_unless($wallet, 422, 'Définissez d\'abord votre code PIN.');
+        abort_unless($wallet->is_active, 422, 'Votre portefeuille n\'est pas actif.');
+        $wallet->verifyPin($data['pin']);
+
+        $id = trim($data['receiver_identifier']);
+        $receiver = User::where('is_active', true)->where('is_banned', false)->where(function ($q) use ($id) {
+            $q->where('email', mb_strtolower($id))->orWhere('phone', $id)->orWhere('username', ltrim($id, '@'));
+        })->first();
+        abort_unless($receiver, 422, 'Aucun membre ne correspond à ce destinataire.');
+        abort_if($receiver->id === $sender->id, 422, 'Impossible de vous envoyer de l\'argent à vous-même.');
+        abort_if($sender->isBlockedWith($receiver), 403, 'Vous ne pouvez pas envoyer d\'argent à ce membre.');
+        $to = Wallet::forUser($receiver);
+        abort_unless($to->is_active, 422, 'Le portefeuille du destinataire n\'est pas disponible.');
+
         $ref = 'SEND-'.Str::upper(Str::random(10));
-        Wallet::transfer($wallet, Wallet::forUser($receiver), $request->amount, $request->amount,
+        Wallet::transfer($wallet, $to, $data['amount'], $data['amount'],
             "Envoi à {$receiver->full_name}", "Reçu de {$sender->full_name}", $ref);
-        $receiver->notify(new \App\Notifications\MoneyReceived($sender, $request->amount));
-        return response()->json(['success'=>true,'balance'=>$wallet->fresh()->balance]);
+        $receiver->notify(new \App\Notifications\MoneyReceived($sender, $data['amount']));
+        return response()->json(['success'=>true,'balance'=>$wallet->fresh()->balance,'reference'=>$ref,'receiver'=>$receiver->full_name]);
     }
 
+    /**
+     * Définit le PIN (premier réglage) ou le change : un PIN existant ne se remplace qu'avec le mot de passe du compte,
+     * sinon une session volée suffirait à reprendre la main sur l'argent.
+     */
     public function setPin(Request $request) {
-        $request->validate(['pin'=>'required|string|size:4|confirmed']);
-        $wallet = Auth::user()->wallet ?? Wallet::create(['user_id'=>Auth::id()]);
-        $wallet->update(['pin_hash'=>bcrypt($request->pin)]);
-        return response()->json(['success'=>true]);
+        $data = $request->validate(['pin' => 'required|digits:4|confirmed', 'password' => 'nullable|string'],
+            ['pin.digits' => 'Le PIN doit comporter exactement 4 chiffres.', 'pin.confirmed' => 'Les deux saisies du PIN ne correspondent pas.']);
+        $user   = Auth::user();
+        $wallet = Wallet::forUser($user);
+
+        if ($wallet->pin_hash) {
+            abort_if($user->password === null, 422, 'Définissez d\'abord un mot de passe (Réglages, onglet Sécurité) pour changer votre PIN.');
+            abort_unless(filled($data['password'] ?? null) && \Illuminate\Support\Facades\Hash::check($data['password'], $user->password), 422, 'Mot de passe du compte incorrect.');
+        }
+
+        $wallet->update(['pin_hash' => bcrypt($data['pin']), 'pin_attempts' => 0, 'pin_locked_until' => null]);
+        return response()->json(['success' => true]);
     }
 }

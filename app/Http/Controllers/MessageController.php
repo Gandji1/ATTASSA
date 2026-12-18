@@ -23,7 +23,7 @@ class MessageController extends Controller
 
     public function index(Conversation $conversation, Request $request)
     {
-        abort_unless($conversation->participants()->where('user_id', Auth::id())->exists(), 403);
+        abort_unless($conversation->hasActiveMember(Auth::id()), 403);
         $messages = $conversation->messages()
             ->whereDoesntHave('deletions', fn($q) => $q->where('user_id', Auth::id()))
             ->where('is_deleted_for_all', false)
@@ -51,7 +51,7 @@ class MessageController extends Controller
         ]);
 
         $conv = Conversation::findOrFail($request->conversation_id);
-        abort_unless($conv->participants()->where('user_id', Auth::id())->whereNull('left_at')->exists(), 403);
+        abort_unless($conv->hasActiveMember(Auth::id()), 403);
         // Dans une conversation privée, un blocage (dans un sens ou l'autre) coupe l'envoi
         if ($conv->type === 'private') {
             $other = $conv->participants()->where('users.id', '!=', Auth::id())->first();
@@ -79,6 +79,9 @@ class MessageController extends Controller
             'gif_url'         => $request->gif_url,
             'sent_at'         => now(),
         ]);
+
+        // Un nouveau message sort la conversation des archives des autres participants.
+        \DB::table('conversation_participants')->where('conversation_id', $conv->id)->where('user_id', '!=', Auth::id())->where('is_archived', true)->update(['is_archived' => false]);
 
         $message->load('sender','replyTo.sender','reactions','reads');
         broadcast(new MessageSent($message))->toOthers();
@@ -155,15 +158,29 @@ class MessageController extends Controller
 
     private function authorizeParticipant(int $conversationId): void
     {
-        abort_unless(\App\Models\Conversation::whereKey($conversationId)->whereHas('participants', fn ($q) => $q->where('users.id', Auth::id()))->exists(), 403);
+        abort_unless(\App\Models\Conversation::whereKey($conversationId)->forUser(Auth::id())->exists(), 403);
     }
 
+    /** Épingler : tout participant dans une discussion privée, administrateur seulement dans un groupe. */
     public function pin(Message $message)
     {
         $conv = $message->conversation;
-        abort_unless($conv->participants()->where('user_id', Auth::id())->where('role','admin')->exists(), 403);
-        \App\Models\PinnedMessage::firstOrCreate(['conversation_id'=>$conv->id,'message_id'=>$message->id,'pinned_by'=>Auth::id()]);
+        abort_unless($conv->hasActiveMember(Auth::id()), 403);
+        abort_if($conv->type === 'group' && ! $conv->isAdminOf(Auth::id()), 403, 'Seuls les administrateurs du groupe peuvent épingler un message.');
+        abort_if($message->is_deleted_for_all, 404);
+        abort_if(\App\Models\PinnedMessage::where('conversation_id', $conv->id)->count() >= 5
+            && ! \App\Models\PinnedMessage::where('conversation_id', $conv->id)->where('message_id', $message->id)->exists(), 422, 'Cinq messages épinglés au maximum : désépinglez-en un d\'abord.');
+        \App\Models\PinnedMessage::firstOrCreate(['conversation_id' => $conv->id, 'message_id' => $message->id], ['pinned_by' => Auth::id()]);
         return response()->json(['pinned' => true]);
+    }
+
+    public function unpin(Message $message)
+    {
+        $conv = $message->conversation;
+        abort_unless($conv->hasActiveMember(Auth::id()), 403);
+        abort_if($conv->type === 'group' && ! $conv->isAdminOf(Auth::id()), 403, 'Seuls les administrateurs du groupe peuvent désépingler un message.');
+        \App\Models\PinnedMessage::where('conversation_id', $conv->id)->where('message_id', $message->id)->delete();
+        return response()->json(['pinned' => false]);
     }
 
     private function detectType(string $name): string
@@ -182,9 +199,14 @@ class MessageController extends Controller
         $request->validate(['conversation_ids' => 'required|array|max:5', 'conversation_ids.*' => 'exists:conversations,id']);
         $me = Auth::user();
         $this->authorizeParticipant($message->conversation_id);
-        foreach ($request->conversation_ids as $convId) {
+        abort_if($message->is_deleted_for_all, 404);
+        foreach (array_unique($request->conversation_ids) as $convId) {
             $conv = \App\Models\Conversation::find($convId);
-            if (!$conv || !$conv->participants()->where('user_id', $me->id)->exists()) continue;
+            if (!$conv || !$conv->hasActiveMember($me->id)) continue;
+            if ($conv->type === 'private') {
+                $other = $conv->participants()->where('users.id', '!=', $me->id)->first();
+                if ($other && $me->isBlockedWith($other)) continue;
+            }
             $fwd = $conv->messages()->create([
                 'sender_id'           => $me->id,
                 'type'                => $message->type,

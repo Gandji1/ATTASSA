@@ -27,7 +27,7 @@ class FinanceController extends Controller
             ->latest()
             ->paginate(30);
 
-        $pending_withdrawals = WithdrawalRequest::with('user')->where('status', 'pending')->oldest()->get();
+        $pending_withdrawals = WithdrawalRequest::with('user', 'paymentMethod')->where('status', 'pending')->oldest()->get();
         $processed_withdrawals = WithdrawalRequest::with('user', 'reviewer')->where('status', '!=', 'pending')->latest('reviewed_at')->limit(15)->get();
         $recent_payments = PaymentTransaction::with('user')->latest()->limit(15)->get();
 

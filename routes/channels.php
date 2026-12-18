@@ -10,8 +10,7 @@ Broadcast::channel('user.{id}', function ($user, $id) {
 });
 
 Broadcast::channel('conversation.{conversationId}', function ($user, $conversationId) {
-    return \App\Models\Conversation::find($conversationId)
-        ?->participants()->where('user_id', $user->id)->exists();
+    return \App\Models\Conversation::find($conversationId)?->hasActiveMember($user->id) ?? false;
 });
 
 Broadcast::channel('call.{callId}', function ($user, $callId) {

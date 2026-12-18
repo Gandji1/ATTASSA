@@ -79,8 +79,8 @@ class CreatorController extends Controller
         abort_unless($program && $program->status === 'active', 403, 'Programme créateur requis.');
 
         $wallet = $user->wallet;
-        abort_unless($wallet && $wallet->pin_hash, 422, 'Définissez d\'abord votre code PIN.');
-        abort_unless($wallet->checkPin($data['pin']), 400, 'PIN incorrect.');
+        abort_unless($wallet, 422, 'Définissez d\'abord votre code PIN.');
+        $wallet->verifyPin($data['pin']);
 
         $retrait = $withdrawals->request($user, (float) $data['amount'], $user->paymentMethods()->findOrFail($data['payment_method_id']));
 

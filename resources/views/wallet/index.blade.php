@@ -38,21 +38,17 @@
         @endif
     </div>
     <div x-show="tab==='withdraw'" x-cloak class="card mb-6" x-data="{busy:false, err:'', ok:''}">
-        <h3 class="font-bold mb-2">Demander un retrait</h3>
+        <h3 class="font-bold mb-2">Demander un retrait @if($wallet->pin_hash)<button type="button" @click="tab='pin'" class="text-xs text-primary underline font-normal ml-2">Changer mon PIN</button>@endif</h3>
         <p class="text-sm text-muted mb-3">Minimum {{ number_format(config('monetization.withdrawal.min'),0,',',' ') }} XOF. Le montant est réservé immédiatement ; un administrateur effectue le versement, ou vous rembourse en cas de refus.</p>
         @if(!$wallet->pin_hash)
-        <form class="space-y-3 mb-4 p-3 rounded-xl bg-surface" onsubmit="event.preventDefault();fetch('{{ route('wallet.pin') }}',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'},body:JSON.stringify({pin:this.querySelector('[name=pin]').value,pin_confirmation:this.querySelector('[name=pin]').value})}).then(r=>r.ok?location.reload():alert('PIN invalide (4 chiffres)'))">
-            <p class="text-sm font-medium">Choisissez d'abord un code PIN à 4 chiffres</p>
-            <input type="password" name="pin" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" class="input-field tracking-widest text-center text-xl" placeholder="PIN" required>
-            <button type="submit" class="btn-primary w-full py-2">Enregistrer le PIN</button>
-        </form>
+        <p class="text-sm p-3 rounded-xl bg-surface mb-4">Vous devez d'abord <button type="button" @click="tab='pin'" class="text-primary underline">choisir un code PIN à 4 chiffres</button>.</p>
         @endif
         @if($methods->isEmpty())
-            <p class="text-sm text-muted">Ajoutez d'abord un moyen de paiement (Mobile Money, banque) dans vos réglages.</p>
+            <p class="text-sm text-muted">Ajoutez d'abord un moyen de réception (Mobile Money, banque) dans <a href="{{ route('payment-methods.index') }}" class="text-primary underline">Mes moyens de paiement</a>.</p>
         @else
         <form class="space-y-3" @submit.prevent="busy=true;err='';ok='';const f=$event.target;fetch('{{ route('wallet.withdraw') }}',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'},body:JSON.stringify({amount:f.amount.value,payment_method_id:f.payment_method_id.value,pin:f.pin.value})}).then(async r=>{const d=await r.json();if(r.ok){ok='Demande enregistrée ('+d.reference+').';setTimeout(()=>location.reload(),1200)}else{err=d.message||(d.errors?Object.values(d.errors)[0][0]:'Erreur')}busy=false}).catch(()=>{err='Réseau indisponible';busy=false})">
             <select name="payment_method_id" class="input-field" required>
-                @foreach($methods as $m)<option value="{{ $m->id }}">{{ ($m->name ?: ucfirst(str_replace('_',' ',$m->type))).($m->phone ? ' · '.$m->phone : '') }}</option>@endforeach
+                @foreach($methods as $m)<option value="{{ $m->id }}">{{ $m->label }} {{ $m->masked }}</option>@endforeach
             </select>
             <input type="number" name="amount" class="input-field" placeholder="Montant (XOF)" min="{{ config('monetization.withdrawal.min') }}" required>
             <input type="password" name="pin" inputmode="numeric" maxlength="4" class="input-field tracking-widest text-center text-xl" placeholder="PIN" required>
@@ -70,13 +66,30 @@
         @endforeach
         @endif
     </div>
-    <div x-show="tab==='send'" x-cloak class="card mb-6">
-        <h3 class="font-bold mb-4">Envoyer de l'argent</h3>
-        <form class="space-y-3" onsubmit="event.preventDefault();fetch('/wallet/send',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'},body:JSON.stringify({receiver_identifier:this.querySelector('[name=receiver]').value,amount:parseFloat(this.querySelector('[name=amount]').value),pin:this.querySelector('[name=pin]').value})}).then(r=>r.json()).then(d=>d.success?alert('Envoi réussi ! Nouveau solde : '+d.balance+' XOF'):alert('Erreur'))">
-            <input type="text" name="receiver" class="input-field" placeholder="Email ou téléphone du destinataire" required>
-            <input type="number" name="amount" class="input-field" placeholder="Montant (XOF)" min="100" required>
-            <input type="password" name="pin" maxlength="4" class="input-field tracking-widest text-center text-xl" placeholder="PIN" required>
-            <button type="submit" class="btn-primary w-full py-3">Envoyer l'argent</button>
+    <div x-show="tab==='send'" x-cloak class="card mb-6" x-data="{busy:false, err:'', ok:''}">
+        <h3 class="font-bold mb-2">Envoyer de l'argent</h3>
+        <p class="text-sm text-muted mb-3">De {{ number_format(config('monetization.transfer.min'),0,',',' ') }} à {{ number_format(config('monetization.transfer.max'),0,',',' ') }} XOF par envoi, à un membre identifié par son e-mail, son téléphone ou son @pseudo. L'envoi est immédiat et ne peut pas être annulé.</p>
+        @if(!$wallet->pin_hash)
+        <p class="text-sm p-3 rounded-xl bg-surface">Vous devez d'abord <button type="button" @click="tab='pin'" class="text-primary underline">choisir un code PIN à 4 chiffres</button>.</p>
+        @else
+        <form class="space-y-3" @submit.prevent="busy=true;err='';ok='';const f=$event.target;fetch('{{ route('wallet.send') }}',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'},body:JSON.stringify({receiver_identifier:f.receiver.value,amount:f.amount.value,pin:f.pin.value})}).then(async r=>{const d=await r.json().catch(()=>({}));if(r.ok){ok='Envoyé à '+d.receiver+' ('+d.reference+').';setTimeout(()=>location.reload(),1200)}else{err=d.message||(d.errors?Object.values(d.errors)[0][0]:'Envoi impossible.');f.pin.value=''}busy=false}).catch(()=>{err='Réseau indisponible, réessayez.';busy=false})">
+            <input type="text" name="receiver" class="input-field" placeholder="E-mail, téléphone ou @pseudo du destinataire" required maxlength="190">
+            <input type="number" name="amount" class="input-field" placeholder="Montant (XOF)" min="{{ config('monetization.transfer.min') }}" max="{{ config('monetization.transfer.max') }}" step="1" required>
+            <input type="password" name="pin" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" class="input-field tracking-widest text-center text-xl" placeholder="PIN" required autocomplete="off">
+            <p class="text-sm text-red-600" x-text="err" x-show="err"></p><p class="text-sm text-green-600" x-text="ok" x-show="ok"></p>
+            <button type="submit" class="btn-primary w-full py-3" :disabled="busy">Envoyer l'argent</button>
+        </form>
+        @endif
+    </div>
+    <div x-show="tab==='pin'" x-cloak class="card mb-6" x-data="{busy:false, err:'', ok:''}">
+        <h3 class="font-bold mb-2">{{ $wallet->pin_hash ? 'Changer mon code PIN' : 'Choisir mon code PIN' }}</h3>
+        <p class="text-sm text-muted mb-3">Le PIN à 4 chiffres protège vos envois et vos retraits. Après {{ config('monetization.pin.max_attempts') }} erreurs, il est verrouillé {{ config('monetization.pin.lock_minutes') }} minutes.</p>
+        <form class="space-y-3" @submit.prevent="busy=true;err='';ok='';const f=$event.target;fetch('{{ route('wallet.pin') }}',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'},body:JSON.stringify({pin:f.pin.value,pin_confirmation:f.pin2.value,password:f.password?f.password.value:null})}).then(async r=>{const d=await r.json().catch(()=>({}));if(r.ok){ok='Code PIN enregistré.';setTimeout(()=>location.reload(),900)}else{err=d.message||(d.errors?Object.values(d.errors)[0][0]:'Enregistrement impossible.')}busy=false}).catch(()=>{err='Réseau indisponible, réessayez.';busy=false})">
+            @if($wallet->pin_hash)<input type="password" name="password" class="input-field" placeholder="Mot de passe de votre compte" required autocomplete="current-password">@endif
+            <input type="password" name="pin" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" class="input-field tracking-widest text-center text-xl" placeholder="Nouveau PIN" required autocomplete="off">
+            <input type="password" name="pin2" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" class="input-field tracking-widest text-center text-xl" placeholder="Confirmer le PIN" required autocomplete="off">
+            <p class="text-sm text-red-600" x-text="err" x-show="err"></p><p class="text-sm text-green-600" x-text="ok" x-show="ok"></p>
+            <button type="submit" class="btn-primary w-full py-3" :disabled="busy">Enregistrer</button>
         </form>
     </div>
     <div class="card">
