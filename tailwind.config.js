@@ -28,8 +28,8 @@ export default {
             },
 
             fontFamily: {
-                sans:  ['Inter', 'Plus Jakarta Sans', ...defaultTheme.fontFamily.sans],
-                brand: ['Plus Jakarta Sans', 'Inter', ...defaultTheme.fontFamily.sans],
+                sans:  ['Inter Variable', 'Inter', 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', ...defaultTheme.fontFamily.sans],
+                brand: ['Plus Jakarta Sans Variable', 'Plus Jakarta Sans', 'Inter Variable', 'Inter', ...defaultTheme.fontFamily.sans],
             },
 
             borderRadius: {

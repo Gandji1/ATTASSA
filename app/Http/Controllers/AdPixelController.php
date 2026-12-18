@@ -68,18 +68,31 @@ class AdPixelController extends Controller
         $base = rtrim(url('/'), '/');
         $js = <<<JS
 (function(w,d){
-  var P=%s,B=%s,S=w.localStorage;
+  var P=%s,B=%s,S;
+  try{S=w.localStorage}catch(e){S=null}
   function rnd(){var a=new Uint8Array(12);(w.crypto||w.msCrypto).getRandomValues(a);return Array.prototype.map.call(a,function(x){return ('0'+x.toString(16)).slice(-2)}).join('')}
-  var vid,ad;
-  try{vid=S.getItem('atx_vid');if(!vid){vid=rnd();S.setItem('atx_vid',vid)}
-      var m=/[?&]atx=(\d+)/.exec(w.location.search);if(m){S.setItem('atx_ad',m[1])}ad=S.getItem('atx_ad')||''}catch(e){vid=vid||rnd();ad=''}
+  /* Consentement : à la charge de l'annonceur (sa propre bannière). window.atxConsent = true | false avant le chargement, ou atx.consent(true|false) ensuite.
+     - true  : identifiant de visiteur et origine publicitaire conservés dans le navigateur (localStorage) ;
+     - non renseigné : mode sans stockage — rien n'est écrit dans le navigateur du visiteur, un identifiant de la page seulement ;
+     - false : aucun événement n'est envoyé et tout ce qui a été stocké est effacé. */
+  var consent=w.atxConsent, vid=rnd(), ad='';
+  function load(){
+    ad=''; var m=/[?&]atx=(\d+)/.exec(w.location.search);
+    if(consent===false){try{S&&(S.removeItem('atx_vid'),S.removeItem('atx_ad'))}catch(e){} return}
+    if(consent===true&&S){try{var v=S.getItem('atx_vid');if(!v){S.setItem('atx_vid',vid)}else{vid=v}
+        if(m){S.setItem('atx_ad',m[1])}ad=S.getItem('atx_ad')||''}catch(e){}}
+    else if(m){ad=m[1]}
+  }
+  load();
   w.atx=function(ev,data){
+    if(consent===false)return;
     data=data||{};
     var q='ev='+encodeURIComponent(ev||'PageView')+'&u='+encodeURIComponent(w.location.href.slice(0,500))+'&vid='+vid+(ad?'&ad='+ad:'');
     if(data.value!=null)q+='&v='+encodeURIComponent(data.value);
     if(data.currency)q+='&cur='+encodeURIComponent(data.currency);
     (new Image()).src=B+'/px/'+P+'/event?'+q;
   };
+  w.atx.consent=function(ok){var first=consent===undefined;consent=ok===true?true:ok===false?false:undefined;load();if(first&&consent===true)w.atx('PageView')};
   w.atx('PageView');
 })(window,document);
 JS;

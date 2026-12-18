@@ -26,6 +26,8 @@ use Illuminate\Support\Facades\Route;
 // ─── Pages légales (publiques) ────────────────────────────────────────────
 Route::view('/terms', 'legal.terms')->name('terms');
 Route::view('/privacy', 'legal.privacy')->name('privacy');
+Route::get('/cookies', [\App\Http\Controllers\CookieConsentController::class, 'policy'])->name('cookies');
+Route::post('/cookies/consent', [\App\Http\Controllers\CookieConsentController::class, 'store'])->middleware('throttle:30,1')->name('cookies.consent');
 Route::view('/community-standards', 'legal.community-standards')->name('community-standards');
 
 // ─── Notification du prestataire de paiement (sans session, sans CSRF) ───

@@ -19,9 +19,10 @@
             @if(session('status'))<div class="alert alert-success mb-4">{{ session('status') }}</div>@endif
             @yield('content')
             <p class="text-center text-xs text-muted mt-6">
-                <a href="{{ route('terms') }}">Conditions</a> · <a href="{{ route('privacy') }}">Confidentialité</a> · © {{ date('Y') }} Attasa Book
+                <a href="{{ route('terms') }}">Conditions</a> · <a href="{{ route('privacy') }}">Confidentialité</a> · <a href="{{ route('cookies') }}">Cookies</a> · <a href="#" onclick="event.preventDefault();window.dispatchEvent(new Event('cookie-settings'))">Mes choix</a> · © {{ date('Y') }} Attasa Book
             </p>
         </div>
     </div>
+    @include('partials.cookie-consent')
 </body>
 </html>

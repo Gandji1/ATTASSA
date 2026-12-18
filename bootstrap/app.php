@@ -14,6 +14,8 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware) {
         $middleware->redirectGuestsTo(fn () => route('auth.login'));
+        // Cookie de choix de confidentialité : écrit par le navigateur (lisible par le bandeau), pas chiffré
+        $middleware->encryptCookies(except: ['attasa_consent']);
 
         // Derrière un reverse proxy (Coolify/Traefik, Vercel...), l'adresse IP du visiteur et le
         // protocole HTTPS viennent des en-têtes X-Forwarded-*. Sans cette confiance, toutes les

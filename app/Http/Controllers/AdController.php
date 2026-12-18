@@ -44,7 +44,7 @@ class AdController extends Controller
             'audience.age_min'=> 'nullable|integer|min:13|max:100',
             'audience.age_max'=> 'nullable|integer|min:13|max:100',
             'audience.cities' => 'nullable|array|max:20',
-            'audience.cities.*' => 'string|max:80',
+            'audience.cities.*' => 'nullable|string|max:80',
             'bid_amount'      => 'nullable|numeric|min:1',
         ]);
         abort_if(in_array($v['objective'], ['traffic','leads','conversions','app_installs'], true) && empty($v['destination_url']), 422, 'Une adresse de destination est requise pour cet objectif.');

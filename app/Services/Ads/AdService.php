@@ -372,12 +372,15 @@ class AdService
     private function matchesAudience(?array $a, User $viewer): bool
     {
         if (!$a) return true;
+        // Ciblage = utilisation du genre, de l'âge ou de la ville du membre : seulement avec son consentement
+        $villes = array_values(array_filter(array_map(fn ($v) => mb_strtolower(trim((string) $v)), (array) ($a['cities'] ?? []))));   // un champ « ville » laissé vide ne cible rien
+        $cible = (!empty($a['gender']) && $a['gender'] !== 'all') || !empty($a['age_min']) || !empty($a['age_max']) || $villes !== [];
+        if ($cible && $viewer->ad_personalization !== true) return false;
         if (!empty($a['gender']) && $a['gender'] !== 'all' && $viewer->gender !== $a['gender']) return false;
         $age = $viewer->birth_date ? $viewer->birth_date->age : null;
         if (!empty($a['age_min']) && ($age === null || $age < (int) $a['age_min'])) return false;
         if (!empty($a['age_max']) && ($age === null || $age > (int) $a['age_max'])) return false;
-        if (!empty($a['cities'])) {
-            $villes = array_map('mb_strtolower', array_map('trim', (array) $a['cities']));
+        if ($villes !== []) {
             if (!in_array(mb_strtolower((string) $viewer->current_city), $villes, true)) return false;
         }
         return true;

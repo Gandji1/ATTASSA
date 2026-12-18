@@ -45,6 +45,10 @@
             <div x-show="tab==='privacy'" x-cloak class="card card-body space-y-4">
                 <h2 class="text-lg font-bold border-b pb-3" style="border-color:var(--c-border)">Confidentialité</h2>
                 <a href="{{ route('verification.create') }}" class="block p-3 rounded-xl bg-surface text-sm">✔️ {{ $u->is_verified ? 'Votre compte est vérifié' : 'Demander le badge de vérification' }} →</a>
+                <div class="p-3 rounded-xl bg-surface text-sm flex items-center justify-between gap-3 flex-wrap" data-cookie-setting>
+                    <span>🍪 Publicité personnalisée : <strong>{{ $u->ad_personalization === true ? 'acceptée' : ($u->ad_personalization === false ? 'refusée' : 'non choisie (publicités non ciblées)') }}</strong></span>
+                    <button type="button" class="btn-ghost text-xs" onclick="window.dispatchEvent(new Event('cookie-settings'))">Modifier mon choix</button>
+                </div>
                 <form class="space-y-4" onsubmit="event.preventDefault();const f=Object.fromEntries(new FormData(this));['show_online_status','show_read_receipts'].forEach(k=>f[k]=f[k]==='1');act('/settings/privacy','PUT',f).then(()=>toast('Confidentialité enregistrée','success'))">
                     @foreach([
                         'privacy_profile'       => ['Qui peut voir mon profil ?', ['public'=>'Tout le monde','friends'=>'Mes amis','only_me'=>'Moi uniquement']],

@@ -17,7 +17,7 @@ class RoutesProtegeesTest extends TestCase
     /** Routes volontairement publiques (méthode + uri). */
     private const PUBLIQUES = [
         'GET appeal',                  // recours d'un membre suspendu (le mot de passe est exigé à l'envoi)
-        'GET community-standards', 'GET privacy', 'GET terms',
+        'GET community-standards', 'GET privacy', 'GET terms', 'GET cookies', 'POST cookies/consent',   // pages légales et journal de consentement (visiteurs inclus)
         'GET forgot-password', 'GET login', 'GET register', 'GET reset-password/{token}',
         'GET webhooks/cinetpay', 'POST webhooks/cinetpay',   // notification serveur à serveur : authentifiée par la vérification auprès du prestataire
         'GET broadcasting/auth', 'POST broadcasting/auth',   // 200 seulement avec le diffuseur « null » des tests ; Reverb refuse les visiteurs

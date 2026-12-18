@@ -22,10 +22,6 @@
     <meta property="og:title"     content="@yield('og_title', config('app.name'))">
     <meta property="og:type"      content="website">
 
-    {{-- Preconnect --}}
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-
     {{-- Temps réel : la balise n'est rendue que si Reverb est configuré.
          Permet d'activer/désactiver le WebSocket sans recompiler le JavaScript. --}}
     @if(config('broadcasting.default') === 'reverb' && config('broadcasting.connections.reverb.key'))
@@ -380,6 +376,8 @@
 
 {{-- Toast container (notifications temps réel) --}}
 <div id="toast-container" class="toast-container" x-data></div>
+
+@include('partials.cookie-consent')
 
 {{-- Stacks globaux --}}
 @stack('modals')

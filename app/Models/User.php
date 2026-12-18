@@ -42,6 +42,7 @@ class User extends Authenticatable
         'birth_date'                => 'date',
         'last_seen_at'              => 'datetime',
         'banned_until'              => 'datetime',
+        'ad_personalization'        => 'boolean',
         'is_verified'               => 'boolean',
         'is_active'                 => 'boolean',
         'is_banned'                 => 'boolean',

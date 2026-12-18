@@ -23,6 +23,9 @@
         <div>
             <p class="text-xs font-semibold mb-1">1 · Code à placer dans l'en-tête de chaque page de votre site</p>
             <pre class="p-3 bg-surface rounded-lg text-xs overflow-x-auto" data-snippet>&lt;script async src="{{ route('px.script', $pixel->pixel_id) }}"&gt;&lt;/script&gt;</pre>
+            <p class="text-xs font-semibold mt-2 mb-1">Consentement de vos visiteurs</p>
+            <p class="text-xs text-muted mb-1">Par défaut, le pixel n'écrit rien dans le navigateur du visiteur. Si votre bannière de cookies recueille un accord, transmettez-le (le pixel peut alors reconnaître un visiteur d'une page à l'autre) ; en cas de refus, plus aucun événement n'est envoyé. Vous restez responsable du recueil du consentement sur votre site.</p>
+            <pre class="p-3 bg-surface rounded-lg text-xs overflow-x-auto">atx.consent(true);   // ou atx.consent(false) en cas de refus</pre>
             <p class="text-xs font-semibold mt-2 mb-1">2 · Enregistrer une conversion (ex. sur la page de confirmation de commande)</p>
             <pre class="p-3 bg-surface rounded-lg text-xs overflow-x-auto">atx('Purchase', { value: 15000, currency: 'XOF' });</pre>
         </div>
