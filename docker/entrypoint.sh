@@ -63,6 +63,16 @@ prepare_cache() {
 
 case "$ROLE" in
     web)
+        # Déménagement de la base (SOURCE_DB_* → TARGET_DB_*), voir `php artisan db:move`.
+        #   DB_MOVE_MODE=rehearsal  répétition : copie et vérifie, un échec n'empêche pas le démarrage
+        #   DB_MOVE_MODE=final      copie définitive : en cas d'échec le conteneur NE démarre PAS (jamais de base vide en service)
+        if [ -n "${DB_MOVE_MODE:-}" ]; then
+            log "déménagement de la base (mode ${DB_MOVE_MODE})"
+            if ! artisan db:move --mode="${DB_MOVE_MODE}" --no-interaction; then
+                if [ "${DB_MOVE_MODE}" = "final" ]; then log "ÉCHEC de la copie définitive : arrêt."; exit 1; fi
+                log "répétition en échec (le site démarre normalement)."
+            fi
+        fi
         if [ "${RUN_MIGRATIONS:-true}" = "true" ]; then
             log "migrations (hôte : ${DB_MIGRATION_HOST:-${DB_HOST:-?}})"
             # Les migrations utilisent une connexion directe si elle est fournie (Neon : le pooler en

@@ -48,6 +48,19 @@ return [
                 \PDO::ATTR_PERSISTENT => env('DB_PERSISTENT', false) ? true : null,
             ], fn ($v) => $v !== null) : [],
         ],
+        // Connexions réservées à `php artisan db:move` (déménagement de la base). Inutilisées en temps normal.
+        'move_source' => [
+            'driver' => 'pgsql', 'host' => env('SOURCE_DB_HOST'), 'port' => env('SOURCE_DB_PORT', '5432'),
+            'database' => env('SOURCE_DB_DATABASE'), 'username' => env('SOURCE_DB_USERNAME'), 'password' => env('SOURCE_DB_PASSWORD', ''),
+            'charset' => 'utf8', 'prefix' => '', 'search_path' => 'public', 'sslmode' => env('SOURCE_DB_SSLMODE', 'prefer'),
+            'options' => extension_loaded('pdo_pgsql') ? [\PDO::ATTR_TIMEOUT => 30] : [],
+        ],
+        'move_target' => [
+            'driver' => 'pgsql', 'host' => env('TARGET_DB_HOST'), 'port' => env('TARGET_DB_PORT', '5432'),
+            'database' => env('TARGET_DB_DATABASE'), 'username' => env('TARGET_DB_USERNAME'), 'password' => env('TARGET_DB_PASSWORD', ''),
+            'charset' => 'utf8', 'prefix' => '', 'search_path' => 'public', 'sslmode' => env('TARGET_DB_SSLMODE', 'prefer'),
+            'options' => extension_loaded('pdo_pgsql') ? [\PDO::ATTR_TIMEOUT => 30] : [],
+        ],
     ],
     'migrations' => ['table'=>'migrations','update_date_on_publish'=>true],
     'redis' => [
