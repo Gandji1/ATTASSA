@@ -24,14 +24,7 @@ Vérifie que le fichier .env existe et contient DB_DATABASE=attasabook.
 Crée la base si elle n'existe pas :
 mysql -u root -e "CREATE DATABASE IF NOT EXISTS attasabook CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
 
-Importe le schéma complet (97 tables) :
-mysql -u root attasabook < database/attasabook_backup.sql
-
-Vérifie que l'import a réussi en comptant les tables (doit afficher ~97) :
-mysql -u root attasabook -e "SHOW TABLES;" | wc -l
-
-Si le compte est inférieur à 90, le SQL a échoué en cours de route : relis
-les erreurs MySQL affichées, corrige le fichier SQL fautif, et réimporte.
+Les tables sont créées plus loin par `php artisan migrate --seed` (aucun import SQL : le schéma vient des migrations).
 
 ### ÉTAPE 3 — Dépendances PHP
 composer install --no-interaction --prefer-dist

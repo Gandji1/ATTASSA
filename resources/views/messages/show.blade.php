@@ -1,60 +1,184 @@
 @extends('layouts.app')
+@section('no_bottom_nav', '1')
 @section('title','Messages')
 @section('content')
 @php
 $other = $conversation->type === 'private' ? $conversation->participants->firstWhere('id','!=',auth()->id()) : null;
 @endphp
-<div class="flex h-[calc(100vh-3.5rem)]" x-data="messenger({{ $conversation->id }})">
+<div class="flex h-[calc(100dvh-3.5rem)]" x-data="messenger({{ $conversation->id }}, {{ auth()->id() }}, {{ $conversation->type === 'group' ? 'true' : 'false' }})">
     {{-- En-tête --}}
     <div class="flex-1 flex flex-col">
+        <div x-data="convPanel({{ $conversation->id }}, {{ $conversation->type === 'group' ? 'true' : 'false' }})" x-init="load()">
         <div class="flex items-center gap-3 p-3 border-b shadow-sm" style="border-color:var(--c-border);background:var(--c-card)">
-            <img src="{{ $other?->avatar_url ?? asset('images/default-group.png') }}" class="avatar avatar-md">
-            <div class="flex-1">
-                <p class="font-bold">{{ $other?->full_name ?? $conversation->name }}</p>
+            <a href="{{ route('messages.index') }}" class="btn-ghost p-2" title="Retour aux messages">←</a>
+            <img src="{{ $other?->avatar_url ?? $conversation->avatar_url ?? asset('images/default-group.svg') }}" class="avatar avatar-md">
+            <div class="flex-1 min-w-0">
+                <p class="font-bold truncate" x-text="info.name || @js($other?->full_name ?? $conversation->name)">{{ $other?->full_name ?? $conversation->name }}</p>
                 <p class="text-xs text-muted" x-show="partnerTyping">En train d'écrire…</p>
-                @if($other)<p class="text-xs" :class="'{{ $other->is_online ? 'text-green-500' : 'text-muted' }}'">{{ $other->is_online ? 'En ligne' : 'Vu '.\Carbon\Carbon::parse($other->last_seen_at)->diffForHumans() }}</p>@endif
+                @if($other)<p class="text-xs" :class="'{{ $other->is_online ? 'text-green-500' : 'text-muted' }}'">{{ $other->is_online ? 'En ligne' : ($other->last_seen_at ? 'Vu '.\Carbon\Carbon::parse($other->last_seen_at)->diffForHumans() : 'Hors ligne') }}</p>
+                @else<p class="text-xs text-muted" x-show="!partnerTyping"><span x-text="(info.members||[]).length"></span> membres</p>@endif
             </div>
             {{-- Actions d'appel --}}
             <a href="#" class="btn-ghost p-2" title="Appel audio" @click.prevent="$dispatch('start-call',{conversation_id:{{ $conversation->id }},type:'audio'})">📞</a>
             <a href="#" class="btn-ghost p-2" title="Appel vidéo" @click.prevent="$dispatch('start-call',{conversation_id:{{ $conversation->id }},type:'video'})">📹</a>
+            <button type="button" class="btn-ghost p-2" title="Informations et réglages" @click="open=true">ℹ️</button>
+        </div>
+        {{-- Messages épinglés --}}
+        <div x-show="(info.pinned||[]).length" x-cloak class="px-4 py-2 text-xs border-b flex items-center gap-2" style="border-color:var(--c-border);background:var(--c-card)">
+            <span>📌</span><span class="truncate flex-1" x-text="info.pinned[0]?.text"></span>
+            <span x-show="info.pinned.length>1" class="text-muted" x-text="'+'+(info.pinned.length-1)"></span>
+        </div>
+        {{-- Panneau d'informations --}}
+        <div x-show="open" x-cloak class="fixed inset-0 z-50 flex justify-end" style="background:rgba(0,0,0,.4)" @click.self="open=false" @keydown.escape.window="open=false">
+            <div class="w-full max-w-sm h-full overflow-y-auto p-4" style="background:var(--c-card)">
+                <div class="flex items-center justify-between mb-4"><h3 class="font-bold text-lg">Informations</h3><button type="button" class="btn-ghost p-1" @click="open=false">✕</button></div>
+                <p class="text-sm text-red-600 mb-2" x-text="err" x-show="err"></p>
+                <div class="flex gap-2 mb-4">
+                    <button type="button" class="btn-ghost flex-1 text-sm" @click="toggleMute()" x-text="info.is_muted?'🔔 Réactiver':'🔕 Mettre en sourdine'"></button>
+                    <button type="button" class="btn-ghost flex-1 text-sm" @click="toggleArchive()" x-text="info.is_archived?'📤 Désarchiver':'📦 Archiver'"></button>
+                </div>
+                <template x-if="isGroup">
+                    <div>
+                        <div x-show="info.my_role==='admin'" class="space-y-2 mb-4 p-3 rounded-xl bg-surface">
+                            <p class="text-xs font-semibold">Réglages du groupe</p>
+                            <input type="text" x-model="form.name" maxlength="100" class="input-field text-sm" placeholder="Nom du groupe">
+                            <textarea x-model="form.description" maxlength="500" rows="2" class="textarea-field text-sm" placeholder="Description"></textarea>
+                            <input type="file" accept="image/png,image/jpeg,image/webp" x-ref="avatar" class="text-xs">
+                            <button type="button" class="btn-primary w-full text-sm" @click="save()">Enregistrer</button>
+                        </div>
+                        <p x-show="info.description" class="text-sm text-muted mb-3" x-text="info.description"></p>
+                        <div x-show="info.invite_url" class="mb-4 p-3 rounded-xl bg-surface">
+                            <p class="text-xs font-semibold mb-1">Lien d'invitation</p>
+                            <input type="text" readonly :value="info.invite_url" class="input-field text-xs" @focus="$event.target.select()">
+                            <div class="flex gap-2 mt-2">
+                                <button type="button" class="btn-ghost flex-1 text-xs" @click="navigator.clipboard.writeText(info.invite_url);toast('Lien copié','success')">Copier</button>
+                                <button type="button" class="btn-ghost flex-1 text-xs" @click="if(confirm('L\'ancien lien ne fonctionnera plus. Continuer ?'))resetLink()">Régénérer</button>
+                            </div>
+                        </div>
+                        <div x-show="info.my_role==='admin'" class="mb-4">
+                            <p class="text-xs font-semibold mb-1">Ajouter des membres</p>
+                            <input type="search" x-model="cq" @input.debounce.300ms="loadContacts()" @focus="loadContacts()" class="input-field text-sm" placeholder="Rechercher un membre" maxlength="100">
+                            <div class="max-h-40 overflow-y-auto mt-1">
+                                <template x-for="u in contacts" :key="u.id">
+                                    <button type="button" class="w-full flex items-center gap-2 p-2 text-left hover:bg-surface rounded-lg" @click="addMember(u)">
+                                        <img :src="u.avatar_url||'/images/default-avatar.svg'" class="avatar avatar-sm"><span class="text-sm flex-1 truncate" x-text="u.name"></span><span class="text-primary text-xs">Ajouter</span>
+                                    </button>
+                                </template>
+                            </div>
+                        </div>
+                        <p class="text-xs font-semibold mb-1" x-text="'Membres ('+(info.members||[]).length+')'"></p>
+                        <template x-for="m in (info.members||[])" :key="m.id">
+                            <div class="flex items-center gap-2 py-1.5">
+                                <img :src="m.avatar_url||'/images/default-avatar.svg'" class="avatar avatar-sm">
+                                <a :href="'/'+m.username" class="text-sm flex-1 truncate hover:underline" x-text="m.name+(m.is_me?' (vous)':'')"></a>
+                                <span x-show="m.role==='admin'" class="text-[10px] px-1.5 py-0.5 rounded-full bg-primary/10 text-primary">Admin</span>
+                                <template x-if="info.my_role==='admin' && !m.is_me">
+                                    <span class="flex gap-1">
+                                        <button type="button" class="text-xs text-primary" @click="setRole(m, m.role==='admin'?'member':'admin')" x-text="m.role==='admin'?'Rétrograder':'Promouvoir'"></button>
+                                        <button type="button" class="text-xs text-red-500" @click="if(confirm('Retirer '+m.name+' du groupe ?'))removeMember(m)">Retirer</button>
+                                    </span>
+                                </template>
+                            </div>
+                        </template>
+                        <button type="button" class="btn-ghost w-full mt-4 text-red-500" @click="if(confirm('Quitter ce groupe ?'))leave()">🚪 Quitter le groupe</button>
+                    </div>
+                </template>
+            </div>
+        </div>
         </div>
 
         {{-- Messages --}}
-        <div class="flex-1 overflow-y-auto p-4 space-y-3" x-ref="chatBody" @scroll="if($el.scrollTop===0&&hasMore)page++;loadMessages()">
+        <div class="flex-1 overflow-y-auto p-4 space-y-3" x-ref="chatBody" @scroll="onScroll($event)">
             <template x-for="msg in messages" :key="msg.id">
-                <div :class="msg.sender_id==={{ auth()->id() }}?'flex justify-end':'flex justify-start'" class="flex items-end gap-2">
-                    <img x-show="msg.sender_id!=={{ auth()->id() }}" :src="msg.sender?.avatar_url||'/images/default-avatar.png'" class="avatar avatar-sm flex-shrink-0">
-                    <div>
-                        {{-- Reply preview --}}
+                <div :class="msg.sender_id==={{ auth()->id() }}?'flex justify-end':'flex justify-start'" class="flex items-end gap-2 group">
+                    <img x-show="msg.sender_id!=={{ auth()->id() }}" :src="msg.sender?.avatar_url||'/images/default-avatar.svg'" class="avatar avatar-sm flex-shrink-0">
+                    <div class="max-w-[75%] relative">
                         <div x-show="msg.reply_to" class="text-xs text-muted mb-1 px-2">
-                            ↩ <span x-text="msg.reply_to?.sender?.first_name"></span> : <span x-text="msg.reply_to?.content?.substring(0,50)"></span>
+                            ↩ <span x-text="msg.reply_to?.sender?.first_name"></span> : <span x-text="(msg.reply_to?.content||'').substring(0,50)"></span>
                         </div>
-                        <div :class="msg.sender_id==={{ auth()->id() }}?'bubble-sent':'bubble-recv'" x-text="msg.content||'[Pièce jointe]'"></div>
+                        <div :class="msg.sender_id==={{ auth()->id() }}?'bubble-sent':'bubble-recv'">
+                            <template x-if="msg.type==='image'"><img :src="msg.attachment_url" class="rounded-lg max-h-72 mb-1"></template>
+                            <template x-if="msg.type==='video'"><video :src="msg.attachment_url" class="rounded-lg max-h-72 mb-1" controls preload="metadata"></video></template>
+                            <template x-if="msg.type==='audio'"><audio :src="msg.attachment_url" controls class="max-w-full"></audio></template>
+                            <template x-if="msg.type==='file'"><a :href="msg.attachment_url" target="_blank" rel="noopener" class="underline" x-text="'📎 '+(msg.attachment_name||'Fichier')"></a></template>
+                            <template x-if="msg.type==='gif'"><img :src="msg.gif_url" class="rounded-lg max-h-56 mb-1"></template>
+                            <span x-show="msg.content" x-text="msg.content" style="white-space:pre-wrap"></span>
+                        </div>
+                        {{-- Réactions --}}
+                        <div class="flex flex-wrap gap-1 mt-1" :class="msg.sender_id==={{ auth()->id() }}?'justify-end':''" x-show="groupedReactions(msg).length">
+                            <template x-for="r in groupedReactions(msg)" :key="r.emoji">
+                                <button type="button" @click="react(msg, r.emoji)" class="text-xs px-1.5 py-0.5 rounded-full border" :class="r.mine?'bg-primary/10 border-primary':''" style="border-color:var(--c-border)">
+                                    <span x-text="r.emoji"></span> <span x-text="r.count"></span>
+                                </button>
+                            </template>
+                        </div>
+                        {{-- Actions au survol --}}
+                        <div class="absolute -top-3 hidden group-hover:flex gap-1 rounded-full px-2 py-0.5 shadow text-sm" :class="msg.sender_id==={{ auth()->id() }}?'right-0':'left-0'" style="background:var(--c-card);border:1px solid var(--c-border)">
+                            <button type="button" @click="pickerFor = pickerFor===msg.id ? null : msg.id" title="Réagir">😊</button>
+                            <button type="button" @click="setReply(msg)" title="Répondre">↩</button>
+                            <button type="button" @click="act('/message/'+msg.id+'/pin','POST').then(()=>{toast('Message épinglé','success');$dispatch('pins-changed')}).catch(()=>{})" title="Épingler">📌</button>
+                            <button type="button" @click="if(confirm('Supprimer ce message pour vous ? Les autres membres le verront toujours.'))remove(msg,false)" title="Supprimer pour moi" data-del-me>🗑️</button>
+                            <button type="button" x-show="msg.sender_id==={{ auth()->id() }}" @click="if(confirm('Supprimer pour tout le monde ?'))remove(msg,true)" title="Supprimer pour tout le monde" data-del-all>🚫</button>
+                        </div>
+                        <div x-show="pickerFor===msg.id" x-cloak class="absolute z-10 -top-10 flex gap-1 rounded-full px-2 py-1 shadow" :class="msg.sender_id==={{ auth()->id() }}?'right-0':'left-0'" style="background:var(--c-card);border:1px solid var(--c-border)">
+                            <template x-for="e in emojis" :key="e"><button type="button" class="text-lg hover:scale-125 transition" @click="react(msg,e)" x-text="e"></button></template>
+                        </div>
                         <div class="flex items-center gap-1 mt-0.5" :class="msg.sender_id==={{ auth()->id() }}?'justify-end':''">
                             <span class="text-[10px] text-muted" x-text="msg.created_at?new Date(msg.created_at).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}):''"></span>
-                            <span x-show="msg.sender_id==={{ auth()->id() }}" class="text-[10px] text-accent">✓✓</span>
+                            <template x-if="msg.sender_id==={{ auth()->id() }}">
+                                <span class="text-[10px]" :class="isRead(msg)?'text-accent':'text-muted'" :title="readLabel(msg)">
+                                    <span x-text="isRead(msg)?'✓✓':'✓'"></span> <span x-text="readLabel(msg)"></span>
+                                </span>
+                            </template>
                         </div>
                     </div>
                 </div>
             </template>
             <div x-show="partnerTyping" class="flex items-center gap-2">
-                <img src="{{ $other?->avatar_url ?? asset('images/default-avatar.png') }}" class="avatar avatar-sm">
+                <img src="{{ $other?->avatar_url ?? asset('images/default-avatar.svg') }}" class="avatar avatar-sm">
                 <div class="bubble-recv"><span class="flex gap-1"><span class="animate-bounce">.</span><span class="animate-bounce" style="animation-delay:.15s">.</span><span class="animate-bounce" style="animation-delay:.3s">.</span></span></div>
             </div>
         </div>
 
         {{-- Saisie --}}
         <div class="p-3 border-t" style="border-color:var(--c-border);background:var(--c-card)">
+            <div x-show="replyTo" x-cloak class="flex items-center justify-between text-xs text-muted mb-2 px-2">
+                <span>↩ Réponse à <strong x-text="replyTo?.sender?.first_name"></strong> : <span x-text="(replyTo?.content||'[Pièce jointe]').substring(0,60)"></span></span>
+                <button type="button" @click="replyTo=null">✕</button>
+            </div>
+            <div x-show="attachments.length" x-cloak class="flex flex-wrap gap-2 mb-2">
+                <template x-for="(f,i) in attachments" :key="i"><span class="text-xs px-2 py-1 rounded-full bg-surface">📎 <span x-text="f.name"></span> <button type="button" @click="removeFile(i)">✕</button></span></template>
+            </div>
             <div class="flex items-end gap-2">
                 <label class="btn-ghost p-2 cursor-pointer flex-shrink-0">
                     <input type="file" multiple class="hidden" @change="addFiles">📎
                 </label>
-                <textarea x-model="newMessage" @keydown="onKeydown($event)" placeholder="Aa" rows="1" class="textarea-field flex-1 rounded-2xl resize-none max-h-32" style="min-height:40px"></textarea>
-                <button @click="send()" :disabled="!newMessage.trim()&&!attachments.length" class="btn-primary p-2.5 rounded-full flex-shrink-0">
+                <textarea x-ref="input" x-model="newMessage" @keydown="onKeydown($event)" placeholder="Aa" rows="1" class="textarea-field flex-1 rounded-2xl resize-none max-h-32" style="min-height:40px"></textarea>
+                <button type="button" @click="send()" :disabled="(!newMessage.trim()&&!attachments.length)||sending" class="btn-primary p-2.5 rounded-full flex-shrink-0">
                     <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
                 </button>
             </div>
         </div>
     </div>
 </div>
+<script>
+function convPanel(id, isGroup){
+    const csrf=document.querySelector('meta[name=csrf-token]').content;
+    const call=async(url,method='GET',body,isForm=false)=>{const h={'Accept':'application/json','X-CSRF-TOKEN':csrf};if(body&&!isForm)h['Content-Type']='application/json';const r=await fetch(url,{method,headers:h,body:body?(isForm?body:JSON.stringify(body)):undefined});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.message||(d.errors?Object.values(d.errors)[0][0]:'Action impossible.'));return d;};
+    return {
+        isGroup, open:false, info:{members:[],pinned:[]}, form:{name:'',description:''}, cq:'', contacts:[], err:'',
+        async load(){ try{ this.info=await call('/conversations/'+id+'/info'); this.form={name:this.info.name||'',description:this.info.description||''}; }catch(e){} window.addEventListener('pins-changed',()=>this.load()); },
+        async run(fn){ this.err=''; try{ await fn(); await this.load(); }catch(e){ this.err=e.message; } },
+        toggleMute(){ return this.run(()=>call('/conversations/'+id+'/mute','POST')); },
+        toggleArchive(){ return this.run(async()=>{ await call('/conversations/'+id+'/archive','POST',{archived:!this.info.is_archived}); if(!this.info.is_archived) window.location='/messages'; }); },
+        save(){ return this.run(async()=>{ const f=new FormData(); f.append('name',this.form.name); f.append('description',this.form.description||''); const a=this.$refs.avatar.files[0]; if(a)f.append('avatar',a); await call('/conversations/'+id+'/update','POST',f,true); toast('Groupe mis à jour','success'); }); },
+        resetLink(){ return this.run(()=>call('/conversations/'+id+'/link/reset','POST')); },
+        async loadContacts(){ try{ const ex=(this.info.members||[]).map(m=>m.id); const qs=ex.map(i=>'exclude[]='+i).join('&'); this.contacts=await call('/conversations/contacts?q='+encodeURIComponent(this.cq.trim())+'&'+qs); }catch(e){ this.contacts=[]; } },
+        addMember(u){ return this.run(async()=>{ await call('/conversations/'+id+'/members','POST',{member_ids:[u.id]}); toast(u.name+' ajouté','success'); await this.loadContacts(); }); },
+        removeMember(m){ return this.run(()=>call('/conversations/'+id+'/members/'+m.id,'DELETE')); },
+        setRole(m,role){ return this.run(()=>call('/conversations/'+id+'/members/'+m.id+'/role','POST',{role})); },
+        leave(){ return this.run(async()=>{ await call('/conversations/'+id+'/leave','POST'); window.location='/messages'; }); },
+    };
+}
+</script>
 @endsection

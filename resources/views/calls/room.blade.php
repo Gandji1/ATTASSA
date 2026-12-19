@@ -1,48 +1,39 @@
 @extends('layouts.app')
-@section('title','Appel vidéo')
+@section('title','Appel')
 @section('content')
-<div class="h-screen flex items-center justify-center bg-black" x-data="webrtcCall({{ $call->id }}, '{{ $call->type }}')">
-    <div class="w-full max-w-4xl mx-auto p-4">
-        {{-- Durée & statut --}}
+<div class="min-h-screen flex items-center justify-center bg-black" x-data="callRoom({ id: {{ $call->id }}, type: '{{ $call->type }}', roomToken: @js($roomToken) })">
+    <div class="w-full max-w-5xl mx-auto p-4">
         <div class="text-center mb-4">
-            <p class="text-white text-sm opacity-70" x-text="status==='connecting'?'Connexion…':status==='ringing'?'Appel en cours…':status==='active'?'En communication '+formattedDuration:'Appel terminé'"></p>
+            <p class="text-white text-sm opacity-80" x-text="statusLabel"></p>
+            <p x-show="error" x-cloak class="text-sm mt-2" style="color:#fca5a5" x-text="error"></p>
         </div>
-        {{-- Vidéos --}}
-        <div class="relative">
-            <video x-ref="remoteVideo" autoplay playsinline class="w-full rounded-2xl bg-gray-900" style="min-height:400px"></video>
-            <video x-ref="localVideo" autoplay playsinline muted class="absolute bottom-4 right-4 w-40 rounded-xl border-2 border-white shadow-xl"></video>
-        </div>
-        {{-- Contrôles --}}
-        <div class="flex items-center justify-center gap-6 mt-6" x-show="status!=='ended'">
-            <button @click="toggleMute()" :class="muted?'bg-red-500':'bg-gray-700'" class="w-14 h-14 rounded-full flex items-center justify-center text-white text-xl transition">
+
+        {{-- Tuiles vidéo (remplies par LiveKit) --}}
+        <div x-ref="stage" class="lk-stage" x-show="status!=='ended'"></div>
+        <div x-ref="audio" style="display:none"></div>
+
+        <button x-show="audioBlocked" x-cloak @click="enableAudio()" class="btn btn-primary mx-auto block mt-3">🔊 Activer le son</button>
+
+        <div class="flex items-center justify-center gap-6 mt-6" x-show="status!=='ended' && status!=='error'" x-cloak>
+            <button @click="toggleMute()" :class="muted?'bg-red-500':'bg-gray-700'" class="w-14 h-14 rounded-full flex items-center justify-center text-white text-xl transition" :title="muted?'Réactiver le micro':'Couper le micro'">
                 <span x-text="muted?'🔇':'🎤'"></span>
             </button>
-            <button @click="endCall()" class="w-16 h-16 rounded-full bg-red-600 flex items-center justify-center text-white text-2xl hover:bg-red-700 transition">📵</button>
+            <button @click="hangup()" class="w-16 h-16 rounded-full bg-red-600 flex items-center justify-center text-white text-2xl hover:bg-red-700 transition" title="Raccrocher">📵</button>
             @if($call->type === 'video')
-            <button @click="toggleVideo()" :class="videoOff?'bg-red-500':'bg-gray-700'" class="w-14 h-14 rounded-full flex items-center justify-center text-white text-xl transition">
-                <span x-text="videoOff?'📵':'📹'"></span>
+            <button @click="toggleVideo()" :class="videoOff?'bg-red-500':'bg-gray-700'" class="w-14 h-14 rounded-full flex items-center justify-center text-white text-xl transition" title="Caméra">
+                <span x-text="videoOff?'🚫':'📹'"></span>
             </button>
             @endif
+            <button @click="shareScreen()" :class="sharing?'bg-blue-600':'bg-gray-700'" class="w-14 h-14 rounded-full flex items-center justify-center text-white text-xl transition hidden sm:flex" title="Partager l'écran">🖥</button>
         </div>
-        {{-- Appel terminé --}}
-        <div x-show="status==='ended'" x-cloak class="text-center mt-6">
-            <p class="text-white text-xl mb-4">Appel terminé • <span x-text="formattedDuration"></span></p>
-            <a href="/" class="btn-primary">Retour à l'accueil</a>
+
+        <div x-show="status==='ended' || status==='error'" x-cloak class="text-center mt-6">
+            <p class="text-white text-xl mb-4" x-show="status==='ended'">
+                <span x-text="endReason==='declined' ? 'Appel refusé' : (endReason==='missed' ? 'Pas de réponse' : 'Appel terminé')"></span>
+                <template x-if="duration>0"><span> • <span x-text="durationFormatted"></span></span></template>
+            </p>
+            <a href="{{ $call->conversation_id ? route('messages.show', $call->conversation_id) : '/' }}" class="btn btn-primary">Retour</a>
         </div>
     </div>
 </div>
 @endsection
-
-@push('scripts')
-<script>
-document.addEventListener('alpine:init', () => {
-    Alpine.data('webrtcCallPage', () => {
-        return {
-            init() {
-                this.$nextTick(() => { this.call(); });
-            }
-        };
-    });
-});
-</script>
-@endpush

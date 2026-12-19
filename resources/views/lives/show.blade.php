@@ -1,115 +1,373 @@
-{{-- Vue réécrite (l'original était corrompu) --}}
 @extends('layouts.app')
 @section('title', ($live->title ?: 'Live').' – '.$live->user->full_name)
+@section('no_bottom_nav', '1')
 @section('content')
-@php $owner = $live->user_id === auth()->id(); @endphp
-<div class="max-w-6xl mx-auto px-4 py-6" x-data="liveRoom({{ $live->id }})">
-    <a href="{{ route('lives.index') }}" class="text-sm text-primary">← Lives</a>
-    <div class="grid lg:grid-cols-3 gap-6 mt-3">
-        {{-- Lecteur --}}
-        <div class="lg:col-span-2">
-            <div class="video-wrapper bg-black rounded-lg overflow-hidden aspect-16-9 relative">
-                @if($live->playback_url)
-                    <video src="{{ $live->playback_url }}" controls autoplay playsinline class="w-full h-full"></video>
-                @else
-                    <div class="w-full h-full flex flex-col items-center justify-center text-white gap-2">
-                        <div class="text-5xl">🎥</div>
-                        <p class="text-sm opacity-80">
-                            {{ $live->status === 'live' ? 'En attente du flux vidéo du diffuseur…' : 'Ce live est '.($live->status === 'ended' ? 'terminé' : 'programmé').'.' }}
-                        </p>
-                    </div>
-                @endif
-                @if($live->status === 'live')<span class="live-badge absolute top-3 left-3">● EN DIRECT</span>@endif
-            </div>
+@include('partials.live-icons')
+<div class="lv-root" x-data="liveRoom({
+    id: {{ $live->id }}, isHost: @js($isHost), status: @js($live->status), ready: @js($livekitReady),
+    hostId: {{ $live->user_id }}, hostName: @js($live->user->full_name), title: @js($live->title),
+    canModerate: @js($canModerate), following: @js($isFollowing), fanLevel: {{ $fanLevel }},
+    snapshot: @js($snapshot), recent: @js($recent), gifts: @js($gifts), balance: {{ $balance }},
+    invite: @js($invite ? ['status' => $invite->status] : null),
+    guests: @js($guests->map(fn($g) => ['id' => $g->user_id, 'name' => $g->user->full_name, 'status' => $g->status])->values()),
+    favorite: @js($isFavorite ?? false)
+})" @click="tap($event)" @pointerdown="holdStart($event)" @pointermove="holdMove($event)" @pointerup="holdEnd()" @pointercancel="holdEnd()" @contextmenu="if(!$event.target.closest('input,textarea')) $event.preventDefault()" @touchstart.passive="touchStart($event)" @touchmove.passive="touchMove($event)" @touchend.passive="touchEnd($event)" @wheel.passive="wheel($event)">
+  <div class="lv-stage {{ $isHost ? 'lv-is-host' : '' }}" :class="{ 'lv-ui-off': uiHidden }">
 
-            <h1 class="text-xl font-bold mt-4">{{ $live->title ?: 'Live de '.$live->user->full_name }}</h1>
-            @if($live->description)<p class="text-sm text-muted mt-1">{{ $live->description }}</p>@endif
+    {{-- Vidéo (LiveKit) --}}
+    <div x-ref="stage" class="lk-stage lk-stage-live lv-video" :data-n="tiles" :class="{ 'lv-battle-on': battle && battle.status==='active' }"></div>
+    <div x-ref="audio" style="display:none"></div>
 
-            <div class="flex flex-wrap items-center gap-3 mt-4">
-                <img src="{{ $live->user->avatar_url ?? '/images/default-avatar.svg' }}" class="avatar avatar-md">
-                <div class="flex-1 min-w-0">
-                    <a href="{{ route('profile.show', $live->user->username) }}" class="font-semibold">{{ $live->user->full_name }}</a>
-                    <div class="text-xs text-muted">👁 {{ number_format($live->total_viewers) }} spectateurs · ❤️ <span x-text="reactions">{{ $live->reactions_count }}</span></div>
-                </div>
-                @if($owner)
-                    <button class="btn btn-danger" @click="end()">Terminer le live</button>
-                @else
-                    <button class="btn btn-ghost" @click="react('love')">❤️ Réagir</button>
-                    <button class="btn btn-accent" @click="$dispatch('open-badges')">🎁 Envoyer un badge</button>
-                @endif
-            </div>
+    {{-- Fond tant que la vidéo n'est pas là --}}
+    <div class="lv-poster" x-show="tiles===0" @if($live->thumbnail_url) style="background-image:url('{{ $live->thumbnail_url }}')" @endif>
+        <div class="lv-poster-inner">
+            <img src="{{ $live->user->avatar_url }}" class="lv-poster-avatar" alt="">
+            <p class="font-bold text-lg">{{ $live->user->full_name }}</p>
+            <p class="text-sm opacity-80" x-show="!ready">Les lives ne sont pas encore disponibles (serveur vidéo non configuré).</p>
+            <p class="text-sm opacity-80" x-show="ready && status==='live' && connection!=='connected'">Connexion au live…</p>
+            <p class="text-sm opacity-80" x-show="ready && status==='live' && connection==='connected'">{{ $isHost ? 'Autorisez la caméra pour démarrer.' : 'En attente du flux vidéo…' }}</p>
+            <p class="text-sm opacity-80" x-show="status==='scheduled'">Live programmé{{ $live->scheduled_at ? ' pour le '.$live->scheduled_at->format('d/m à H:i') : '' }}.</p>
+            @if($isHost)<button class="btn btn-primary mt-2" x-show="status==='scheduled'" @click="start()" data-no-tap><svg class="lv-i"><use href="#i-play"/></svg> Démarrer maintenant</button>@endif
+            <p class="text-sm" x-show="error" x-cloak x-text="error" style="color:#fca5a5"></p>
         </div>
+    </div>
+    <div class="lv-shade-top"></div><div class="lv-shade-bottom"></div>
 
-        {{-- Chat --}}
-        <div class="card card-flush flex flex-col" style="max-height:34rem">
-            <div class="p-3 font-semibold" style="border-bottom:1px solid var(--c-border)">Discussion en direct</div>
-            <div class="live-chat-list flex-1 overflow-y-auto p-3 space-y-2" id="live-chat">
-                @forelse($live->messages()->with('user')->limit(100)->get() as $msg)
-                <div class="live-chat-msg text-sm">
-                    <b>{{ $msg->user->first_name }}</b> {{ $msg->content }}
-                </div>
-                @empty
-                <p class="text-sm text-muted" id="chat-empty">Aucun message pour l'instant.</p>
-                @endforelse
+    {{-- ═══ Barre du haut ═══ --}}
+    <div class="lv-top" data-no-tap data-no-swipe>
+        <div class="lv-host">
+            <a href="{{ route('profile.show', $live->user->username) }}"><img src="{{ $live->user->avatar_url }}" class="lv-host-avatar" alt=""></a>
+            <div class="lv-host-meta">
+                <a href="{{ route('profile.show', $live->user->username) }}" class="lv-host-name">{{ $live->user->full_name }}</a>
+                <span class="lv-host-sub"><svg class="lv-i lv-i-fill lv-i-sm lv-c-heart"><use href="#i-heart"/></svg> <span x-text="fmt(likes)"></span></span>
             </div>
-            @if($live->allow_comments && $live->status === 'live')
-            <form class="p-3 flex gap-2" style="border-top:1px solid var(--c-border)" @submit.prevent="send()">
-                <input x-model="message" class="input flex-1" placeholder="Votre message…" maxlength="500" required>
-                <button class="btn btn-primary">Envoyer</button>
-            </form>
+            @unless($isHost)
+            <button class="lv-follow" x-show="!following" @click.stop="follow()">Suivre</button>
+            @endunless
+        </div>
+        <div class="lv-top-right">
+            <button class="lv-gifters" x-show="topGifters.length" x-cloak @click.stop="panel='top'" title="Meilleurs donateurs">
+                <template x-for="(g,i) in topGifters" :key="g.id"><img :src="g.avatar" :class="'lv-gifter lv-gifter-'+i" alt=""></template>
+            </button>
+            <span class="lv-viewers" title="Spectateurs"><svg class="lv-i lv-i-sm"><use href="#i-eye"/></svg> <span x-text="fmt(viewers)"></span></span>
+            @if($isHost)
+            <button class="lv-end-pill" x-show="status==='live'" x-cloak @click.stop="end()" aria-label="Terminer le live"><i></i>Terminer</button>
+            <a href="{{ route('lives.index') }}" class="lv-icon-btn" x-show="status!=='live'" aria-label="Fermer"><svg class="lv-i"><use href="#i-x"/></svg></a>
             @else
-            <p class="p-3 text-sm text-muted" style="border-top:1px solid var(--c-border)">Les commentaires sont désactivés.</p>
+            <button class="lv-icon-btn" @click.stop="panel='more'" aria-label="Plus"><svg class="lv-i"><use href="#i-dots"/></svg></button>
+            <a href="{{ route('lives.index') }}" class="lv-icon-btn" aria-label="Fermer"><svg class="lv-i"><use href="#i-x"/></svg></a>
             @endif
         </div>
     </div>
+    @unless($isHost)
+    <div class="lv-live-tag" x-show="status==='live'" x-cloak><span class="live-badge">● EN DIRECT</span></div>
+    @else
+    {{-- Statistiques en direct (hôte) --}}
+    <div class="lv-stats" data-no-tap data-no-swipe x-show="status==='live'" x-cloak>
+        <span class="lv-stat" title="Spectateurs"><svg class="lv-i lv-i-sm"><use href="#i-eye"/></svg><b x-text="fmt(viewers)"></b><i>Vues</i></span>
+        <span class="lv-stat" title="J'aime"><svg class="lv-i lv-i-sm lv-i-fill lv-c-heart"><use href="#i-heart"/></svg><b x-text="fmt(likes)"></b><i>J'aime</i></span>
+        <span class="lv-stat" title="Commentaires"><svg class="lv-i lv-i-sm"><use href="#i-message"/></svg><b x-text="fmt(commentsCount)"></b><i>Messages</i></span>
+        <span class="lv-stat" title="Favoris"><svg class="lv-i lv-i-sm lv-i-fill lv-c-star"><use href="#i-star"/></svg><b x-text="fmt(favorites)"></b><i>Favoris</i></span>
+        <span class="lv-stat" title="Cadeaux reçus (XOF)"><svg class="lv-i lv-i-sm lv-c-gift"><use href="#i-gift"/></svg><b x-text="fmt(giftsTotal)"></b><i>Cadeaux</i></span>
+    </div>
+    @endunless
 
-    {{-- Modale badges --}}
-    <div x-show="badgesOpen" x-cloak class="modal-backdrop" @open-badges.window="loadBadges()" @click.self="badgesOpen=false">
-        <div class="modal modal-sm">
-            <div class="modal-header"><h2 class="modal-title">Envoyer un badge</h2>
-                <button class="btn-close" @click="badgesOpen=false">&times;</button></div>
-            <div class="modal-body space-y-2">
-                <template x-for="(b, k) in badges" :key="k">
-                    <button class="btn btn-ghost w-full flex justify-between" @click="buy(k)">
-                        <span><span x-text="b.emoji"></span> <span x-text="b.label"></span></span>
-                        <span x-text="b.price + ' XOF'"></span>
-                    </button>
-                </template>
-                <p x-show="badgeMsg" x-text="badgeMsg" class="text-sm text-primary"></p>
-            </div>
+    {{-- Objectif --}}
+    <div class="lv-goal" x-show="goal" x-cloak data-no-tap>
+        <div class="lv-goal-bar"><i :style="'width:'+goalPct()+'%'"></i></div>
+        <span class="lv-goal-text"><svg class="lv-i lv-i-sm"><use href="#i-target"/></svg> <span x-text="goal?.label || 'Objectif'"></span> · <span x-text="fmt(giftsTotal)"></span> / <span x-text="fmt(goal?.amount)"></span></span>
+    </div>
+
+    {{-- Duel --}}
+    <div class="lv-battle" x-show="battle" x-cloak data-no-tap>
+        <div class="lv-battle-names"><span x-text="battle?.host.name"></span><span class="lv-battle-clock" x-text="battle?.status==='active' ? battleClock() : 'VS'"></span><span x-text="battle?.opponent.name"></span></div>
+        <div class="lv-battle-bar"><i class="lv-b-host" :style="'width:'+battlePct()+'%'"></i><i class="lv-b-opp" :style="'width:'+(100-battlePct())+'%'"></i></div>
+        <div class="lv-battle-scores"><b x-text="fmt(battle?.host.score)"></b><b x-text="fmt(battle?.opponent.score)"></b></div>
+        <div class="lv-battle-result" x-show="battle && battle.status==='ended'" x-text="battleWinnerName()"></div>
+    </div>
+
+    {{-- Message épinglé --}}
+    <div class="lv-pinned" :class="{ 'lv-pinned-low': battle }" x-show="pinned" x-cloak data-no-tap>
+        <span><svg class="lv-i lv-i-sm"><use href="#i-pin"/></svg> <b x-text="pinned?.user.first_name"></b> <span x-text="pinned?.content"></span></span>
+        <button x-show="canModerate" @click.stop="unpin()" aria-label="Détacher"><svg class="lv-i lv-i-sm"><use href="#i-x"/></svg></button>
+    </div>
+
+    {{-- Invitation à monter sur scène --}}
+    <div class="lv-invite" x-show="invite && invite.status==='invited' && !isHost" x-cloak data-no-tap>
+        <span><svg class="lv-i lv-i-sm"><use href="#i-mic"/></svg> {{ $live->user->first_name }} vous invite sur scène</span>
+        <button class="btn btn-primary btn-sm" @click.stop="acceptInvite()">Rejoindre</button>
+        <button class="btn btn-ghost btn-sm" @click.stop="declineInvite()">Refuser</button>
+    </div>
+
+    {{-- ═══ Bas : cadeaux reçus + discussion ═══ --}}
+    <div class="lv-bottom-left">
+        <div x-ref="cards" class="lv-cards">
+            <template x-for="c in cards" :key="c.key">
+                <div class="lv-card" :class="'lv-card-t'+c.tier">
+                    <img :src="c.sender.avatar" alt="">
+                    <div class="lv-card-txt"><b x-text="c.sender.name"></b><span x-text="'a offert '+c.label"></span></div>
+                    <span class="lv-card-emoji" x-text="c.emoji"></span>
+                    <span class="lv-card-qty" x-show="c.qty>1" :class="'lv-bump-'+(c.bump%2)" x-text="'×'+c.qty"></span>
+                </div>
+            </template>
+        </div>
+        <div x-ref="chat" class="lv-chat" data-no-swipe>
+            <template x-for="m in messages" :key="m.key">
+                <div class="lv-msg" :class="{ 'lv-msg-notice': m.kind!=='msg', 'lv-msg-gift': m.kind==='gift', 'lv-msg-goal': m.kind==='goal' }" @click="if (canModerate) { $event.stopPropagation(); openMod(m); }">
+                    <template x-if="m.kind==='msg'">
+                        <span>
+                            <span class="lv-lvl" x-show="m.level>0" :data-l="m.level" x-text="'Nv '+m.level"></span>
+                            <span class="lv-role" x-show="m.is_host">Hôte</span><span class="lv-role lv-role-mod" x-show="m.is_mod">🛡️</span>
+                            <b class="lv-name" x-text="m.user.name"></b> <span x-text="m.content"></span>
+                        </span>
+                    </template>
+                    <template x-if="m.kind!=='msg'"><span x-text="m.text"></span></template>
+                </div>
+            </template>
         </div>
     </div>
+
+    {{-- Combo : renvoyer le même cadeau --}}
+    <button class="lv-combo" x-show="comboLeft>0 && lastGift && status==='live'" x-cloak data-no-tap @click.stop="resendGift()">
+        <span x-text="gifts[lastGift?.key]?.emoji"></span><small>×<span x-text="lastGift?.qty"></span></small><i>Combo</i>
+    </button>
+
+    {{-- ═══ Colonne d'actions (à droite, façon TikTok) ═══ --}}
+    <div class="lv-rail" data-no-tap data-no-swipe x-show="status==='live'" x-cloak>
+        @if($isHost)
+        <button class="lv-rb" x-show="room" @click.stop="flipCamera()" aria-label="Retourner la caméra"><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-flip-cam"/></svg></span><em>Retourner</em></button>
+        <button class="lv-rb" :class="{ on: mirror }" x-show="cam" @click.stop="toggleMirror()" aria-label="Miroir"><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-mirror"/></svg></span><em>Miroir</em></button>
+        <button class="lv-rb" :class="{ on: zoomOpen || zoom>1.01 }" x-show="cam" @click.stop="zoomOpen=!zoomOpen" aria-label="Zoom"><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-zoom"/></svg></span><em x-text="zoom>1.01 ? zoom.toFixed(1)+'×' : 'Zoom'"></em></button>
+        <button class="lv-rb" x-show="room" @click.stop="panel='filters'" aria-label="Filtres"><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-sparkles"/></svg></span><em>Filtres</em></button>
+        <button class="lv-rb" @click.stop="openGifts()" aria-label="Offrir un cadeau à un spectateur"><span class="lv-rb-ic lv-rb-gift"><svg class="lv-i"><use href="#i-gift"/></svg></span><em>Cadeau</em></button>
+        <button class="lv-rb" :class="{ off: !micOn }" x-show="room" @click.stop="toggleMic()" aria-label="Micro"><span class="lv-rb-ic"><svg class="lv-i"><use :href="micOn ? '#i-mic' : '#i-mic-off'"/></svg></span><em x-text="micOn ? 'Micro' : 'Coupé'"></em></button>
+        <button class="lv-rb" :class="{ off: !camOn }" x-show="room" @click.stop="toggleCam()" aria-label="Caméra"><span class="lv-rb-ic"><svg class="lv-i"><use :href="camOn ? '#i-video' : '#i-video-off'"/></svg></span><em x-text="camOn ? 'Caméra' : 'Coupée'"></em></button>
+        <button class="lv-rb" @click.stop="panel='more'" aria-label="Plus d'options"><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-sliders"/></svg></span><em>Options</em></button>
+        @else
+        <button class="lv-rb" :class="{ on: isFavorite }" @click.stop="toggleFavorite()" aria-label="Mettre en favori"><span class="lv-rb-ic"><svg class="lv-i" :class="{ 'lv-i-fill lv-c-star': isFavorite }"><use href="#i-star"/></svg></span><em x-text="favorites>0 ? fmt(favorites) : 'Favori'"></em></button>
+        <button class="lv-rb" @click.stop="share()" aria-label="Partager"><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-share"/></svg></span><em>Partager</em></button>
+        <button class="lv-rb" @click.stop="openGifts()" aria-label="Offrir un cadeau"><span class="lv-rb-ic lv-rb-gift"><svg class="lv-i"><use href="#i-gift"/></svg></span><em>Cadeau</em></button>
+        <button class="lv-rb lv-rb-like" data-hold-like aria-label="Envoyer des cœurs (maintenez pour en envoyer plus)"><span class="lv-rb-ic"><svg class="lv-i lv-i-fill"><use href="#i-heart"/></svg></span><em x-text="fmt(likes)"></em></button>
+        @endif
+    </div>
+
+    {{-- Zoom (hôte) --}}
+    @if($isHost)
+    <div class="lv-zoombar" data-no-tap data-no-swipe x-show="zoomOpen && cam" x-cloak>
+        <template x-for="z in [1,2,3,5]" :key="z"><button :class="{ on: Math.abs(zoom - z) < 0.15 }" @click.stop="setZoom(z)" x-text="z+'×'"></button></template>
+        <input type="range" min="1" max="5" step="0.05" :value="zoom" @input="setZoom($event.target.value)" aria-label="Niveau de zoom">
+    </div>
+    <div class="lv-zoom-ind" x-show="zoomFlash" x-transition.opacity x-cloak x-text="zoom.toFixed(1)+'×'"></div>
+    @endif
+
+    {{-- ═══ Barre du bas : discussion ═══ --}}
+    <div class="lv-actions" data-no-tap data-no-swipe>
+        <template x-if="status==='live'">
+            <div class="lv-actions-row">
+                <form class="lv-input-wrap" @submit.prevent="send()" x-show="allowComments">
+                    <input x-model="chatInput" class="lv-input" maxlength="500" autocomplete="off" enterkeyhint="send"
+                        :placeholder="muted ? 'Vous êtes réduit au silence' : (slowLeft()>0 ? 'Mode lent : '+slowLeft()+' s' : (slowMode ? 'Dire quelque chose… (mode lent '+slowMode+' s)' : 'Dire quelque chose…'))" :disabled="muted">
+                    <button class="lv-send-ic" type="submit" x-show="chatInput.trim()" x-cloak aria-label="Envoyer"><svg class="lv-i"><use href="#i-send"/></svg></button>
+                </form>
+                <p class="lv-input-off" x-show="!allowComments">Commentaires désactivés</p>
+            </div>
+        </template>
+        <div class="lv-actions-row" x-show="status==='scheduled' && {{ $isHost ? 'true' : 'false' }}"><button class="btn btn-ghost" @click.stop="panel='settings'"><svg class="lv-i"><use href="#i-sliders"/></svg> Réglages</button></div>
+        <div class="lv-stage-tools" x-show="room && role==='guest'" x-cloak>
+            <button class="lv-chip" @click.stop="toggleMic()"><svg class="lv-i lv-i-sm"><use :href="micOn ? '#i-mic' : '#i-mic-off'"/></svg> <span x-text="micOn?'Micro':'Micro coupé'"></span></button>
+            <button class="lv-chip" @click.stop="toggleCam()"><svg class="lv-i lv-i-sm"><use :href="camOn ? '#i-video' : '#i-video-off'"/></svg> <span x-text="camOn?'Caméra':'Caméra coupée'"></span></button>
+            <button class="lv-chip" @click.stop="leaveStage()">Quitter la scène</button>
+        </div>
+    </div>
+
+    {{-- Son bloqué par le navigateur --}}
+    <button x-show="audioBlocked" x-cloak @click.stop="enableAudio()" class="lv-audio" data-no-tap><svg class="lv-i lv-i-sm"><use href="#i-volume"/></svg> Activer le son</button>
+
+    {{-- Navigation (glisser) --}}
+    @unless($isHost)
+    <button class="lv-nav lv-nav-up" @click.stop="go('prev')" data-no-tap aria-label="Live précédent"><svg class="lv-i"><use href="#i-chevron-up"/></svg></button>
+    <button class="lv-nav lv-nav-down" @click.stop="go('next')" data-no-tap aria-label="Live suivant"><svg class="lv-i"><use href="#i-chevron-down"/></svg></button>
+    @endunless
+
+    {{-- Effets --}}
+    <div x-ref="hearts" class="lv-fx"></div>
+    <canvas x-ref="fx" class="lv-confetti"></canvas>
+
+    {{-- Gros cadeau plein écran --}}
+    <div class="lv-big" x-show="big" x-cloak>
+        <div class="lv-big-rays"></div>
+        <div class="lv-big-emoji" x-text="big?.emoji"></div>
+        <div class="lv-big-banner"><img :src="big?.sender.avatar" alt=""><span><b x-text="big?.sender.name"></b> offre <b x-text="big?.label"></b><template x-if="big && big.quantity>1"><span x-text="' ×'+big.quantity"></span></template></span></div>
+    </div>
+
+    {{-- Fin du live (spectateurs) --}}
+    <div class="lv-end" x-show="status==='ended' && !isHost && panel!=='summary'" x-cloak data-no-tap>
+        <img src="{{ $live->user->avatar_url }}" class="lv-poster-avatar" alt="">
+        <h2>Le live est terminé</h2>
+        <p class="opacity-80">{{ $live->user->full_name }} a terminé son direct.</p>
+        <p class="text-sm opacity-70 inline-flex items-center gap-2"><svg class="lv-i lv-i-sm"><use href="#i-eye"/></svg><span x-text="fmt(viewers)"></span> <svg class="lv-i lv-i-sm lv-i-fill lv-c-heart"><use href="#i-heart"/></svg><span x-text="fmt(likes)"></span></p>
+        <div class="flex gap-2 mt-3">
+            <button class="btn btn-primary" x-show="!following" @click.stop="follow()">Suivre</button>
+            <button class="btn btn-ghost" @click.stop="go('next')">Autres lives</button>
+            <a href="{{ route('lives.index') }}" class="btn btn-ghost">Fermer</a>
+        </div>
+    </div>
+
+    {{-- ═══ Panneaux (feuilles du bas) ═══ --}}
+    <div class="lv-backdrop" x-show="panel" x-cloak @click.stop="if(panel!=='summary') panel=null" data-no-tap data-no-swipe></div>
+
+    {{-- Cadeaux --}}
+    <div class="lv-sheet" x-show="panel==='gifts'" x-cloak data-no-tap data-no-swipe @click.stop>
+        <div class="lv-sheet-head"><b x-text="isHost ? 'Offrir un cadeau à un spectateur' : 'Offrir un cadeau'"></b><span class="lv-balance"><svg class="lv-i lv-i-sm"><use href="#i-coins"/></svg> <span x-text="fmt(balance)"></span> XOF</span></div>
+        @if($isHost)
+        <div class="lv-audience" data-no-swipe>
+            <p class="lv-audience-t" x-text="audience.length ? 'Offrir à…' : 'Personne d\'autre n\'est dans votre live pour le moment.'"></p>
+            <div class="lv-audience-row">
+                <template x-for="a in audience" :key="a.id">
+                    <button class="lv-aud" :class="{ on: giftToUser===a.id }" @click="giftToUser=a.id"><img :src="a.avatar" alt=""><span x-text="a.name"></span></button>
+                </template>
+            </div>
+        </div>
+        @endif
+        <div class="lv-battle-to" x-show="!{{ $isHost ? 'true' : 'false' }} && battle && battle.status==='active'">
+            <button :class="{ on: giftTo==='host' }" @click="giftTo='host'" x-text="'Pour '+battle?.host.name"></button>
+            <button :class="{ on: giftTo==='opponent' }" @click="giftTo='opponent'" x-text="'Pour '+battle?.opponent.name"></button>
+        </div>
+        <div class="lv-gift-grid">
+            <template x-for="(g,k) in gifts" :key="k">
+                <button class="lv-gift" :class="{ on: selGift===k }" @click="selGift=k">
+                    <span class="lv-gift-emoji" x-text="g.emoji"></span><span class="lv-gift-name" x-text="g.label"></span><span class="lv-gift-price" x-text="fmt(g.price)+' XOF'"></span>
+                </button>
+            </template>
+        </div>
+        <div class="lv-sheet-foot">
+            <div class="lv-qty"><template x-for="q in [1,5,10,20,50]" :key="q"><button :class="{ on: qty===q }" @click="qty=q" x-text="'×'+q"></button></template></div>
+            <button class="btn btn-primary lv-send" :disabled="sending || !selGift" @click="sendGift()">Envoyer · <span x-text="fmt(giftTotal())"></span> XOF</button>
+        </div>
+    </div>
+
+    {{-- Solde insuffisant --}}
+    <div class="lv-sheet" x-show="panel==='topup'" x-cloak data-no-tap @click.stop>
+        <div class="lv-sheet-head"><b>Solde insuffisant</b></div>
+        <p class="p-4 text-sm">Rechargez votre portefeuille Attasa Pay (Mobile Money) pour offrir des cadeaux.</p>
+        <div class="p-4 pt-0 flex gap-2"><a href="{{ route('wallet.index') }}" class="btn btn-primary flex-1" target="_blank">Recharger mon portefeuille</a><button class="btn btn-ghost" @click="panel=null">Plus tard</button></div>
+    </div>
+
+    {{-- Meilleurs donateurs --}}
+    <div class="lv-sheet" x-show="panel==='top'" x-cloak data-no-tap @click.stop>
+        <div class="lv-sheet-head"><b><svg class="lv-i lv-i-sm lv-c-star"><use href="#i-trophy"/></svg> Meilleurs donateurs</b></div>
+        <div class="p-3 space-y-2">
+            <template x-for="(g,i) in topGifters" :key="g.id"><div class="lv-row"><span class="lv-rank" x-text="i+1"></span><img :src="g.avatar" class="lv-row-avatar" alt=""><span class="flex-1" x-text="g.name"></span><b x-text="fmt(g.total)+' XOF'"></b></div></template>
+            <p class="text-sm opacity-70" x-show="!topGifters.length">Soyez le premier à offrir un cadeau !</p>
+        </div>
+    </div>
+
+    {{-- Plus --}}
+    <div class="lv-sheet" x-show="panel==='more'" x-cloak data-no-tap @click.stop>
+        <div class="lv-sheet-head"><b>Options</b></div>
+        <div class="lv-menu">
+            @if($isHost)
+            <button @click="panel='guests'"><svg class="lv-i"><use href="#i-users"/></svg> Inviter des amis sur scène</button>
+            <button x-show="guests.some(g=>g.status==='joined')" @click="panel='battle'"><svg class="lv-i"><use href="#i-swords"/></svg> Lancer un duel de cadeaux</button>
+            <button @click="panel='settings'"><svg class="lv-i"><use href="#i-sliders"/></svg> Réglages du live</button>
+            @endif
+            <button @click="share(); panel=null"><svg class="lv-i"><use href="#i-share"/></svg> Partager le live</button>
+            <button @click="uiHidden=!uiHidden; panel=null"><svg class="lv-i"><use :href="uiHidden ? '#i-eye' : '#i-eye-off'"/></svg> <span x-text="uiHidden ? 'Afficher l\'interface' : 'Masquer l\'interface'"></span></button>
+            @unless($isHost)<button @click="report()"><svg class="lv-i"><use href="#i-flag"/></svg> Signaler ce live</button>@endunless
+            <a href="{{ route('lives.index') }}"><svg class="lv-i"><use href="#i-arrow-left"/></svg> Tous les lives</a>
+        </div>
+    </div>
+
+    {{-- Modération d'un message --}}
+    <div class="lv-sheet" x-show="panel==='mod'" x-cloak data-no-tap @click.stop>
+        <div class="lv-sheet-head"><b x-text="modTarget?.user.name"></b><small class="opacity-70" x-text="modTarget?.content"></small></div>
+        <div class="lv-menu">
+            @if($isHost)<button @click="giftToMessageAuthor()"><svg class="lv-i"><use href="#i-gift"/></svg> Offrir un cadeau à cette personne</button>@endif
+            <button @click="modDo('pin')"><svg class="lv-i"><use href="#i-pin"/></svg> Épingler ce message</button>
+            <button @click="modDo('delete')"><svg class="lv-i"><use href="#i-trash"/></svg> Supprimer le message</button>
+            <button @click="modDo('mute')"><svg class="lv-i"><use href="#i-volume-x"/></svg> Réduire au silence (10 min)</button>
+            <button class="lv-danger" @click="modDo('kick')"><svg class="lv-i"><use href="#i-ban"/></svg> Retirer du live</button>
+            @if($isHost)<button @click="modDo('moderator')"><svg class="lv-i"><use href="#i-shield"/></svg> <span x-text="modTarget?.is_mod ? 'Retirer des modérateurs' : 'Nommer modérateur'"></span></button>@endif
+        </div>
+    </div>
+
+    @if($isHost)
+    {{-- Filtres --}}
+    <div class="lv-sheet" x-show="panel==='filters'" x-cloak data-no-tap @click.stop>
+        <div class="lv-sheet-head"><b>Filtres</b><small class="opacity-70" x-show="!filtersOk">Non pris en charge par ce navigateur</small></div>
+        <div class="lv-filters"><template x-for="(f,k) in filters" :key="k"><button :class="{ on: filterKey===k }" @click="setFilter(k)"><i class="lv-fswatch" :style="'filter:'+(f.css||'none')"></i><small x-text="f.label"></small></button></template></div>
+    </div>
+
+    {{-- Invités --}}
+    <div class="lv-sheet" x-show="panel==='guests'" x-cloak data-no-tap @click.stop>
+        <div class="lv-sheet-head"><b>Invités à l'écran (3 max)</b></div>
+        <div class="p-3 space-y-2">
+            <template x-for="g in guests" :key="g.id"><div class="lv-row"><span class="flex-1" x-text="g.name"></span><small class="opacity-70" x-text="g.status==='joined'?'sur scène':'invité'"></small><button class="btn btn-ghost btn-sm" @click="removeGuest(g.id)">Retirer</button></div></template>
+            <p class="text-sm opacity-70" x-show="guests.length===0">Invitez un ami à vous rejoindre en direct.</p>
+            <select class="select w-full" @change="inviteFriend($event.target.value, $event.target.selectedOptions[0].text); $event.target.value=''">
+                <option value="">+ Inviter un ami…</option>
+                @foreach($amis as $a)<option value="{{ $a->id }}">{{ $a->first_name }} {{ $a->last_name }}</option>@endforeach
+            </select>
+        </div>
+    </div>
+
+    {{-- Réglages --}}
+    <div class="lv-sheet" x-show="panel==='settings'" x-cloak data-no-tap @click.stop>
+        <div class="lv-sheet-head"><b>Réglages du live</b></div>
+        <div class="p-4 space-y-3">
+            <label class="lv-switch"><input type="checkbox" :checked="allowComments" @change="toggleSetting('allow_comments')"> Commentaires activés</label>
+            <label class="lv-switch"><input type="checkbox" :checked="allowReactions" @change="toggleSetting('allow_reactions')"> Cœurs activés</label>
+            <label class="block text-sm">Mode lent
+                <select class="select w-full" x-model="settingsForm.slow"><option value="0">Désactivé</option>@foreach(config('live.slow_mode_options') as $s)@if($s>0)<option value="{{ $s }}">1 message toutes les {{ $s }} s</option>@endif @endforeach</select></label>
+            <label class="block text-sm">Objectif de cadeaux (XOF)
+                <input class="input w-full" type="number" min="100" step="100" x-model="settingsForm.goal_amount" placeholder="Laisser vide pour aucun"></label>
+            <label class="block text-sm" x-show="settingsForm.goal_amount">Intitulé de l'objectif
+                <input class="input w-full" maxlength="60" x-model="settingsForm.goal_label" placeholder="Ex. Nouveau micro"></label>
+            <button class="btn btn-primary w-full" @click="saveSettings()">Enregistrer</button>
+        </div>
+    </div>
+
+    {{-- Duel --}}
+    <div class="lv-sheet" x-show="panel==='battle'" x-cloak data-no-tap @click.stop>
+        <div class="lv-sheet-head"><b><svg class="lv-i lv-i-sm"><use href="#i-swords"/></svg> Duel de cadeaux</b></div>
+        <div class="p-4 space-y-3">
+            <template x-if="battle && battle.status==='active'"><div><p class="text-sm mb-2">Un duel est en cours ( <b x-text="battleClock()"></b> ).</p><button class="btn btn-danger w-full" @click="endBattle()">Terminer le duel maintenant</button></div></template>
+            <template x-if="!battle || battle.status!=='active'">
+                <div class="space-y-3">
+                    <label class="block text-sm">Adversaire (invité sur scène)
+                        <select class="select w-full" x-model="battleForm.opponent"><option value="">Choisir…</option><template x-for="g in guests.filter(g=>g.status==='joined')" :key="g.id"><option :value="g.id" x-text="g.name"></option></template></select></label>
+                    <label class="block text-sm">Durée
+                        <select class="select w-full" x-model="battleForm.duration"><option value="60">1 minute</option><option value="180">3 minutes</option><option value="300">5 minutes</option><option value="600">10 minutes</option></select></label>
+                    <button class="btn btn-primary w-full" @click="startBattle()">Lancer le duel</button>
+                </div>
+            </template>
+        </div>
+    </div>
+
+    {{-- Bilan --}}
+    <div class="lv-sheet lv-sheet-center" x-show="panel==='summary'" x-cloak data-no-tap @click.stop>
+        <div class="lv-sheet-head"><b>Live terminé — bravo !</b></div>
+        <div class="lv-summary" x-show="summary">
+            <div><b x-text="fmtDuration(summary?.duration_seconds)"></b><small>Durée</small></div>
+            <div><b x-text="fmt(summary?.total_viewers)"></b><small>Spectateurs</small></div>
+            <div><b x-text="fmt(summary?.peak_viewers)"></b><small>Pic d'audience</small></div>
+            <div><b x-text="fmt(summary?.likes)"></b><small>J'aime</small></div>
+            <div><b x-text="fmt(summary?.comments)"></b><small>Commentaires</small></div>
+            <div><b x-text="fmt(summary?.favorites)"></b><small>Favoris</small></div>
+            <div><b x-text="fmt(summary?.gifts_total)+' XOF'"></b><small>Cadeaux reçus</small></div>
+        </div>
+        <div class="p-3" x-show="summary && summary.gifts_total > 0">
+            <div class="rounded-xl p-3" style="background:rgba(34,197,94,.12)">
+                <p class="text-sm">Votre gain net : <b x-text="fmt(summary?.earned)+' XOF'"></b></p>
+                <p class="text-xs opacity-80 mt-1">Déjà crédité dans votre portefeuille, après la commission d'Attasa (<span x-text="summary?.commission_percent"></span> %). Vous pouvez le retirer vers votre Mobile Money.</p>
+                <a href="/wallet" class="btn btn-ghost btn-sm mt-2">Voir mon portefeuille et retirer</a>
+            </div>
+        </div>
+        <div class="p-3" x-show="summary && summary.top_gifters.length"><p class="text-sm font-semibold mb-1"><svg class="lv-i lv-i-sm lv-c-star"><use href="#i-trophy"/></svg> Vos plus grands fans</p>
+            <template x-for="(g,i) in (summary?.top_gifters||[])" :key="g.id"><div class="lv-row"><span class="lv-rank" x-text="i+1"></span><img :src="g.avatar" class="lv-row-avatar" alt=""><span class="flex-1" x-text="g.name"></span><b x-text="fmt(g.total)+' XOF'"></b></div></template></div>
+        <div class="p-3"><a href="{{ route('lives.index') }}" class="btn btn-primary w-full">Terminer</a></div>
+    </div>
+    @endif
+  </div>
 </div>
-@push('scripts')
-<script>
-function liveRoom(id){
-    const h={'X-CSRF-TOKEN':window.csrfToken,'Accept':'application/json'};
-    const jh={...h,'Content-Type':'application/json'};
-    return {
-        message:'', reactions:{{ $live->reactions_count ?? 0 }}, badges:{}, badgesOpen:false, badgeMsg:'',
-        async send(){
-            const txt=this.message; if(!txt.trim()) return; this.message='';
-            const r=await fetch(`/live/${id}/message`,{method:'POST',headers:jh,body:JSON.stringify({message:txt})});
-            if(r.ok){
-                const m=await r.json();
-                document.getElementById('chat-empty')?.remove();
-                const el=document.createElement('div'); el.className='live-chat-msg text-sm';
-                el.innerHTML='<b></b> <span></span>';
-                el.querySelector('b').textContent=(m.user?.first_name)||'Moi';
-                el.querySelector('span').textContent=m.content||txt;
-                const list=document.getElementById('live-chat'); list.appendChild(el); list.scrollTop=list.scrollHeight;
-            }
-        },
-        async react(type){ const r=await fetch(`/live/${id}/react`,{method:'POST',headers:jh,body:JSON.stringify({type})}); if(r.ok) this.reactions++; },
-        async loadBadges(){ this.badgesOpen=true; const r=await fetch('/live/badges',{headers:h}); if(r.ok) this.badges=await r.json(); },
-        async buy(type){
-            const r=await fetch(`/live/${id}/badges`,{method:'POST',headers:jh,body:JSON.stringify({badge_type:type,quantity:1})});
-            const d=await r.json().catch(()=>({}));
-            this.badgeMsg = r.ok ? 'Badge envoyé. Nouveau solde : '+d.balance+' XOF' : (d.message||'Solde insuffisant.');
-        },
-        async end(){ if(!window.confirm('Terminer ce live ?')) return; await fetch(`/live/${id}/end`,{method:'POST',headers:h}); location.href='/live'; },
-    };
-}
-</script>
-@endpush
 @endsection

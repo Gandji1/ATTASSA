@@ -24,6 +24,20 @@ class Conversation extends Model
     public function pinnedMessages(){ return $this->hasMany(PinnedMessage::class); }
 
     // ─── Helpers ─────────────────────────────────────────────────────────────
+    /** Conversation privée entre deux membres (créée si elle n'existe pas encore). */
+    public static function privateBetween(User $a, User $b): self
+    {
+        $existing = static::where('type', 'private')
+            ->whereHas('participants', fn ($q) => $q->where('users.id', $a->id))
+            ->whereHas('participants', fn ($q) => $q->where('users.id', $b->id))
+            ->first();
+        if ($existing) return $existing;
+
+        $conv = static::create(['type' => 'private', 'created_by' => $a->id]);
+        $conv->participants()->attach([$a->id, $b->id]);
+        return $conv;
+    }
+
     public function unreadCountFor(int $userId): int
     {
         $pivot = $this->participants()->where('users.id', $userId)->first()?->pivot;
@@ -39,8 +53,24 @@ class Conversation extends Model
 
     public function getAvatarUrlAttribute(): ?string
     {
-        return $this->avatar ? asset('storage/'.$this->avatar) : null;
+        return $this->avatar ? media_url($this->avatar) : null;
     }
+
+    /** Participants actuels (ceux qui n'ont pas quitté la conversation). */
+    public function activeParticipants() { return $this->participants()->wherePivotNull('left_at'); }
+
+    public function hasActiveMember(int $userId): bool
+    {
+        return $this->activeParticipants()->where('users.id', $userId)->exists();
+    }
+
+    public function isAdminOf(int $userId): bool
+    {
+        return $this->activeParticipants()->where('users.id', $userId)->wherePivot('role', 'admin')->exists();
+    }
+
+    /** Limite d'une discussion de groupe (créateur compris). */
+    public const MAX_MEMBERS = 250;
 
     // ─── Scopes ───────────────────────────────────────────────────────────────
     public function scopeForUser($query, int $userId)

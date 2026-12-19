@@ -4,5 +4,5 @@ use Illuminate\Database\Eloquent\Model;
 class UserRestriction extends Model {
     protected $fillable = ['user_id','restricted_id'];
     public function user()       { return $this->belongsTo(User::class); }
-    public function restricted() { return $this->belongsTo(User::class,'restricted_id'); }
+    public function restricted() { return $this->belongsTo(User::class, 'restricted_id'); }
 }

@@ -20,31 +20,45 @@ class TwoFactorService
     }
 
     /**
-     * Vérifie un code TOTP ou code de récupération
+     * Vérifie un code TOTP ou un code de secours.
+     * $consume = true : le code est « brûlé » (un code de secours disparaît ; un pas TOTP déjà accepté
+     * ne peut pas être rejoué). Pour la simple confirmation d'activation, on passe false.
      */
-    public function verify(User $user, string $code): bool
+    public function verify(User $user, string $code, bool $consume = true): bool
     {
-        // Code de récupération
+        $code = trim($code);
+
+        // Code de secours (insensible à la casse, avec ou sans tiret)
         $recoveryCodes = $user->two_factor_recovery_codes ?? [];
-        if (in_array($code, $recoveryCodes)) {
-            $user->update([
-                'two_factor_recovery_codes' => array_values(array_diff($recoveryCodes, [$code]))
-            ]);
-            return true;
+        $normalized    = strtoupper(str_replace([' ', '-'], '', $code));
+        if (strlen($normalized) === 8) {
+            foreach ($recoveryCodes as $stored) {
+                if (hash_equals(strtoupper(str_replace('-', '', $stored)), $normalized)) {
+                    if ($consume) {
+                        $user->forceFill(['two_factor_recovery_codes' => array_values(array_diff($recoveryCodes, [$stored]))])->save();
+                    }
+                    return true;
+                }
+            }
         }
 
-        // TOTP simple (time-based, fenêtre ±1)
-        if (!$user->two_factor_secret) return false;
-
+        // TOTP (RFC 6238), fenêtre ±1 pas de 30 s
+        if (! $user->two_factor_secret || ! preg_match('/^\d{6}$/', $code)) return false;
         try {
             $secret = decrypt($user->two_factor_secret);
         } catch (\Exception $e) {
             return false;
         }
 
-        $timestamp = (int) floor(time() / 30);
+        $step = (int) floor(time() / 30);
         foreach ([-1, 0, 1] as $offset) {
-            if ($this->computeTotp($secret, $timestamp + $offset) === $code) {
+            $candidate = $step + $offset;
+            if (hash_equals($this->computeTotp($secret, $candidate), $code)) {
+                // Anti-rejeu : un pas déjà utilisé (ou plus ancien) n'est plus accepté
+                if ($consume) {
+                    if ($user->two_factor_last_step !== null && $candidate <= (int) $user->two_factor_last_step) return false;
+                    $user->forceFill(['two_factor_last_step' => $candidate])->save();
+                }
                 return true;
             }
         }
@@ -59,6 +73,17 @@ class TwoFactorService
         $issuer  = rawurlencode(config('app.name', 'Attasa Book'));
         $account = rawurlencode($user->email ?? $user->phone ?? 'user');
         return "otpauth://totp/{$issuer}:{$account}?secret={$secret}&issuer={$issuer}&algorithm=SHA1&digits=6&period=30";
+    }
+
+    /** QR code (SVG, en data-URI) de l'URI otpauth:// à scanner avec l'application d'authentification. */
+    public function qrDataUri(string $otpauthUri): string
+    {
+        $renderer = new \BaconQrCode\Renderer\ImageRenderer(
+            new \BaconQrCode\Renderer\RendererStyle\RendererStyle(220, 2),
+            new \BaconQrCode\Renderer\Image\SvgImageBackEnd()
+        );
+        $svg = (new \BaconQrCode\Writer($renderer))->writeString($otpauthUri);
+        return 'data:image/svg+xml;base64,'.base64_encode($svg);
     }
 
     /**

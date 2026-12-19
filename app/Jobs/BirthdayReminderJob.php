@@ -14,20 +14,14 @@ class BirthdayReminderJob implements ShouldQueue
 
     public function handle(): void
     {
-        // Trouver tous les utilisateurs qui ont leur anniversaire aujourd'hui
-        $birthdayUsers = User::whereNotNull('birth_date')
-            ->whereMonth('birth_date', now()->month)
-            ->whereDay('birth_date', now()->day)
-            ->where('is_active', true)
-            ->get();
-
-        foreach ($birthdayUsers as $birthdayUser) {
-            // Notifier leurs amis
-            $friends = $birthdayUser->friends()->get();
-            foreach ($friends as $friend) {
-                // Ne pas envoyer si le paramètre est désactivé
-                $friend->notify(new \App\Notifications\BirthdayReminder($birthdayUser));
-            }
-        }
+        // Tous les membres actifs dont c'est l'anniversaire aujourd'hui
+        User::birthdayOn(now())->where('is_active', true)->where('is_banned', false)
+            ->each(function (User $birthdayUser) {
+                // Notifier leurs amis (un blocage dans un sens ou l'autre coupe le rappel)
+                foreach ($birthdayUser->friends()->get() as $friend) {
+                    if ($friend->isBlockedWith($birthdayUser)) continue;
+                    $friend->notify(new \App\Notifications\BirthdayReminder($birthdayUser));
+                }
+            });
     }
 }

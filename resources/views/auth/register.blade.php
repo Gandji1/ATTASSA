@@ -11,8 +11,9 @@
             <input name="first_name" value="{{ old('first_name') }}" class="input" placeholder="Prénom" required>
             <input name="last_name" value="{{ old('last_name') }}" class="input" placeholder="Nom" required>
         </div>
-        <input type="email" name="email" value="{{ old('email') }}" class="input w-full" placeholder="Adresse e-mail" required>
-        <input name="phone" value="{{ old('phone') }}" class="input w-full" placeholder="Téléphone (optionnel)">
+        <input type="tel" name="phone" value="{{ old('phone') }}" class="input w-full" placeholder="Numéro de téléphone (ex. +229 01 97 44 15 42)" autocomplete="tel" inputmode="tel" required>
+        <p class="text-xs text-muted">Votre numéro sera votre identifiant de connexion.</p>
+        <input type="email" name="email" value="{{ old('email') }}" class="input w-full" placeholder="Adresse e-mail (facultatif)" autocomplete="email">
         <input type="password" name="password" class="input w-full" placeholder="Nouveau mot de passe" required>
         <input type="password" name="password_confirmation" class="input w-full" placeholder="Confirmer le mot de passe" required>
         <label class="input-label">Date de naissance</label>

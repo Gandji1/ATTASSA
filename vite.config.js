@@ -14,7 +14,6 @@ export default defineConfig({
                 manualChunks: {
                     alpine:  ['alpinejs','@alpinejs/persist','@alpinejs/collapse','@alpinejs/focus','@alpinejs/intersect','@alpinejs/morph'],
                     echo:    ['laravel-echo','pusher-js'],
-                    swiper:  ['swiper'],
                     waves:   ['wavesurfer.js'],
                 },
             },

@@ -4,10 +4,109 @@
 <div class="max-w-6xl mx-auto px-4 py-6">
     <h1 class="text-2xl font-bold mb-6">💰 Finances & Transactions</h1>
     <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-        <div class="card text-center"><p class="text-2xl font-bold text-green-600">{{ number_format($stats['revenue_today'],0,',',' ') }}</p><p class="text-xs text-muted">XOF today</p></div>
-        <div class="card text-center"><p class="text-2xl font-bold text-primary">{{ number_format($stats['revenue_month'],0,',',' ') }}</p><p class="text-xs text-muted">XOF ce mois</p></div>
-        <div class="card text-center"><p class="text-2xl font-bold">{{ number_format($stats['revenue_total'],0,',',' ') }}</p><p class="text-xs text-muted">XOF total</p></div>
-        <div class="card text-center"><p class="text-2xl font-bold">{{ number_format($stats['total_balance_held'],0,',',' ') }}</p><p class="text-xs text-muted">XOF en portefeuilles</p></div>
+        <div class="card card-body text-center"><p class="text-2xl font-bold text-green-600">{{ number_format($stats['revenue_today'],0,',',' ') }}</p><p class="text-xs text-muted">XOF today</p></div>
+        <div class="card card-body text-center"><p class="text-2xl font-bold text-primary">{{ number_format($stats['revenue_month'],0,',',' ') }}</p><p class="text-xs text-muted">XOF ce mois</p></div>
+        <div class="card card-body text-center"><p class="text-2xl font-bold">{{ number_format($stats['revenue_total'],0,',',' ') }}</p><p class="text-xs text-muted">XOF total</p></div>
+        <div class="card card-body text-center"><p class="text-2xl font-bold">{{ number_format($stats['total_balance_held'],0,',',' ') }}</p><p class="text-xs text-muted">XOF en portefeuilles</p></div>
+    </div>
+    <div class="card card-body mb-6">
+        <h3 class="font-bold mb-1">Taux de commission et retraits</h3>
+        <p class="text-xs text-muted mb-3">« Part d'Attasa » = pourcentage gardé par la plateforme sur chaque paiement entre membres ; le reste est <b>crédité immédiatement</b> au bénéficiaire (créateur, vendeur de billets, page…). Les changements s'appliquent aux opérations suivantes, sans redéploiement.</p>
+        <form method="POST" action="{{ route('admin.finance.rates') }}" class="grid grid-cols-2 md:grid-cols-4 gap-3 items-end">
+            @csrf
+            @foreach(\App\Services\FinanceRates::COMMISSIONS as $k => [$label])
+            <label class="text-xs text-muted">{{ $label }} (%)<input type="number" step="0.1" min="0" max="60" name="{{ $k }}" value="{{ old($k, $rates[$k]) }}" class="input-field w-full"></label>
+            @endforeach
+            <label class="text-xs text-muted">Pourboires — part d'Attasa (%)<input type="number" step="0.1" min="0" max="60" name="tip" value="{{ old('tip', $rates['tip']) }}" class="input-field w-full"></label>
+            <label class="text-xs text-muted">Frais de retrait (%)<input type="number" step="0.1" min="0" max="20" name="withdrawal_fee" value="{{ old('withdrawal_fee', $rates['withdrawal_fee']) }}" class="input-field w-full"></label>
+            <label class="text-xs text-muted">Retrait minimum (XOF)<input type="number" step="100" min="100" name="withdrawal_min" value="{{ old('withdrawal_min', $rates['withdrawal_min']) }}" class="input-field w-full"></label>
+            <label class="text-xs text-muted">Boost : budget minimum (XOF)<input type="number" step="50" min="50" name="boost_min" value="{{ old('boost_min', $rates['boost_min']) }}" class="input-field w-full"></label>
+            <label class="text-xs text-muted">Pub : prix pour 1000 affichages (XOF)<input type="number" step="50" min="50" name="ads_cpm" value="{{ old('ads_cpm', $rates['ads_cpm']) }}" class="input-field w-full"></label>
+            <label class="text-xs text-muted">Pub : prix par clic (XOF)<input type="number" step="5" min="1" name="ads_cpc" value="{{ old('ads_cpc', $rates['ads_cpc']) }}" class="input-field w-full"></label>
+            <label class="text-xs text-muted">Campagne : budget minimum (XOF)<input type="number" step="100" min="100" name="ads_min_budget" value="{{ old('ads_min_budget', $rates['ads_min_budget']) }}" class="input-field w-full"></label>
+            <label class="text-xs text-muted">Marketplace sécurisé — part d'Attasa (%)<input type="number" step="0.1" min="0" max="60" name="marketplace_fee" value="{{ old('marketplace_fee', $rates['marketplace_fee']) }}" class="input-field w-full"></label>
+            <label class="text-xs text-muted">Marketplace sécurisé — commission minimum (XOF)<input type="number" step="50" min="0" name="marketplace_min_fee" value="{{ old('marketplace_min_fee', $rates['marketplace_min_fee']) }}" class="input-field w-full"></label>
+            <label class="text-xs text-muted">Marketplace sécurisé — libération auto après remise (heures)<input type="number" step="12" min="24" max="720" name="marketplace_release_hours" value="{{ old('marketplace_release_hours', $rates['marketplace_release_hours']) }}" class="input-field w-full"></label>
+            <label class="text-xs text-muted col-span-2 flex items-center gap-2"><input type="hidden" name="boost_auto" value="0"><input type="checkbox" name="boost_auto" value="1" @checked(old('boost_auto', $rates['boost_auto']))> Les boosts démarrent seuls quand les contrôles automatiques passent</label>
+            <button class="btn btn-primary">Enregistrer les taux</button>
+        </form>
+        @if($errors->any())<p class="text-sm text-red-600 mt-2">{{ $errors->first() }}</p>@endif
+    </div>
+    <div class="card card-body mb-6">
+        <h3 class="font-bold mb-1">Trésorerie (repères)</h3>
+        <p class="text-xs text-muted mb-3">L'argent des recharges arrive sur votre compte marchand CinetPay ; les soldes des membres sont ce que vous leur devez.</p>
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-center">
+            <div><p class="text-xl font-bold">{{ number_format($stats['topups_total'],0,',',' ') }}</p><p class="text-xs text-muted">XOF rechargés (confirmés)</p></div>
+            <div><p class="text-xl font-bold">{{ number_format($stats['total_balance_held'],0,',',' ') }}</p><p class="text-xs text-muted">XOF dus aux membres (portefeuilles)</p></div>
+            <div><p class="text-xl font-bold text-primary">{{ number_format($stats['pending_withdrawals_total'],0,',',' ') }}</p><p class="text-xs text-muted">XOF de retraits à envoyer</p></div>
+            <div><p class="text-xl font-bold">{{ number_format($stats['withdrawn_total'],0,',',' ') }}</p><p class="text-xs text-muted">XOF déjà versés aux membres</p></div>
+            <div><p class="text-xl font-bold">{{ number_format($stats['marketplace_escrow'],0,',',' ') }}</p><p class="text-xs text-muted">XOF en séquestre (ventes sécurisées) — <a class="text-primary" href="{{ route('admin.marketplace-orders.index') }}">voir</a></p></div>
+        </div>
+    </div>
+    <div class="card card-body mb-6">
+        <h3 class="font-bold mb-1">Commissions d'Attasa</h3>
+        <p class="text-xs text-muted mb-3">Part gardée par la plateforme sur chaque cadeau, pourboire, étoile, abonnement de page et billet (le reste est crédité au bénéficiaire).</p>
+        <div class="grid grid-cols-3 gap-3 mb-4 text-center">
+            <div><p class="text-xl font-bold text-green-600">{{ number_format($stats['commission_today'],0,',',' ') }}</p><p class="text-xs text-muted">XOF aujourd'hui</p></div>
+            <div><p class="text-xl font-bold text-primary">{{ number_format($stats['commission_month'],0,',',' ') }}</p><p class="text-xs text-muted">XOF ce mois</p></div>
+            <div><p class="text-xl font-bold">{{ number_format($stats['commission_total'],0,',',' ') }}</p><p class="text-xs text-muted">XOF depuis le début</p></div>
+        </div>
+        <table class="w-full text-sm">
+            <thead><tr class="border-b text-muted" style="border-color:var(--c-border)"><th class="text-left p-2">Source (ce mois)</th><th class="text-right p-2">Opérations</th><th class="text-right p-2">Payé par les membres</th><th class="text-right p-2">Versé aux créateurs</th><th class="text-right p-2">Commission</th></tr></thead>
+            <tbody>
+            @forelse($commissions_by_source as $c)
+                <tr class="border-b" style="border-color:var(--c-border)"><td class="p-2">{{ \App\Models\PlatformRevenue::SOURCES[$c->source] ?? $c->source }}</td><td class="p-2 text-right">{{ $c->n }}</td><td class="p-2 text-right">{{ number_format($c->gross,0,',',' ') }}</td><td class="p-2 text-right">{{ number_format($c->payee,0,',',' ') }}</td><td class="p-2 text-right font-bold">{{ number_format($c->commission,0,',',' ') }}</td></tr>
+            @empty
+                <tr><td colspan="5" class="p-4 text-center text-muted">Aucune commission ce mois-ci.</td></tr>
+            @endforelse
+            </tbody>
+        </table>
+    </div>
+    <div class="card card-body mb-6">
+        <h3 class="font-bold mb-1">Offrir des crédits à un membre</h3>
+        <p class="text-xs text-muted mb-3">Pour une promotion, un geste commercial ou pour tester les cadeaux de live. Le montant est ajouté au portefeuille du membre, compté comme dépense de la plateforme et tracé dans le journal d'audit.</p>
+        <form method="POST" action="{{ route('admin.finance.grant') }}" class="grid grid-cols-1 md:grid-cols-4 gap-2">@csrf
+            <input name="member" class="input-field" placeholder="E-mail, @identifiant, téléphone ou n°" value="{{ old('member') }}" required>
+            <input name="amount" type="number" min="10" max="100000" class="input-field" placeholder="Montant (XOF)" value="{{ old('amount') }}" required>
+            <input name="reason" class="input-field" placeholder="Motif (ex. test des cadeaux)" value="{{ old('reason') }}" required>
+            <button class="btn-primary">Offrir</button>
+        </form>
+        @error('member')<p class="text-sm text-red-600 mt-2">{{ $message }}</p>@enderror
+    </div>
+    @if(session('success'))<div class="mb-4 p-3 rounded-xl bg-green-50 text-green-800 text-sm">{{ session('success') }}</div>@endif
+    <div class="card overflow-x-auto mb-6">
+        <h3 class="font-bold mb-4">Retraits à traiter ({{ $pending_withdrawals->count() }})</h3>
+        <table class="w-full text-sm">
+            <thead><tr class="border-b text-muted" style="border-color:var(--c-border)"><th class="text-left p-3">Membre</th><th class="text-left p-3">Montant net</th><th class="text-left p-3">Destination</th><th class="text-left p-3">Date</th><th class="p-3">Actions</th></tr></thead>
+            <tbody>
+            @forelse($pending_withdrawals as $w)
+                <tr class="border-b" style="border-color:var(--c-border)">
+                    <td class="p-3">{{ $w->user->full_name ?? '—' }}<br><span class="text-xs text-muted">{{ $w->reference }}</span></td>
+                    <td class="p-3 font-bold">{{ number_format($w->net_amount,0,',',' ') }} {{ $w->currency }}</td>
+                    <td class="p-3 text-xs">@foreach((array) $w->destination as $k=>$v)@if(is_scalar($v))<div>{{ $k }} : {{ $v }}</div>@endif @endforeach @if($w->status==='pending' && $w->paymentMethod?->account_number)<div class="font-semibold">compte : {{ $w->paymentMethod->account_number }}</div>@endif</td>
+                    <td class="p-3 text-muted">{{ $w->created_at->format('d/m/Y H:i') }}</td>
+                    <td class="p-3">
+                        <form method="POST" action="{{ route('admin.finance.withdrawals.pay', $w) }}" class="flex gap-2 mb-2">@csrf
+                            <input name="payout_reference" class="input-field text-xs" placeholder="Réf. du versement"><button class="btn-primary text-xs px-3">Payé</button></form>
+                        <form method="POST" action="{{ route('admin.finance.withdrawals.reject', $w) }}" class="flex gap-2">@csrf
+                            <input name="reason" class="input-field text-xs" placeholder="Motif du refus" required><button class="btn-secondary text-xs px-3">Refuser</button></form>
+                    </td>
+                </tr>
+            @empty
+                <tr><td colspan="5" class="p-6 text-center text-muted">Aucun retrait en attente.</td></tr>
+            @endforelse
+            </tbody>
+        </table>
+    </div>
+    <div class="card overflow-x-auto mb-6">
+        <h3 class="font-bold mb-4">Recharges récentes</h3>
+        <table class="w-full text-sm"><tbody>
+        @forelse($recent_payments as $p)
+            <tr class="border-b" style="border-color:var(--c-border)"><td class="p-2">{{ $p->user->full_name ?? '—' }}</td><td class="p-2">{{ number_format($p->amount,0,',',' ') }} {{ $p->currency }}</td><td class="p-2">{{ $p->status }}</td><td class="p-2 text-muted">{{ $p->reference }}</td><td class="p-2 text-muted">{{ $p->created_at->format('d/m/Y H:i') }}</td></tr>
+        @empty
+            <tr><td class="p-4 text-center text-muted">Aucune recharge.</td></tr>
+        @endforelse
+        </tbody></table>
     </div>
     <div class="card overflow-x-auto">
         <h3 class="font-bold mb-4">Transactions récentes</h3>

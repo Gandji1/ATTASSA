@@ -9,6 +9,7 @@ return [
     'date'      => 'Le champ :attribute doit être une date valide.',
     'url'       => 'Le champ :attribute doit être une URL valide.',
     'image'     => 'Le champ :attribute doit être une image.',
+    'uploaded'  => 'Le fichier :attribute n\'a pas pu être envoyé : il est trop lourd ou la connexion a été interrompue. Réessayez avec une photo plus légère.',
     'mimes'     => 'Le champ :attribute doit être un fichier de type : :values.',
     'in'        => 'La valeur sélectionnée pour :attribute est invalide.',
     'exists'    => 'La valeur sélectionnée pour :attribute est invalide.',
@@ -31,5 +32,7 @@ return [
         'description' => 'description',
         'price'       => 'prix',
         'amount'      => 'montant',
+        'avatar'      => 'photo de profil',
+        'cover'       => 'photo de couverture',
     ],
 ];

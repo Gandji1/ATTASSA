@@ -16,26 +16,93 @@
                 <p class="text-sm text-muted">{{ $group->privacy === 'public' ? '🌍 Public' : '🔒 Privé' }} · {{ number_format($membersCount) }} membres</p>
             </div>
             <div class="flex gap-2">
-                @if(!$member || $member->status !== 'approved')
-                <button onclick="fetch('/groups/{{ $group->id }}/join',{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}'}}).then(r=>r.json()).then(d=>this.textContent=d.status==='approved'?'✓ Rejoint':'⏳ En attente')" class="btn-primary">+ Rejoindre</button>
+                @if($ban)
+                    <span class="badge bg-red-100 text-red-800">🚫 Exclu {{ $ban->banned_until ? "jusqu'au ".$ban->banned_until->format('d/m/Y') : 'définitivement' }}</span>
+                @elseif(!$member)
+                    <button onclick="fetch('{{ route('groups.join', $group) }}',{method:'POST',headers:{'Accept':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'}}).then(async r=>{const d=await r.json();if(r.ok&&d.status==='approved')location.reload();else this.textContent=r.ok?'⏳ En attente':(d.message||'Refusé')})" class="btn-primary">+ Rejoindre</button>
+                @elseif(!$isMember)
+                    <button class="btn-ghost" disabled>⏳ Demande en attente</button>
                 @else
-                <button class="btn-ghost">✓ Membre</button>
+                    <button class="btn-ghost">✓ Membre</button>
+                    @if($group->user_id !== auth()->id())
+                    <button onclick="if(confirm('Quitter ce groupe ?'))fetch('{{ route('groups.leave', $group) }}',{method:'POST',headers:{'Accept':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'}}).then(()=>location='{{ route('groups.index') }}')" class="btn-ghost text-sm">Quitter</button>
+                    @endif
                 @endif
             </div>
         </div>
         @if($group->description)<p class="text-sm text-muted mt-2">{{ $group->description }}</p>@endif
         <div class="tab-nav mt-4">
             <span class="tab-item active">Publications</span>
-            <a href="#" class="tab-item">Membres</a>
-            <a href="#" class="tab-item">À propos</a>
+            <a href="{{ route('groups.members', $group) }}" class="tab-item">Membres</a>
         </div>
+        @if($sections->count() || $isStaff)
+        <div class="flex flex-wrap items-center gap-2 mt-3" x-data="{adding:false,name:'',err:''}" id="group-sections">
+            <a href="{{ route('groups.show', $group) }}" class="badge {{ $section ? 'bg-surface' : 'bg-primary text-white' }}" data-section-chip="all">Tout</a>
+            @foreach($sections as $sec)
+            <span class="inline-flex items-center gap-1">
+                <a href="{{ route('groups.show', [$group, 'section' => $sec->id]) }}" class="badge {{ $section?->id === $sec->id ? 'bg-primary text-white' : 'bg-surface' }}" data-section-chip="{{ $sec->id }}" title="{{ $sec->description }}">{{ $sec->name }} <span class="opacity-70">{{ $sec->posts_count }}</span></a>
+                @if($isStaff)
+                <button class="text-xs text-muted hover:text-red-600" title="Supprimer la rubrique" data-section-del="{{ $sec->id }}" onclick="if(confirm('Supprimer la rubrique « {{ e($sec->name) }} » ? Ses publications restent dans le groupe.'))act('{{ route('groups.sections.destroy', [$group, $sec]) }}','DELETE').then(()=>location='{{ route('groups.show', $group) }}')">✕</button>
+                @endif
+            </span>
+            @endforeach
+            @if($isStaff)
+            <button class="badge bg-surface" x-show="!adding" x-on:click="adding=true" data-section-add>+ Rubrique</button>
+            <form x-show="adding" x-cloak class="inline-flex items-center gap-1" x-on:submit.prevent="act('{{ route('groups.sections.store', $group) }}','POST',{name}).then(()=>location.reload()).catch(()=>{})">
+                <input x-model="name" maxlength="60" class="input-field py-1 text-sm" placeholder="Nom de la rubrique" required data-section-name>
+                <button class="btn-primary text-xs py-1 px-2" data-section-save>Créer</button>
+            </form>
+            @endif
+        </div>
+        @endif
     </div>
+
     <div class="mt-4 max-w-xl mx-auto space-y-4 px-2">
+        {{-- Annonces épinglées --}}
+        @foreach($announcements as $annonce)
+        <div class="card card-body border-l-4" style="border-left-color:var(--c-primary)">
+            <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-bold text-primary">📢 Annonce</span>
+                @if($isStaff)
+                <button onclick="act('{{ route('groups.unannounce', [$group, $annonce->post_id]) }}','DELETE').then(()=>location.reload()).catch(()=>{})" class="text-xs text-muted hover:underline">Désépingler</button>
+                @endif
+            </div>
+            @include('components.post-card', ['post' => $annonce->post])
+        </div>
+        @endforeach
+
+        {{-- Publier dans le groupe --}}
+        @if($isMember && !$ban)
+        <form class="card card-body space-y-2" x-data="{busy:false,err:''}" @submit.prevent="busy=true;err='';const fd=new FormData($event.target);fd.set('postable_type','group');fd.set('postable_id','{{ $group->id }}');fd.set('privacy','public');fetch('{{ route('posts.store') }}',{method:'POST',headers:{'Accept':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'},body:fd}).then(async r=>{const d=await r.json();if(r.ok)location.reload();else{err=d.message||(d.errors?Object.values(d.errors)[0][0]:'Erreur');busy=false}})">
+            <textarea name="content" rows="2" class="textarea-field" placeholder="Écrire dans {{ $group->name }}…" required></textarea>
+            @if($sections->count())
+            <select name="group_section_id" class="input-field text-sm"><option value="">Sans rubrique</option>@foreach($sections as $sec)<option value="{{ $sec->id }}" @selected($section?->id === $sec->id)>{{ $sec->name }}</option>@endforeach</select>
+            @endif
+            <p class="text-sm text-red-600" x-show="err" x-text="err"></p>
+            <div class="text-right"><button class="btn-primary text-sm px-4" :disabled="busy">Publier</button></div>
+        </form>
+        @endif
+
+<div id="live-posts" class="space-y-4">
         @forelse($posts as $post)
-            @include('components.post-card', ['post' => $post])
+            <div>
+                @include('components.post-card', ['post' => $post])
+                @if($sections->count() && ($isStaff || $post->user_id === auth()->id()))
+                <select class="input-field text-xs py-1 mt-1 w-auto" data-post-section="{{ $post->id }}" onchange="act('{{ route('groups.posts.section', [$group, $post->id]) }}','POST',{section_id:this.value||null}).then(()=>toast('Rubrique mise à jour','success'))">
+                    <option value="">Sans rubrique</option>@foreach($sections as $sec)<option value="{{ $sec->id }}" @selected($post->group_section_id === $sec->id)>{{ $sec->name }}</option>@endforeach
+                </select>
+                @endif
+                @if($isStaff && !$announcements->contains('post_id', $post->id))
+                <button onclick="fetch('{{ route('groups.announce', [$group, $post->id]) }}',{method:'POST',headers:{'Accept':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'}}).then(async r=>{const d=await r.json();r.ok?location.reload():alert(d.message||'Erreur')})" class="text-xs text-primary hover:underline mt-1">📢 Épingler comme annonce</button>
+                @endif
+            </div>
         @empty
-        <div class="card text-center py-10 text-muted">Aucune publication dans ce groupe.</div>
+        <div class="card text-center py-10 text-muted">{{ $isMember || $group->privacy === 'public' ? 'Aucune publication dans ce groupe.' : 'Rejoignez le groupe pour voir ses publications.' }}</div>
         @endforelse
+</div>
+<script>document.addEventListener('DOMContentLoaded', () => window.initLiveFeed && window.initLiveFeed({ kind: 'post', list: '#live-posts', url: '/feed/fresh', scope: 'group:{{ $group->id }}', now: {{ now()->timestamp }}, poll: {{ (int) config('feed.poll_seconds', 45) }} }));</script>
+
+        @if($posts instanceof \Illuminate\Contracts\Pagination\Paginator){{ $posts->links() }}@endif
     </div>
 </div>
 @endsection

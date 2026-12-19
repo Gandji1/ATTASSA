@@ -160,6 +160,7 @@
                         <label class="input-label">Date limite (optionnel)</label>
                         <input type="datetime-local" x-model="pollEndsAt" class="input">
                     </div>
+                    <label class="flex items-center gap-2 text-sm"><input type="checkbox" x-model="pollMultiple"> Autoriser plusieurs réponses</label>
                 </div>
 
                 {{-- Checkin --}}

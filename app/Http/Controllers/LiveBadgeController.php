@@ -1,69 +1,118 @@
 <?php
 namespace App\Http\Controllers;
 
-use App\Models\Wallet;
-
+use App\Events\LiveGiftEvent;
 use App\Models\Live;
 use App\Models\LiveBadge;
+use App\Models\LiveBattle;
+use App\Models\Wallet;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
+/** Cadeaux virtuels offerts pendant un live (portefeuille Attasa Pay → créateur, avec combos, objectif et duels). */
 class LiveBadgeController extends Controller
 {
-    /** Types de badges avec leurs prix */
-    private array $badges = [
-        'heart'    => ['label'=>'Cœur',    'emoji'=>'❤️',  'price'=>100],
-        'star'     => ['label'=>'Étoile',  'emoji'=>'⭐',  'price'=>250],
-        'diamond'  => ['label'=>'Diamant', 'emoji'=>'💎',  'price'=>500],
-        'crown'    => ['label'=>'Couronne','emoji'=>'👑',  'price'=>1000],
-        'rocket'   => ['label'=>'Fusée',   'emoji'=>'🚀',  'price'=>2000],
-    ];
-
     public function catalog()
     {
-        return response()->json($this->badges);
+        $wallet = Wallet::forUser(Auth::user());
+        return response()->json(['gifts' => config('live.gifts'), 'balance' => (float) $wallet->balance, 'max_quantity' => (int) config('live.max_gift_quantity')]);
+    }
+
+    /** Spectateurs présents dans le live (l'hôte et les modérateurs choisissent à qui offrir un cadeau). */
+    public function audience(Live $live)
+    {
+        abort_unless($live->user_id === Auth::id(), 403);
+        $rows = \App\Models\LiveViewer::where('live_id', $live->id)->whereNull('left_at')->where('user_id', '!=', $live->user_id)
+            ->with('user:id,first_name,last_name,username,avatar')->orderByDesc('joined_at')->limit(100)->get();
+        return response()->json($rows->filter(fn ($r) => $r->user)->map(fn ($r) => [
+            'id' => $r->user->id, 'name' => $r->user->full_name, 'avatar' => $r->user->avatar_url,
+        ])->values());
     }
 
     public function buy(Request $request, Live $live)
     {
-        $request->validate([
-            'badge_type' => 'required|in:heart,star,diamond,crown,rocket',
-            'quantity'   => 'integer|min:1|max:10',
+        $gifts = (array) config('live.gifts');
+        $data = $request->validate([
+            'badge_type' => ['required', Rule::in(array_keys($gifts))],
+            'quantity'   => 'nullable|integer|min:1|max:'.(int) config('live.max_gift_quantity'),
+            'to'         => 'nullable|in:host,opponent',
+            'to_user'    => 'nullable|integer|exists:users,id',   // l'hôte offre un cadeau à un spectateur
         ]);
 
-        $sender   = Auth::user();
-        $wallet   = $sender->wallet;
-        $qty      = $request->quantity ?? 1;
-        $badge    = $this->badges[$request->badge_type];
-        $total    = $badge['price'] * $qty;
+        $me = Auth::user();
+        abort_unless($live->canBeWatchedBy($me), 403, 'Ce live n\'est pas accessible.');
+        abort_unless($live->status === 'live', 409, 'Ce live n\'est pas en cours.');
+        $hostGives = $me->id === $live->user_id;
 
-        abort_if(!$wallet || $wallet->balance < $total, 400, 'Solde insuffisant.');
+        if ($hostGives) {
+            // L'hôte offre un cadeau à quelqu'un qui est dans son live (jamais compté dans l'objectif ni dans le duel : ce n'est pas un cadeau reçu)
+            abort_if(empty($data['to_user']), 422, 'Choisissez la personne à qui offrir ce cadeau.');
+            abort_if((int) $data['to_user'] === $me->id, 422, 'Vous ne pouvez pas vous offrir un cadeau.');
+            abort_unless(\App\Models\LiveViewer::where('live_id', $live->id)->where('user_id', $data['to_user'])->whereNull('left_at')->exists(), 422, 'Cette personne n\'est plus dans votre live.');
+            $recipient = \App\Models\User::findOrFail($data['to_user']);
+            $battle = null; $toOpponent = false;
+        } else {
+            $battle = $live->activeBattle();
+            $toOpponent = $battle && ($data['to'] ?? 'host') === 'opponent';
+            $recipient = $toOpponent ? $battle->opponent : $live->user;
+            abort_if($recipient->id === $me->id, 422, 'Vous ne pouvez pas vous offrir un cadeau.');
+        }
 
-        $creatorShare = $total * 0.80; // 80 % au créateur après commission
-        Wallet::transfer($wallet, Wallet::forUser($live->user), $total, $creatorShare,
-            "Badge {$badge['label']} × {$qty} pour live #{$live->id}", "Badge reçu pendant live #{$live->id}", 'BADGE-'.Str::upper(Str::random(8)));
+        $key   = $data['badge_type'];
+        $gift  = $gifts[$key];
+        $qty   = (int) ($data['quantity'] ?? 1);
+        $total = (float) $gift['price'] * $qty;
+        $share = round($total * (float) config('monetization.badge_creator_share'), 2);
 
-        $lb = LiveBadge::create([
-            'live_id'    => $live->id,
-            'sender_id'  => $sender->id,
-            'receiver_id'=> $live->user_id,
-            'badge_type' => $request->badge_type,
-            'amount'     => $total,
-            'currency'   => 'XOF',
-        ]);
+        $result = DB::transaction(function () use ($live, $me, $recipient, $key, $gift, $qty, $total, $share, $battle, $toOpponent, $hostGives) {
+            $wallet = Wallet::forUser($me);   // relu en base : un solde déjà chargé peut être périmé
+            $avant = (float) LiveBadge::where('sender_id', $me->id)->where('receiver_id', $recipient->id)->sum('amount');
 
+            Wallet::transfer($wallet, Wallet::forUser($recipient), $total, $share,
+                "Cadeau {$gift['label']} × {$qty} (live #{$live->id})", "Cadeau reçu pendant le live #{$live->id}", 'BADGE-'.Str::upper(Str::random(8)), 'cadeau_live');
 
-        // Diffuser en temps réel
-        // Corrige : l'evenement attend (Live, User, string), pas (int, string, string).
-        // L'ancien appel levait une TypeError APRES le debit du portefeuille :
-        // l'argent etait preleve et l'utilisateur recevait une erreur 500.
-        broadcast(new \App\Events\LiveReactionEvent($live, $sender, 'badge'))->toOthers();
+            $lb = LiveBadge::create([
+                'live_id' => $live->id, 'sender_id' => $me->id, 'receiver_id' => $recipient->id, 'badge_type' => $key,
+                'amount' => $total, 'creator_amount' => $share, 'currency' => 'XOF', 'quantity' => $qty, 'battle_id' => $battle?->id,
+            ]);
 
-        return response()->json([
-            'success'     => true,
-            'badge'       => $badge,
-            'balance'     => $wallet->fresh()->balance,
-        ]);
+            $goalBefore = (float) $live->fresh()->gifts_total;
+            if (! $hostGives) Live::whereKey($live->id)->update(['gifts_total' => DB::raw('gifts_total + '.$total)]);
+            if ($battle) {
+                LiveBattle::whereKey($battle->id)->where('status', 'active')->increment($toOpponent ? 'opponent_score' : 'host_score', (int) $total);
+            }
+            return [$lb, $wallet->refresh(), $avant, $goalBefore];
+        });
+        [$lb, $wallet, $avant, $goalBefore] = $result;
+
+        $live->refresh();
+        $state = app(\App\Services\Live\LiveStateService::class);
+        $goal = $state->goal($live);
+        $level = $hostGives ? 0 : Live::fanLevel($avant + $total);
+        $payload = [
+            'id' => $lb->id, 'gift' => $key, 'label' => $gift['label'], 'emoji' => $gift['emoji'], 'tier' => $gift['tier'],
+            'quantity' => $qty, 'amount' => $total,
+            'sender' => ['id' => $me->id, 'name' => $me->full_name, 'avatar' => $me->avatar_url, 'level' => $level],
+            'level_up' => ! $hostGives && $level > Live::fanLevel($avant),
+            'from_host' => $hostGives,
+            'recipient_id' => $recipient->id, 'recipient_name' => $recipient->full_name,
+            'gifts_total' => (float) $live->gifts_total, 'goal' => $goal,
+            'goal_reached' => ! $hostGives && $goal && $goal['reached'] && $goalBefore < (float) $live->goal_amount,
+            'battle' => $battle ? $live->activeBattle()?->payload() ?? $battle->fresh()->payload() : null,
+            'top_gifters' => $state->topGifters($live),
+        ];
+        broadcast(new LiveGiftEvent($live, $payload))->toOthers();
+        if ($hostGives) {
+            try {
+                $recipient->notify(new \App\Notifications\MoneyReceived($me, $share, 'live_gift'));
+            } catch (\Throwable $e) {
+                report($e); // l'argent est déjà transféré : une notification ratée ne doit jamais faire échouer le cadeau
+            }
+        }
+
+        return response()->json(['success' => true, 'gift' => $payload, 'balance' => (float) $wallet->balance]);
     }
 }

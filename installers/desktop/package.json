@@ -1,0 +1,113 @@
+{
+  "name": "attasa-book-desktop",
+  "productName": "Attasa Book",
+  "version": "1.0.0",
+  "description": "Application de bureau Attasa Book (Windows, macOS, Linux) : le site complet dans une fenêtre dédiée.",
+  "homepage": "https://attasabook.com",
+  "main": "src/main.js",
+  "author": {
+    "name": "Attasa Book",
+    "email": "noreply@attasabook.com"
+  },
+  "license": "UNLICENSED",
+  "private": true,
+  "attasa": {
+    "url": "https://attasabook.com",
+    "extraAuthHosts": [
+      "accounts.google.com",
+      "appleid.apple.com"
+    ]
+  },
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.js",
+    "dist": "electron-builder --publish never",
+    "dist:win": "electron-builder --win --x64 --publish never",
+    "dist:mac": "electron-builder --mac --universal --publish never",
+    "dist:linux": "electron-builder --linux --publish never"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.attasabook.desktop",
+    "productName": "Attasa Book",
+    "copyright": "© Attasa Book",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "Gandji1",
+        "repo": "ATTASSA"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "Attasa-Book-Setup.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Attasa Book",
+      "language": "1036",
+      "deleteAppDataOnUninstall": false
+    },
+    "mac": {
+      "category": "public.app-category.social-networking",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "artifactName": "Attasa-Book.${ext}",
+      "hardenedRuntime": true,
+      "gatekeeperAssess": false,
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist",
+      "extendInfo": {
+        "NSCameraUsageDescription": "Attasa Book utilise la caméra pour vos lives et appels vidéo.",
+        "NSMicrophoneUsageDescription": "Attasa Book utilise le micro pour vos lives et appels."
+      }
+    },
+    "dmg": {
+      "title": "Attasa Book",
+      "icon": "build/icon.png"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Network;InstantMessaging;",
+      "synopsis": "Réseau social Attasa Book",
+      "artifactName": "Attasa-Book.${ext}",
+      "maintainer": "Attasa Book <noreply@attasabook.com>",
+      "syncDesktopName": true
+    }
+  },
+  "desktopName": "attasa-book.desktop"
+}

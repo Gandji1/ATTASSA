@@ -16,6 +16,9 @@
                 <div class="text-sm text-muted">{{ $a->job->page?->name }} · envoyée {{ $a->created_at->diffForHumans() }}</div>
             </div>
             <span class="badge {{ $couleurs[$a->status] ?? 'badge-muted' }}">{{ $statuts[$a->status] ?? $a->status }}</span>
+            @if($a->status !== 'hired')
+            <button class="btn btn-ghost btn-sm" onclick="if(confirm('Retirer cette candidature ?')) window.act('{{ route('jobs.applications.withdraw', $a) }}','DELETE').then(()=>location.reload())">Retirer</button>
+            @endif
         </div>
         @empty
         <div class="p-12 text-center text-muted">

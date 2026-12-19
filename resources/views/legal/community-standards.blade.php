@@ -14,12 +14,12 @@
         ['icon'=>'🔔','title'=>'Signalements','content'=>'Si vous voyez un contenu qui enfreint ces règles, signalez-le. Notre équipe de modération examine chaque signalement sérieusement et agit en conséquence.'],
         ['icon'=>'⚖️','title'=>'Conséquences','content'=>'Les violations de ces normes peuvent entraîner : suppression du contenu, avertissement, suspension temporaire ou bannissement définitif selon la gravité.'],
     ] as $section)
-    <div class="card mb-4">
+    <div class="card card-body mb-4">
         <h3 class="font-bold text-lg mb-2">{{ $section['icon'] }} {{ $section['title'] }}</h3>
         <p class="text-sm text-muted leading-relaxed">{{ $section['content'] }}</p>
     </div>
     @endforeach
-    <div class="card bg-surface mt-6">
+    <div class="card card-body bg-surface mt-6">
         <p class="text-sm text-muted text-center">Ces normes sont en vigueur depuis le 1er janvier 2024. Dernière mise à jour : {{ now()->format('d M Y') }}.</p>
         <p class="text-sm text-muted text-center mt-2">Des questions ? <a href="mailto:support@attasabook.com" class="text-accent hover:underline">Contactez notre équipe</a></p>
     </div>

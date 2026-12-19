@@ -11,7 +11,7 @@ class JobApplicationStatusChanged extends Notification implements ShouldQueue {
     public function toArray($n): array {
         $labels = ['viewed'=>'Vue','shortlisted'=>'Présélectionné','interview'=>'Entretien','rejected'=>'Non retenue','hired'=>'Retenue'];
         $label = $labels[$this->application->status] ?? $this->application->status;
-        return ['type'=>'job_application_status','message'=>"Candidature \"{$this->application->job->title}\" : {$label}",'application_id'=>$this->application->id,'url'=>'/my-applications'];
+        return ['type'=>'job_application_status','message'=>"Candidature \"{$this->application->job->title}\" : {$label}",'application_id'=>$this->application->id,'url'=>route('jobs.applications')];
     }
     public function toBroadcast($n): array { return $this->toArray($n); }
 }

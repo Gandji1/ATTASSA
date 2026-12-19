@@ -9,8 +9,17 @@ return [
     'url'      => env('APP_URL', 'https://attasabook.com'),
     'asset_url'=> env('ASSET_URL'),
     'timezone' => env('APP_TIMEZONE', 'Africa/Abidjan'),
+
+    /** Au-delà de ce délai (ms), une requête web est signalée dans les journaux (voir RequestTiming). 0 = désactivé. */
+    'slow_request_ms' => (int) env('SLOW_REQUEST_MS', 600),
     'locale'   => env('APP_LOCALE', 'fr'),
     'fallback_locale' => 'fr',
+    // Mot de passe du super administrateur créé par les seeders (obligatoire en production).
+    'admin_password' => env('ADMIN_PASSWORD'),
+
+    // Indicatif pays (sans « + ») ajouté aux numéros saisis sans indicatif : 229 = Bénin, 225 = Côte d'Ivoire, 228 = Togo…
+    'phone_country_code' => env('PHONE_DEFAULT_COUNTRY_CODE', '229'),
+
     'faker_locale'    => 'fr_FR',
     'key'     => env('APP_KEY'),
     'cipher'  => 'AES-256-CBC',

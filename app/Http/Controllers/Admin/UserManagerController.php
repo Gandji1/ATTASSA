@@ -1,51 +1,61 @@
 <?php
 namespace App\Http\Controllers\Admin;
+
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\ModerationService;
+use App\Support\Audit;
 use Illuminate\Http\Request;
 
 class UserManagerController extends Controller
 {
     public function index(Request $request) {
-        $query = User::query();
-        if ($request->filled('q')) $query->where(fn($qb)=>$qb->where('first_name','like',"%{$request->q}%")->orWhere('last_name','like',"%{$request->q}%")->orWhere('email','like',"%{$request->q}%"));
+        $query = User::query()->withCount('warnings')->with('roles');
+        if ($request->filled('q')) $query->where(fn($qb)=>$qb->whereLike('first_name', "%{$request->q}%")->orWhereLike('last_name', "%{$request->q}%")->orWhereLike('email', "%{$request->q}%")->orWhereLike('username', "%{$request->q}%"));
         if ($request->filled('status')) {
             match($request->status) {
                 'banned'   => $query->where('is_banned',true),
                 'verified' => $query->where('is_verified',true),
                 'new'      => $query->whereDate('created_at',today()),
+                'staff'    => $query->role(ModerationService::STAFF),
+                'warned'   => $query->whereHas('warnings'),
                 default    => null,
             };
         }
-        $users = $query->latest()->paginate(30);
+        $users = $query->latest()->paginate(30)->withQueryString();
         return view('admin.users.index', compact('users'));
     }
 
-    public function ban(Request $request, User $user) {
-        $request->validate(['reason'=>'required|string|max:500','until'=>'nullable|date|after:now']);
-        $user->update(['is_banned'=>true,'ban_reason'=>$request->reason,'banned_until'=>$request->until]);
-        return response()->json(['banned'=>true]);
+    /** @param days : nombre de jours de suspension ; absent ou 0 = définitif (administrateurs seulement) */
+    public function ban(Request $request, User $user, ModerationService $moderation) {
+        $data = $request->validate(['reason'=>'required|string|max:500', 'days'=>'nullable|integer|min:0|max:3650', 'until'=>'nullable|date|after:now']);
+        $days = isset($data['until']) ? max(1, (int) ceil(now()->diffInDays(\Illuminate\Support\Carbon::parse($data['until']), false)))
+            : (isset($data['days']) && (int) $data['days'] > 0 ? (int) $data['days'] : null);
+        $moderation->ban($request->user(), $user, $data['reason'], $days);
+        return response()->json(['banned'=>true, 'until'=>$user->fresh()->banned_until]);
     }
 
-    public function unban(User $user) {
-        $user->update(['is_banned'=>false,'ban_reason'=>null,'banned_until'=>null]);
+    public function unban(Request $request, User $user, ModerationService $moderation) {
+        $moderation->assertCanActOn($request->user(), $user);
+        $moderation->unban($request->user(), $user);
         return response()->json(['unbanned'=>true]);
     }
 
-    public function verify(User $user) {
+    public function verify(Request $request, User $user) {
+        app(ModerationService::class)->assertCanActOn($request->user(), $user);
         $user->update(['is_verified'=>true]);
+        Audit::log('verify_user', $user);
         return response()->json(['verified'=>true]);
     }
 
-    public function warn(Request $request, User $user) {
-        $request->validate(['reason'=>'required|string|max:500']);
-        $user->warnings()->create(['issued_by'=>auth()->id(),'reason'=>$request->reason]);
-        $user->notify(new \App\Notifications\UserWarning($request->reason));
-        return response()->json(['warned'=>true]);
+    public function warn(Request $request, User $user, ModerationService $moderation) {
+        $data = $request->validate(['reason'=>'required|string|max:500']);
+        $w = $moderation->warn($request->user(), $user, $data['reason']);
+        return response()->json(['warned'=>true, 'warnings'=>$user->warnings()->count(), 'banned'=>$user->fresh()->is_banned]);
     }
 
-    public function destroy(User $user) {
-        $user->delete();
+    public function destroy(Request $request, User $user, ModerationService $moderation) {
+        $moderation->destroyUser($request->user(), $user);
         return response()->json(['deleted'=>true]);
     }
 
@@ -53,11 +63,7 @@ class UserManagerController extends Controller
         // SÉCURITÉ : réservé au super-admin, jamais sur un compte d'administration, journalisé
         abort_unless(auth()->user()->hasRole('super-admin'), 403);
         abort_if($user->hasRole(['super-admin','admin','moderator']), 403, 'Impossible de se connecter en tant qu\'administrateur.');
-        \App\Models\ActivityLog::create([
-            'user_id' => auth()->id(), 'action' => 'admin_impersonate',
-            'loggable_type' => User::class, 'loggable_id' => $user->id,
-            'ip_address' => request()->ip(), 'user_agent' => request()->userAgent(),
-        ]);
+        Audit::log('impersonate', $user);
         session(['admin_id'=>auth()->id()]);
         auth()->login($user);
         return redirect('/');

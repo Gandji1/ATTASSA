@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>Attasa Book – hors ligne</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#fff7ed;color:#1f2937;text-align:center}
+  @media (prefers-color-scheme:dark){body{background:#111827;color:#f3f4f6}.card{background:#1f2937!important}p{color:#9ca3af!important}}
+  .card{max-width:440px;background:#fff;border-radius:24px;padding:40px 28px;box-shadow:0 10px 40px rgba(249,115,22,.18)}
+  h1{font-size:1.4rem;margin:0 0 8px}
+  p{margin:0 0 24px;color:#6b7280;line-height:1.5}
+  button{appearance:none;border:0;border-radius:999px;background:linear-gradient(135deg,#fb923c,#ea580c);color:#fff;font-weight:700;font-size:1rem;padding:14px 32px;cursor:pointer}
+  small{display:block;margin-top:16px;color:#9ca3af}
+</style>
+</head>
+<body>
+<main class="card">
+  <h1>Connexion impossible</h1>
+  <p>Attasa Book n'arrive pas à joindre le serveur. Vérifiez votre connexion Internet : l'application se rechargera dès qu'elle reviendra.</p>
+  <button type="button" id="retry">Réessayer</button>
+  <small id="detail"></small>
+</main>
+<script>
+  const q = new URLSearchParams(location.search);
+  document.getElementById('detail').textContent = q.get('reason') || '';
+  const t = q.get('target') || ''; const go = () => { if (/^https?:\/\//.test(t)) location.href = t; };
+  document.getElementById('retry').addEventListener('click', go);
+  addEventListener('online', go);
+  setTimeout(go, 30000);
+</script>
+</body>
+</html>

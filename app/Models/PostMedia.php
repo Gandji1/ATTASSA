@@ -10,6 +10,9 @@ class PostMedia extends Model
         'size','mime_type','duration','width','height','alt_text','sort_order',
     ];
 
+    /** Les cartes de publication lisent `url` / `thumbnail_url` sur la version tableau du média. */
+    protected $appends = ['url', 'thumbnail_url'];
+
     protected $casts = [
         'size'       => 'integer',
         'duration'   => 'integer',
@@ -23,14 +26,14 @@ class PostMedia extends Model
     public function getUrlAttribute(): string
     {
         if (str_starts_with($this->path, 'http')) return $this->path;
-        return asset('storage/'.$this->path);
+        return media_url($this->path) ?? '';
     }
 
     public function getThumbnailUrlAttribute(): ?string
     {
         if (!$this->thumbnail) return null;
         if (str_starts_with($this->thumbnail, 'http')) return $this->thumbnail;
-        return asset('storage/'.$this->thumbnail);
+        return media_url($this->thumbnail);
     }
 
     public function getDurationFormattedAttribute(): string

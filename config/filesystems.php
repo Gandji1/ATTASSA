@@ -3,6 +3,13 @@
 return [
     'default' => env('FILESYSTEM_DISK', 'local'),
 
+    // Disque des médias envoyés par les membres : 'public' (local) ou 's3' (S3, Cloudflare R2).
+    'media' => env('MEDIA_DISK', 'public'),
+
+    // Disque des documents privés (CV des candidats) : jamais servis par une URL publique.
+    // 'local' (défaut) ou 's3_private' (bucket S3/R2 distinct, sans accès public).
+    'private' => env('PRIVATE_DISK', 'local'),
+
     'disks' => [
         'local' => [
             'driver' => 'local',
@@ -25,7 +32,22 @@ return [
             'url'                     => env('AWS_URL'),
             'endpoint'                => env('AWS_ENDPOINT'),
             'use_path_style_endpoint' => env('AWS_USE_PATH_STYLE_ENDPOINT', false),
-            'throw'                   => false,
+            // Cloudflare R2 : laisser AWS_VISIBILITY vide (R2 ne gère pas les ACL) et
+            // exposer le bucket via un domaine public (AWS_URL). AWS S3 avec ACL : 'public'.
+            'visibility'              => env('AWS_VISIBILITY'),
+            // Une écriture qui échoue doit lever une erreur (visible dans Sentry),
+            // jamais enregistrer un chemin vers un fichier absent.
+            'throw'                   => true,
+        ],
+        's3_private' => [
+            'driver'                  => 's3',
+            'key'                     => env('AWS_ACCESS_KEY_ID'),
+            'secret'                  => env('AWS_SECRET_ACCESS_KEY'),
+            'region'                  => env('AWS_DEFAULT_REGION'),
+            'bucket'                  => env('AWS_PRIVATE_BUCKET'),
+            'endpoint'                => env('AWS_ENDPOINT'),
+            'use_path_style_endpoint' => env('AWS_USE_PATH_STYLE_ENDPOINT', false),
+            'throw'                   => true,
         ],
     ],
 

@@ -10,8 +10,14 @@ class CreatePostRequest extends FormRequest
     {
         return [
             'content'          => 'nullable|string|max:63206',
-            'privacy'          => 'in:public,friends,only_me,custom',
+            'privacy'          => 'in:public,friends,only_me,custom,page_followers',
             'privacy_custom'   => 'nullable|array',
+            'privacy_custom.lists'    => 'nullable|array|max:30',
+            'privacy_custom.lists.*'  => 'integer',
+            'privacy_custom.except'   => 'nullable|array|max:30',
+            'privacy_custom.except.*' => 'integer',
+            'comments_disabled'  => 'nullable|boolean',
+            'reactions_disabled' => 'nullable|boolean',
             'background_color' => 'nullable|string|max:20',
             'feeling'          => 'nullable|string|max:50',
             'feeling_emoji'    => 'nullable|string|max:10',
@@ -20,8 +26,14 @@ class CreatePostRequest extends FormRequest
             'location_lat'     => 'nullable|numeric',
             'location_lng'     => 'nullable|numeric',
             'link_url'         => 'nullable|url',
-            'postable_type'    => 'nullable|string',
+            'postable_type'    => 'nullable|in:user,group,page',
+            'subscribers_only' => 'nullable|boolean',
             'postable_id'      => 'nullable|integer',
+            'group_section_id' => 'nullable|integer',
+            'poll_options'     => 'nullable|array|max:6',
+            'poll_options.*'   => 'nullable|string|max:100',
+            'poll_ends_at'     => 'nullable|date|after:now|before:+1 year',
+            'poll_multiple'    => 'nullable|boolean',
             'scheduled_at'     => 'nullable|date|after:now',
             'attachments'      => 'nullable|array|max:10',
             'attachments.*'    => 'file|max:102400|mimes:jpg,jpeg,png,gif,webp,mp4,mov,webm,mp3,ogg,wav,pdf',
@@ -31,6 +43,48 @@ class CreatePostRequest extends FormRequest
     public function withValidator($validator): void
     {
         $validator->after(function ($v) {
+            // Publier dans un groupe : membre approuvé et non exclu, sinon refus.
+            if ($this->input('postable_type') === 'group') {
+                $group = \App\Models\Group::find($this->input('postable_id'));
+                if (!$group || !$group->isMember(auth()->id())) {
+                    $v->errors()->add('postable_id', 'Vous devez être membre de ce groupe pour y publier.');
+                } elseif ($group->isBanned(auth()->id())) {
+                    $v->errors()->add('postable_id', 'Vous êtes exclu de ce groupe.');
+                }
+            }
+
+            // Sondage : la question est le texte de la publication, au moins deux options distinctes
+            if ($this->has('poll_options')) {
+                $opts = collect($this->input('poll_options', []))->map(fn ($o) => trim((string) $o))->filter()->map(fn ($o) => mb_strtolower($o));
+                if ($opts->count() < 2 || $opts->unique()->count() !== $opts->count()) {
+                    $v->errors()->add('poll_options', 'Un sondage demande au moins deux options différentes.');
+                }
+                if (! filled(trim((string) $this->input('content'))) || mb_strlen(trim((string) $this->input('content'))) > 255) {
+                    $v->errors()->add('content', 'La question du sondage est obligatoire (255 caractères maximum).');
+                }
+            }
+
+            // Rubrique de groupe : doit appartenir au groupe où l'on publie
+            if ($this->filled('group_section_id')) {
+                $ok = $this->input('postable_type') === 'group'
+                    && \App\Models\GroupSection::where('id', $this->input('group_section_id'))->where('group_id', $this->input('postable_id'))->exists();
+                if (! $ok) $v->errors()->add('group_section_id', 'Rubrique invalide pour ce groupe.');
+            }
+
+            // Publier au nom d'une page : rôle éditeur/administrateur, page non bannie
+            if ($this->input('postable_type') === 'page') {
+                $page = \App\Models\Page::find($this->input('postable_id'));
+                if (! $page || ! auth()->user()->can('publish', $page)) {
+                    $v->errors()->add('postable_id', 'Vous ne pouvez pas publier au nom de cette page.');
+                } elseif ($this->boolean('subscribers_only') && ! $page->hasPaidSubscription()) {
+                    $v->errors()->add('subscribers_only', 'Cette page n\'a pas d\'abonnement payant.');
+                } elseif (! in_array($this->input('privacy', 'public'), ['public', 'page_followers'], true)) {
+                    $v->errors()->add('privacy', 'Une publication de page est publique ou réservée aux abonnés de la page.');
+                }
+            } elseif ($this->boolean('subscribers_only')) {
+                $v->errors()->add('subscribers_only', 'Seules les pages à abonnement payant peuvent réserver une publication aux abonnés.');
+            }
+
             // ATTENTION : utiliser input(), pas $this->content ni $this->link_url.
             // FormRequest hérite de Symfony\Component\HttpFoundation\Request, qui
             // possède une propriété protégée $content : $this->content renvoie donc

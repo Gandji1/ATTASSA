@@ -6,6 +6,7 @@ use App\Models\AdSet;
 use App\Models\Ad;
 use App\Models\PostBoost;
 use App\Models\Post;
+use App\Services\Ads\AdService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -15,22 +16,136 @@ class AdController extends Controller
         $user    = Auth::user();
         $account = $user->adAccount ?? AdAccount::create(['user_id'=>$user->id,'name'=>$user->full_name." - Compte publicitaire"]);
         $campaigns = $account->campaigns()->with('adSets.ads')->latest()->paginate(10);
-        return view('ads.dashboard', compact('account','campaigns'));
+        $wallet = \App\Models\Wallet::forUser($user);
+        return view('ads.dashboard', compact('account','campaigns','wallet'));
     }
 
-    public function storeCampaign(Request $request) {
-        $validated = $request->validate([
-            'name'         =>'required|string|max:100',
-            'objective'    =>'required|in:awareness,reach,traffic,engagement,leads,app_installs,video_views,conversions',
-            'daily_budget' =>'nullable|numeric|min:500',
-            'total_budget' =>'nullable|numeric|min:1000',
-            'starts_at'    =>'required|date',
-            'ends_at'      =>'nullable|date|after:starts_at',
+    /**
+     * Création d'une campagne complète (campagne + ensemble + annonce) : le budget total est retenu
+     * sur le portefeuille, la campagne passe en modération puis est diffusée une fois approuvée.
+     */
+    public function storeCampaign(Request $request, AdService $ads) {
+        $v = $request->validate([
+            'name'            => 'required|string|max:100',
+            'objective'       => 'required|in:awareness,reach,traffic,engagement,leads,app_installs,video_views,conversions',
+            'daily_budget'    => 'nullable|numeric|min:500',
+            'total_budget'    => 'required|numeric|min:'.config('monetization.ads.min_budget').'|max:5000000',
+            'starts_at'       => 'required|date|after_or_equal:today',
+            'ends_at'         => 'nullable|date|after:starts_at',
+            'headline'        => 'required|string|max:40',
+            'body'            => 'nullable|string|max:125',
+            'cta_button'      => 'nullable|string|max:40',
+            'destination_url' => 'nullable|url:http,https|max:500',
+            'format'          => 'nullable|in:image,video',
+            'media'           => 'nullable|array|max:1',
+            'media.*'         => 'file|mimes:jpg,jpeg,png,webp,mp4,webm|max:51200',
+            'audience'        => 'nullable|array',
+            'audience.gender' => 'nullable|in:all,male,female',
+            'audience.age_min'=> 'nullable|integer|min:13|max:100',
+            'audience.age_max'=> 'nullable|integer|min:13|max:100',
+            'audience.cities' => 'nullable|array|max:20',
+            'audience.cities.*' => 'nullable|string|max:80',
+            'bid_amount'      => 'nullable|numeric|min:1',
         ]);
-        $user    = Auth::user();
-        $account = $user->adAccount ?? AdAccount::create(['user_id'=>$user->id,'name'=>$user->full_name." - Compte pub"]);
-        $campaign = $account->campaigns()->create([...$validated,'user_id'=>$user->id,'status'=>'pending_review']);
+        abort_if(in_array($v['objective'], ['traffic','leads','conversions','app_installs'], true) && empty($v['destination_url']), 422, 'Une adresse de destination est requise pour cet objectif.');
+        abort_if(isset($v['daily_budget']) && $v['daily_budget'] > $v['total_budget'], 422, 'Le budget journalier ne peut pas dépasser le budget total.');
+
+        $paths = [];
+        foreach ($request->file('media', []) as $file) {
+            $paths[] = app(\App\Services\ImageProcessor::class)->storePath($file, 'ads/'.date('Y/m'), 'ad');
+        }
+
+        // Le format se déduit du fichier envoyé : une vidéo est aussi diffusée avant les vidéos populaires et entre les reels
+        $format = $v['format'] ?? (collect($paths)->contains(fn ($f) => preg_match('/\.(mp4|webm)$/i', $f)) ? 'video' : 'image');
+
+        $campaign = $ads->createCampaign(Auth::user(),
+            ['name'=>$v['name'],'objective'=>$v['objective'],'daily_budget'=>$v['daily_budget'] ?? null,'total_budget'=>$v['total_budget'],'starts_at'=>$v['starts_at'],'ends_at'=>$v['ends_at'] ?? null],
+            ['name'=>$v['name'].' — ensemble','audience'=>$v['audience'] ?? null,'placements'=>$format === 'video' ? ['feed', 'video'] : ['feed'],'bid_amount'=>$v['bid_amount'] ?? null],
+            ['name'=>$v['name'].' — annonce','format'=>$format,'headline'=>$v['headline'],'body'=>$v['body'] ?? null,'cta_button'=>$v['cta_button'] ?? null,'destination_url'=>$v['destination_url'] ?? null,'media'=>$paths]
+        );
+        \App\Models\Ad::whereHas('adSet', fn ($q) => $q->where('campaign_id', $campaign->id))->get()->each(fn ($ad) => $this->transcodeVideos($ad));
         return response()->json($campaign, 201);
+    }
+
+    /** Convertit les vidéos d'une annonce en MP4 720 p (file « media »). */
+    private function transcodeVideos(\App\Models\Ad $ad): void
+    {
+        foreach (($ad->media ?? []) as $i => $path) {
+            if (\App\Jobs\ProcessStoredVideoJob::isVideoPath($path)) \App\Jobs\ProcessStoredVideoJob::dispatch(\App\Models\Ad::class, $ad->id, $i)->afterCommit();
+        }
+    }
+
+    public function campaignAction(Request $request, AdCampaign $campaign, AdService $ads) {
+        abort_unless($campaign->user_id === Auth::id(), 403);
+        $action = $request->validate(['action'=>'required|in:pause,resume,cancel'])['action'];
+        return response()->json($ads->changeCampaignStatus($campaign, $action)->only(['id','status']));
+    }
+
+    /** Pause, reprise ou arrêt (remboursement du reliquat) d'un de mes boosts. */
+    public function boostAction(Request $request, PostBoost $boost, AdService $ads, ?string $action = null) {
+        abort_unless($boost->user_id === Auth::id(), 403);
+        $action = $action ?? 'cancel';
+        $b = $action === 'cancel' ? $ads->cancelBoost($boost) : $ads->changeBoostStatus($boost, $action);
+        return response()->json($b->only(['id','status']));
+    }
+
+    /** « Mes boosts » : résultats en direct, pause, reprise, arrêt. */
+    public function boosts() {
+        $user = Auth::user();
+        $boosts = PostBoost::where('user_id', $user->id)->with('post.media')->latest()->get();
+        $wallet = \App\Models\Wallet::forUser($user);
+        $totals = [
+            'spent' => (float) $boosts->sum('spent'), 'reach' => (int) $boosts->sum('reach'),
+            'clicks' => (int) $boosts->sum('clicks'), 'active' => $boosts->whereIn('status', ['active', 'paused'])->count(),
+        ];
+        return view('ads.boosts', compact('boosts', 'wallet', 'totals'));
+    }
+
+    /** Détail jour par jour d'un boost. */
+    public function boostStats(PostBoost $boost) {
+        abort_unless($boost->user_id === Auth::id(), 403);
+        return response()->json([
+            'impressions' => (int) $boost->impressions, 'reach' => (int) $boost->reach, 'clicks' => (int) $boost->clicks,
+            'spent' => (float) $boost->spent, 'budget' => (float) $boost->budget_held, 'status' => $boost->status,
+            'daily' => \Illuminate\Support\Facades\DB::table('ad_daily_stats')->where('boost_id', $boost->id)->orderBy('stat_date')->get(['stat_date as date','impressions','clicks','spent']),
+        ]);
+    }
+
+    /** Impression signalée par le navigateur quand l'annonce est réellement visible. */
+    public function impression(string $kind, int $id, AdService $ads) {
+        return response()->json(['counted' => $ads->recordImpression($kind, $id, Auth::user())]);
+    }
+
+    /** Clic : on mesure puis on redirige vers l'adresse de l'annonceur (http/https uniquement). */
+    public function click(string $kind, int $id, AdService $ads) {
+        $ads->recordClick($kind, $id, Auth::user());
+        if ($kind === 'boost') {
+            $boost = PostBoost::findOrFail($id);
+            return redirect()->route('posts.show', $boost->post_id);
+        }
+        $ad  = Ad::findOrFail($id);
+        $url = (string) $ad->destination_url;
+        abort_unless(preg_match('#^https?://#i', $url) && filter_var($url, FILTER_VALIDATE_URL), 404);
+        // Attribution : le pixel de l'annonceur retrouve la publicité d'origine grâce à ce paramètre
+        $parts = parse_url($url);
+        $query = [];
+        parse_str($parts['query'] ?? '', $query);
+        $query['atx'] = $ad->id;
+        $rebuilt = ($parts['scheme'] ?? 'https').'://'.$parts['host'].(isset($parts['port']) ? ':'.$parts['port'] : '').($parts['path'] ?? '/')
+            .'?'.http_build_query($query).(isset($parts['fragment']) ? '#'.$parts['fragment'] : '');
+        return redirect()->away($rebuilt);
+    }
+
+    public function billing() {
+        $user    = Auth::user();
+        $account = $user->adAccount ?? AdAccount::create(['user_id'=>$user->id,'name'=>$user->full_name.' - Compte publicitaire']);
+        $wallet  = \App\Models\Wallet::forUser($user);
+        $campaigns = $account->campaigns()->latest()->get();
+        $boosts    = PostBoost::where('user_id', $user->id)->latest()->get();
+        $enCours   = round($campaigns->whereIn('status',['active','paused','pending_review'])->sum(fn($c)=>(float)$c->budget_held-(float)$c->total_spent)
+                   + $boosts->whereIn('status',['active','paused','pending_review'])->sum(fn($b)=>(float)$b->budget_held-(float)$b->spent), 2);
+        $ledger = $wallet->transactions()->where(fn($q)=>$q->where('reference','like','ADHOLD-%')->orWhere('reference','like','ADREFUND-%'))->latest()->limit(50)->get();
+        return view('ads.billing', compact('account','wallet','campaigns','boosts','enCours','ledger'));
     }
 
     public function storeAdSet(Request $request, AdCampaign $campaign) {
@@ -56,25 +171,31 @@ class AdController extends Controller
             'cta_button'     =>'nullable|string|max:40',
             'destination_url'=>'nullable|url',
             'media'          =>'nullable|array',
-            'media.*'        =>'file|max:51200',
+            'media.*'        =>'file|mimes:jpg,jpeg,png,webp,gif,mp4,webm|max:51200',
         ]);
         $mediaPaths = [];
         foreach ($request->file('media', []) as $file) {
-            $mediaPaths[] = $file->store('ads/'.date('Y/m'),'public');
+            $mediaPaths[] = app(\App\Services\ImageProcessor::class)->storePath($file, 'ads/'.date('Y/m'), 'ad');
         }
         $ad = $adSet->ads()->create([...$validated,'media'=>$mediaPaths]);
+        $this->transcodeVideos($ad);
         return response()->json($ad, 201);
     }
 
-    public function boostPost(Request $request, Post $post) {
+    public function boostPost(Request $request, Post $post, AdService $ads) {
         abort_unless($post->user_id === Auth::id(), 403);
         $validated = $request->validate([
-            'budget'       =>'required|numeric|min:1000',
-            'duration_days'=>'required|integer|min:1|max:30',
+            'budget'       =>'required|numeric|min:'.config('monetization.ads.boost_min_budget').'|max:2000000',
+            'duration_days'=>'required|integer|min:1|max:'.config('monetization.ads.boost_max_days', 30),
             'audience'     =>'nullable|array',
+            'audience.gender' => 'nullable|in:all,male,female',
+            'audience.age_min' => 'nullable|integer|min:13|max:90',
+            'audience.age_max' => 'nullable|integer|min:13|max:90',
+            'audience.cities'  => 'nullable|array|max:10',
+            'audience.cities.*' => 'nullable|string|max:60',
         ]);
-        $boost = PostBoost::create([...$validated,'post_id'=>$post->id,'user_id'=>Auth::id(),'currency'=>'XOF','status'=>'pending_review']);
-        return response()->json($boost, 201);
+        $boost = $ads->createBoost(Auth::user(), $post, (float) $validated['budget'], (int) $validated['duration_days'], $validated['audience'] ?? null);
+        return response()->json($boost->only(['id','status','budget','duration_days','starts_at','ends_at']), 201);
     }
 
     public function campaignStats(AdCampaign $campaign) {
@@ -87,7 +208,9 @@ class AdController extends Controller
             'cpc'         => $campaign->cpc,
             'spent'       => $campaign->total_spent,
             'conversions' => $campaign->conversions,
-            'daily'       => [] // À remplir depuis logs d'événements
+            'budget'      => $campaign->budget_held,
+            'remaining'   => max((float) $campaign->budget_held - (float) $campaign->total_spent, 0),
+            'daily'       => \Illuminate\Support\Facades\DB::table('ad_daily_stats')->where('campaign_id', $campaign->id)->orderBy('stat_date')->get(['stat_date as date','impressions','clicks','spent'])
         ]);
     }
 }

@@ -11,7 +11,7 @@
     </div>
 
     @if($pendingMembers->count() && $isAdmin)
-    <div class="card mb-6">
+    <div class="card card-body mb-6">
         <h3 class="font-bold mb-3">⏳ Demandes en attente ({{ $pendingMembers->count() }})</h3>
         <div class="space-y-3">
             @foreach($pendingMembers as $member)
@@ -22,8 +22,8 @@
                     <p class="text-xs text-muted">Demande envoyée {{ $member->created_at->diffForHumans() }}</p>
                 </div>
                 <div class="flex gap-2">
-                    <button onclick="fetch('/groups/{{ $group->id }}/members/{{ $member->id }}/approve',{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}'}}).then(()=>this.closest('.flex').remove())" class="btn-primary text-xs py-1.5 px-3">✓ Accepter</button>
-                    <button onclick="fetch('/groups/{{ $group->id }}/users/{{ $member->user_id }}/ban',{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}'}}).then(()=>this.closest('.flex').remove())" class="btn-ghost text-xs py-1.5 px-3">✗ Refuser</button>
+                    <button onclick="fetch('{{ route('groups.approve', [$group, $member]) }}',{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}'}}).then(()=>this.closest('.flex').remove())" class="btn-primary text-xs py-1.5 px-3">✓ Accepter</button>
+                    <button onclick="fetch('{{ route('groups.reject', [$group, $member]) }}',{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}'}}).then(()=>this.closest('.flex').remove())" class="btn-ghost text-xs py-1.5 px-3">✗ Refuser</button>
                 </div>
             </div>
             @endforeach
@@ -31,7 +31,21 @@
     </div>
     @endif
 
-    <div class="card">
+    @if($bans->isNotEmpty())
+    <div class="card card-body mb-6">
+        <h3 class="font-bold mb-3">🚫 Membres exclus ({{ $bans->count() }})</h3>
+        @foreach($bans as $b)
+        <div class="flex items-center gap-3 py-2 border-b last:border-0" style="border-color:var(--c-border)">
+            <img src="{{ $b->user->avatar_url }}" class="avatar avatar-sm">
+            <div class="flex-1"><p class="font-semibold text-sm">{{ $b->user->full_name }}</p>
+            <p class="text-xs text-muted">{{ $b->banned_until ? "Jusqu'au ".$b->banned_until->format('d/m/Y') : 'Définitif' }}{{ $b->reason ? ' · '.$b->reason : '' }} · par {{ $b->bannedBy?->full_name }}</p></div>
+            <button onclick="act('{{ route('groups.unban', [$group, $b->user_id]) }}','DELETE').then(()=>location.reload()).catch(()=>{})" class="btn-ghost text-xs">Réintégrer</button>
+        </div>
+        @endforeach
+    </div>
+    @endif
+
+    <div class="card card-body">
         <div class="flex items-center justify-between mb-4">
             <h3 class="font-bold">Tous les membres</h3>
             <input type="text" placeholder="Rechercher…" class="input-field w-48 text-sm" oninput="const q=this.value.toLowerCase();document.querySelectorAll('[data-member-name]').forEach(el=>el.closest('.flex').style.display=el.textContent.toLowerCase().includes(q)?'':'none')">
@@ -49,7 +63,9 @@
                 <div x-data="{open:false}" @click.outside="open=false">
                     <button @click="open=!open" class="btn-ghost p-2">⋯</button>
                     <div x-show="open" x-cloak class="dropdown-menu">
-                        <button onclick="fetch('/groups/{{ $group->id }}/users/{{ $member->user_id }}/ban',{method:'POST',headers:{'Content-Type':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'},body:JSON.stringify({reason:'Non-respect des règles'})}).then(()=>location.reload())" class="dropdown-item danger">🚫 Exclure</button>
+                        @if($member->user_id !== $group->user_id && ($member->role === 'member' || ($member->role === 'moderator' && $isAdmin)))
+                        <button onclick="const r=prompt('Motif de l\'exclusion (optionnel) :');if(r===null)return;const d=prompt('Durée en jours (vide = définitive) :','');fetch('{{ route('groups.ban', [$group, $member->user_id]) }}',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'},body:JSON.stringify({reason:r||null,duration_days:d?parseInt(d):null})}).then(async x=>{if(x.ok)location.reload();else alert((await x.json()).message||'Refusé')})" class="dropdown-item danger">🚫 Exclure</button>
+                        @endif
                     </div>
                 </div>
                 @endif

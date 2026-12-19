@@ -1,4 +1,71 @@
 <?php
+
+use App\Jobs\BirthdayReminderJob;
+use App\Jobs\ProcessEphemeralMessagesJob;
+use App\Jobs\ProcessExpiredStoriesJob;
 use Illuminate\Support\Facades\Schedule;
 
-Schedule::command('inspire')->hourly();
+/*
+|--------------------------------------------------------------------------
+| Tâches planifiées
+|--------------------------------------------------------------------------
+| Laravel 11+ ne lit plus app/Console/Kernel.php : tout se déclare ici.
+| En production, un processus doit exécuter `php artisan schedule:work`
+| (ou `schedule:run` chaque minute) : voir README, section Déploiement.
+*/
+
+// Stories expirées → archive privée (chaque heure)
+Schedule::job(new ProcessExpiredStoriesJob)->hourly()->name('stories-expirees')->withoutOverlapping()->onOneServer();
+
+// Messages éphémères expirés (toutes les 5 minutes)
+Schedule::job(new ProcessEphemeralMessagesJob)->everyFiveMinutes()->name('messages-ephemeres')->withoutOverlapping()->onOneServer();
+
+// Rappels d'anniversaires (chaque jour à 8 h, heure de l'application)
+Schedule::job(new BirthdayReminderJob)->dailyAt('08:00')->name('anniversaires')->onOneServer();
+
+// Rappels d'événements (J-7 et J-1)
+Schedule::command('events:send-reminders --days=7')->dailyAt('09:00')->name('rappels-evenements-j7')->onOneServer();
+Schedule::command('events:send-reminders --days=1')->dailyAt('09:00')->name('rappels-evenements-j1')->onOneServer();
+
+// Entretien : tâches échouées et lots anciens (hebdomadaire)
+Schedule::command('queue:prune-failed --hours=336')->weekly()->onOneServer();
+Schedule::command('queue:prune-batches --hours=48 --unfinished=72')->daily()->onOneServer();
+
+// Nettoyage des tags de cache orphelins : uniquement avec le cache Redis
+Schedule::command('cache:prune-stale-tags')->weekly()->onOneServer()
+    ->when(fn () => config('cache.default') === 'redis');
+
+// Publicité : clôture et remboursement des budgets non dépensés (chaque heure)
+Schedule::command('ads:settle')->hourly()->name('pub-cloture')->withoutOverlapping()->onOneServer();
+
+// Gains créateurs : versement quotidien des vues valides
+Schedule::command('creator:accrue')->dailyAt('03:30')->name('gains-createurs')->withoutOverlapping()->onOneServer();
+
+// Appels : sonneries restées sans réponse → « manqué » (chaque minute)
+// Mesure de latence base/Redis (visible dans les journaux du conteneur planificateur)
+Schedule::command('perf:latency')->everyTenMinutes()->name('mesure-latence')->withoutOverlapping()->onOneServer();
+
+// Classement du fil : les scores se mettent aussi à jour à chaque interaction, ceci rattrape le reste
+Schedule::command('feed:rank')->everyFiveMinutes()->name('classement-fil')->withoutOverlapping()->onOneServer();
+
+Schedule::command('calls:expire')->everyMinute()->name('appels-manques')->withoutOverlapping()->onOneServer();
+
+// Abonnements de pages : renouvellement des échéances du jour, expiration des autres (chaque jour à 3 h)
+Schedule::command('pages:renew-subscriptions')->dailyAt('03:00')->name('abonnements-pages')->withoutOverlapping()->onOneServer();
+
+// Billets d'événements : reversement aux organisateurs une fois l'événement commencé (chaque heure)
+Schedule::command('events:settle-tickets')->hourly()->name('billets-evenements')->withoutOverlapping()->onOneServer();
+
+// Tendances : hashtags les plus utilisés sur les dernières 24 h (chaque heure)
+Schedule::command('hashtags:trending')->hourly()->name('tendances')->withoutOverlapping()->onOneServer();
+
+// Sauvegarde de la base chaque nuit (copie indépendante de Neon, sur le disque privé). Désactivable : BACKUP_ENABLED=false.
+Schedule::command('db:backup --keep='.config('backup.keep'))->dailyAt('02:15')->name('sauvegarde-base')->onOneServer()
+    ->when(fn () => (bool) config('backup.enabled'));
+
+// Battement du planificateur : lu par `app:preflight` pour vérifier que le service « scheduler » tourne.
+Schedule::call(fn () => \Illuminate\Support\Facades\Cache::put('scheduler:heartbeat', now()->toIso8601String(), 600))
+    ->everyMinute()->name('battement-planificateur');
+
+// Ventes sécurisées Marketplace : libération automatique après délai, remboursement si rien n'est remis, rappels aux vendeurs
+Schedule::command('marketplace:settle-orders')->hourly()->name('ventes-securisees')->withoutOverlapping()->onOneServer();

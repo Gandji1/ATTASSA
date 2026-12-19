@@ -10,7 +10,7 @@
     <h2 class="text-lg font-semibold mb-3">Mes groupes</h2>
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
         @foreach($myGroups as $group)
-        <a href="{{ route('groups.show', $group) }}" class="card flex items-center gap-3 hover:shadow-card-hover transition">
+        <a href="{{ route('groups.show', $group) }}" class="card card-body flex items-center gap-3 hover:shadow-card-hover transition">
             <img src="{{ $group->avatar_url }}" class="avatar avatar-md rounded-lg">
             <div class="flex-1 min-w-0">
                 <p class="font-semibold truncate">{{ $group->name }}</p>
@@ -21,15 +21,18 @@
     </div>
     @endif
     <h2 class="text-lg font-semibold mb-3">Groupes suggérés</h2>
+    @if($suggestions->isEmpty())
+    <x-empty icon="🏘️" title="Aucun groupe à vous proposer" text="Créez un groupe autour d'une passion, d'un quartier ou d'un métier et invitez vos amis." :href="route('groups.create')" action="Créer un groupe"/>
+    @endif
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
         @foreach($suggestions as $group)
-        <div class="card flex items-center gap-3">
+        <div class="card card-body flex items-center gap-3">
             <img src="{{ $group->avatar_url }}" class="avatar avatar-md rounded-lg">
             <div class="flex-1 min-w-0">
                 <a href="{{ route('groups.show', $group) }}" class="font-semibold hover:underline block truncate">{{ $group->name }}</a>
                 <p class="text-xs text-muted">{{ number_format($group->members_count) }} membres · {{ $group->category }}</p>
             </div>
-            <button onclick="fetch('/groups/{{ $group->id }}/join',{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}'}}).then(()=>this.textContent='✓ Rejoint')" class="btn-accent text-xs px-3 py-1 flex-shrink-0">Rejoindre</button>
+            <button onclick="fetch('{{ route('groups.join', $group) }}',{method:'POST',headers:{'Accept':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'}}).then(async r=>{const d=await r.json();this.textContent=r.ok?(d.status==='approved'?'✓ Rejoint':'⏳ En attente'):(d.message||'Refusé')})" class="btn-accent text-xs px-3 py-1 flex-shrink-0">Rejoindre</button>
         </div>
         @endforeach
     </div>

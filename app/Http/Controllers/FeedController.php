@@ -9,44 +9,66 @@ use Illuminate\Support\Facades\Auth;
 
 class FeedController extends Controller
 {
-    public function __construct(private FeedService $feedService) {}
+    public function __construct(private FeedService $feedService, private \App\Services\Ads\AdService $ads) {}
 
     public function index(Request $request)
     {
         $user  = Auth::user();
-        $posts = $this->feedService->getFeedPosts($user);
-
-        // Injecter my_reaction pour chaque post
-        $userId = $user->id;
-        $posts->getCollection()->transform(function ($post) use ($userId) {
-            $post->my_reaction    = $post->getMyReactionForUser($userId);
-            $post->reactions_count= $post->reactions()->count();
-            $post->comments_count = $post->allComments()->count();
-            return $post;
-        });
+        $view  = $request->input('view') === 'chrono' ? 'chrono' : 'algo';
+        $posts = $this->feedService->getFeedPosts($user, 1, $view);
 
         return view('feed.index', [
             'posts'          => $posts,
+            'view'           => $view,
+            'sponsored'      => $this->ads->pickForFeed($user),
             'stories'        => $this->feedService->getStories($user)->toArray(),
-            'suggestions'    => $this->feedService->getFriendSuggestions($user, 5)->toArray(),
-            'birthdays'      => $this->feedService->getTodayBirthdays($user)->toArray(),
+            'suggestions'    => $this->people($this->feedService->getFriendSuggestions($user, 5)),
+            'birthdays'      => $this->people($this->feedService->getTodayBirthdays($user)),
             'upcomingEvents' => $this->feedService->getUpcomingEvents($user, 3)->toArray(),
         ]);
+    }
+
+    /** Personnes affichées dans les blocs latéraux : nom, avatar et pseudo (attributs calculés absents de toArray()). */
+    private function people($users): array
+    {
+        return $users->map(fn ($u) => [
+            'id'         => $u->id,
+            'username'   => $u->username,
+            'full_name'  => $u->full_name,
+            'avatar_url' => $u->avatar_url,
+            'is_online'  => $u->is_online,
+        ])->values()->all();
     }
 
     public function loadMore(Request $request)
     {
         $user  = Auth::user();
         $page  = $request->integer('page', 2);
-        $posts = $this->feedService->getFeedPosts($user, $page);
-        $userId = $user->id;
-        $posts->getCollection()->transform(function ($post) use ($userId) {
-            $post->my_reaction    = $post->getMyReactionForUser($userId);
-            $post->reactions_count= $post->reactions()->count();
-            $post->comments_count = $post->allComments()->count();
-            return $post;
-        });
-        return response()->json($posts);
+        $posts = $this->feedService->getFeedPosts($user, $page, $request->input('view') === 'chrono' ? 'chrono' : 'algo');
+        // Le fil infini attend le HTML de chaque carte ; un élément sponsorisé s'intercale en 4e position.
+        $items = $posts->getCollection()->map(fn ($post) => ['id' => $post->id, 'html' => view('components.post-card', ['post' => $post])->render()])->values();
+        if ($sponsored = $this->ads->pickForFeed($user)) {
+            $items->splice(min(3, $items->count()), 0, [['id' => 'ad', 'html' => view('components.sponsored', ['sponsored' => $sponsored])->render()]]);
+        }
+        return response()->json(['data' => $items->all(), 'current_page' => $posts->currentPage(), 'last_page' => $posts->hasMorePages() ? $posts->currentPage() + 1 : $posts->currentPage()]);
+    }
+
+    /**
+     * Nouvelles publications depuis mon dernier contrôle (fil, page de groupe, profil) : le navigateur les affiche en haut
+     * (ou propose « N nouvelles publications » si je suis en train de lire plus bas).
+     * GET /feed/fresh?after=ID&since=TIMESTAMP[&scope=group:12|user:5|page:3]
+     */
+    public function fresh(Request $request)
+    {
+        $data = $request->validate(['after' => 'nullable|integer|min:0', 'since' => 'nullable|integer', 'scope' => 'nullable|string|max:24']);
+        $user = Auth::user();
+        $since = isset($data['since']) ? \Carbon\Carbon::createFromTimestamp((int) $data['since']) : null;
+        $posts = $this->feedService->freshPosts($user, (int) ($data['after'] ?? 0), $since, $data['scope'] ?? null, 10);
+        return response()->json([
+            'now'   => now()->timestamp,
+            'count' => $posts->count(),
+            'items' => $posts->map(fn ($p) => ['id' => $p->id, 'html' => view('components.post-card', ['post' => $p])->render()])->values(),
+        ])->header('Cache-Control', 'no-store');
     }
 
     public function chronological()
@@ -59,7 +81,14 @@ class FeedController extends Controller
     public function saved()
     {
         $user  = Auth::user();
-        $posts = $user->savedPosts()->with('post.user','post.media','post.reactions')->latest()->paginate(20);
+        $posts = $this->savedFor($user);
         return view('feed.saved', compact('posts'));
+    }
+
+    /** Publications enregistrées : seulement celles qui sont encore visibles pour moi. */
+    private function savedFor(\App\Models\User $user)
+    {
+        return $user->savedPosts()->whereHas('post', fn ($q) => $q->visibleTo($user))
+            ->with('post.user', 'post.media', 'post.reactions')->latest()->paginate(20);
     }
 }

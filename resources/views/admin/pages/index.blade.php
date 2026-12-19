@@ -5,7 +5,7 @@
 <div class="max-w-6xl mx-auto px-4 py-6">
     <h1 class="text-2xl font-bold mb-6">📄 Gestion des pages</h1>
 
-    <form method="GET" class="card mb-4 flex flex-wrap gap-3">
+    <form method="GET" class="card card-body mb-4 flex flex-wrap gap-3">
         <input type="text" name="q" value="{{ request('q') }}" placeholder="Nom de la page…" class="input-field flex-1">
         <input type="text" name="category" value="{{ request('category') }}" placeholder="Catégorie" class="input-field w-48">
         <button type="submit" class="btn-primary">Filtrer</button>
@@ -44,17 +44,17 @@
                         <div class="flex gap-1">
                             @if(!$p->is_verified)
                             <button class="text-xs btn-ghost text-accent"
-                                onclick="fetch('{{ route('admin.pages.verify', $p) }}',{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}','Accept':'application/json'}}).then(()=>location.reload())">✓ Vérifier</button>
+                                onclick="act('{{ route('admin.pages.verify', $p) }}','POST').then(()=>location.reload()).catch(()=>{})">✓ Vérifier</button>
                             @endif
                             @if($p->is_banned)
                             <button class="text-xs btn-ghost" style="color:#16a34a"
-                                onclick="fetch('{{ route('admin.pages.restore', $p) }}',{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}','Accept':'application/json'}}).then(()=>location.reload())">Réactiver</button>
+                                onclick="act('{{ route('admin.pages.restore', $p) }}','POST').then(()=>location.reload()).catch(()=>{})">Réactiver</button>
                             @else
                             <button class="text-xs btn-ghost" style="color:#b45309"
-                                onclick="if(confirm('Suspendre cette page ?'))fetch('{{ route('admin.pages.suspend', $p) }}',{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}','Accept':'application/json'}}).then(()=>location.reload())">Suspendre</button>
+                                onclick="if(confirm('Suspendre cette page ?'))act('{{ route('admin.pages.suspend', $p) }}','POST').then(()=>location.reload()).catch(()=>{})">Suspendre</button>
                             @endif
                             <button class="text-xs btn-ghost" style="color:#dc2626"
-                                onclick="if(confirm('Supprimer définitivement cette page ?'))fetch('{{ route('admin.pages.destroy', $p) }}',{method:'DELETE',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}','Accept':'application/json'}}).then(()=>location.reload())">Supprimer</button>
+                                onclick="if(confirm('Supprimer définitivement cette page ?'))act('{{ route('admin.pages.destroy', $p) }}','DELETE').then(()=>location.reload()).catch(()=>{})">Supprimer</button>
                         </div>
                     </td>
                 </tr>

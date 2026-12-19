@@ -1,0 +1,168 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Post;
+use App\Models\PostBoost;
+use App\Models\Report;
+use App\Models\User;
+use App\Models\Wallet;
+use App\Services\Ads\AdService;
+use Database\Seeders\RolesSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
+use Tests\TestCase;
+
+/** Boost en libre-service dès 200 XOF : démarrage automatique, pause/reprise, arrêt remboursé, résultats, contrôle admin. */
+class BoostLibreServiceTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void { parent::setUp(); $this->seed(RolesSeeder::class); Cache::flush(); }
+
+    private function membre(float $solde = 0, string $role = 'user'): User
+    {
+        $u = User::factory()->create(); $u->assignRole($role);
+        if ($solde > 0) Wallet::forUser($u)->credit($solde, 'Recharge de test');
+        return $u;
+    }
+    private function solde(User $u): float { return (float) Wallet::forUser($u)->fresh()->balance; }
+    private function publi(User $u, array $o = []): Post { return Post::factory()->create(['user_id' => $u->id, 'privacy' => 'public'] + $o); }
+    private function booster(User $u, Post $p, array $o = [])
+    {
+        return $this->actingAs($u)->postJson("/posts/{$p->id}/boost", $o + ['budget' => 200, 'duration_days' => 3]);
+    }
+
+    public function test_le_minimum_est_200_francs(): void
+    {
+        $a = $this->membre(5000); $p = $this->publi($a);
+        $this->booster($a, $p, ['budget' => 199])->assertStatus(422);
+        $this->assertEquals(5000, $this->solde($a));
+        $r = $this->booster($a, $p, ['budget' => 200])->assertCreated();
+        $this->assertSame('active', $r->json('status'));
+        $this->assertEquals(4800, $this->solde($a));
+    }
+
+    public function test_le_boost_demarre_tout_de_suite_et_previent_l_annonceur(): void
+    {
+        $a = $this->membre(5000); $p = $this->publi($a);
+        $r = $this->booster($a, $p, ['budget' => 500, 'duration_days' => 7])->assertCreated();
+        $b = PostBoost::findOrFail($r->json('id'));
+        $this->assertSame('active', $b->status);
+        $this->assertTrue($b->auto_approved);
+        $this->assertNotNull($b->starts_at);
+        $this->assertEqualsWithDelta(7 * 86400, $b->starts_at->diffInSeconds($b->ends_at), 5);
+        $this->assertTrue($a->notifications()->where('data->type', 'boost_started')->exists());
+    }
+
+    public function test_publication_signalee_ou_demarrage_automatique_coupe_passent_par_l_examen(): void
+    {
+        $a = $this->membre(5000); $p = $this->publi($a);
+        Report::create(['reporter_id' => $this->membre()->id, 'reportable_type' => Post::class, 'reportable_id' => $p->id, 'reason' => 'spam', 'status' => 'pending']);
+        $this->assertSame('pending_review', $this->booster($a, $p)->assertCreated()->json('status'));
+
+        $b = $this->membre(5000); $q = $this->publi($b);
+        config(['monetization.ads.boost_auto_approve' => false]);
+        $this->assertSame('pending_review', $this->booster($b, $q)->assertCreated()->json('status'));
+    }
+
+    public function test_une_publication_ne_peut_avoir_deux_boosts_en_meme_temps(): void
+    {
+        $a = $this->membre(5000); $p = $this->publi($a);
+        $this->booster($a, $p)->assertCreated();
+        $this->booster($a, $p)->assertStatus(409);
+        $this->assertEquals(4800, $this->solde($a), 'rien n\'est débité au second essai');
+    }
+
+    public function test_le_ciblage_est_nettoye(): void
+    {
+        $a = $this->membre(5000); $p = $this->publi($a);
+        $r = $this->booster($a, $p, ['audience' => ['gender' => 'all', 'age_min' => 40, 'age_max' => 20, 'cities' => ['Cotonou', '']]])->assertCreated();
+        $aud = PostBoost::find($r->json('id'))->audience;
+        $this->assertSame(['age_min' => 20, 'age_max' => 40, 'cities' => ['Cotonou']], $aud);
+        $this->booster($a, $this->publi($a), ['audience' => ['age_min' => 5]])->assertStatus(422);
+    }
+
+    public function test_pause_et_reprise_rendent_la_duree_et_arretent_la_diffusion(): void
+    {
+        $a = $this->membre(5000); $p = $this->publi($a);
+        $id = $this->booster($a, $p, ['budget' => 500])->json('id');
+        $fin = PostBoost::find($id)->ends_at;
+
+        $this->actingAs($a)->postJson("/ads/boosts/{$id}/pause")->assertOk()->assertJsonPath('status', 'paused');
+        $this->assertNull(app(AdService::class)->pickForFeed($this->membre()), 'un boost en pause n\'est pas diffusé');
+        $this->actingAs($a)->postJson("/ads/boosts/{$id}/pause")->assertStatus(409);
+
+        $this->travel(2)->hours();
+        $this->actingAs($a)->postJson("/ads/boosts/{$id}/resume")->assertOk()->assertJsonPath('status', 'active');
+        $this->assertEqualsWithDelta(7200, $fin->diffInSeconds(PostBoost::find($id)->ends_at), 5);
+
+        $autre = $this->membre();
+        $this->actingAs($autre)->postJson("/ads/boosts/{$id}/pause")->assertForbidden();
+    }
+
+    public function test_arret_rembourse_le_reliquat_et_envoie_le_bilan(): void
+    {
+        $a = $this->membre(5000); $p = $this->publi($a);
+        $id = $this->booster($a, $p, ['budget' => 500])->json('id');
+        $v = $this->membre(); $this->actingAs($v);
+        $this->assertSame('boost', app(AdService::class)->pickForFeed($v)['kind']);
+        $this->postJson("/ads/boost/{$id}/impression")->assertJsonPath('counted', true);
+
+        $this->actingAs($a)->postJson("/ads/boosts/{$id}/cancel")->assertOk();
+        $this->assertEqualsWithDelta(4999.0, $this->solde($a), 0.01);   // 1 XOF réellement dépensé
+        $n = $a->notifications()->where('data->type', 'boost_cancelled')->first();
+        $this->assertNotNull($n);
+        $this->assertStringContainsString('1 personne', $n->data['message']);
+    }
+
+    public function test_le_budget_epuise_termine_le_boost_avec_bilan_et_sans_reliquat(): void
+    {
+        $a = $this->membre(5000); $p = $this->publi($a);
+        $id = $this->booster($a, $p, ['budget' => 200, 'duration_days' => 1])->json('id');
+        PostBoost::whereKey($id)->update(['spent' => 199.5]);   // presque épuisé
+        $v = $this->membre(); $this->actingAs($v);
+        app(AdService::class)->pickForFeed($v);
+        $this->postJson("/ads/boost/{$id}/impression")->assertJsonPath('counted', true);
+        $this->assertSame('completed', PostBoost::find($id)->status);
+        $this->assertTrue($a->notifications()->where('data->type', 'boost_finished')->exists());
+        $this->assertEqualsWithDelta(4800.0, $this->solde($a), 0.01);
+    }
+
+    public function test_mes_boosts_affiche_les_resultats_et_le_detail_est_prive(): void
+    {
+        $a = $this->membre(5000); $p = $this->publi($a);
+        $id = $this->booster($a, $p, ['budget' => 500])->json('id');
+        $this->actingAs($a)->get('/ads/boosts')->assertOk()->assertSee('Mes boosts')->assertSee('En diffusion');
+        $this->actingAs($a)->getJson("/ads/boosts/{$id}/stats")->assertOk()->assertJsonPath('status', 'active');
+        $this->actingAs($this->membre())->getJson("/ads/boosts/{$id}/stats")->assertForbidden();
+    }
+
+    public function test_un_administrateur_peut_arreter_un_boost_et_l_annonceur_est_rembourse(): void
+    {
+        $a = $this->membre(5000); $p = $this->publi($a);
+        $id = $this->booster($a, $p, ['budget' => 1000])->json('id');
+        $admin = $this->membre(0, 'admin');
+        $this->actingAs($admin)->postJson("/admin/boosts/{$id}/stop", [])->assertStatus(422);
+        $this->actingAs($admin)->postJson("/admin/boosts/{$id}/stop", ['reason' => 'Contenu trompeur'])->assertOk();
+        $this->assertSame('rejected', PostBoost::find($id)->status);
+        $this->assertEquals(5000, $this->solde($a));
+        $n = $a->notifications()->where('data->type', 'boost_rejected')->first();
+        $this->assertStringContainsString('Contenu trompeur', $n->data['message']);
+        $this->actingAs($this->membre())->postJson("/admin/boosts/{$id}/stop", ['reason' => 'x'])->assertForbidden();
+    }
+
+    public function test_l_administrateur_regle_le_minimum_du_boost(): void
+    {
+        $admin = $this->membre(0, 'admin');
+        $base = ['live_gift' => 20, 'stars' => 20, 'page_subscription' => 15, 'event_ticket' => 5, 'tip' => 5, 'withdrawal_fee' => 0, 'withdrawal_min' => 5000];
+        $this->actingAs($admin)->post('/admin/finance/rates', $base + ['boost_min' => 300, 'boost_auto' => 0, 'ads_cpm' => 800, 'ads_cpc' => 50, 'ads_min_budget' => 1000])->assertSessionHasNoErrors();
+        \App\Services\FinanceRates::apply();
+        $this->assertSame(300, (int) config('monetization.ads.boost_min_budget'));
+        $this->assertFalse((bool) config('monetization.ads.boost_auto_approve'));
+        $this->assertEquals(800, config('monetization.ads.cpm'));
+        $a = $this->membre(5000); $p = $this->publi($a);
+        $this->booster($a, $p, ['budget' => 250])->assertStatus(422);
+        $this->assertSame('pending_review', $this->booster($a, $p, ['budget' => 300])->assertCreated()->json('status'));
+    }
+}

@@ -23,14 +23,14 @@ class HashtagController extends Controller
 
     public function trending()
     {
-        $trending = TrendingTopic::orderByDesc('count')->limit(20)->get();
+        $trending = TrendingTopic::where('type', 'hashtag')->orderByDesc('count')->orderBy('topic')->limit(20)->get(['topic', 'count']);
         return response()->json($trending);
     }
 
     public function search(Request $request)
     {
         $q = $request->string('q')->trim()->toString();
-        $hashtags = Hashtag::where('name', 'like', "%{$q}%")
+        $hashtags = Hashtag::whereLike('name', "%{$q}%")
             ->orderByDesc('posts_count')
             ->limit(10)
             ->get(['id', 'name', 'posts_count']);
