@@ -45,7 +45,7 @@ class FeedService
      * Fil d'actualité : publications visibles (règle unique Post::visibleTo) de mes amis et abonnements,
      * des pages que je suis et des groupes dont je suis membre ; sans les comptes masqués ni les posts masqués.
      */
-    public function getFeedPosts(User $user, int $page = 1): LengthAwarePaginator
+    public function getFeedPosts(User $user, int $page = 1): \Illuminate\Contracts\Pagination\Paginator
     {
         $id = $user->id;
         $posts = Post::visibleTo($user)->forViewer($user)
@@ -67,11 +67,17 @@ class FeedService
             })
             ->with(['user', 'media', 'poll.options', 'postable', 'sharedPost.user', 'sharedPost.media'])
             // Classement : ce qui est aimé, commenté, partagé ou étonne remonte ; le temps fait redescendre
-            ->orderByRaw(EngagementRanker::rankSql($id, $this->friendIds($user)->merge($this->followingIds($user))->all()).' DESC')
+            ->orderByRaw(EngagementRanker::rankSql($id, $this->circleIds($user)).' DESC')
             ->orderByDesc('posts.id')
-            ->paginate(15, ['posts.*'], 'page', $page);
+            ->simplePaginate(15, ['posts.*'], 'page', $page);   // sans COUNT(*) : une requête de moins, et pas de comptage sur tout le classement
 
         return $this->decorate($posts, $user);
+    }
+
+    /** Proches (amis + abonnements) pour pondérer le classement : 60 s de cache, sans incidence sur la confidentialité (visibleTo reste la règle). */
+    private function circleIds(User $user): array
+    {
+        return $this->remember('circle', $user, 60, fn () => $this->friendIds($user)->merge($this->followingIds($user))->unique()->values()->all());
     }
 
     public function getChronologicalFeed(User $user): LengthAwarePaginator
@@ -88,7 +94,7 @@ class FeedService
      * Prépare les cartes : compteurs (une seule requête), ma réaction, et masque l'original d'un partage
      * que le lecteur n'a pas le droit de voir.
      */
-    public function decorate(LengthAwarePaginator $posts, User $viewer): LengthAwarePaginator
+    public function decorate(\Illuminate\Contracts\Pagination\Paginator $posts, User $viewer): \Illuminate\Contracts\Pagination\Paginator
     {
         // Ces publications viennent toutes d'une requête Post::visibleTo($viewer) (fil, profil, page).
         $posts->getCollection()->each->markSeenBy($viewer);

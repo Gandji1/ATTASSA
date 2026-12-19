@@ -36,7 +36,7 @@ class FeedController extends Controller
         if ($sponsored = $this->ads->pickForFeed($user)) {
             $items->splice(min(3, $items->count()), 0, [['id' => 'ad', 'html' => view('components.sponsored', ['sponsored' => $sponsored])->render()]]);
         }
-        return response()->json(['data' => $items->all(), 'current_page' => $posts->currentPage(), 'last_page' => $posts->lastPage()]);
+        return response()->json(['data' => $items->all(), 'current_page' => $posts->currentPage(), 'last_page' => $posts->hasMorePages() ? $posts->currentPage() + 1 : $posts->currentPage()]);
     }
 
     public function chronological()

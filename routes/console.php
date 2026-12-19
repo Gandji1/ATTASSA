@@ -43,7 +43,7 @@ Schedule::command('creator:accrue')->dailyAt('03:30')->name('gains-createurs')->
 
 // Appels : sonneries restées sans réponse → « manqué » (chaque minute)
 // Mesure de latence base/Redis (visible dans les journaux du conteneur planificateur)
-Schedule::command('perf:latency')->everyTenMinutes()->name('mesure-latence')->withoutOverlapping()->onOneServer();
+Schedule::command('perf:latency')->everyTenMinutes()->name('mesure-latence')->withoutOverlapping()->onOneServer()->appendOutputTo('/proc/1/fd/1');
 
 // Classement du fil : les scores se mettent aussi à jour à chaque interaction, ceci rattrape le reste
 Schedule::command('feed:rank')->everyFiveMinutes()->name('classement-fil')->withoutOverlapping()->onOneServer();

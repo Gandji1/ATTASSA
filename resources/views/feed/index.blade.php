@@ -111,7 +111,7 @@
 {{-- Sidebar droite --}}
 @push('sidebar_right')
 {{-- Tendances --}}
-@php $tendances = \App\Models\TrendingTopic::where('type', 'hashtag')->orderByDesc('count')->orderBy('topic')->limit(8)->get(); @endphp
+@php $tendances = \Illuminate\Support\Facades\Cache::remember('feed:trending-hashtags', 300, fn () => \App\Models\TrendingTopic::where('type', 'hashtag')->orderByDesc('count')->orderBy('topic')->limit(8)->get()); @endphp
 @if($tendances->count())
 <div class="card card-body mb-4" data-trending>
     <div class="section-header"><span class="section-title">🔥 Tendances</span></div>

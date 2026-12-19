@@ -177,17 +177,19 @@ class AdService
     {
         $candidats = [];
 
-        $ads = Ad::where('status', 'active')
+        // Annonces et boosts candidats : lus une fois toutes les 30 s pour TOUS les membres (chaque requête SQL coûte un aller-retour
+        // vers la base distante) puis filtrés en mémoire ; le budget reste revérifié, verrou à l'appui, à chaque impression facturée.
+        $ads = Cache::remember(self::candidatesKey('feed-ads'), 30, fn () => Ad::where('status', 'active')
             ->whereHas('adSet', fn ($q) => $q->where('status', 'active')
                 ->whereHas('campaign', fn ($c) => $c->where('status', 'active')
                     ->where('starts_at', '<=', now())
                     ->where(fn ($e) => $e->whereNull('ends_at')->orWhere('ends_at', '>', now()))
-                    ->whereColumn('total_spent', '<', 'budget_held')
-                    ->where('user_id', '!=', $viewer->id)))
-            ->with('adSet.campaign')->inRandomOrder()->limit(40)->get();
+                    ->whereColumn('total_spent', '<', 'budget_held')))
+            ->with('adSet.campaign')->inRandomOrder()->limit(60)->get())->shuffle();
 
         foreach ($ads as $ad) {
             $campagne = $ad->adSet->campaign;
+            if ($campagne->user_id === $viewer->id) continue;
             $placements = $ad->adSet->placements;
             if (!empty($placements) && !in_array('feed', $placements, true)) continue;
             if (!$this->matchesAudience($ad->adSet->audience, $viewer)) continue;
@@ -195,13 +197,13 @@ class AdService
             $candidats[] = ['kind' => 'ad', 'subject' => 'ad:'.$ad->id, 'ad' => $ad, 'weight' => max($this->rate($ad->adSet, $campagne), 1)];
         }
 
-        $boosts = PostBoost::where('status', 'active')
-            ->where('user_id', '!=', $viewer->id)
+        $boosts = Cache::remember(self::candidatesKey('feed-boosts'), 30, fn () => PostBoost::where('status', 'active')
             ->where('starts_at', '<=', now())->where('ends_at', '>', now())
             ->whereColumn('spent', '<', 'budget_held')
-            ->with('post.user', 'post.media')->inRandomOrder()->limit(20)->get();
+            ->with('post.user', 'post.media')->inRandomOrder()->limit(30)->get())->shuffle();
 
         foreach ($boosts as $boost) {
+            if ($boost->user_id === $viewer->id) continue;
             if (!$boost->post || $boost->post->privacy !== 'public') continue;
             if (!$this->matchesAudience($boost->audience, $viewer)) continue;
             if ($this->blocked($viewer, $boost->post->user_id)) continue;
@@ -212,10 +214,8 @@ class AdService
 
         if (!$candidats) return null;
 
-        // Privilégie ce que le membre n'a pas encore vu aujourd'hui.
-        $vus = DB::table('ad_events')->where('user_id', $viewer->id)->where('type', 'impression')
-            ->where('event_date', now()->toDateString())->pluck('subject_key')->all();
-        $neufs = array_values(array_filter($candidats, fn ($c) => !in_array($c['subject'], $vus, true)));
+        // Privilégie ce que le membre n'a pas vu récemment (jeton de diffusion posé il y a moins d'une heure) : zéro requête SQL.
+        $neufs = array_values(array_filter($candidats, fn ($c) => !Cache::has($this->servedKey($viewer->id, $c['subject']))));
         $pool = $neufs ?: $candidats;
 
         // Tirage pondéré par l'enchère.
@@ -231,6 +231,18 @@ class AdService
         Cache::put($this->servedKey($viewer->id, $choix['subject']), true, now()->addMinutes(60));
         unset($choix['weight']);
         return $choix;
+    }
+
+    /** Clé des listes de candidats : le numéro de version change dès qu'une annonce, une campagne ou un boost change d'état. */
+    public static function candidatesKey(string $name): string
+    {
+        return "ads:{$name}:v".Cache::get('ads:candidates:version', 1);
+    }
+
+    public static function bumpCandidates(): void
+    {
+        Cache::add('ads:candidates:version', 1);
+        Cache::increment('ads:candidates:version');
     }
 
     /** Une vidéo est « populaire » quand son score d'engagement ou son nombre de vues atteint le seuil réglé. */
