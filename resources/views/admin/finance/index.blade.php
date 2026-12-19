@@ -28,6 +28,17 @@
             </tbody>
         </table>
     </div>
+    <div class="card card-body mb-6">
+        <h3 class="font-bold mb-1">Offrir des crédits à un membre</h3>
+        <p class="text-xs text-muted mb-3">Pour une promotion, un geste commercial ou pour tester les cadeaux de live. Le montant est ajouté au portefeuille du membre, compté comme dépense de la plateforme et tracé dans le journal d'audit.</p>
+        <form method="POST" action="{{ route('admin.finance.grant') }}" class="grid grid-cols-1 md:grid-cols-4 gap-2">@csrf
+            <input name="member" class="input-field" placeholder="E-mail, @identifiant, téléphone ou n°" value="{{ old('member') }}" required>
+            <input name="amount" type="number" min="10" max="100000" class="input-field" placeholder="Montant (XOF)" value="{{ old('amount') }}" required>
+            <input name="reason" class="input-field" placeholder="Motif (ex. test des cadeaux)" value="{{ old('reason') }}" required>
+            <button class="btn-primary">Offrir</button>
+        </form>
+        @error('member')<p class="text-sm text-red-600 mt-2">{{ $message }}</p>@enderror
+    </div>
     @if(session('success'))<div class="mb-4 p-3 rounded-xl bg-green-50 text-green-800 text-sm">{{ session('success') }}</div>@endif
     <div class="card overflow-x-auto mb-6">
         <h3 class="font-bold mb-4">Retraits à traiter ({{ $pending_withdrawals->count() }})</h3>

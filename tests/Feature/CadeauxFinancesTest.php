@@ -117,4 +117,25 @@ class CadeauxFinancesTest extends TestCase
         $admin = User::factory()->create(); $admin->assignRole('admin');
         $this->actingAs($admin)->get('/admin/finance')->assertOk()->assertSee('Commissions d')->assertSee('Cadeaux de live')->assertSee('200');
     }
+
+    public function test_l_admin_offre_des_credits_traces_et_comptes_en_depense(): void
+    {
+        $admin = User::factory()->create(); $admin->assignRole('admin');
+        $membre = User::factory()->create(['phone' => '+22997001122']);
+
+        $this->actingAs($admin)->post('/admin/finance/grant', ['member' => '+229 97 00 11 22', 'amount' => 500, 'reason' => 'Test des cadeaux'])->assertRedirect();
+        $this->assertEquals(500, $this->solde($membre));
+        $this->assertDatabaseHas('platform_revenues', ['source' => 'credit_offert', 'payee_id' => $membre->id, 'commission' => -500]);
+        $this->assertDatabaseHas('activity_logs', ['action' => 'admin_wallet_grant']);
+
+        $this->actingAs($admin)->post('/admin/finance/grant', ['member' => 'inconnu@nulle-part.test', 'amount' => 500, 'reason' => 'x'])->assertSessionHasErrors('member');
+        $this->assertEquals(500, $this->solde($membre));
+
+        // Les modérateurs et les membres n'ont pas accès à l'argent
+        $mod = User::factory()->create(); $mod->assignRole('moderator');
+        $this->actingAs($mod)->post('/admin/finance/grant', ['member' => (string) $membre->id, 'amount' => 500, 'reason' => 'x'])->assertForbidden();
+        $simple = User::factory()->create(); $simple->assignRole('user');
+        $this->actingAs($simple)->post('/admin/finance/grant', ['member' => (string) $membre->id, 'amount' => 500, 'reason' => 'x'])->assertForbidden();
+        $this->assertEquals(500, $this->solde($membre));
+    }
 }

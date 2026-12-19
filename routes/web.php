@@ -495,6 +495,7 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
         // L'argent n'est géré que par les administrateurs, pas par les modérateurs.
         Route::middleware('role:super-admin|admin')->group(function () {
             Route::get('/finance', [Admin\FinanceController::class, 'index'])->name('finance.index');
+            Route::post('/finance/grant', [Admin\FinanceController::class, 'grantCredit'])->middleware('throttle:wallet')->name('finance.grant');
             Route::get('/finance/transactions', [Admin\FinanceController::class, 'transactions'])->name('finance.transactions');
             Route::post('/finance/withdrawals/{withdrawal}/pay', [Admin\FinanceController::class, 'payWithdrawal'])->name('finance.withdrawals.pay');
             Route::get('/verification', [Admin\VerificationManagerController::class, 'index'])->name('verification.index');

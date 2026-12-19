@@ -17,6 +17,7 @@ class PlatformRevenue extends Model
         'abonnement_page'  => 'Abonnements de pages',
         'billet_evenement' => 'Billets d\'événements',
         'transfert'        => 'Transferts',
+        'credit_offert'    => 'Crédits offerts (dépense)',
     ];
 
     public function payer() { return $this->belongsTo(User::class, 'payer_id'); }

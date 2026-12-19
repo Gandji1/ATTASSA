@@ -2,6 +2,7 @@
 namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\WalletTransaction;
+use App\Models\User;
 use App\Models\PlatformRevenue;
 use App\Models\LiveBadge;
 use App\Models\AdCampaign;
@@ -62,6 +63,36 @@ class FinanceController extends Controller
         $rejected->user->notify(new \App\Notifications\WithdrawalProcessed($rejected));
         \App\Support\Audit::log('withdrawal_rejected', $rejected, ['amount' => $rejected->amount, 'reason' => $data['reason']]);
         return $request->expectsJson() ? response()->json(['status' => $rejected->status]) : back()->with('success', 'Retrait refusé et membre remboursé.');
+    }
+
+    /**
+     * Crédits offerts par Attasa (promotion, geste commercial, test des cadeaux) : le portefeuille du membre est crédité,
+     * l'opération est inscrite au registre de la plateforme comme une DÉPENSE (commission négative) et au journal d'audit,
+     * de sorte que les comptes restent justes.
+     */
+    public function grantCredit(Request $request)
+    {
+        $data = $request->validate([
+            'member' => 'required|string|max:120',
+            'amount' => 'required|integer|min:10|max:100000',
+            'reason' => 'required|string|max:200',
+        ]);
+        $q = trim($data['member']);
+        $digits = preg_replace('/\D+/', '', $q);
+        $user = User::query()->where('email', $q)->orWhere('username', ltrim($q, '@'))
+            ->when(ctype_digit($q), fn ($w) => $w->orWhere('id', (int) $q))
+            ->when(strlen($digits) >= 8, fn ($w) => $w->orWhereRaw("REPLACE(REPLACE(REPLACE(phone, ' ', ''), '+', ''), '-', '') = ?", [$digits]))
+            ->first();
+        if (! $user) return back()->withErrors(['member' => 'Aucun membre ne correspond (e-mail, @identifiant, téléphone ou numéro).'])->withInput();
+
+        $ref = 'GRANT-'.\Illuminate\Support\Str::upper(\Illuminate\Support\Str::random(8));
+        \Illuminate\Support\Facades\DB::transaction(function () use ($user, $data, $ref, $request) {
+            Wallet::forUser($user)->credit((float) $data['amount'], 'Crédit offert par Attasa : '.$data['reason'], $ref);
+            PlatformRevenue::create(['source' => 'credit_offert', 'reference' => $ref, 'payer_id' => null, 'payee_id' => $user->id,
+                'gross' => 0, 'payee_amount' => $data['amount'], 'commission' => -1 * (float) $data['amount']]);
+            \App\Support\Audit::log('wallet_grant', $user, ['amount' => $data['amount'], 'reason' => $data['reason'], 'reference' => $ref], $request->user());
+        });
+        return back()->with('success', number_format((int) $data['amount'], 0, ',', ' ')." XOF offerts à {$user->full_name}.");
     }
 
     public function transactions(Request $request)
