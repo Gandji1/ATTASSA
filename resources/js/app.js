@@ -1228,6 +1228,37 @@ if (reverbMeta && reverbMeta.dataset.key) {
 /* ─────────────────────────────────────────────────────────────
    VITE CONFIG / PREFETCH
 ───────────────────────────────────────────────────────────── */
+/* Boost d'une publication : fenêtre de saisie (budget, durée, estimation de portée), retenue sur le portefeuille, validation par un administrateur */
+window.openBoost = function (postId) {
+    const src = document.querySelector('.boost-open'); const min = parseInt(src?.dataset.min || '1000', 10); const cpm = parseFloat(src?.dataset.cpm || '1000');
+    document.getElementById('boost-modal')?.remove();
+    const el = document.createElement('div'); el.id = 'boost-modal';
+    el.style.cssText = 'position:fixed;inset:0;z-index:99998;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:1rem';
+    el.innerHTML = `<div class="card card-body" style="max-width:24rem;width:100%" role="dialog" aria-modal="true">
+        <h3 class="font-bold text-lg mb-1">🚀 Booster cette publication</h3>
+        <p class="text-sm text-muted mb-3">Elle sera proposée à plus de monde, signalée « Sponsorisé ». Le budget est retenu sur votre portefeuille ; ce qui n'est pas dépensé vous est remboursé. Un administrateur valide avant diffusion.</p>
+        <label class="text-xs text-muted">Budget (XOF, min. ${min})<input id="boost-budget" type="number" min="${min}" step="100" value="${Math.max(min, 2000)}" class="input-field w-full"></label>
+        <label class="text-xs text-muted mt-2 block">Durée
+            <select id="boost-days" class="input-field w-full">${[1,3,7,14,30].map(d => `<option value="${d}" ${d === 7 ? 'selected' : ''}>${d} jour${d > 1 ? 's' : ''}</option>`).join('')}</select></label>
+        <p class="text-sm mt-3" id="boost-est"></p>
+        <p class="text-sm text-red-600 mt-1" id="boost-err" hidden></p>
+        <div class="flex gap-2 mt-4"><button type="button" class="btn-primary flex-1" id="boost-go">Booster</button><button type="button" class="btn-ghost" id="boost-cancel">Annuler</button></div></div>`;
+    document.body.appendChild(el);
+    const budget = el.querySelector('#boost-budget'), days = el.querySelector('#boost-days'), est = el.querySelector('#boost-est'), err = el.querySelector('#boost-err');
+    const refresh = () => { const b = parseFloat(budget.value) || 0; est.textContent = b >= min ? `≈ ${Math.round(b / cpm * 1000).toLocaleString('fr-FR')} affichages estimés · ${Math.round(b / parseInt(days.value, 10)).toLocaleString('fr-FR')} XOF par jour` : ''; };
+    budget.addEventListener('input', refresh); days.addEventListener('change', refresh); refresh();
+    const close = () => el.remove();
+    el.addEventListener('click', (e) => { if (e.target === el) close(); });
+    el.querySelector('#boost-cancel').onclick = close;
+    el.querySelector('#boost-go').onclick = async () => {
+        err.hidden = true; const b = parseFloat(budget.value);
+        if (!(b >= min)) { err.textContent = `Le budget minimum est de ${min} XOF.`; err.hidden = false; return; }
+        const btn = el.querySelector('#boost-go'); btn.disabled = true;
+        try { await window.act(`/posts/${postId}/boost`, 'POST', { budget: b, duration_days: parseInt(days.value, 10) }, { silent: true }); close(); window.toast?.('Boost soumis à validation', 'success'); }
+        catch (e) { err.textContent = e?.message || 'Le boost n\'a pas pu être créé.'; err.hidden = false; btn.disabled = false; }
+    };
+};
+
 // Retour visuel immédiat à chaque navigation : une barre de progression apparaît dès le toucher d'un lien,
 // avant même la réponse du serveur (l'application paraît réagir « tac »). Pas de préchargement de pages en arrière-plan :
 // chaque page préchargée coûte une requête serveur + base de données à chaque affichage.

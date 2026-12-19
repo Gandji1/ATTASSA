@@ -126,7 +126,7 @@ $isSaved = $me && $isModel
                         <button onclick="act('/posts/{{ $postId }}/pin').then(()=>location.reload())" class="dropdown-item">📌 Épingler sur mon profil</button>
                         @endif
                     @endif
-                    <button onclick="const b=prompt('Budget du boost en XOF (min. {{ config('monetization.ads.min_budget') }}), retenu sur votre portefeuille :','{{ config('monetization.ads.min_budget') }}');if(!b)return;const d=prompt('Durée en jours (1 à 30) :','7');if(!d)return;act('/posts/{{ $postId }}/boost','POST',{budget:parseFloat(b),duration_days:parseInt(d)}).then(()=>toast('Boost soumis à validation','success'))" class="dropdown-item">🚀 Booster</button>
+                    <button onclick="openBoost({{ $postId }})" data-min="{{ config('monetization.ads.min_budget') }}" data-cpm="{{ config('monetization.ads.cpm') }}" class="dropdown-item boost-open">🚀 Booster</button>
                 @endif
                 <button @click="toggleSave()" class="dropdown-item"><span x-text="saved ? '🔖 Retirer des enregistrements' : '🔖 Enregistrer'">🔖 Enregistrer</span></button>
                 @if(! $isMine)
