@@ -23,6 +23,8 @@ class Message extends Model
         'sent_at'           => 'datetime',
     ];
 
+    protected $appends = ['attachment_url'];
+
     // ─── Relations ────────────────────────────────────────────────────────────
     public function conversation()  { return $this->belongsTo(Conversation::class); }
     public function sender()        { return $this->belongsTo(User::class, 'sender_id'); }
@@ -36,7 +38,7 @@ class Message extends Model
     // ─── Accessors ────────────────────────────────────────────────────────────
     public function getAttachmentUrlAttribute(): ?string
     {
-        return $this->attachment ? asset('storage/'.$this->attachment) : null;
+        return $this->attachment ? media_url($this->attachment) : null;
     }
 
     public function getDurationFormattedAttribute(): string

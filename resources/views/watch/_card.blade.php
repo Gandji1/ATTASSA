@@ -1,6 +1,6 @@
 {{-- Carte vidéo réutilisable. $video = Post de type video --}}
 @php $m = $video->media->first(); @endphp
-<a href="{{ route('watch.show', $video) }}" class="block group">
+<a href="{{ route('watch.show', $video) }}{{ isset($list) ? '?list='.$list : '' }}" class="block group">
     <div class="aspect-16-9 bg-hover rounded-lg overflow-hidden relative">
         @if($m?->thumbnail_url)
             <img src="{{ $m->thumbnail_url }}" alt="" class="w-full h-full object-cover" loading="lazy">

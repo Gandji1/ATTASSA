@@ -28,4 +28,14 @@ class NotificationController extends Controller
     public function count() {
         return response()->json(['count'=>Auth::user()->unreadNotifications()->count()]);
     }
+
+    /** Lien « ne plus recevoir ce type d'e-mail » (signé, utilisable sans être connecté). */
+    public function unsubscribeEmail(Request $request, \App\Models\User $user, string $key)
+    {
+        abort_unless(in_array($key, \App\Support\NotificationChannels::channelKeys(), true), 404);
+        $prefs = is_array($user->notification_preferences) ? $user->notification_preferences : [];
+        $prefs['email_'.$key] = false;
+        $user->forceFill(['notification_preferences' => $prefs])->save();
+        return view('notifications.unsubscribed');
+    }
 }

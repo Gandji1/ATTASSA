@@ -1,0 +1,30 @@
+{{-- Bandeau d'installation (Android/ordinateur : bouton « Installer » ; iPhone/iPad : mode d'emploi) + indicateur hors ligne --}}
+<div x-data x-cloak>
+    <div x-show="$store.pwa.offline" x-transition x-effect="if($store.pwa.offline) $store.offline.refresh()" class="fixed top-0 inset-x-0 z-[90] bg-gray-900 text-white text-center text-xs font-semibold py-1.5" role="status">
+        <span x-text="$store.offline.enabled
+            ? ($store.offline.minutesLeft !== null ? 'Hors ligne — vous consultez le contenu enregistré (encore ~' + $store.offline.minutesLeft + ' min sur cette page).' : 'Hors ligne — vous consultez le contenu enregistré ; publier, aimer ou commenter nécessite une connexion.')
+            : 'Vous êtes hors ligne — certaines fonctions sont indisponibles.'"></span>
+    </div>
+
+    <div x-show="$store.pwa.showBanner" x-transition
+         class="fixed z-[80] left-3 right-3 bottom-[calc(env(safe-area-inset-bottom)+4.5rem)] lg:left-auto lg:right-6 lg:bottom-6 lg:w-96 card shadow-2xl border border-orange-200"
+         role="dialog" aria-label="Installer l'application">
+        <div class="p-4 flex gap-3 items-start">
+            <img src="/icons/icon-192.png" alt="" class="w-12 h-12 rounded-xl shrink-0">
+            <div class="min-w-0 flex-1">
+                <p class="font-bold leading-tight">Installez {{ config('app.name') }}</p>
+                <template x-if="$store.pwa.canPrompt">
+                    <p class="text-xs text-muted mt-0.5">Accès direct depuis votre écran d'accueil, plein écran, lives et notifications.</p>
+                </template>
+                <template x-if="!$store.pwa.canPrompt && $store.pwa.safariIos">
+                    <p class="text-xs text-muted mt-0.5">Touchez <strong>Partager</strong> <span aria-hidden="true">⬆️</span> puis <strong>« Sur l'écran d'accueil »</strong>.</p>
+                </template>
+                <div class="flex items-center gap-2 mt-3">
+                    <button type="button" class="btn-primary btn-sm" x-show="$store.pwa.canPrompt" @click="$store.pwa.install()">Installer</button>
+                    <a href="{{ route('installer') }}" class="btn-ghost btn-sm">Toutes les options</a>
+                    <button type="button" class="text-xs text-muted ml-auto hover:underline" @click="$store.pwa.dismiss()">Plus tard</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

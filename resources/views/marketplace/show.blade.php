@@ -1,35 +1,43 @@
-{{-- Vue réécrite (l'original était corrompu) --}}
 @extends('layouts.app')
 @section('title', $listing->title.' – Marketplace')
 @section('content')
-@php $mine = $listing->user_id === auth()->id(); @endphp
-<div class="max-w-6xl mx-auto px-4 py-6" x-data="listingPage({{ $listing->id }}, {{ $saved ? 'true':'false' }})">
+@php
+    $statusLabels = \App\Models\MarketplaceListing::STATUSES;
+    $offerLabels = \App\Models\MarketplaceOffer::STATUS_LABELS;
+    $fmt = fn ($v) => number_format((float) $v, 0, ',', ' ');
+@endphp
+<div class="max-w-6xl mx-auto px-4 py-6" x-data="listingPage({{ $listing->id }}, {{ $saved ? 'true':'false' }}, {{ (int) $listing->price }})">
     <a href="{{ route('marketplace.index') }}" class="text-sm text-primary">← Marketplace</a>
     <div class="grid md:grid-cols-5 gap-6 mt-3">
         <div class="md:col-span-3" x-data="{i:0}">
-            <div class="card card-flush overflow-hidden bg-hover aspect-4-3">
+            <div class="card card-flush overflow-hidden bg-hover aspect-4-3" style="position:relative">
                 @forelse($listing->images as $k=>$img)
                 <img x-show="i==={{ $k }}" src="{{ $img->url }}" alt="" class="w-full h-full object-contain">
                 @empty
                 <img src="/images/placeholder.svg" alt="" class="w-full h-full object-contain">
                 @endforelse
+                @if($listing->status !== 'active')<span class="badge {{ $listing->status==='sold' ? 'badge-danger' : 'badge-warning' }}" style="position:absolute;top:.75rem;left:.75rem">{{ $statusLabels[$listing->status] }}</span>@endif
             </div>
             @if($listing->images->count() > 1)
             <div class="flex gap-2 mt-2 overflow-x-auto">
                 @foreach($listing->images as $k=>$img)
-                <button @click="i={{ $k }}" class="w-16 h-16 flex-shrink-0 rounded overflow-hidden" :class="i==={{ $k }}?'ring-primary ring-2':''"><img src="{{ $img->url }}" class="w-full h-full object-cover"></button>
+                <button x-on:click="i={{ $k }}" class="w-16 h-16 flex-shrink-0 rounded overflow-hidden" :class="i==={{ $k }}?'ring-primary ring-2':''"><img src="{{ $img->url }}" class="w-full h-full object-cover"></button>
                 @endforeach
             </div>
             @endif
         </div>
         <div class="md:col-span-2 space-y-4">
             <div class="card card-body space-y-2">
-                <h1 class="text-2xl font-bold">{{ $listing->title }}</h1>
-                <div class="text-2xl font-black text-primary">{{ number_format($listing->price, 0, ',', ' ') }} {{ $listing->currency ?? 'XOF' }}
+                <div class="flex items-start justify-between gap-2">
+                    <h1 class="text-2xl font-bold">{{ $listing->title }}</h1>
+                    @unless($mine)<button class="btn btn-ghost btn-sm" title="Signaler" x-on:click="window.reportContent('App\\Models\\MarketplaceListing', {{ $listing->id }})">🚩</button>@endunless
+                </div>
+                <div class="text-2xl font-black text-primary">{{ $fmt($listing->price) }} {{ $listing->currency ?? 'XOF' }}
                     @if($listing->price_negotiable)<span class="badge badge-success align-middle">Négociable</span>@endif</div>
                 <div class="text-sm text-muted">
-                    {{ $conditions[$listing->condition] ?? '' }} @if($listing->location_name) · {{ $listing->location_name }} @endif · publié {{ $listing->created_at->diffForHumans() }} · {{ $listing->views_count }} vues
+                    {{ $conditions[$listing->condition] ?? '' }} @if($listing->location_name) · {{ $listing->location_name }} @endif · publié {{ $listing->created_at->diffForHumans() }} · {{ $listing->views_count }} vues · {{ $listing->saves_count }} ★
                 </div>
+                @if($listing->group)<div class="text-xs"><span class="badge badge-muted">Groupe : {{ $listing->group->name }}</span></div>@endif
                 @if($listing->description)<p class="text-sm whitespace-pre-line pt-2">{{ $listing->description }}</p>@endif
             </div>
 
@@ -40,35 +48,92 @@
             </div>
 
             @if($mine)
-            <div class="card card-body space-y-2">
-                <p class="font-semibold">Votre annonce · {{ $listing->offers->count() }} offre(s)</p>
-                <div class="flex gap-2">
-                    <button class="btn btn-ghost flex-1" @click="setStatus('sold')">Marquer vendu</button>
-                    <button class="btn btn-danger flex-1" @click="remove()">Supprimer</button>
+            <div class="card card-body space-y-3">
+                <p class="font-semibold">Votre annonce · {{ $statusLabels[$listing->status] }}@if($listing->status==='sold' && $listing->buyer) · vendu à {{ $listing->buyer->full_name }}@endif</p>
+                <div class="flex flex-wrap gap-2">
+                    <a href="{{ route('marketplace.edit', $listing) }}" class="btn btn-ghost flex-1">Modifier</a>
+                    @if($listing->status !== 'active')<button class="btn btn-ghost flex-1" x-on:click="setStatus('active')">Remettre en ligne</button>@endif
+                    @if($listing->status === 'active')<button class="btn btn-ghost flex-1" x-on:click="setStatus('reserved')">Réserver</button>@endif
+                    @if($listing->status !== 'sold')<button class="btn btn-primary flex-1" x-on:click="setStatus('sold')">Marquer vendu</button>@endif
+                    @if($listing->status !== 'archived')<button class="btn btn-ghost flex-1" x-on:click="setStatus('archived')">Archiver</button>@endif
+                    <button class="btn btn-danger flex-1" x-on:click="remove()">Supprimer</button>
                 </div>
+                <p class="text-sm text-muted">{{ $offers->count() }} offre(s) reçue(s)</p>
+                @foreach($offers as $o)
+                <div class="text-sm border-t pt-2" style="border-color:var(--c-border)">
+                    <b>{{ $o->buyer->full_name }}</b> · {{ $fmt($o->amount) }} XOF
+                    <span class="badge badge-muted">{{ $offerLabels[$o->status] }}</span>
+                    @if($o->status==='countered')<span class="text-muted">(contre-offre {{ $fmt($o->counter_amount) }} XOF)</span>@endif
+                    @if($o->message)<div class="text-muted">{{ $o->message }}</div>@endif
+                    @if($o->status==='pending' && $listing->status==='active')
+                    <div class="flex gap-2 mt-1">
+                        <button class="btn btn-primary btn-sm" x-on:click="respond({{ $o->id }}, 'accept')">Accepter</button>
+                        <button class="btn btn-ghost btn-sm" x-on:click="counter({{ $o->id }})">Contre-offre</button>
+                        <button class="btn btn-ghost btn-sm" x-on:click="respond({{ $o->id }}, 'decline')">Refuser</button>
+                    </div>
+                    @endif
+                </div>
+                @endforeach
             </div>
+            @elseif($listing->status === 'sold')
+            <div class="card card-body text-center text-muted">Cet article a été vendu.</div>
+            @elseif($listing->status === 'archived')
+            <div class="card card-body text-center text-muted">Cette annonce est archivée (visible par vous seul).</div>
             @else
-            <form class="card card-body space-y-2" @submit.prevent="offer()">
-                <p class="font-semibold">Faire une offre</p>
-                <input type="number" min="1" x-model="amount" class="input w-full" placeholder="Montant proposé (XOF)" required>
-                <textarea x-model="message" class="textarea w-full" rows="2" placeholder="Message au vendeur (optionnel)"></textarea>
+            <div class="card card-body space-y-3">
+                <button class="btn btn-primary w-full" x-on:click="contact()">💬 Écrire au vendeur</button>
+                <button type="button" class="btn btn-ghost w-full" x-on:click="toggleSave()" x-text="saved ? '★ Enregistrée' : '☆ Enregistrer'"></button>
+            </div>
+
+            @if($myOffer && $myOffer->isOpen())
+            <div class="card card-body space-y-2" id="my-offer">
+                <p class="font-semibold">Votre offre : {{ $fmt($myOffer->amount) }} XOF <span class="badge badge-muted">{{ $offerLabels[$myOffer->status] }}</span></p>
+                @if($myOffer->status === 'countered')
+                <p class="text-sm">Le vendeur vous propose <b>{{ $fmt($myOffer->counter_amount) }} XOF</b>.</p>
                 <div class="flex gap-2">
-                    <button class="btn btn-primary flex-1">Envoyer l'offre</button>
-                    <button type="button" class="btn btn-ghost" @click="toggleSave()" x-text="saved ? '★ Enregistré' : '☆ Enregistrer'"></button>
+                    <button class="btn btn-primary flex-1" x-on:click="respond({{ $myOffer->id }}, 'accept')">Accepter</button>
+                    <button class="btn btn-ghost flex-1" x-on:click="respond({{ $myOffer->id }}, 'decline')">Refuser</button>
                 </div>
-                <p x-show="msg" x-text="msg" class="text-sm text-primary"></p>
+                @else
+                <button class="btn btn-ghost" x-on:click="respond({{ $myOffer->id }}, 'withdraw')">Retirer mon offre</button>
+                @endif
+            </div>
+            @elseif($myOffer && $myOffer->status === 'accepted' && $listing->status === 'reserved' && $listing->sold_to_id === auth()->id())
+            <div class="card card-body"><p class="font-semibold">✅ Offre acceptée ({{ $fmt($myOffer->amount) }} XOF) — l'article vous est réservé.</p>
+                @if($myOffer->conversation_id)<a href="{{ route('messages.show', $myOffer->conversation_id) }}" class="text-primary text-sm">Organiser la remise →</a>@endif</div>
+            @elseif($listing->status === 'active' && $listing->price_negotiable)
+            <form class="card card-body space-y-2" x-on:submit.prevent="offer()">
+                <p class="font-semibold">Faire une offre</p>
+                @if($myOffer && $myOffer->status === 'declined')<p class="text-xs text-muted">Votre précédente offre a été refusée.</p>@endif
+                <input type="number" min="1" x-model="amount" class="input w-full" placeholder="Montant proposé (XOF)" required>
+                <textarea x-model="message" class="textarea w-full" rows="2" maxlength="500" placeholder="Message au vendeur (optionnel)"></textarea>
+                <button class="btn btn-primary w-full">Envoyer l'offre</button>
             </form>
+            @elseif($listing->status === 'reserved')
+            <div class="card card-body text-center text-muted">Cet article est réservé.</div>
+            @endif
             @endif
         </div>
     </div>
 
+    @if($more->count())
+    <h2 class="text-lg font-bold mt-8 mb-3">Autres annonces de {{ $listing->seller->first_name }}</h2>
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+        @foreach($more as $s)
+        <a href="{{ route('marketplace.show', $s) }}" class="card card-flush overflow-hidden">
+            <div class="aspect-1-1 bg-hover"><img src="{{ $s->first_image_url ?? '/images/placeholder.svg' }}" class="w-full h-full object-cover"></div>
+            <div class="p-2"><div class="font-bold text-sm">{{ $fmt($s->price) }} XOF</div><div class="text-xs truncate-1">{{ $s->title }}</div></div>
+        </a>
+        @endforeach
+    </div>
+    @endif
     @if($similar->count())
     <h2 class="text-lg font-bold mt-8 mb-3">Annonces similaires</h2>
     <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
         @foreach($similar as $s)
         <a href="{{ route('marketplace.show', $s) }}" class="card card-flush overflow-hidden">
             <div class="aspect-1-1 bg-hover"><img src="{{ $s->first_image_url ?? '/images/placeholder.svg' }}" class="w-full h-full object-cover"></div>
-            <div class="p-2"><div class="font-bold text-sm">{{ number_format($s->price, 0, ',', ' ') }} XOF</div><div class="text-xs truncate-1">{{ $s->title }}</div></div>
+            <div class="p-2"><div class="font-bold text-sm">{{ $fmt($s->price) }} XOF</div><div class="text-xs truncate-1">{{ $s->title }}</div></div>
         </a>
         @endforeach
     </div>
@@ -76,13 +141,21 @@
 </div>
 @push('scripts')
 <script>
-function listingPage(id, saved){
-    const h={'X-CSRF-TOKEN':document.querySelector('meta[name=csrf-token]').content,'Accept':'application/json','Content-Type':'application/json'};
-    return {saved, amount:'', message:'', msg:'',
-        async offer(){ const r=await fetch(`/marketplace/${id}/offer`,{method:'POST',headers:h,body:JSON.stringify({amount:this.amount,message:this.message})}); this.msg=r.ok?'Offre envoyée au vendeur.':'Impossible d\'envoyer l\'offre.'; if(r.ok){this.amount='';this.message='';} },
-        async toggleSave(){ const r=await fetch(`/marketplace/${id}/save`,{method:this.saved?'DELETE':'POST',headers:h}); if(r.ok) this.saved=!this.saved; },
-        async setStatus(st){ await fetch(`/marketplace/${id}`,{method:'PUT',headers:h,body:JSON.stringify({status:st})}); location.reload(); },
-        async remove(){ if(!window.confirm('Supprimer cette annonce ?')) return; await fetch(`/marketplace/${id}`,{method:'DELETE',headers:h}); location.href='/marketplace/selling'; },
+function listingPage(id, saved, price){
+    return {saved, amount:'', message:'',
+        async offer(){ await window.act(`/marketplace/${id}/offer`,'POST',{amount:this.amount,message:this.message||null}); window.toast?.('Offre envoyée au vendeur.','success'); location.reload(); },
+        async toggleSave(){ await window.act(`/marketplace/${id}/save`, this.saved?'DELETE':'POST'); this.saved=!this.saved; },
+        async setStatus(st){ await window.act(`/marketplace/${id}/status`,'POST',{status:st}); location.reload(); },
+        async remove(){ if(!window.confirm('Supprimer cette annonce ?')) return; await window.act(`/marketplace/${id}`,'DELETE'); location.href='/marketplace/selling'; },
+        async contact(){ const d = await window.act(`/marketplace/${id}/contact`,'POST',{}); location.href = d.url; },
+        async respond(offerId, action){
+            if(action==='decline' && !window.confirm('Refuser cette offre ?')) return;
+            await window.act(`/marketplace-offers/${offerId}`,'POST',{action}); location.reload();
+        },
+        async counter(offerId){
+            const v = window.prompt('Montant de votre contre-offre (XOF) :', price); if(!v) return;
+            await window.act(`/marketplace-offers/${offerId}`,'POST',{action:'counter',counter_amount:Number(v)}); location.reload();
+        },
     };
 }
 </script>

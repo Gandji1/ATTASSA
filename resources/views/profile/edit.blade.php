@@ -13,7 +13,7 @@
     </div>
 
     {{-- Infos de base --}}
-    <div x-show="tab==='basic'" class="card space-y-4">
+    <div x-show="tab==='basic'" class="card card-body space-y-4">
         <form class="space-y-4" onsubmit="event.preventDefault();const fd=new FormData(this);fetch('/profile',{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}','X-HTTP-Method-Override':'PUT'},body:fd}).then(r=>r.json()).then(d=>d.success?window.toast('Profil mis à jour !','success'):window.toast('Erreur','error'))">
             @csrf @method('PUT')
             <div class="flex items-center gap-4 mb-4">
@@ -39,7 +39,7 @@
     </div>
 
     {{-- À propos --}}
-    <div x-show="tab==='about'" x-cloak class="card space-y-4">
+    <div x-show="tab==='about'" x-cloak class="card card-body space-y-4">
         <form class="space-y-4" onsubmit="event.preventDefault();const fd=new FormData(this);fetch('/profile',{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}','X-HTTP-Method-Override':'PUT'},body:fd}).then(r=>r.json()).then(d=>window.toast(d.success?'Sauvegardé !':'Erreur',d.success?'success':'error'))">
             @csrf @method('PUT')
             <div class="grid grid-cols-2 gap-4">
@@ -68,14 +68,14 @@
     </div>
 
     {{-- Confidentialité --}}
-    <div x-show="tab==='privacy'" x-cloak class="card space-y-4">
+    <div x-show="tab==='privacy'" x-cloak class="card card-body space-y-4">
         <a href="{{ route('settings.index') }}" class="btn btn-ghost">
             ⚙️ Gérer les paramètres de confidentialité
         </a>
     </div>
 
     {{-- Compte --}}
-    <div x-show="tab==='account'" x-cloak class="card space-y-4">
+    <div x-show="tab==='account'" x-cloak class="card card-body space-y-4">
         <div>
             <label class="input-label">Adresse email</label>
             <input type="email" value="{{ auth()->user()->email }}" class="input" disabled>

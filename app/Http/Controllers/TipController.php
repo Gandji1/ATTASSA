@@ -30,10 +30,10 @@ class TipController extends Controller
         abort_if(!$wallet || $wallet->balance < $request->amount, 400, 'Solde insuffisant.');
 
         $ref = 'TIP-'.Str::upper(Str::random(10));
-        $commission = $request->amount * 0.05; // 5%
+        $commission = $request->amount * (float) config('monetization.tip_commission');
         $net        = $request->amount - $commission;
         Wallet::transfer($wallet, Wallet::forUser($receiver), $request->amount, $net,
-            "Pourboire à {$receiver->full_name}", "Pourboire de {$sender->full_name}", $ref);
+            "Pourboire à {$receiver->full_name}", "Pourboire de {$sender->full_name}", $ref, 'pourboire');
 
         $tip = Tip::create([
             'sender_id'      => $sender->id,

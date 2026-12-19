@@ -1,0 +1,35 @@
+<?php
+
+/**
+ * Traitement des médias envoyés par les membres (voir App\Services\ImageProcessor et VideoProcessor).
+ * Les images JPEG/PNG/WebP sont décodées puis ré-encodées : réduites à la taille utile, redressées selon leur orientation,
+ * et débarrassées de toutes leurs métadonnées (EXIF, dont la position GPS de la prise de vue).
+ */
+return [
+    // Plus grand côté (en pixels) conservé, par usage. Une image plus petite n'est jamais agrandie.
+    'max_side' => [
+        'post'     => 2048,
+        'avatar'   => 512,
+        'cover'    => 1600,
+        'listing'  => 1600,
+        'story'    => 1440,
+        'message'  => 1600,
+        'ad'       => 1600,
+        'event'    => 1600,
+        'thumb'    => 480,
+    ],
+    'quality' => (int) env('MEDIA_IMAGE_QUALITY', 85),
+    // Garde-fou contre les images « bombes » : au-delà, l'image est refusée sans être décodée (la mémoire d'une image
+    // décodée vaut ~4 octets par pixel).
+    'max_pixels' => (int) env('MEDIA_MAX_PIXELS', 40_000_000),
+
+    'video' => [
+        // Transcodage H.264/AAC + démarrage rapide en tâche de fond, et image d'aperçu. Nécessite ffmpeg (présent dans l'image Docker).
+        'transcode'   => filter_var(env('VIDEO_TRANSCODE', true), FILTER_VALIDATE_BOOL),
+        'ffmpeg'      => env('FFMPEG_BIN', 'ffmpeg'),
+        'ffprobe'     => env('FFPROBE_BIN', 'ffprobe'),
+        'max_height'  => (int) env('VIDEO_MAX_HEIGHT', 720),
+        'crf'         => (int) env('VIDEO_CRF', 26),
+        'timeout'     => (int) env('VIDEO_TIMEOUT', 1800),   // secondes, par vidéo
+    ],
+];

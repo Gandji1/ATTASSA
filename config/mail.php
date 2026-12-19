@@ -6,6 +6,8 @@ return [
         'ses'      => ['transport' => 'ses'],
         'postmark' => ['transport' => 'postmark'],
         'resend'   => ['transport' => 'resend'],
+        // Secours : tente Resend, puis SMTP, avant de renoncer (jamais le journal en production).
+        'failover' => ['transport' => 'failover', 'mailers' => ['resend', 'smtp'], 'retry_after' => 60],
         'sendmail' => ['transport' => 'sendmail', 'path' => env('MAIL_SENDMAIL_PATH', '/usr/sbin/sendmail -bs -i')],
         'log'      => ['transport' => 'log', 'channel' => env('MAIL_LOG_CHANNEL')],
         'array'    => ['transport' => 'array'],

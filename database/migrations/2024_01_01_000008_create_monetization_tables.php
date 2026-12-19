@@ -199,7 +199,7 @@ return new class extends Migration {
             $table->id();
             $table->foreignId('sender_id')->constrained('users')->onDelete('cascade');
             $table->foreignId('receiver_id')->constrained('users')->onDelete('cascade');
-            // Aligné sur le modèle Star et database/attasabook_backup.sql
+            // Aligné sur le modèle Star
             $table->nullableMorphs('starable'); // post, live, reel
             $table->unsignedInteger('amount');
             $table->decimal('price_per_star', 10, 2);

@@ -29,10 +29,10 @@
     @if(!$q)
     {{-- Historique de recherche --}}
     @if($history->count())
-    <div class="card mb-4">
+    <div class="card card-body mb-4">
         <div class="flex items-center justify-between mb-3">
             <h3 class="font-bold">Recherches récentes</h3>
-            <button onclick="fetch('/search/history',{method:'DELETE',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}'}}).then(()=>location.reload())" class="text-sm text-danger hover:underline">Effacer</button>
+            <button onclick="act('/search/history','DELETE').then(()=>location.reload()).catch(()=>{})" class="text-sm text-danger hover:underline">Effacer</button>
         </div>
         <div class="space-y-1">
             @foreach($history as $h)
@@ -60,7 +60,7 @@
 
     {{-- Personnes --}}
     @if($results['users']->count())
-    <div class="card mb-4">
+    <div class="card card-body mb-4">
         <h3 class="font-bold mb-3">👤 Personnes</h3>
         <div class="space-y-3">
             @foreach($results['users'] as $u)
@@ -85,7 +85,7 @@
 
     {{-- Pages --}}
     @if($results['pages']->count())
-    <div class="card mb-4">
+    <div class="card card-body mb-4">
         <h3 class="font-bold mb-3">📄 Pages</h3>
         <div class="space-y-3">
             @foreach($results['pages'] as $p)
@@ -104,7 +104,7 @@
 
     {{-- Groupes --}}
     @if($results['groups']->count())
-    <div class="card mb-4">
+    <div class="card card-body mb-4">
         <h3 class="font-bold mb-3">🏘️ Groupes</h3>
         <div class="space-y-3">
             @foreach($results['groups'] as $g)
@@ -135,7 +135,7 @@
 
     {{-- Hashtags --}}
     @if($results['hashtags']->count())
-    <div class="card">
+    <div class="card card-body">
         <h3 class="font-bold mb-3"># Hashtags</h3>
         <div class="flex flex-wrap gap-2">
             @foreach($results['hashtags'] as $ht)

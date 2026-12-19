@@ -5,11 +5,10 @@
 <div class="max-w-[42rem] mx-auto px-3 py-4">
 
     {{-- Stories --}}
-    @if(!empty($stories))
     <div class="card mb-4 p-3 overflow-hidden">
         <div class="flex gap-2 overflow-x-auto no-scroll pb-1 -mx-1 px-1">
             {{-- Ajouter ma story --}}
-            <div @click="$dispatch('open-post-modal')"
+            <a href="{{ route('stories.create') }}"
                  class="flex-shrink-0 w-24 cursor-pointer group">
                 <div class="relative">
                     <div class="w-24 h-36 rounded-xl overflow-hidden bg-surface relative"
@@ -22,7 +21,7 @@
                     </div>
                 </div>
                 <p class="text-xs font-semibold text-center mt-1.5 truncate">Créer</p>
-            </div>
+            </a>
 
             {{-- Stories des amis --}}
             @foreach($stories as $group)
@@ -42,7 +41,7 @@
                         </div>
                     </div>
                     <p class="absolute bottom-2 left-0 right-0 text-white text-[11px] font-semibold text-center px-1 truncate">
-                        {{ $group['user']['first_name'] ?? '' }}
+                        {{ !empty($group['is_me']) ? 'Ma story' : ($group['user']['first_name'] ?? '') }}
                     </p>
                 </div>
             </div>
@@ -52,7 +51,6 @@
 
     {{-- Story viewer global --}}
     <x-stories-viewer :stories="$stories"/>
-    @endif
 
     {{-- Boite création publication --}}
     <x-create-post-modal/>
@@ -71,6 +69,7 @@
     <div id="feed-list" class="space-y-4">
         @forelse($posts as $post)
             @include('components.post-card', ['post' => $post])
+            @if($loop->iteration === 4 && !empty($sponsored)) @include('components.sponsored', ['sponsored' => $sponsored]) @endif
         @empty
         <div class="card text-center py-16">
             <div class="text-6xl mb-4">🌍</div>
@@ -81,9 +80,26 @@
         @endforelse
     </div>
 
+    {{-- Mesure des annonces : une impression est envoyée quand l'annonce est visible à moitié pendant 1 s --}}
+    <script>
+    (function(){
+        const seen=new Set();
+        const obs=new IntersectionObserver(es=>es.forEach(e=>{
+            const el=e.target;
+            if(e.isIntersecting&&e.intersectionRatio>=0.5){
+                el._t=setTimeout(()=>{const k=el.dataset.adKind+el.dataset.adId;if(seen.has(k))return;seen.add(k);
+                    fetch('/ads/'+el.dataset.adKind+'/'+el.dataset.adId+'/impression',{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}','Accept':'application/json'}});obs.unobserve(el)},1000);
+            } else clearTimeout(el._t);
+        }),{threshold:[0.5]});
+        const scan=()=>document.querySelectorAll('.sponsored-item:not([data-obs])').forEach(el=>{el.dataset.obs=1;obs.observe(el)});
+        scan();new MutationObserver(scan).observe(document.getElementById('feed-list'),{childList:true});
+    })();
+    </script>
+
     {{-- Pagination infinie --}}
     @if(method_exists($posts,'hasMorePages') && $posts->hasMorePages())
-    <div class="text-center mt-6" x-data="{loading:false}" x-intersect.once="loading=true;fetch('/feed/more?page={{ $posts->currentPage()+1 }}').then(r=>r.json()).then(d=>{loading=false;d.data?.forEach?.(p=>{const el=document.createElement('div');el.innerHTML=p.html||'';document.getElementById('feed-list').appendChild(el.firstElementChild)})})">
+    <div id="feed-sentinel" class="text-center mt-6" x-data="{loading:false, page:{{ $posts->currentPage()+1 }}, done:false, seen:@js($posts->pluck('id')->all())}"
+         x-intersect="if(loading||done)return;loading=true;fetch('/feed/more?page='+page,{headers:{'Accept':'application/json'}}).then(r=>r.json()).then(d=>{(d.data||[]).forEach(p=>{if(p.id!=='ad'){if(seen.includes(p.id))return;seen.push(p.id)}const el=document.createElement('div');el.innerHTML=p.html||'';if(el.firstElementChild)document.getElementById('feed-list').appendChild(el.firstElementChild)});if(d.current_page>=d.last_page)done=true;else page=d.current_page+1;loading=false}).catch(()=>{loading=false})">
         <div x-show="loading" class="flex justify-center py-6">
             <div class="spinner" style="width:2rem;height:2rem;border-width:3px"></div>
         </div>
@@ -94,9 +110,24 @@
 
 {{-- Sidebar droite --}}
 @push('sidebar_right')
+{{-- Tendances --}}
+@php $tendances = \Illuminate\Support\Facades\Cache::remember('feed:trending-hashtags', 300, fn () => \App\Models\TrendingTopic::where('type', 'hashtag')->orderByDesc('count')->orderBy('topic')->limit(8)->get()); @endphp
+@if($tendances->count())
+<div class="card card-body mb-4" data-trending>
+    <div class="section-header"><span class="section-title">🔥 Tendances</span></div>
+    <div class="space-y-2">
+        @foreach($tendances as $t)
+        <a href="{{ route('hashtags.show', $t->topic) }}" class="flex items-center justify-between hover:bg-hover rounded-lg px-2 py-1">
+            <span class="font-semibold text-sm">#{{ $t->topic }}</span>
+            <span class="text-xs text-muted">{{ number_format($t->count, 0, ',', ' ') }} publication(s)</span>
+        </a>
+        @endforeach
+    </div>
+</div>
+@endif
 {{-- Suggestions d'amis --}}
 @if(!empty($suggestions) && count($suggestions))
-<div class="card mb-4">
+<div class="card card-body mb-4">
     <div class="section-header">
         <span class="section-title">Personnes à connaître</span>
         <a href="{{ route('friends.index') }}" class="section-action">Voir tout</a>
@@ -127,7 +158,7 @@
 
 {{-- Anniversaires du jour --}}
 @if(!empty($birthdays) && count($birthdays))
-<div class="card mb-4">
+<div class="card card-body mb-4">
     <div class="flex items-center gap-2 mb-3">
         <span class="text-xl">🎂</span>
         <span class="font-bold">Anniversaires aujourd'hui</span>
@@ -146,7 +177,7 @@
 
 {{-- Événements à venir --}}
 @if(!empty($upcomingEvents) && count($upcomingEvents))
-<div class="card">
+<div class="card card-body">
     <div class="section-header mb-3">
         <span class="font-bold">📅 Événements à venir</span>
         <a href="{{ route('events.index') }}" class="section-action">Voir</a>

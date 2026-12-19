@@ -18,14 +18,16 @@ class CreatorController extends Controller
         $program = $user->creatorProgram;
 
         $earnings = [
-            'reels'  => 0, // Calculé via vues × taux
-            'watch'  => 0,
+            'reels'  => \App\Models\CreatorEarning::where('user_id', $user->id)->where('source', 'reels')->sum('amount'),
+            'watch'  => \App\Models\CreatorEarning::where('user_id', $user->id)->where('source', 'watch')->sum('amount'),
             'badges' => LiveBadge::where('receiver_id', $user->id)->sum('amount'),
             'tips'   => Tip::where('receiver_id', $user->id)->sum('amount'),
             'stars'  => Star::where('receiver_id', $user->id)->sum('total_price'),
         ];
 
-        $balance = $program?->total_earnings ?? 0;
+        $balance = $user->wallet?->balance ?? 0;   // les gains sont versés sur le portefeuille
+        $pin_defined = (bool) $user->wallet?->pin_hash;
+        $methods = $user->paymentMethods()->whereIn('type', ['mobile_money', 'bank', 'paypal'])->get();
 
         $stats = [
             'reel_views'     => Reel::where('user_id', $user->id)->sum('views_count'),
@@ -36,7 +38,7 @@ class CreatorController extends Controller
             'stars_value'    => Star::where('receiver_id', $user->id)->sum('total_price'),
         ];
 
-        return view('creator.dashboard', compact('program', 'earnings', 'balance', 'stats'));
+        return view('creator.dashboard', compact('program', 'earnings', 'balance', 'stats', 'pin_defined', 'methods'));
     }
 
     public function apply()
@@ -44,42 +46,45 @@ class CreatorController extends Controller
         $user = Auth::user();
         abort_if($user->creatorProgram, 400, 'Déjà inscrit au programme.');
 
-        $followers   = $user->followers()->count();
-        $reelViews   = Reel::where('user_id', $user->id)->where('created_at', '>=', now()->subDays(60))->sum('views_count');
-        $watchViews  = Post::where('user_id', $user->id)->where('type', 'video')->where('created_at', '>=', now()->subDays(60))->sum('views_count');
-
-        $status = ($followers >= 1000 && ($reelViews + $watchViews) >= 10000) ? 'active' : 'pending';
+        $service   = app(\App\Services\CreatorEarningsService::class);
+        $followers = $user->followers()->count();
+        $elig      = $service->eligibility($user->id, $followers);
+        $status    = ($elig['followers'] && $elig['views_60days']) ? 'active' : 'pending';
+        $vues      = $service->currentViews($user->id);   // seules les vues futures seront rémunérées
 
         $program = CreatorProgram::create([
             'user_id'          => $user->id,
             'status'           => $status,
-            'eligibility_met'  => [
-                'followers'   => $followers >= 1000,
-                'views_60days'=> ($reelViews + $watchViews) >= 10000,
-            ],
+            'eligibility_met'  => $elig,
             'approved_at'      => $status === 'active' ? now() : null,
             'total_earnings'   => 0,
+            'reel_views_paid'  => $vues['reels'],
+            'watch_views_paid' => $vues['watch'],
         ]);
 
         return response()->json(['status' => $program->status]);
     }
 
-    public function withdraw(Request $request)
+    /** Les revenus créateur sont versés sur le portefeuille ; le retrait se demande depuis celui-ci. */
+    public function withdraw(Request $request, \App\Services\WithdrawalService $withdrawals)
     {
-        $request->validate([
-            'amount'            => 'required|numeric|min:5000',
-            'payment_method_id' => 'required|exists:payment_methods,id',
+        $data = $request->validate([
+            'amount'            => 'required|numeric|min:'.config('monetization.withdrawal.min'),
+            'payment_method_id' => 'required|integer',
+            'pin'               => 'required|string',
         ]);
 
         $user    = Auth::user();
         $program = $user->creatorProgram;
         abort_unless($program && $program->status === 'active', 403, 'Programme créateur requis.');
-        abort_if($program->total_earnings < $request->amount, 400, 'Solde insuffisant.');
 
-        // Débit du solde créateur
-        $program->decrement('total_earnings', $request->amount);
+        $wallet = $user->wallet;
+        abort_unless($wallet, 422, 'Définissez d\'abord votre code PIN.');
+        $wallet->verifyPin($data['pin']);
 
-        return response()->json(['success' => true, 'remaining' => $program->fresh()->total_earnings]);
+        $retrait = $withdrawals->request($user, (float) $data['amount'], $user->paymentMethods()->findOrFail($data['payment_method_id']));
+
+        return response()->json(['success' => true, 'reference' => $retrait->reference, 'remaining' => $wallet->fresh()->balance], 201);
     }
 
     private function calculateEngagementRate($user): float

@@ -13,7 +13,7 @@
         .catch(e=>err=e.message)">
 
         @forelse($settings as $groupe => $lignes)
-        <div class="card">
+        <div class="card card-body">
             <h2 class="font-bold mb-3">{{ $titres[$groupe] ?? ucfirst($groupe) }}</h2>
             <div class="space-y-3">
                 @foreach($lignes as $s)
@@ -29,6 +29,17 @@
                         </select>
                     @elseif($s->type === 'integer')
                         <input id="set-{{ $s->key }}" type="number" name="settings[{{ $s->key }}]" value="{{ $s->value }}" class="input-field">
+                    @elseif($s->key === 'banned_words')
+                        <div>
+                            <textarea id="set-{{ $s->key }}" name="settings[{{ $s->key }}]" rows="5" class="input-field" placeholder="Un mot ou une expression par ligne">{{ implode("\n", (array) json_decode((string) $s->value, true)) }}</textarea>
+                            <p class="text-xs text-muted mt-1">Mots entiers, sans tenir compte de la casse (500 maximum).</p>
+                        </div>
+                    @elseif($s->key === 'word_filter_mode')
+                        <select id="set-{{ $s->key }}" name="settings[{{ $s->key }}]" class="input-field">
+                            <option value="mask" @selected($s->value === 'mask')>Masquer les mots (***) et publier</option>
+                            <option value="reject" @selected($s->value === 'reject')>Refuser le texte</option>
+                            <option value="off" @selected($s->value === 'off')>Désactivé</option>
+                        </select>
                     @elseif($s->type === 'text')
                         <textarea id="set-{{ $s->key }}" name="settings[{{ $s->key }}]" rows="3" class="input-field">{{ $s->value }}</textarea>
                     @else
@@ -49,27 +60,9 @@
         </div>
     </form>
 
-    {{-- Annonce système --}}
-    <div class="card mt-8" x-data="{msg:'', err:''}">
-        <h2 class="font-bold mb-3">📢 Diffuser une annonce</h2>
-        <form class="space-y-3" @submit.prevent="
-            msg=''; err='';
-            fetch('{{ route('admin.announcements.store') }}',{method:'POST',headers:{'X-CSRF-TOKEN':window.csrfToken,'Accept':'application/json'},body:new FormData($el)})
-            .then(r=>r.json().then(d=>{ if(!r.ok) throw new Error(d.message||'Erreur'); msg='Annonce diffusée.'; $el.reset(); }))
-            .catch(e=>err=e.message)">
-            <input name="title" class="input-field w-full" placeholder="Titre de l'annonce" maxlength="100" required>
-            <textarea name="content" rows="3" class="input-field w-full" placeholder="Message affiché à tous les membres" maxlength="1000" required></textarea>
-            <select name="type" class="input-field w-full">
-                <option value="info">Information</option>
-                <option value="warning">Avertissement</option>
-                <option value="danger">Urgent</option>
-            </select>
-            <div class="flex items-center gap-3">
-                <button class="btn-primary">Diffuser</button>
-                <span x-show="msg" x-text="msg" class="text-sm" style="color:#16a34a"></span>
-                <span x-show="err" x-text="err" class="text-sm" style="color:#dc2626"></span>
-            </div>
-        </form>
+    <div class="card card-body mt-8 flex items-center justify-between">
+        <div><h2 class="font-bold">📢 Annonces système</h2><p class="text-sm text-muted">Bandeaux affichés à tous les membres.</p></div>
+        <a href="{{ route('admin.announcements.index') }}" class="btn-primary">Gérer les annonces</a>
     </div>
 </div>
 @endsection

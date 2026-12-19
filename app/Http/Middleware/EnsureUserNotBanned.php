@@ -21,7 +21,7 @@ class EnsureUserNotBanned
                     Auth::logout();
                     return $request->expectsJson()
                         ? response()->json(['message' => $msg], 403)
-                        : redirect()->route('auth.login')->withErrors(['login' => $msg]);
+                        : redirect()->route('auth.login')->withErrors(['login' => $msg])->with('banned_appeal', true);
                 }
             }
         }

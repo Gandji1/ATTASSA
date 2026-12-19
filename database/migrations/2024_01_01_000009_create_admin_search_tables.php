@@ -44,7 +44,7 @@ return new class extends Migration {
         // Journaux d'activité admin
         Schema::create('activity_logs', function (Blueprint $table) {
             $table->id();
-            // Aligné sur le modèle ActivityLog et database/attasabook_backup.sql
+            // Aligné sur le modèle ActivityLog
             $table->foreignId('user_id')->constrained()->cascadeOnDelete();
             $table->string('action', 100);
             $table->nullableMorphs('loggable');

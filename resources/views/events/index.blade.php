@@ -1,40 +1,35 @@
 @extends('layouts.app')
 @section('title','Événements')
 @section('content')
-<div class="max-w-4xl mx-auto px-4 py-6">
-    <div class="flex items-center justify-between mb-6">
+@php
+    $tabs = ['upcoming' => ['À découvrir', $upcoming], 'going' => ['J\'y vais', $going], 'interested' => ['Intéressé(e)', $interested], 'invited' => ['Invitations', $invited], 'mine' => ['Organisés par moi', $mine], 'past' => ['Passés', $past]];
+    $default = $invited->isNotEmpty() ? 'invited' : 'upcoming';
+@endphp
+<div class="max-w-4xl mx-auto px-4 py-6" x-data="{tab: @js(array_keys($tabs)).includes(location.hash.slice(1)) ? location.hash.slice(1) : '{{ $default }}'}" x-on:hashchange.window="if(@js(array_keys($tabs)).includes(location.hash.slice(1))) tab = location.hash.slice(1)">
+    <div class="flex items-center justify-between mb-4">
         <h1 class="text-2xl font-bold">Événements</h1>
-        <button onclick="document.getElementById('create-event-modal').classList.remove('hidden')" class="btn-primary">+ Créer un événement</button>
+        <a href="{{ route('events.create') }}" class="btn-primary">+ Créer un événement</a>
     </div>
-    @if($going->count())
-    <h2 class="text-lg font-semibold mb-3">Vos événements (J'y vais)</h2>
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
-        @foreach($going as $event)
-        <a href="{{ route('events.show', $event) }}" class="card hover:shadow-card-hover transition block">
-            <img src="{{ $event->cover_url }}" class="w-full h-32 object-cover rounded-lg mb-3">
-            <p class="text-accent text-xs font-bold uppercase">{{ $event->starts_at->format('D, d M') }}</p>
-            <p class="font-bold">{{ $event->title }}</p>
-            <p class="text-xs text-muted">{{ $event->location_name ?? 'En ligne' }}</p>
-        </a>
+    <div class="tab-nav mb-4 overflow-x-auto">
+        @foreach($tabs as $k => [$label, $list])
+        <a href="#{{ $k }}" class="tab-item whitespace-nowrap" :class="tab==='{{ $k }}' && 'active'">{{ $label }}@if($k !== 'upcoming' && $list->count()) ({{ $list->count() }})@endif</a>
         @endforeach
     </div>
-    @endif
-    <h2 class="text-lg font-semibold mb-3">Événements à venir</h2>
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        @forelse($upcoming as $event)
-        <a href="{{ route('events.show', $event) }}" class="card hover:shadow-card-hover transition block">
-            <img src="{{ $event->cover_url }}" class="w-full h-32 object-cover rounded-lg mb-3">
-            <p class="text-primary text-xs font-bold uppercase">{{ $event->starts_at->format('D, d M Y · H:i') }}</p>
-            <p class="font-bold">{{ $event->title }}</p>
-            <p class="text-xs text-muted">{{ $event->location_name ?? ($event->type === 'online' ? '🌐 En ligne' : '') }}</p>
-            <div class="flex items-center gap-2 mt-2 text-xs text-muted">
-                <span>✅ {{ $event->going_count }} y vont</span>
-                <span>⭐ {{ $event->interested_count }} intéressés</span>
+    @foreach($tabs as $k => [$label, $list])
+    <div x-show="tab==='{{ $k }}'" x-cloak class="grid md:grid-cols-2 gap-4">
+        @forelse($list as $e)
+        <a href="{{ route('events.show', $e) }}" class="card p-0 overflow-hidden hover:shadow-card-hover transition block {{ $e->is_cancelled ? 'opacity-60' : '' }}">
+            <img src="{{ $e->cover_url }}" alt="" class="w-full h-32 object-cover">
+            <div class="p-3">
+                <p class="text-xs font-semibold text-primary">{{ $e->starts_at->translatedFormat('D d M · H:i') }}@if($e->is_cancelled) · <span class="text-red-600">ANNULÉ</span>@endif</p>
+                <p class="font-bold">{{ $e->title }}</p>
+                <p class="text-xs text-muted">{{ $e->type === 'online' ? '💻 En ligne' : ($e->location_name ? '📍 '.$e->location_name : '') }} · {{ $e->going_count }} participant(s)@if($e->needsTicket()) · 🎟️ {{ number_format((float) $e->ticket_price, 0, ',', ' ') }} XOF @endif</p>
             </div>
         </a>
         @empty
-        <div class="col-span-2 text-center py-10 text-muted">Aucun événement à venir.</div>
+        <div class="col-span-full text-center py-10 text-muted">Aucun événement ici pour le moment.</div>
         @endforelse
     </div>
+    @endforeach
 </div>
 @endsection

@@ -1,35 +1,38 @@
-#!/bin/bash
-set -e
-echo "🚀 Déploiement Attasa Book..."
-cd /var/www/attasabook
+#!/usr/bin/env bash
+# Mise à jour d'un serveur classique (hors Docker/Coolify : voir README, « Déploiement sur Coolify »).
+#   DEPLOY_DIR=/var/www/attasabook DEPLOY_BRANCH=main bash scripts/deploy.sh
+#   BUILD_ASSETS=1 : recompile le CSS/JS (inutile en général : public/build est versionné)
+set -euo pipefail
 
-echo "📦 Mise en maintenance..."
+DEPLOY_DIR="${DEPLOY_DIR:-$(cd "$(dirname "$0")/.." && pwd)}"
+DEPLOY_BRANCH="${DEPLOY_BRANCH:-main}"
+cd "$DEPLOY_DIR"
+
+echo "🚀 Déploiement Attasa Book ($DEPLOY_BRANCH) dans $DEPLOY_DIR"
+
+# Si une étape échoue, le site ne reste pas en maintenance.
+trap 'echo "❌ Échec du déploiement : remise en ligne du site (version précédente du code)."; php artisan up || true' ERR
+
 php artisan down --retry=60
 
-echo "📥 Pull des mises à jour..."
-git pull origin main
+git fetch origin "$DEPLOY_BRANCH"
+git checkout "$DEPLOY_BRANCH"
+git merge --ff-only "origin/$DEPLOY_BRANCH"
 
-echo "🔧 Dépendances PHP..."
 composer install --no-dev --optimize-autoloader --no-interaction
 
-echo "🎨 Build des assets..."
-npm ci && npm run build
+if [ "${BUILD_ASSETS:-0}" = "1" ]; then
+    npm ci && npm run build
+fi
 
-echo "🗄️ Migrations..."
 php artisan migrate --force --no-interaction
+php artisan optimize
 
-echo "⚡ Optimisations..."
-php artisan config:cache
-php artisan route:cache
-php artisan view:cache
-php artisan event:cache
-php artisan icons:cache 2>/dev/null || true
-
-echo "🔄 Redémarrage des services..."
+# Les processus longs rechargent le nouveau code.
 php artisan queue:restart
-sudo systemctl reload php8.3-fpm
-sudo systemctl reload nginx
+php artisan reverb:restart || true
+command -v systemctl >/dev/null && sudo systemctl reload php8.3-fpm nginx || true
 
-echo "✅ Site en ligne !"
 php artisan up
-echo "🎉 Déploiement terminé avec succès !"
+trap - ERR
+echo "🎉 Déploiement terminé."

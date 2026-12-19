@@ -6,7 +6,7 @@
 <div class="max-w-6xl mx-auto px-4 py-6">
     <h1 class="text-2xl font-bold mb-6">👪 Gestion des groupes</h1>
 
-    <form method="GET" class="card mb-4 flex flex-wrap gap-3">
+    <form method="GET" class="card card-body mb-4 flex flex-wrap gap-3">
         <input type="text" name="q" value="{{ request('q') }}" placeholder="Nom du groupe…" class="input-field flex-1">
         <select name="privacy" class="input-field w-40">
             <option value="">Toutes</option>
@@ -40,13 +40,13 @@
                         <div class="flex gap-1">
                             @if($g->is_active)
                             <button class="text-xs btn-ghost" style="color:#b45309"
-                                onclick="if(confirm('Suspendre ce groupe ?'))fetch('{{ route('admin.groups.suspend', $g) }}',{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}','Accept':'application/json'}}).then(()=>location.reload())">Suspendre</button>
+                                onclick="if(confirm('Suspendre ce groupe ?'))act('{{ route('admin.groups.suspend', $g) }}','POST').then(()=>location.reload()).catch(()=>{})">Suspendre</button>
                             @else
                             <button class="text-xs btn-ghost" style="color:#16a34a"
-                                onclick="fetch('{{ route('admin.groups.restore', $g) }}',{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}','Accept':'application/json'}}).then(()=>location.reload())">Réactiver</button>
+                                onclick="act('{{ route('admin.groups.restore', $g) }}','POST').then(()=>location.reload()).catch(()=>{})">Réactiver</button>
                             @endif
                             <button class="text-xs btn-ghost" style="color:#dc2626"
-                                onclick="if(confirm('Supprimer définitivement ce groupe ?'))fetch('{{ route('admin.groups.destroy', $g) }}',{method:'DELETE',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}','Accept':'application/json'}}).then(()=>location.reload())">Supprimer</button>
+                                onclick="if(confirm('Supprimer définitivement ce groupe ?'))act('{{ route('admin.groups.destroy', $g) }}','DELETE').then(()=>location.reload()).catch(()=>{})">Supprimer</button>
                         </div>
                     </td>
                 </tr>

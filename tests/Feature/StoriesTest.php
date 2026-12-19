@@ -1,0 +1,166 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Friendship;
+use App\Models\Story;
+use App\Models\StoryHighlight;
+use App\Models\User;
+use App\Models\UserBlock;
+use App\Services\FeedService;
+use Database\Seeders\RolesSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+/** Stories : création, visibilité, vues, réponses, mises à la une. */
+class StoriesTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(RolesSeeder::class);
+    }
+
+    private function amis(): array
+    {
+        [$a, $b] = [User::factory()->create(), User::factory()->create()];
+        Friendship::create(['sender_id' => $a->id, 'receiver_id' => $b->id, 'status' => 'accepted']);
+        return [$a, $b];
+    }
+
+    private function story(User $u, string $privacy = 'friends', array $over = []): Story
+    {
+        return Story::create(array_merge(['user_id' => $u->id, 'type' => 'text', 'text_content' => 'Coucou', 'privacy' => $privacy, 'expires_at' => now()->addDay()], $over));
+    }
+
+    public function test_publication_photo_texte_et_validation(): void
+    {
+        Storage::fake('public');
+        config(['filesystems.media' => 'public']);
+        $u = User::factory()->create();
+
+        $this->actingAs($u)->postJson('/stories', ['type' => 'text', 'text_content' => 'Hello', 'background_color' => '#112233'])->assertCreated();
+        $this->actingAs($u)->postJson('/stories', ['type' => 'photo', 'media' => UploadedFile::fake()->image('a.jpg')])->assertCreated();
+        $this->actingAs($u)->postJson('/stories', ['type' => 'text'])->assertStatus(422);
+        $this->actingAs($u)->postJson('/stories', ['type' => 'text', 'text_content' => 'x', 'background_color' => 'url(javascript:1)'])->assertStatus(422);
+
+        $this->assertSame(2, Story::count());
+        $this->assertSame('photo', Story::whereNotNull('media_path')->value('type'));
+        $this->actingAs($u)->get('/stories/create')->assertOk()->assertSee('Créer une story');
+    }
+
+    public function test_une_vue_n_est_comptee_qu_une_fois_et_pas_pour_l_auteur(): void
+    {
+        [$a, $b] = $this->amis();
+        $s = $this->story($a);
+
+        $this->actingAs($b)->postJson("/stories/{$s->id}/view")->assertOk()->assertJsonPath('views_count', 1);
+        $this->actingAs($b)->postJson("/stories/{$s->id}/view")->assertOk()->assertJsonPath('views_count', 1);
+        $this->actingAs($a)->postJson("/stories/{$s->id}/view")->assertOk()->assertJsonPath('views_count', 1);
+        $this->assertSame(1, $s->views()->count());
+    }
+
+    public function test_confidentialite_des_stories(): void
+    {
+        [$a, $ami] = $this->amis();
+        $inconnu = User::factory()->create();
+
+        $amis   = $this->story($a, 'friends');
+        $public = $this->story($a, 'public');
+        $moi    = $this->story($a, 'only_me');
+        $expiree = $this->story($a, 'public', ['expires_at' => now()->subMinute()]);
+
+        $this->actingAs($ami)->postJson("/stories/{$amis->id}/view")->assertOk();
+        $this->actingAs($inconnu)->postJson("/stories/{$amis->id}/view")->assertForbidden();
+        $this->actingAs($inconnu)->postJson("/stories/{$public->id}/view")->assertOk();
+        $this->actingAs($ami)->postJson("/stories/{$moi->id}/view")->assertForbidden();
+        $this->actingAs($inconnu)->postJson("/stories/{$expiree->id}/view")->assertForbidden();
+
+        UserBlock::create(['blocker_id' => $a->id, 'blocked_id' => $inconnu->id]);
+        $this->actingAs($inconnu)->postJson("/stories/{$public->id}/view")->assertForbidden();
+    }
+
+    public function test_le_fil_de_stories_respecte_les_regles(): void
+    {
+        [$a, $ami] = $this->amis();
+        $this->story($a, 'friends'); $this->story($a, 'only_me');
+        $this->story($ami, 'friends');
+        $etranger = User::factory()->create();
+        $this->story($etranger, 'public');
+
+        $groupes = app(FeedService::class)->getStories($ami);
+        $this->assertCount(2, $groupes);                         // ses propres stories + celles de son ami (pas l'étranger)
+        $this->assertTrue($groupes[0]['is_me']);
+        $this->assertCount(1, $groupes[1]['stories']);           // la story « only_me » n'apparaît pas
+        $this->assertTrue($groupes[1]['has_unseen']);
+        $this->assertArrayHasKey('avatar_url', $groupes[1]['user']);
+    }
+
+    public function test_reponse_a_une_story_arrive_en_message_prive(): void
+    {
+        [$a, $b] = $this->amis();
+        $s = $this->story($a);
+
+        $this->actingAs($b)->postJson("/stories/{$s->id}/reply", ['content' => 'Superbe !'])->assertCreated();
+        $this->actingAs($b)->postJson("/stories/{$s->id}/reply", ['emoji' => '❤️'])->assertCreated();
+
+        $this->assertSame(2, $s->replies()->count());
+        $conv = \App\Models\Conversation::firstOrFail();
+        $this->assertSame(2, $conv->messages()->count());
+        $this->assertStringContainsString('Superbe', $conv->messages()->oldest('id')->first()->content);
+        $this->assertSame(1, \App\Models\Conversation::count());   // une seule conversation réutilisée
+        $this->assertSame(2, $a->notifications()->count());
+
+        $this->actingAs($a)->postJson("/stories/{$s->id}/reply", ['content' => 'moi'])->assertStatus(422);
+        $this->actingAs(User::factory()->create())->postJson("/stories/{$s->id}/reply", ['content' => 'intrus'])->assertForbidden();
+    }
+
+    public function test_page_des_vues_avec_reponses_reservee_a_l_auteur(): void
+    {
+        [$a, $b] = $this->amis();
+        $s = $this->story($a);
+        $this->actingAs($b)->postJson("/stories/{$s->id}/view");
+        $this->actingAs($b)->postJson("/stories/{$s->id}/reply", ['content' => 'Bravo']);
+
+        $this->actingAs($a)->get("/stories/{$s->id}/viewers")->assertOk()->assertSee('Réponses')->assertSee('Bravo');
+        $this->actingAs($b)->get("/stories/{$s->id}/viewers")->assertForbidden();
+    }
+
+    public function test_mises_a_la_une_creation_lecture_et_droits(): void
+    {
+        [$a, $b] = $this->amis();
+        $s1 = $this->story($a); $s2 = $this->story($a);
+        $s2->delete();   // archivée (expirée) : doit rester utilisable
+        $etrangere = $this->story($b);
+
+        $r = $this->actingAs($a)->postJson('/highlights', ['title' => 'Voyage', 'story_ids' => [$s1->id, $s2->id, $etrangere->id]])->assertCreated();
+        $hl = StoryHighlight::findOrFail($r->json('id'));
+        $this->assertSame(2, $hl->stories()->count());                       // la story d'autrui est ignorée
+
+        $a->update(['privacy_profile' => 'public']);
+        $d = $this->actingAs($b)->getJson("/highlights/{$hl->id}")->assertOk();
+        $this->assertCount(2, $d->json('stories'));
+        $this->assertSame('Voyage', $d->json('title'));
+
+        $this->actingAs($b)->deleteJson("/highlights/{$hl->id}")->assertForbidden();
+        $this->actingAs($b)->postJson("/highlights/{$hl->id}/stories", ['story_ids' => [$etrangere->id]])->assertForbidden();
+        $this->actingAs($a)->deleteJson("/highlights/{$hl->id}/stories/{$s2->id}")->assertOk()->assertJsonPath('count', 1);
+
+        $a->update(['privacy_profile' => 'only_me']);
+        $this->actingAs($b)->getJson("/highlights/{$hl->id}")->assertForbidden();
+        $this->actingAs($a)->deleteJson("/highlights/{$hl->id}")->assertOk();
+        $this->assertSame(0, StoryHighlight::count());
+    }
+
+    public function test_pages_archive_et_fil_affichent_la_barre_de_stories(): void
+    {
+        [$a] = $this->amis();
+        $this->story($a);
+        $this->actingAs($a)->get('/stories/archive')->assertOk();
+        $this->actingAs($a)->get('/')->assertOk()->assertSee('Ma story');
+    }
+}

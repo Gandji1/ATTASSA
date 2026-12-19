@@ -4,7 +4,7 @@
 <div class="max-w-2xl mx-auto px-4 py-6">
     <div class="flex items-center justify-between mb-4">
         <h1 class="text-2xl font-bold">Notifications</h1>
-        <button onclick="fetch('/notifications/mark-all-read',{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}'}}).then(()=>location.reload())" class="btn-ghost text-sm">Tout marquer comme lu</button>
+        <button onclick="act('/notifications/mark-all-read','POST').then(()=>location.reload()).catch(()=>{})" class="btn-ghost text-sm">Tout marquer comme lu</button>
     </div>
     <div class="space-y-2">
         @forelse($notifications as $notif)

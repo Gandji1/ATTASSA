@@ -9,6 +9,7 @@ use Illuminate\Queue\SerializesModels;
 class MessageSent implements ShouldBroadcast {
     use Dispatchable, SerializesModels;
     public function __construct(public Message $message) {}
+    public function broadcastAs(): string { return 'MessageSent'; }
     public function broadcastOn(): array { return [new PrivateChannel('conversation.'.$this->message->conversation_id)]; }
     public function broadcastWith(): array { return ['message' => $this->message->load('sender')]; }
 }

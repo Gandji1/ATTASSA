@@ -11,8 +11,8 @@ use Illuminate\Support\Str;
 
 class StarController extends Controller
 {
-    private const PRICE_PER_STAR = 25; // XOF
-    private const CREATOR_SHARE  = 0.80;
+    private function pricePerStar(): float { return (float) config('monetization.star.price'); }
+    private function creatorShare(): float { return (float) config('monetization.star.creator_share'); }
 
     public function send(Request $request)
     {
@@ -27,14 +27,14 @@ class StarController extends Controller
         $receiver  = User::findOrFail($request->receiver_id);
         abort_if($sender->id === $receiver->id, 400);
 
-        $totalPrice = $request->amount * self::PRICE_PER_STAR;
+        $totalPrice = $request->amount * $this->pricePerStar();
         $wallet     = $sender->wallet;
         abort_if(!$wallet || $wallet->balance < $totalPrice, 400, 'Solde insuffisant.');
 
         $ref = 'STAR-'.Str::upper(Str::random(10));
-        $net = $totalPrice * self::CREATOR_SHARE;
+        $net = $totalPrice * $this->creatorShare();
         Wallet::transfer($wallet, Wallet::forUser($receiver), $totalPrice, $net,
-            "⭐ {$request->amount} étoiles → {$receiver->full_name}", "⭐ {$request->amount} étoiles reçues de {$sender->full_name}", $ref);
+            "⭐ {$request->amount} étoiles → {$receiver->full_name}", "⭐ {$request->amount} étoiles reçues de {$sender->full_name}", $ref, 'etoiles');
 
         Star::create([
             'sender_id'         => $sender->id,
@@ -42,7 +42,7 @@ class StarController extends Controller
             'starable_type'     => $request->starable_type,
             'starable_id'       => $request->starable_id,
             'amount'            => $request->amount,
-            'price_per_star'    => self::PRICE_PER_STAR,
+            'price_per_star'    => $this->pricePerStar(),
             'currency'          => 'XOF',
             'total_price'       => $totalPrice,
             'payment_reference' => $ref,

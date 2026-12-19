@@ -10,8 +10,7 @@ Broadcast::channel('user.{id}', function ($user, $id) {
 });
 
 Broadcast::channel('conversation.{conversationId}', function ($user, $conversationId) {
-    return \App\Models\Conversation::find($conversationId)
-        ?->participants()->where('user_id', $user->id)->exists();
+    return \App\Models\Conversation::find($conversationId)?->hasActiveMember($user->id) ?? false;
 });
 
 Broadcast::channel('call.{callId}', function ($user, $callId) {
@@ -23,6 +22,7 @@ Broadcast::channel('call.{callId}', function ($user, $callId) {
 });
 
 Broadcast::channel('live.{liveId}', function ($user, $liveId) {
-    // Public — tous peuvent rejoindre
-    return ['id' => $user->id, 'name' => $user->full_name, 'avatar' => $user->avatar_url];
+    // Canal privé : mêmes règles que la page du live (confidentialité, amis, blocages, invités)
+    $live = \App\Models\Live::find($liveId);
+    return $live && $live->canBeWatchedBy($user);
 });

@@ -17,27 +17,71 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Les listes de publicités candidates sont gardées 30 s en cache : tout changement d'état les invalide aussitôt
+        foreach ([\App\Models\Ad::class, \App\Models\AdSet::class, \App\Models\AdCampaign::class, \App\Models\PostBoost::class] as $model) {
+            $model::saved(function ($m) { if ($m->wasRecentlyCreated || $m->wasChanged(['status', 'budget_held', 'starts_at', 'ends_at', 'placements', 'audience'])) \App\Services\Ads\AdService::bumpCandidates(); });
+            $model::deleted(fn () => \App\Services\Ads\AdService::bumpCandidates());
+        }
+
         // HTTPS en production
         if ($this->app->environment('production')) {
             URL::forceScheme('https');
         }
+
+        // Fournisseur « Se connecter avec Apple » (non inclus dans Socialite de base)
+        \Illuminate\Support\Facades\Event::listen(\SocialiteProviders\Manager\SocialiteWasCalled::class, \SocialiteProviders\Apple\AppleExtendSocialite::class.'@handle');
 
         // Pagination Tailwind
         Paginator::useTailwind();
 
         // Policies
         Gate::policy(\App\Models\Post::class,  \App\Policies\PostPolicy::class);
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Notifications\Events\NotificationSending::class, \App\Listeners\HonorNotificationPreferences::class);
+        // DeliverNotificationChannels (NotificationSent) est enregistré par la découverte automatique des écouteurs de app/Listeners
+        $this->app->bind(\App\Services\Push\PushTransport::class, \App\Services\Push\MinishlinkTransport::class);
+        Gate::policy(\App\Models\Comment::class, \App\Policies\CommentPolicy::class);
+        Gate::policy(\App\Models\Page::class, \App\Policies\PagePolicy::class);
         Gate::policy(\App\Models\Event::class, \App\Policies\EventPolicy::class);
 
         // Gates admin
         Gate::define('admin', fn($u) => $u->hasRole(['super-admin','admin']));
         Gate::define('moderator', fn($u) => $u->hasRole(['super-admin','admin','moderator']));
 
-        // Rate limiters
-        RateLimiter::for('api',      fn(Request $r) => Limit::perMinute(120)->by($r->user()?->id ?: $r->ip()));
-        RateLimiter::for('posts',    fn(Request $r) => Limit::perHour(30)->by($r->user()?->id ?: $r->ip()));
-        RateLimiter::for('messages', fn(Request $r) => Limit::perMinute(60)->by($r->user()?->id ?: $r->ip()));
-        RateLimiter::for('login',    fn(Request $r) => Limit::perMinute(5)->by($r->string('email')->lower()));
+        // Limitation de débit. Clé : membre connecté, sinon adresse IP.
+        $par = fn (Request $r) => $r->user()?->id ?: $r->ip();
+
+        RateLimiter::for('global',  fn (Request $r) => Limit::perMinute(300)->by($par($r)));
+        RateLimiter::for('guest',   fn (Request $r) => Limit::perMinute(60)->by($r->ip()));
+        RateLimiter::for('api',     fn (Request $r) => Limit::perMinute(120)->by($par($r)));
+        RateLimiter::for('posts',   fn (Request $r) => Limit::perHour(30)->by($par($r)));
+        RateLimiter::for('comments', fn (Request $r) => Limit::perMinute(30)->by($par($r)));
+        RateLimiter::for('messages', fn (Request $r) => Limit::perMinute(60)->by($par($r)));
+        RateLimiter::for('uploads', fn (Request $r) => Limit::perHour(60)->by($par($r)));
+        RateLimiter::for('social',  fn (Request $r) => Limit::perHour(100)->by($par($r)));
+        RateLimiter::for('reports', fn (Request $r) => Limit::perHour(20)->by($par($r)));
+        RateLimiter::for('ads', fn (Request $r) => Limit::perMinute(240)->by($r->user()?->id ?: $r->ip()));
+        RateLimiter::for('calls', fn (Request $r) => Limit::perMinute(30)->by($r->user()?->id ?: $r->ip()));
+        RateLimiter::for('live-react', fn (Request $r) => Limit::perMinute(240)->by($r->user()?->id ?: $r->ip()));
+        RateLimiter::for('live-gift', fn (Request $r) => Limit::perMinute(40)->by($r->user()?->id ?: $r->ip()));
+        RateLimiter::for('live-snapshot', fn (Request $r) => Limit::perMinute(30)->by($r->user()?->id ?: $r->ip()));
+        RateLimiter::for('pixel', fn (Request $r) => Limit::perMinute(240)->by($r->ip().'|'.$r->route('pixelId')));
+        RateLimiter::for('webhooks', fn (Request $r) => Limit::perMinute(120)->by($r->ip()));
+        RateLimiter::for('search',  fn (Request $r) => Limit::perMinute(60)->by($par($r)));
+
+        // Connexion : par identifiant ET par adresse IP (un attaquant qui change d'identifiant reste limité).
+        RateLimiter::for('login', fn (Request $r) => [
+            Limit::perMinute(5)->by(mb_strtolower((string) $r->input('login')).'|'.$r->ip()),
+            Limit::perMinute(20)->by('ip:'.$r->ip()),
+        ]);
+        RateLimiter::for('register',       fn (Request $r) => Limit::perHour(10)->by($r->ip()));
+        RateLimiter::for('password-reset', fn (Request $r) => Limit::perHour(5)->by(mb_strtolower((string) $r->input('email')).'|'.$r->ip()));
+        RateLimiter::for('two-factor',     fn (Request $r) => Limit::perMinute(5)->by($r->session()->get('2fa_user_id', $r->ip())));
+
+        // Portefeuille : le code PIN n'a que 4 chiffres, il faut empêcher de l'essayer en masse.
+        RateLimiter::for('wallet', fn (Request $r) => [
+            Limit::perMinute(5)->by('w:'.$par($r)),
+            Limit::perHour(40)->by('wh:'.$par($r)),
+        ]);
 
         // Blade directives
         Blade::directive('money', fn($e) => "<?php echo number_format({$e},0,',',' ').' XOF' ?>");

@@ -23,27 +23,62 @@ class PostController extends Controller
     {
         $user = Auth::user();
         $post = $this->postService->create($user, $request->validated(), $request->file('attachments', []));
-        broadcast(new PostCreated($post))->toOthers();
+        // Une publication programmée n'est annoncée qu'à sa parution
+        if (! $post->published_at || $post->published_at->lte(now())) {
+            broadcast(new PostCreated($post))->toOthers();
+        }
         return response()->json($this->postService->formatPost($post, $user), 201);
     }
 
     public function show(Post $post)
     {
         $this->authorize('view', $post);
-        return view('feed.post', ['post' => $this->postService->formatPost($post, Auth::user())]);
+        $viewer = Auth::user();
+        $full = Post::forViewer($viewer)->with(['user', 'media', 'poll.options', 'postable', 'sharedPost.user', 'sharedPost.media'])->findOrFail($post->id);
+        app(\App\Services\FeedService::class)->decorateCollection(collect([$full]), $viewer);
+        return view('feed.post', ['post' => $full]);
     }
 
     public function update(Request $request, Post $post)
     {
         $this->authorize('update', $post);
-        $request->validate(['content' => 'required|string|max:63206', 'privacy' => 'in:public,friends,only_me']);
-        $post->update($request->only(['content','privacy']));
+        $data = $request->validate([
+            'content'            => 'required_without_all:privacy,comments_disabled,reactions_disabled|nullable|string|max:63206',
+            'privacy'            => 'nullable|in:public,friends,only_me,custom',
+            'privacy_custom'     => 'nullable|array',
+            'privacy_custom.lists'    => 'nullable|array|max:30',
+            'privacy_custom.lists.*'  => 'integer',
+            'privacy_custom.except'   => 'nullable|array|max:30',
+            'privacy_custom.except.*' => 'integer',
+            'comments_disabled'  => 'nullable|boolean',
+            'reactions_disabled' => 'nullable|boolean',
+        ]);
+        // Une publication de groupe ou de page garde la visibilité de son espace
+        if ($post->postable_type !== \App\Models\User::class) {
+            unset($data['privacy'], $data['privacy_custom']);
+        }
+        if (array_key_exists('content', $data)) $data['content'] = app(\App\Services\WordFilterService::class)->apply($data['content']);
+        $contentChanged = array_key_exists('content', $data) && $data['content'] !== $post->content;
+        $mentions = app(\App\Services\MentionService::class);
+        $dejaMentionnes = collect($mentions->resolve($post->content, Auth::user()))->pluck('id')->all();
+        $post->fill(collect($data)->only(['content', 'privacy', 'comments_disabled', 'reactions_disabled'])->all());
+        if ($contentChanged) $post->edited_at = now();
+        $post->save();
+
+        if (array_key_exists('privacy', $data) || array_key_exists('privacy_custom', $data)) {
+            $this->postService->syncAudience($post, Auth::user(), $data['privacy_custom'] ?? $post->privacy_custom);
+        }
+        if ($contentChanged) {
+            $this->postService->syncHashtags($post);
+            $mentions->notifyPost($post, Auth::user(), $dejaMentionnes);
+        }
         return response()->json($this->postService->formatPost($post->fresh(), Auth::user()));
     }
 
     public function destroy(Post $post)
     {
         $this->authorize('delete', $post);
+        $this->postService->releaseHashtags($post);
         $post->delete();
         return response()->json(['success' => true]);
     }
@@ -51,6 +86,7 @@ class PostController extends Controller
     public function react(Request $request, Post $post)
     {
         $request->validate(['type' => 'required|in:like,love,haha,wow,sad,angry,pray']);
+        $this->authorize('react', $post);
         $user = Auth::user();
         $existing = $post->reactions()->where('user_id', $user->id)->first();
 
@@ -65,31 +101,37 @@ class PostController extends Controller
         } else {
             $post->reactions()->create(['user_id' => $user->id, 'type' => $request->type]);
             $action = 'added';
-            // Notifier le propriétaire
             if ($post->user_id !== $user->id) {
                 $post->user->notify(new \App\Notifications\PostReacted($post, $user, $request->type));
             }
         }
 
-        return response()->json([
-            'action' => $action,
-            'counts' => $post->reactionCountByType(),
-            'total'  => $post->reactions()->count(),
-        ]);
+        \App\Services\Ranking\EngagementRanker::touch($post->id);
+        $counts = $post->reactionCountByType();
+        return response()->json(['action' => $action, 'counts' => $counts, 'total' => array_sum($counts)]);
     }
 
     public function share(Request $request, Post $post)
     {
-        $request->validate(['message' => 'nullable|string|max:63206', 'privacy' => 'in:public,friends,only_me']);
-        $this->authorize('view', $post);
+        $request->validate(['message' => 'nullable|string|max:63206', 'privacy' => 'nullable|in:public,friends,only_me']);
         $user = Auth::user();
-        $shared = $this->postService->sharePost($user, $post, $request->message, $request->privacy ?? 'friends');
-        $post->increment('shares_count');
-        return response()->json($this->postService->formatPost($shared, $user), 201);
+        // Le partage d'un partage porte sur la publication d'origine
+        $original = ($post->shared_post_id && $post->sharedPost) ? $post->sharedPost : $post;
+        $this->authorize('share', $original);
+
+        $shared = $this->postService->sharePost($user, $original, $request->message, $request->privacy ?? $user->privacy_posts_default ?? 'friends');
+        $original->increment('shares_count');
+        \App\Services\Ranking\EngagementRanker::touch($original->id);
+        if ($original->user_id !== $user->id) {
+            $original->user->notify(new \App\Notifications\PostShared($original, $user));
+        }
+        app(\App\Services\MentionService::class)->notifyPost($shared, $user);
+        return response()->json($this->postService->formatPost($shared->load('user', 'media'), $user), 201);
     }
 
     public function save(Post $post)
     {
+        $this->authorize('view', $post);
         $user = Auth::user();
         $saved = SavedPost::firstOrCreate(['user_id' => $user->id, 'post_id' => $post->id]);
         return response()->json(['saved' => $saved->wasRecentlyCreated]);
@@ -103,6 +145,7 @@ class PostController extends Controller
 
     public function hide(Post $post)
     {
+        $this->authorize('view', $post);
         HiddenPost::firstOrCreate(['user_id' => Auth::id(), 'post_id' => $post->id]);
         return response()->json(['hidden' => true]);
     }
@@ -110,6 +153,7 @@ class PostController extends Controller
     public function pin(Post $post)
     {
         $this->authorize('update', $post);
+        abort_unless($post->postable_type === \App\Models\User::class, 422, 'Seules les publications de votre profil peuvent être épinglées.');
         Post::where('user_id', Auth::id())->where('is_pinned', true)->update(['is_pinned' => false]);
         $post->update(['is_pinned' => true]);
         return response()->json(['pinned' => true]);

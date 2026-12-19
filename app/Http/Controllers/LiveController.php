@@ -1,18 +1,72 @@
 <?php
 namespace App\Http\Controllers;
-use App\Models\Live;
-use App\Models\LiveMessage;
+
 use App\Events\LiveMessageEvent;
 use App\Events\LiveReactionEvent;
+use App\Events\LiveSignal;
+use App\Events\LiveStateChanged;
+use App\Models\Live;
+use App\Models\LiveViewer;
+use App\Models\User;
+use App\Models\UserBlock;
+use App\Services\ImageProcessor;
+use App\Services\Live\LiveStateService;
+use App\Services\LiveKit\LiveKitService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class LiveController extends Controller
 {
+    private const MAX_GUESTS = 3;
+    private const REACTIONS = ['like' => '👍', 'love' => '❤️', 'haha' => '😂', 'wow' => '😮', 'sad' => '😢', 'angry' => '😡'];
+
+    public function __construct(private LiveKitService $livekit, private LiveStateService $state) {}
+
     public function index() {
-        $lives = Live::where('status','live')->with('user')->orderByDesc('total_viewers')->get();
-        return view('lives.index', compact('lives'));
+        $lives = Live::discoverFor(Auth::user());
+        $amis = Auth::user()->friends()->pluck('users.id');
+        $scheduled = Auth::user()->lives()->where('status', 'scheduled')->orderBy('scheduled_at')->get();
+        // Hôtes que j'ai mis en favori (via un de leurs lives) : onglet « Favoris »
+        $favoriteHosts = \App\Models\LiveFavorite::where('live_favorites.user_id', Auth::id())
+            ->join('lives', 'lives.id', '=', 'live_favorites.live_id')->pluck('lives.user_id')->unique()->values();
+        $favoriteLiveIds = \App\Models\LiveFavorite::where('user_id', Auth::id())->pluck('live_id');
+        return view('lives.index', compact('lives', 'amis', 'scheduled', 'favoriteHosts', 'favoriteLiveIds'));
+    }
+
+    /** Live suivant / précédent (glisser vers le haut / le bas, façon TikTok). */
+    public function next(Request $request) {
+        $request->validate(['current' => 'nullable|integer', 'dir' => 'nullable|in:next,prev']);
+        $ids = Live::discoverFor(Auth::user())->pluck('id')->values();
+        $cur = $ids->search((int) $request->current);
+        $others = $ids->reject(fn ($id) => $id === (int) $request->current);
+        if ($others->isEmpty()) return response()->json(['id' => null, 'url' => null]);
+        if ($cur === false) {
+            $id = $ids->first();
+        } else {
+            $id = $ids[($cur + ($request->dir === 'prev' ? -1 : 1) + $ids->count()) % $ids->count()];
+        }
+        return response()->json(['id' => $id, 'url' => route('lives.show', $id)]);
+    }
+
+    /** Met le live en favori / le retire. L'hôte est prévenu en direct (compteur) et le spectateur sera averti de ses prochains directs. */
+    public function favorite(Live $live) {
+        $me = Auth::user();
+        abort_unless($live->canBeWatchedBy($me), 403);
+        abort_if($live->user_id === $me->id, 422, 'Vous ne pouvez pas mettre votre propre live en favori.');
+        $existing = $live->favorites()->where('user_id', $me->id)->first();
+        if ($existing) { $existing->delete(); } else { $live->favorites()->create(['user_id' => $me->id]); }
+        $count = $live->favorites()->count();
+        if ($live->status === 'live') broadcast(new LiveSignal($live, 'favorites', ['count' => $count]))->toOthers();
+        return response()->json(['favorite' => ! $existing, 'count' => $count]);
+    }
+
+    public function snapshot(Live $live) {
+        abort_unless($live->canBeWatchedBy(Auth::user()), 403);
+        return response()->json($this->state->snapshot($live, Auth::user()));
     }
 
     /** Statistiques des lives de l'utilisateur connecte. */
@@ -29,58 +83,239 @@ class LiveController extends Controller
     }
 
     public function show(Live $live) {
-        return view('lives.show', compact('live'));
+        abort_unless($live->canBeWatchedBy(Auth::user()), 403, 'Ce live n\'est pas accessible.');
+        $me = Auth::user();
+        $isHost  = $live->user_id === $me->id;
+        $invite  = $isHost ? null : $live->guests()->where('user_id', $me->id)->first();
+        $guests  = $live->guests()->with('user')->whereIn('status', ['invited', 'joined'])->get();
+        $amis    = $isHost ? $me->friends()->select('users.id', 'first_name', 'last_name', 'username')->limit(100)->get() : collect();
+        $recent = LiveMessageEvent::payloads($live, $live->messages()->reorder()->with('user')->latest('id')->limit(30)->get()->reverse()->values());
+        return view('lives.show', [
+            'live' => $live, 'isHost' => $isHost, 'invite' => $invite, 'guests' => $guests, 'amis' => $amis,
+            'livekitReady' => $this->livekit->isConfigured(),
+            'snapshot' => $this->state->snapshot($live, $me), 'recent' => $recent,
+            'canModerate' => $live->canModerate($me), 'gifts' => config('live.gifts'),
+            'balance' => (float) \App\Models\Wallet::forUser($me)->balance,
+            'isFollowing' => ! $isHost && $me->following()->where('users.id', $live->user_id)->exists(),
+            'moderatorIds' => $live->moderators()->pluck('user_id'),
+            'isFavorite' => ! $isHost && $live->isFavoriteOf($me),
+            'fanLevel' => $isHost ? 0 : Live::fanLevel((float) \App\Models\LiveBadge::where('sender_id', $me->id)->where('receiver_id', $live->user_id)->sum('amount')),
+        ]);
     }
 
     public function create() { return view('lives.create'); }
 
     public function store(Request $request) {
+        abort_unless($this->livekit->isConfigured(), 503, 'Les lives ne sont pas encore disponibles.');
         $validated = $request->validate([
             'title'       =>'nullable|string|max:100',
             'description' =>'nullable|string|max:500',
             'privacy'     =>'required|in:public,friends,only_me',
             'scheduled_at'=>'nullable|date|after:now',
-            'is_multi'    =>'boolean',
+            'goal_label'  =>'nullable|string|max:60',
+            'goal_amount' =>'nullable|numeric|min:100|max:'.(int) config('live.max_goal'),
+            'allow_comments' =>'nullable|boolean',
+            'allow_reactions'=>'nullable|boolean',
+            'slow_mode_seconds'=>['nullable', 'integer', \Illuminate\Validation\Rule::in(config('live.slow_mode_options'))],
         ]);
-        $streamKey = Str::random(32);
+        foreach (['goal_label', 'goal_amount', 'allow_comments', 'allow_reactions', 'slow_mode_seconds'] as $k) {
+            if (array_key_exists($k, $validated) && $validated[$k] === null) unset($validated[$k]);
+        }
+        $filter = app(\App\Services\WordFilterService::class);
+        foreach (['title', 'description', 'goal_label'] as $k) {
+            if (! empty($validated[$k])) $validated[$k] = $filter->apply($validated[$k], $k);
+        }
         $live = Auth::user()->lives()->create([
             ...$validated,
-            'stream_key'     => $streamKey,
+            'stream_key'     => Str::random(32),
             'status'         => $request->scheduled_at ? 'scheduled' : 'live',
             'started_at'     => $request->scheduled_at ? null : now(),
             'liveable_type'  => 'App\\Models\\User',
             'liveable_id'    => Auth::id(),
         ]);
-        return response()->json(['live_id'=>$live->id,'stream_key'=>$streamKey], 201);
+        if ($live->status === 'live') \App\Jobs\NotifyLiveStarted::dispatch($live->id)->afterCommit();
+        return response()->json(['live_id' => $live->id, 'url' => route('lives.show', $live)], 201);
+    }
+
+    /** L'hôte démarre un live programmé. */
+    public function start(Live $live) {
+        abort_unless($live->user_id === Auth::id(), 403);
+        abort_unless($live->status === 'scheduled', 409, 'Ce live ne peut pas être démarré.');
+        $live->update(['status' => 'live', 'started_at' => now()]);
+        broadcast(new LiveStateChanged($live, 'started'));
+        \App\Jobs\NotifyLiveStarted::dispatch($live->id)->afterCommit();
+        return response()->json(['started' => true]);
+    }
+
+    /**
+     * Jeton LiveKit. Hôte et invités acceptés : émission autorisée ; spectateurs : réception seule.
+     * Les spectateurs ne peuvent jamais publier (ni audio, ni vidéo, ni données).
+     */
+    public function token(Live $live) {
+        abort_unless($this->livekit->isConfigured(), 503, 'Les lives ne sont pas encore disponibles.');
+        $me = Auth::user();
+        abort_unless($live->canBeWatchedBy($me), 403, 'Ce live n\'est pas accessible.');
+        abort_unless($live->status === 'live', 409, $live->status === 'ended' ? 'Ce live est terminé.' : 'Ce live n\'a pas encore commencé.');
+
+        $isHost  = $live->user_id === $me->id;
+        $publish = $isHost || $live->isGuest($me);
+
+        if (! $isHost) {
+            $this->trackViewer($live, $me);
+        }
+
+        return response()->json([
+            'url'   => $this->livekit->url(),
+            'token' => $this->livekit->token($me, $this->livekit->liveRoom($live->id), canPublish: $publish, roomAdmin: $isHost),
+            'role'  => $isHost ? 'host' : ($publish ? 'guest' : 'viewer'),
+        ]);
+    }
+
+    /** Spectateur qui quitte la page (sendBeacon) : le webhook LiveKit fait la même chose en secours. */
+    public function leave(Live $live) {
+        $this->closeViewer($live->id, Auth::id());
+        if ($live->status === 'live') $this->signalAudience($live);
+        return response()->json(['ok' => true]);
+    }
+
+    public function closeViewer(int $liveId, int $userId): void {
+        LiveViewer::where('live_id', $liveId)->where('user_id', $userId)->whereNull('left_at')->update(['left_at' => now()]);
+    }
+
+    private function trackViewer(Live $live, User $me): void {
+        DB::transaction(function () use ($live, $me) {
+            $open = LiveViewer::where('live_id', $live->id)->where('user_id', $me->id)->whereNull('left_at')->exists();
+            if ($open) return;
+            $deja = LiveViewer::where('live_id', $live->id)->where('user_id', $me->id)->exists();
+            LiveViewer::create(['live_id' => $live->id, 'user_id' => $me->id, 'joined_at' => now()]);
+            if (! $deja) {
+                $live->increment('total_viewers');
+            }
+            $now = $live->viewers()->whereNull('left_at')->count();
+            Live::whereKey($live->id)->where('peak_viewers', '<', $now)->update(['peak_viewers' => $now]);
+        });
+        $this->signalAudience($live, $me);
+    }
+
+    /** Compteur d'audience + « X a rejoint » (au plus un signal par seconde et par live, pour ne pas inonder le canal). */
+    private function signalAudience(Live $live, ?User $joined = null): void {
+        if (! Cache::add('live:'.$live->id.':aud', 1, 1)) return;
+        broadcast(new LiveSignal($live, 'viewers', ['count' => $live->currentViewersCount(), 'peak' => (int) $live->fresh()->peak_viewers]));
+        if ($joined) {
+            broadcast(new LiveSignal($live, 'joined', ['user_id' => $joined->id, 'name' => $joined->full_name, 'avatar' => $joined->avatar_url]));
+        }
     }
 
     public function sendMessage(Request $request, Live $live) {
         $request->validate(['message'=>'required|string|max:500']);
-        abort_if($live->status !== 'live' || !$live->allow_comments, 403);
-        $msg = $live->messages()->create(['user_id'=>Auth::id(),'content'=>$request->message]);
-        broadcast(new LiveMessageEvent($live, $msg->load('user')))->toOthers();
-        return response()->json($msg->load('user'));
+        $me = Auth::user();
+        abort_unless($live->canBeWatchedBy($me), 403);
+        abort_if($live->status !== 'live' || !$live->allow_comments, 403, 'Les commentaires sont désactivés.');
+
+        if (! $live->canModerate($me)) {
+            $mute = $live->restrictionOf($me, 'mute');
+            if ($mute) abort(403, 'Vous avez été réduit au silence par l\'hôte.'.($mute->expires_at ? ' Fin : '.$mute->expires_at->format('H:i').'.' : ''));
+            if ($live->slow_mode_seconds > 0) {
+                $last = $live->messages()->reorder()->where('user_id', $me->id)->latest('id')->first();
+                $wait = $last ? $live->slow_mode_seconds - (int) $last->created_at->diffInSeconds(now()) : 0;
+                abort_if($wait > 0, 429, "Mode lent : encore {$wait} s avant votre prochain message.");
+            }
+        }
+
+        $msg = $live->messages()->create(['user_id'=>$me->id,'content'=>app(\App\Services\WordFilterService::class)->apply($request->message, 'message')]);
+        broadcast(new LiveMessageEvent($live, $msg))->toOthers();
+        return response()->json(LiveMessageEvent::payload($msg));
     }
 
+    /** Cœurs : le client envoie ses taps par rafales (`count` jusqu'à 30) pour ne pas saturer le serveur. */
     public function react(Request $request, Live $live) {
-        $request->validate(['type'=>'required|in:like,love,haha,wow,sad,angry']);
-        abort_if(!$live->allow_reactions, 403);
-        $live->increment('reactions_count');
-        broadcast(new LiveReactionEvent($live, Auth::user(), $request->type))->toOthers();
-        return response()->json(['ok'=>true]);
+        $request->validate(['type'=>'required|in:'.implode(',', array_keys(self::REACTIONS)), 'count'=>'nullable|integer|min:1|max:30']);
+        abort_unless($live->canBeWatchedBy(Auth::user()), 403);
+        abort_if($live->status !== 'live' || !$live->allow_reactions, 403);
+        $count = (int) ($request->count ?? 1);
+        $live->increment('reactions_count', $count);
+        broadcast(new LiveReactionEvent($live, Auth::user(), $request->type, $count))->toOthers();
+        return response()->json(['ok'=>true, 'likes' => (int) $live->fresh()->reactions_count]);
     }
 
     public function end(Live $live) {
         abort_unless($live->user_id === Auth::id(), 403);
+        if ($live->status === 'ended') {
+            return response()->json(['ended' => true, 'summary' => $this->state->summary($live)]);
+        }
         $live->update(['status'=>'ended','ended_at'=>now()]);
-        return response()->json(['ended'=>true]);
+        $live->battles()->where('status', 'active')->get()->each->finish();
+        LiveViewer::where('live_id', $live->id)->whereNull('left_at')->update(['left_at' => now()]);
+        $live->guests()->whereIn('status', ['invited', 'joined'])->update(['status' => 'left']);
+        $this->livekit->deleteRoom($this->livekit->liveRoom($live->id));
+        broadcast(new LiveStateChanged($live, 'ended'));
+        return response()->json(['ended'=>true, 'summary' => $this->state->summary($live->fresh())]);
+    }
+
+    /** Vignette du live, capturée depuis la caméra de l'hôte (affichée dans la grille de découverte). */
+    public function thumbnail(Request $request, Live $live) {
+        abort_unless($live->user_id === Auth::id(), 403);
+        abort_unless($live->status === 'live', 409);
+        $request->validate(['image' => 'required|image|mimes:jpeg,png,webp|max:2048']);
+        $old = $live->thumbnail;
+        $path = app(ImageProcessor::class)->store($request->file('image'), 'lives/thumbs', 'thumb')['path'];
+        $live->update(['thumbnail' => $path]);
+        if ($old && $old !== $path) Storage::disk(media_disk())->delete($old);
+        return response()->json(['thumbnail' => $live->thumbnail_url]);
     }
 
     public function inviteGuest(Request $request, Live $live) {
         abort_unless($live->user_id === Auth::id(), 403);
-        $request->validate(['user_id'=>'required|exists:users,id']);
-        $live->guests()->firstOrCreate(['user_id'=>$request->user_id],['status'=>'invited']);
-        \App\Models\User::find($request->user_id)?->notify(new \App\Notifications\LiveInvited($live, Auth::user()));
+        abort_if(in_array($live->status, ['ended', 'cancelled'], true), 409, 'Ce live est terminé.');
+        $data = $request->validate(['user_id'=>'required|integer|exists:users,id']);
+        $guest = User::findOrFail($data['user_id']);
+        abort_if($guest->id === Auth::id(), 422, 'Vous êtes déjà l\'hôte.');
+        abort_unless(Auth::user()->isFriendWith($guest), 422, 'Vous ne pouvez inviter que vos amis.');
+        abort_if(UserBlock::where(fn ($q) => $q->where('blocker_id', $guest->id)->where('blocked_id', Auth::id()))
+            ->orWhere(fn ($q) => $q->where('blocker_id', Auth::id())->where('blocked_id', $guest->id))->exists(), 403);
+
+        $existing = $live->guests()->where('user_id', $guest->id)->first();
+        if (! $existing || ! in_array($existing->status, ['invited', 'joined'], true)) {
+            abort_if($live->guests()->whereIn('status', ['invited', 'joined'])->count() >= self::MAX_GUESTS, 422, 'Maximum '.self::MAX_GUESTS.' invités en même temps.');
+            $live->guests()->updateOrCreate(['user_id' => $guest->id], ['status' => 'invited', 'joined_at' => null]);
+            $guest->notify(new \App\Notifications\LiveInvited($live, Auth::user()));
+        }
         return response()->json(['invited'=>true]);
+    }
+
+    /** L'invité accepte : son prochain jeton l'autorise à émettre. */
+    public function acceptGuest(Live $live) {
+        $g = $live->guests()->where('user_id', Auth::id())->first();
+        abort_unless($g, 403);
+        abort_if(in_array($live->status, ['ended', 'cancelled'], true), 409, 'Ce live est terminé.');
+        abort_unless(in_array($g->status, ['invited', 'joined'], true), 409, 'Invitation expirée.');
+        $g->update(['status' => 'joined', 'joined_at' => $g->joined_at ?? now()]);
+        broadcast(new LiveStateChanged($live, 'guest_joined', Auth::id()));
+        return response()->json(['accepted' => true]);
+    }
+
+    public function declineGuest(Live $live) {
+        $g = $live->guests()->where('user_id', Auth::id())->first();
+        abort_unless($g, 403);
+        $etaitEnLigne = $g->status === 'joined';
+        $g->update(['status' => $etaitEnLigne ? 'left' : 'declined']);
+        if ($etaitEnLigne) {
+            // Il quitte la scène : on le déconnecte pour qu'il se reconnecte en simple spectateur
+            $this->livekit->removeParticipant($this->livekit->liveRoom($live->id), Auth::user());
+        }
+        $live->endBattleOf(Auth::id());
+        broadcast(new LiveStateChanged($live, 'guest_left', Auth::id()));
+        return response()->json(['declined' => true]);
+    }
+
+    /** L'hôte retire un invité : il est déconnecté de la salle immédiatement. */
+    public function removeGuest(Live $live, User $user) {
+        abort_unless($live->user_id === Auth::id(), 403);
+        $g = $live->guests()->where('user_id', $user->id)->firstOrFail();
+        $g->update(['status' => 'left']);
+        $this->livekit->removeParticipant($this->livekit->liveRoom($live->id), $user);
+        $live->endBattleOf($user->id);
+        broadcast(new LiveStateChanged($live, 'guest_left', $user->id));
+        return response()->json(['removed' => true]);
     }
 }

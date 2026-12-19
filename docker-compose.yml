@@ -1,0 +1,116 @@
+# Attasa Book : pile complète pour un serveur unique ou un test local.
+#   docker compose up -d --build
+#   docker compose --profile localdb up -d --build      (PostgreSQL local au lieu de Neon)
+#
+# Variables : fichier .env à la racine (copie de .env.example) — jamais commité.
+# Sur Coolify, ce fichier n'est pas nécessaire : créer 4 applications depuis le Dockerfile
+# (voir README, « Déploiement sur Coolify »).
+
+x-app: &app
+  build:
+    context: .
+    dockerfile: Dockerfile
+  image: attasabook:latest
+  restart: unless-stopped
+  env_file: [.env]
+  environment: &app-env
+    APP_ENV: production
+    APP_DEBUG: "false"
+    LOG_CHANNEL: stderr
+    REDIS_HOST: redis
+    REDIS_PORT: "6379"
+    REDIS_PASSWORD: ${REDIS_PASSWORD:-null}
+    SESSION_DRIVER: redis
+    CACHE_STORE: redis
+    QUEUE_CONNECTION: redis
+    BROADCAST_CONNECTION: reverb
+    # Le serveur web publie les événements vers le service « reverb » (réseau interne) ;
+    # le navigateur, lui, se connecte à l'adresse publiée (REVERB_CLIENT_* dans .env).
+    REVERB_HOST: reverb
+    REVERB_PORT: "8080"
+    REVERB_SCHEME: http
+    REVERB_CLIENT_HOST: ${REVERB_CLIENT_HOST:-localhost}
+    REVERB_CLIENT_PORT: ${REVERB_PUBLISHED_PORT:-8080}
+    REVERB_CLIENT_SCHEME: ${REVERB_CLIENT_SCHEME:-http}
+  depends_on:
+    redis: { condition: service_healthy }
+  networks: [attasa]
+
+services:
+  web:
+    <<: *app
+    container_name: attasabook_web
+    environment:
+      <<: *app-env
+      CONTAINER_ROLE: web
+    ports: ["${WEB_PORT:-8000}:80"]
+    volumes:
+      # Médias locaux : uniquement si MEDIA_DISK=public (sinon stockage objet R2/S3).
+      - storage_public:/var/www/html/storage/app/public
+
+  reverb:
+    <<: *app
+    container_name: attasabook_reverb
+    environment:
+      <<: *app-env
+      CONTAINER_ROLE: reverb
+      REVERB_SERVER_PORT: "8080"
+    ports: ["${REVERB_PUBLISHED_PORT:-8080}:8080"]
+
+  queue:
+    <<: *app
+    container_name: attasabook_queue
+    environment:
+      <<: *app-env
+      CONTAINER_ROLE: queue
+    volumes:
+      - storage_public:/var/www/html/storage/app/public
+
+  scheduler:
+    <<: *app
+    container_name: attasabook_scheduler
+    environment:
+      <<: *app-env
+      CONTAINER_ROLE: scheduler
+
+  redis:
+    image: redis:7-alpine
+    container_name: attasabook_redis
+    restart: unless-stopped
+    # Persistance AOF : les sessions et la file d'attente survivent à un redémarrage.
+    command: >
+      redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy noeviction
+      ${REDIS_PASSWORD_ARG:-}
+    volumes: [redis_data:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    networks: [attasa]
+
+  # Base locale facultative (profil « localdb ») : en production, utiliser Neon.
+  postgres:
+    image: postgres:16-alpine
+    container_name: attasabook_postgres
+    profiles: [localdb]
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_DATABASE:-attasabook}
+      POSTGRES_USER: ${DB_USERNAME:-attasa_user}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD requis}
+    volumes: [pg_data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-attasa_user} -d ${DB_DATABASE:-attasabook}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [attasa]
+
+volumes:
+  storage_public:
+  redis_data:
+  pg_data:
+
+networks:
+  attasa:

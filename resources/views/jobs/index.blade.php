@@ -19,6 +19,9 @@
         </select>
         <input name="location" value="{{ request('location') }}" placeholder="Ville" class="input">
         <button class="btn btn-primary">Rechercher</button>
+        <input name="category" value="{{ request('category') }}" placeholder="Secteur" class="input">
+        <input name="salary_min" type="number" min="0" value="{{ request('salary_min') }}" placeholder="Salaire min (XOF)" class="input">
+        <select name="sort" class="select"><option value="recent">Plus récentes</option><option value="salary" @selected(request('sort')==='salary')>Salaire décroissant</option></select>
         <label class="flex items-center gap-2 text-sm col-span-2">
             <input type="checkbox" name="remote" value="1" @checked(request('remote'))> Télétravail uniquement
         </label>
@@ -37,15 +40,16 @@
                     @if($job->location)<span class="badge badge-muted">{{ $job->location }}</span>@endif
                     @if($job->salary_min)<span class="badge badge-primary">
                         {{ number_format($job->salary_min, 0, ',', ' ') }}@if($job->salary_max)–{{ number_format($job->salary_max, 0, ',', ' ') }}@endif
-                        {{ $job->salary_currency }}/{{ $job->salary_period === 'month' ? 'mois' : $job->salary_period }}</span>@endif
+                        {{ $job->salary_currency }}/{{ ['hour'=>'h','day'=>'jour','month'=>'mois','year'=>'an'][$job->salary_period] ?? $job->salary_period }}</span>@endif
                 </div>
             </div>
-            <div class="text-xs text-muted whitespace-nowrap self-start">{{ $job->created_at->diffForHumans() }}</div>
+            <div class="text-xs text-muted whitespace-nowrap self-start text-right">{{ $job->created_at->diffForHumans() }}
+                @if(in_array($job->id, $applied))<div class="badge badge-success mt-1">Déjà postulé</div>@endif</div>
         </a>
         @empty
         <div class="card card-body text-center text-muted py-12">
             Aucune offre ne correspond à votre recherche.
-            <a href="{{ route('jobs.recruiter') }}" class="text-primary">Publiez la première</a>.
+            <a href="{{ route('jobs.recruiter') }}" class="text-primary">Espace recruteur</a>.
         </div>
         @endforelse
     </div>

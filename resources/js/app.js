@@ -4,6 +4,9 @@
  */
 
 import './bootstrap.js';
+import { registerLive } from './live.js';
+import { registerPwa } from './pwa.js';
+import './profile-images.js';
 import Alpine from 'alpinejs';
 import persist  from '@alpinejs/persist';
 import collapse from '@alpinejs/collapse';
@@ -20,6 +23,13 @@ Alpine.plugin(morph);
 /* ─────────────────────────────────────────────────────────────
    STORE : THÈME DUAL
 ───────────────────────────────────────────────────────────── */
+// Couleur de la barre du navigateur par thème — à garder synchrone avec config/themes.php
+// et les blocs [data-theme] de resources/css/app.css (vérifié par tests/Feature/ThemesTest.php).
+const THEME_COLORS = {
+    orange: '#F97316', blue: '#1877F2', green: '#16A34A', purple: '#7C3AED', rose: '#E11D48', teal: '#0D9488',
+    dark: '#242526', 'dark-blue': '#242526', 'dark-green': '#242526', 'dark-purple': '#242526', 'dark-rose': '#242526', 'dark-teal': '#242526',
+};
+
 Alpine.store('theme', {
     current: Alpine.$persist('orange').as('attasa_theme'),
 
@@ -37,32 +47,37 @@ Alpine.store('theme', {
     },
 
     apply(theme) {
+        if (!THEME_COLORS[theme]) theme = 'orange';
         this.current = theme;
         document.documentElement.setAttribute('data-theme', theme);
-        // Couleur de la navbar mobile (meta theme-color)
-        const colors = { orange:'#F97316', blue:'#1877F2', dark:'#242526', 'dark-blue':'#242526' };
+        // Couleur de la barre du navigateur mobile (meta theme-color)
         let meta = document.querySelector('meta[name="theme-color"]');
         if (!meta) { meta = document.createElement('meta'); meta.name='theme-color'; document.head.appendChild(meta); }
-        meta.content = colors[theme] || colors.orange;
+        meta.content = THEME_COLORS[theme];
     },
+
+    isDark() { return this.current.startsWith('dark'); },
 
     toggle(t) {
         this.apply(t);
         fetch('/settings/theme', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': window.csrfToken },
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': window.csrfToken },
             body: JSON.stringify({ theme: t }),
         }).catch(() => {});
     },
 
+    /** Bascule clair ⇄ sombre en gardant la couleur choisie. */
     toggleDark() {
-        const t = this.current === 'dark' ? 'orange'
-                : this.current === 'dark-blue' ? 'blue'
-                : this.current === 'blue' ? 'dark-blue'
-                : 'dark';
+        const c = this.current;
+        const t = c.startsWith('dark') ? (c === 'dark' ? 'orange' : c.slice(5))
+                                       : (c === 'orange' ? 'dark' : 'dark-' + c);
         this.toggle(t);
     },
 });
+
+/* Menu complet (mobile / tablette) */
+Alpine.store('menu', { open: false });
 
 /* ─────────────────────────────────────────────────────────────
    STORE : NOTIFICATIONS
@@ -148,6 +163,7 @@ Alpine.data('createPost', () => ({
     previews:     [],
     pollOptions:  ['', ''],
     pollEndsAt:   '',
+    pollMultiple: false,
     loading:      false,
     charLimit:    63206,
     tab:          'text', // text|photo|video|feeling|checkin|poll
@@ -163,7 +179,7 @@ Alpine.data('createPost', () => ({
         this.content=''; this.type='text'; this.privacy='friends';
         this.feeling=''; this.feelingEmoji=''; this.bgColor='';
         this.files=[]; this.previews=[]; this.location='';
-        this.pollOptions=['','']; this.tab='text'; this.loading=false;
+        this.pollOptions=['','']; this.pollEndsAt=''; this.pollMultiple=false; this.tab='text'; this.loading=false;
     },
 
     onFileChange(e) {
@@ -202,6 +218,7 @@ Alpine.data('createPost', () => ({
             if (this.tab === 'poll') {
                 this.pollOptions.filter(o => o.trim()).forEach((o,i) => fd.append(`poll_options[${i}]`, o));
                 if (this.pollEndsAt) fd.append('poll_ends_at', this.pollEndsAt);
+                if (this.pollMultiple) fd.append('poll_multiple', '1');
             }
             const r = await fetch('/posts', {
                 method: 'POST',
@@ -263,13 +280,16 @@ Alpine.data('reactions', (postId, initialType, initialCount) => ({
     },
 
     startPress() {
-        this.pressTimer = setTimeout(() => { this.showBar = true; }, 400);
+        this.longPressed = false;
+        this.pressTimer = setTimeout(() => { this.showBar = true; this.longPressed = true; }, 450);
     },
     endPress() { clearTimeout(this.pressTimer); },
 
+    longPressed: false,
     quickReact() {
         clearTimeout(this.pressTimer);
-        if (this.showBar) { this.showBar = false; return; }
+        // Appui long (tactile) : la barre s'est ouverte, ce « clic » de relâchement ne doit pas réagir
+        if (this.longPressed) { this.longPressed = false; return; }
         this.react(this.myReaction || 'like');
     },
 
@@ -283,91 +303,373 @@ Alpine.data('reactions', (postId, initialType, initialCount) => ({
                 headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': window.csrfToken },
                 body: JSON.stringify({ type }),
             });
+            if (!r.ok) throw new Error('react');
             const d = await r.json();
-            this.counts = d;
-        } catch { this.myReaction = prev; }
+            this.counts = { total: d.total ?? 0, ...(d.counts || {}) };
+            this.$dispatch('reactions-changed', { postId: this.postId, total: d.total ?? 0 });
+        } catch { this.myReaction = prev; window.toast?.('Réaction impossible', 'error'); }
+    },
+}));
+
+/* Texte → HTML sûr (échappé, puis #hashtags, @mentions et liens) — miroir de App\Support\RichText */
+window.richText = function(text) {
+    const esc = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+    let html = esc(text);
+    html = html.replace(/(^|[^\w"=/])(https?:\/\/[^\s<]+[^\s<.,;:!?)\]'"])/giu, (m, pre, url) => `${pre}<a href="${url}" target="_blank" rel="nofollow noopener noreferrer ugc" class="text-primary hover:underline break-all">${url}</a>`);
+    return html.split(/(<a\b.*?<\/a>)/gis).map((part, i) => i % 2 ? part : part
+        .replace(/(^|[^\w&])#([\p{L}\p{N}_]{1,60})/gu, (m, pre, t) => `${pre}<a href="/hashtag/${t.toLowerCase()}" class="text-primary hover:underline">#${t}</a>`)
+        .replace(/(^|[^\w@])@([A-Za-z0-9._]{3,50})/g, (m, pre, n) => `${pre}<a href="/${n.replace(/\.+$/, '')}" class="text-primary font-medium hover:underline">@${n}</a>`)
+    ).join('').replace(/\n/g, '<br>');
+};
+
+/* ─────────────────────────────────────────────────────────────
+   COMPOSANT : FIL DE COMMENTAIRES (2 niveaux, réactions, édition, épinglage)
+───────────────────────────────────────────────────────────── */
+Alpine.data('commentThread', (postId, meId, total, canComment) => ({
+    postId, meId, total, canComment,
+    items: [], loaded: false, loading: false, page: 1, last: 1,
+    text: '', sending: false,
+    replyTo: null, replyText: '',
+    editing: null, editText: '',
+    reactionTypes: [['like','👍'],['love','❤️'],['haha','😂'],['wow','😮'],['sad','😢'],['angry','😡']],
+    pickerFor: null,
+
+    rich(t) { return window.richText(t); },
+
+    async open() { if (!this.loaded) await this.load(); },
+
+    async load(more = false) {
+        if (this.loading) return;
+        this.loading = true;
+        try {
+            const page = more ? this.page + 1 : 1;
+            const d = await window.act(`/posts/${this.postId}/comments?page=${page}`, 'GET');
+            const rows = d.data.map(c => ({ ...c, replies: [], showReplies: false, repliesLoaded: false }));
+            this.items = more ? this.items.concat(rows) : rows;
+            this.page = d.current_page; this.last = d.last_page; this.total = d.total ?? this.total;
+            this.canComment = d.can_comment;
+            this.loaded = true;
+            if (!more) this.$dispatch('comments-changed', { postId: this.postId, total: this.total });
+        } finally { this.loading = false; }
+    },
+
+    find(id) {
+        for (const c of this.items) {
+            if (c.id === id) return { c, list: this.items, parent: null };
+            const r = c.replies.find(x => x.id === id);
+            if (r) return { c: r, list: c.replies, parent: c };
+        }
+        return null;
+    },
+
+    async submit() {
+        const content = this.text.trim();
+        if (!content || this.sending) return;
+        this.sending = true;
+        try {
+            const c = await window.act(`/posts/${this.postId}/comments`, 'POST', { content });
+            this.items.unshift({ ...c, replies: [], showReplies: false, repliesLoaded: true });
+            this.text = ''; this.total++;
+            this.$dispatch('comments-changed', { postId: this.postId, total: this.total });
+        } finally { this.sending = false; }
+    },
+
+    startReply(c, mention = null) {
+        this.replyTo = c.parent_id || c.id;
+        this.replyText = mention ? `@${mention} ` : '';
+        this.$nextTick(() => document.getElementById(`reply-input-${this.postId}`)?.focus());
+    },
+
+    async submitReply() {
+        const content = this.replyText.trim();
+        if (!content || this.sending) return;
+        this.sending = true;
+        try {
+            const parent = this.items.find(c => c.id === this.replyTo);
+            const r = await window.act(`/posts/${this.postId}/comments`, 'POST', { content, parent_id: this.replyTo });
+            if (parent) {
+                if (!parent.repliesLoaded) await this.toggleReplies(parent, true);
+                if (!parent.replies.find(x => x.id === r.id)) parent.replies.push(r);
+                parent.replies_count = parent.replies.length; parent.showReplies = true;
+            }
+            this.replyTo = null; this.replyText = ''; this.total++;
+            this.$dispatch('comments-changed', { postId: this.postId, total: this.total });
+        } finally { this.sending = false; }
+    },
+
+    async toggleReplies(c, force = false) {
+        if (!force && c.showReplies) { c.showReplies = false; return; }
+        if (!c.repliesLoaded) {
+            c.replies = await window.act(`/comments/${c.id}/replies`, 'GET');
+            c.repliesLoaded = true;
+        }
+        c.showReplies = true;
+    },
+
+    async react(c, type) {
+        this.pickerFor = null;
+        const d = await window.act(`/comments/${c.id}/react`, 'POST', { type });
+        c.my_reaction = d.my_reaction; c.reactions_total = d.total; c.reactions = d.counts;
+    },
+
+    startEdit(c) { this.editing = c.id; this.editText = c.content || ''; },
+
+    async saveEdit(c) {
+        const content = this.editText.trim();
+        if (!content) return;
+        const d = await window.act(`/comments/${c.id}`, 'PUT', { content });
+        c.content = d.content; c.edited = true; this.editing = null;
+    },
+
+    async remove(c) {
+        if (!confirm('Supprimer ce commentaire ?')) return;
+        await window.act(`/comments/${c.id}`, 'DELETE');
+        const f = this.find(c.id);
+        if (!f) return;
+        const removed = 1 + (f.parent ? 0 : (c.replies_count || 0));
+        f.list.splice(f.list.indexOf(f.c), 1);
+        if (f.parent) f.parent.replies_count = Math.max(0, (f.parent.replies_count || 1) - 1);
+        this.total = Math.max(0, this.total - removed);
+        this.$dispatch('comments-changed', { postId: this.postId, total: this.total });
+    },
+
+    async togglePin(c) {
+        await window.act(`/comments/${c.id}/${c.is_pinned ? 'unpin' : 'pin'}`, 'POST');
+        await this.load();
+    },
+
+    report(c) { window.reportContent('App\\Models\\Comment', c.id); },
+}));
+
+/* ─────────────────────────────────────────────────────────────
+   COMPOSANT : ÉDITION / PARTAGE D'UNE PUBLICATION
+───────────────────────────────────────────────────────────── */
+Alpine.data('postManager', (init) => ({
+    postId: init.id,
+    content: init.content || '',
+    editedAt: init.editedAt || null,
+    privacy: init.privacy || 'friends',
+    commentsDisabled: !!init.commentsDisabled,
+    reactionsDisabled: !!init.reactionsDisabled,
+    canChangePrivacy: !!init.canChangePrivacy,
+    selLists: init.lists || [],
+    selExcept: init.except || [],
+    myLists: null,
+    editOpen: false, shareOpen: false, saving: false,
+    shareText: '', sharePrivacy: init.defaultPrivacy || 'friends',
+    saved: !!init.saved,
+
+    async openEdit() {
+        this.editOpen = true;
+        if (this.canChangePrivacy && this.myLists === null) {
+            try { this.myLists = await window.act('/friends/lists/mine', 'GET', null, { silent: true }); } catch { this.myLists = []; }
+        }
+    },
+
+    toggleIn(arr, id) { const i = arr.indexOf(id); i === -1 ? arr.push(id) : arr.splice(i, 1); },
+
+    async saveEdit() {
+        if (this.saving) return;
+        if (this.privacy === 'custom' && !this.selLists.length && !this.selExcept.length) {
+            return window.toast('Choisissez au moins une liste pour une audience personnalisée', 'warning');
+        }
+        this.saving = true;
+        try {
+            const body = { content: this.content, comments_disabled: this.commentsDisabled, reactions_disabled: this.reactionsDisabled };
+            if (this.canChangePrivacy) {
+                body.privacy = this.privacy;
+                if (this.privacy === 'custom') body.privacy_custom = { lists: this.selLists, except: this.selExcept };
+            }
+            await window.act(`/posts/${this.postId}`, 'PUT', body);
+            this.editedAt = new Date().toISOString();
+            this.editOpen = false;
+            this.$dispatch('post-updated', { content: this.content, privacy: this.privacy, commentsDisabled: this.commentsDisabled, reactionsDisabled: this.reactionsDisabled });
+            window.toast('Publication modifiée', 'success');
+        } finally { this.saving = false; }
+    },
+
+    async share() {
+        if (this.saving) return;
+        this.saving = true;
+        try {
+            await window.act(`/posts/${this.postId}/share`, 'POST', { message: this.shareText || null, privacy: this.sharePrivacy });
+            this.shareOpen = false; this.shareText = '';
+            window.toast('Publication partagée sur votre profil', 'success');
+        } finally { this.saving = false; }
+    },
+
+    async remove() {
+        if (!confirm('Supprimer définitivement cette publication ?')) return;
+        await window.act(`/posts/${this.postId}`, 'DELETE');
+        document.getElementById(`post-${this.postId}`)?.remove();
+        window.toast('Publication supprimée', 'success');
+    },
+
+    async toggleSave() {
+        const d = await window.act(`/posts/${this.postId}/save`, this.saved ? 'DELETE' : 'POST');
+        this.saved = !!d.saved;
+        window.toast(this.saved ? 'Publication enregistrée' : 'Retirée de vos enregistrements', 'success');
+    },
+
+    async hide() {
+        await window.act(`/posts/${this.postId}/hide`, 'POST');
+        document.getElementById(`post-${this.postId}`)?.remove();
+        window.toast('Publication masquée', 'success');
     },
 }));
 
 /* ─────────────────────────────────────────────────────────────
    COMPOSANT : MESSENGER
 ───────────────────────────────────────────────────────────── */
-Alpine.data('messenger', (convId) => ({
-    messages:    [],
-    message:     '',
-    typing:      false,
-    typingUser:  null,
-    sending:     false,
-    replyTo:     null,
-    recording:   false,
-    mediaRec:    null,
-    audioChunks: [],
-    page:        1,
-    hasMore:     true,
-    loading:     true,
+Alpine.data('messenger', (convId, meId, isGroup = false) => ({
+    messages:      [],
+    newMessage:    '',
+    attachments:   [],
+    sending:       false,
+    replyTo:       null,
+    partnerTyping: false,
+    page:          1,
+    hasMore:       false,
+    loading:       true,
+    pickerFor:     null,
+    emojis:        ['👍', '❤️', '😂', '😮', '😢', '🙏'],
+    recording:     false,
+    mediaRec:      null,
+    audioChunks:   [],
+    _typeTimer:    null,
+    _typingHide:   null,
 
     async init() {
         await this.loadMessages();
-        this.scrollBottom();
+        this.$nextTick(() => this.scrollBottom());
         this.listenEcho();
+        this.markRead();
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) this.markRead(); });
+        window.addEventListener('focus', () => this.markRead());
+    },
+
+    headers(json = true) {
+        const h = { 'X-CSRF-TOKEN': window.csrfToken, 'Accept': 'application/json' };
+        if (json) h['Content-Type'] = 'application/json';
+        return h;
     },
 
     async loadMessages(prepend = false) {
         this.loading = true;
         try {
-            const r = await fetch(`/messages/${convId}/messages?page=${this.page}`);
+            const r = await fetch(`/messages/${convId}/messages?page=${this.page}`, { headers: { 'Accept': 'application/json' } });
             const d = await r.json();
             const msgs = (d.data || []).reverse();
-            if (prepend) this.messages = [...msgs, ...this.messages];
-            else         this.messages = msgs;
+            this.messages = prepend ? [...msgs, ...this.messages] : msgs;
             this.hasMore = d.current_page < d.last_page;
         } finally { this.loading = false; }
     },
 
     async loadMore() {
         if (!this.hasMore || this.loading) return;
+        const el = this.$refs.chatBody, prev = el.scrollHeight;
         this.page++;
         await this.loadMessages(true);
+        this.$nextTick(() => { el.scrollTop = el.scrollHeight - prev; });
+    },
+
+    onScroll(e) { if (e.target.scrollTop === 0) this.loadMore(); },
+
+    addFiles(e) { this.attachments = [...this.attachments, ...Array.from(e.target.files)].slice(0, 10); e.target.value = ''; },
+    removeFile(i) { this.attachments.splice(i, 1); },
+
+    onKeydown(e) {
+        if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); this.send(); }
+        else this.onType();
     },
 
     async send() {
-        if (!this.message.trim() && !this.recording) return;
+        const text = this.newMessage.trim();
+        if ((!text && !this.attachments.length) || this.sending) return;
         this.sending = true;
         try {
-            const payload = {
-                conversation_id: convId,
-                content:         this.message,
-                type:            'text',
-                reply_to_id:     this.replyTo?.id || null,
-            };
-            const r = await fetch('/messages', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': window.csrfToken },
-                body: JSON.stringify(payload),
-            });
-            const msg = await r.json();
-            this.messages.push(msg);
-            this.message  = '';
-            this.replyTo  = null;
+            // Un message par pièce jointe ; le texte accompagne la première.
+            const files = this.attachments.length ? this.attachments : [null];
+            for (let i = 0; i < files.length; i++) {
+                const fd = new FormData();
+                fd.append('conversation_id', convId);
+                if (i === 0 && text) fd.append('content', text);
+                if (i === 0 && this.replyTo) fd.append('reply_to_id', this.replyTo.id);
+                if (files[i]) fd.append('attachments[]', files[i]);
+                const r = await fetch('/messages', { method: 'POST', headers: this.headers(false), body: fd });
+                if (!r.ok) { window.toast?.('Message non envoyé', 'error'); break; }
+                this.push(await r.json());
+            }
+            this.newMessage = ''; this.attachments = []; this.replyTo = null;
             this.$nextTick(() => this.scrollBottom());
         } finally { this.sending = false; }
     },
 
+    push(msg) {
+        if (!this.messages.find(m => m.id === msg.id)) this.messages.push(msg);
+    },
+
     setReply(msg) { this.replyTo = msg; this.$refs.input?.focus(); },
+
+    /* ── Accusés de lecture ── */
+    markRead() {
+        if (document.hidden) return;
+        fetch(`/messages/${convId}/read`, { method: 'POST', headers: this.headers() }).catch(() => {});
+    },
+
+    readers(msg) { return (msg.reads || []).filter(r => r.user_id !== meId); },
+    isRead(msg)  { return this.readers(msg).length > 0; },
+    readLabel(msg) {
+        const n = this.readers(msg).length;
+        if (!n) return '';
+        return isGroup ? `Vu par ${n}` : 'Vu';
+    },
+
+    /* ── Réactions ── */
+    groupedReactions(msg) {
+        const g = {};
+        (msg.reactions || []).forEach(r => { (g[r.emoji] ||= { emoji: r.emoji, count: 0, mine: false }); g[r.emoji].count++; if (r.user_id === meId) g[r.emoji].mine = true; });
+        return Object.values(g);
+    },
+
+    async react(msg, emoji) {
+        this.pickerFor = null;
+        const r = await fetch(`/message/${msg.id}/react`, { method: 'POST', headers: this.headers(), body: JSON.stringify({ emoji }) });
+        if (r.ok) msg.reactions = (await r.json()).reactions;
+    },
+
+    async remove(msg, forAll) {
+        const r = await fetch(`/message/${msg.id}?for_all=${forAll ? 1 : 0}`, { method: 'DELETE', headers: this.headers() });
+        if (r.ok) this.messages = this.messages.filter(m => m.id !== msg.id);
+    },
 
     listenEcho() {
         if (!window.Echo) return;
         window.Echo.private(`conversation.${convId}`)
             .listen('.MessageSent', (e) => {
-                if (e.message && !this.messages.find(m => m.id === e.message.id)) {
-                    this.messages.push(e.message);
-                    this.$nextTick(() => this.scrollBottom());
-                }
+                if (!e.message) return;
+                this.push(e.message);
+                this.$nextTick(() => this.scrollBottom());
+                this.markRead();
             })
-            .listenForWhisper('typing', (e) => {
-                this.typingUser = e.name;
-                clearTimeout(this._typingTimer);
-                this._typingTimer = setTimeout(() => this.typingUser = null, 2500);
+            .listen('.MessagesRead', (e) => {
+                this.messages.forEach(m => {
+                    if (e.message_ids.includes(m.id) && !(m.reads || []).some(r => r.user_id === e.user_id)) {
+                        (m.reads ||= []).push({ user_id: e.user_id, read_at: e.read_at });
+                    }
+                });
+            })
+            .listen('.MessageReactionChanged', (e) => {
+                const m = this.messages.find(x => x.id === e.message_id);
+                if (m) m.reactions = e.reactions;
+            })
+            .listen('.MessageDeleted', (e) => {
+                this.messages = this.messages.filter(x => x.id !== e.message_id);
+            })
+            .listenForWhisper('typing', () => {
+                this.partnerTyping = true;
+                clearTimeout(this._typingHide);
+                this._typingHide = setTimeout(() => this.partnerTyping = false, 2500);
             });
     },
 
@@ -375,13 +677,12 @@ Alpine.data('messenger', (convId) => ({
         if (!window.Echo) return;
         clearTimeout(this._typeTimer);
         this._typeTimer = setTimeout(() => {
-            window.Echo.private(`conversation.${convId}`)
-                .whisper('typing', { name: window.authUserName || 'Quelqu\'un' });
+            window.Echo.private(`conversation.${convId}`).whisper('typing', { name: window.authUserName || '' });
         }, 300);
     },
 
     scrollBottom() {
-        const el = this.$refs.messages;
+        const el = this.$refs.chatBody;
         if (el) el.scrollTop = el.scrollHeight;
     },
 
@@ -397,18 +698,17 @@ Alpine.data('messenger', (convId) => ({
 
     async stopRecording() {
         if (!this.mediaRec) return;
-        this.mediaRec.stop();
-        this.recording = false;
         this.mediaRec.onstop = async () => {
+            this.mediaRec.stream.getTracks().forEach(t => t.stop());
             const blob = new Blob(this.audioChunks, { type: 'audio/webm' });
             const fd = new FormData();
             fd.append('conversation_id', convId);
-            fd.append('type', 'audio');
-            fd.append('attachment', blob, 'voice.webm');
-            await fetch('/messages', { method:'POST', headers:{'X-CSRF-TOKEN':window.csrfToken}, body:fd });
-            await this.loadMessages();
-            this.scrollBottom();
+            fd.append('attachments[]', blob, 'voice.webm');
+            const r = await fetch('/messages', { method: 'POST', headers: this.headers(false), body: fd });
+            if (r.ok) { this.push(await r.json()); this.$nextTick(() => this.scrollBottom()); }
         };
+        this.mediaRec.stop();
+        this.recording = false;
     },
 }));
 
@@ -456,6 +756,30 @@ Alpine.data('storyViewer', (stories) => ({
     playing:   true,
     duration:  5000,
     _timer:    null,
+
+    replyText: '',
+    replySent: false,
+
+    async sendReply(emoji = null) {
+        const content = this.replyText.trim();
+        if (!emoji && !content) return;
+        const r = await fetch(`/stories/${this.story.id}/reply`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': window.csrfToken },
+            body: JSON.stringify(emoji ? { emoji } : { content }),
+        });
+        if (r.ok) { this.replyText = ''; this.replySent = true; setTimeout(() => this.replySent = false, 1500); }
+        else window.toast?.('Réponse non envoyée', 'error');
+    },
+
+    /** Ouvre une mise à la une (à la une du profil) dans le même lecteur. */
+    async openHighlight(id) {
+        const r = await fetch(`/highlights/${id}`, { headers: { 'Accept': 'application/json' } });
+        if (!r.ok) return window.toast?.('Contenu indisponible', 'error');
+        const d = await r.json();
+        this.stories = [{ user: d.user, stories: d.stories, is_highlight: true }];
+        this.open(0, 0);
+    },
 
     get group()   { return this.stories[this.groupIdx] || null; },
     get story()   { return this.group?.stories?.[this.storyIdx] || null; },
@@ -518,137 +842,226 @@ Alpine.data('storyViewer', (stories) => ({
 }));
 
 /* ─────────────────────────────────────────────────────────────
-   COMPOSANT : LIVE STREAM
+   LIVEKIT : helpers communs (lives + appels)
+   Le SDK est chargé à la demande (chunk séparé) : il n'alourdit pas les autres pages.
 ───────────────────────────────────────────────────────────── */
-Alpine.data('liveStream', (liveId) => ({
-    messages:     [],
-    message:      '',
-    viewers:      0,
-    reactions:    { like:0, love:0, haha:0, wow:0 },
-    floatingReacs:[],
+// X-Socket-ID : Laravel n'envoie pas les diffusions « toOthers » à l'onglet qui a émis la requête (pas de doublon d'affichage)
+const jsonHeaders = () => ({ 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': window.csrfToken, ...(window.Echo?.socketId?.() ? { 'X-Socket-ID': window.Echo.socketId() } : {}) });
+
+async function postJson(url, body) {
+    const r = await fetch(url, { method: 'POST', headers: jsonHeaders(), body: JSON.stringify(body || {}), credentials: 'same-origin' });
+    const data = await r.json().catch(() => ({}));
+    return { ok: r.ok, status: r.status, data };
+}
+
+/**
+ * Les objets LiveKit (salle, pistes) ne doivent JAMAIS passer par la réactivité d'Alpine : une fois enveloppés
+ * dans un Proxy, structuredClone() et les champs privés échouent (« #<Object> could not be cloned ») et la caméra
+ * ne démarre pas. __v_skip est le drapeau « markRaw » de la réactivité Vue utilisée par Alpine.
+ */
+function noReactive(obj) { Object.defineProperty(obj, '__v_skip', { value: true, configurable: true }); return obj; }
+window.noReactive = noReactive;
+
+/** Connexion à une salle LiveKit + gestion des tuiles vidéo/audio dans `stage`. */
+async function lkOpen({ url, token, stage, audioHost, onState, onRemote, hostIdentity }) {
+    const { Room, RoomEvent, Track } = await import('livekit-client');
+    const room = new Room({ adaptiveStream: true, dynacast: true });
+    const tiles = new Map();
+
+    const tileFor = (participant) => {
+        let t = tiles.get(participant.identity);
+        if (!t) {
+            t = document.createElement('div');
+            t.className = 'lk-tile';
+            t.dataset.identity = participant.identity;
+            if (hostIdentity) t.style.order = participant.identity === hostIdentity ? '0' : '1';
+            const label = document.createElement('span');
+            label.className = 'lk-label';
+            label.textContent = participant.name || participant.identity;
+            t.appendChild(label);
+            stage.appendChild(t);
+            tiles.set(participant.identity, t);
+            onState?.('tiles', tiles.size);
+        }
+        return t;
+    };
+    const dropTile = (identity) => { tiles.get(identity)?.remove(); tiles.delete(identity); onState?.('tiles', tiles.size); };
+
+    room.on(RoomEvent.TrackSubscribed, (track, _pub, participant) => {
+        if (track.kind === Track.Kind.Video) {
+            const el = track.attach(); el.playsInline = true;
+            tileFor(participant).prepend(el);
+            onRemote?.(participant, true);
+        } else if (track.kind === Track.Kind.Audio) {
+            audioHost.appendChild(track.attach());
+        }
+    });
+    room.on(RoomEvent.TrackUnsubscribed, (track, _pub, participant) => {
+        track.detach().forEach(el => el.remove());
+        if (track.kind === Track.Kind.Video) tiles.get(participant.identity)?.querySelector('video')?.remove();
+    });
+    room.on(RoomEvent.ParticipantConnected, (p) => { onRemote?.(p, true); });
+    room.on(RoomEvent.ParticipantDisconnected, (p) => { dropTile(p.identity); onRemote?.(p, false); });
+    room.on(RoomEvent.LocalTrackPublished, (pub, participant) => {
+        if (pub.track && pub.track.kind === Track.Kind.Video) {
+            const el = pub.track.attach(); el.muted = true; el.playsInline = true;
+            tileFor(participant).prepend(el);
+        }
+    });
+    room.on(RoomEvent.LocalTrackUnpublished, (pub, participant) => {
+        pub.track?.detach().forEach(el => el.remove());
+    });
+    room.on(RoomEvent.AudioPlaybackStatusChanged, () => onState?.('audio', room.canPlaybackAudio));
+    room.on(RoomEvent.Reconnecting, () => onState?.('connection', 'reconnecting'));
+    room.on(RoomEvent.Reconnected, () => onState?.('connection', 'connected'));
+    room.on(RoomEvent.Disconnected, () => onState?.('connection', 'disconnected'));
+
+    await room.connect(url, token);
+    onState?.('connection', 'connected');
+    onState?.('audio', room.canPlaybackAudio);
+    // Participants déjà présents : leurs pistes arrivent par TrackSubscribed
+    room.remoteParticipants.forEach(p => onRemote?.(p, true));
+    return noReactive(room);
+}
+
+function lkErrorMessage(e) {
+    const n = e?.name || '';
+    if (n === 'NotAllowedError' || n === 'PermissionDeniedError') return 'Autorisez la caméra et le micro dans votre navigateur.';
+    if (n === 'NotFoundError' || n === 'DevicesNotFoundError') return 'Aucune caméra ou aucun micro détecté.';
+    const m = String(e?.message || '');
+    if (/pc connection|ice|timeout|timed out|websocket|signal/i.test(m)) {
+        return 'Connexion vidéo impossible depuis ce réseau. Essayez en Wi-Fi ou avec un autre réseau mobile, puis réessayez.';
+    }
+    return m || 'Connexion impossible.';
+}
+
+/* Page d'un live : voir resources/js/live.js */
+registerLive(Alpine, { postJson, lkOpen, lkErrorMessage });
+
+/* ─────────────────────────────────────────────────────────────
+   COMPOSANT : PAGE D'APPEL (1:1, groupe, salon ouvert) — LiveKit
+───────────────────────────────────────────────────────────── */
+Alpine.data('callRoom', (cfg) => ({
+    id: cfg.id, type: cfg.type, roomToken: cfg.roomToken, status: 'connecting', error: '', endReason: '',
+    room: null, muted: false, videoOff: false, sharing: false, duration: 0, _timer: null, remote: 0, audioBlocked: false,
 
     async init() {
-        if (!window.Echo) return;
-        window.Echo.channel(`live.${liveId}`)
-            .listen('.LiveMessageEvent', (e) => {
-                this.messages.push(e.message);
-                if (this.messages.length > 100) this.messages.shift();
-                this.$nextTick(() => {
-                    const el = this.$refs.chatList;
-                    if (el) el.scrollTop = el.scrollHeight;
-                });
-            })
-            .listen('.LiveReactionEvent', (e) => {
-                this.reactions[e.type] = (this.reactions[e.type]||0) + 1;
-                this.floatingReacs.push({ id: Date.now(), emoji: e.emoji });
-                setTimeout(() => this.floatingReacs.shift(), 1600);
+        if (window.Echo && window.authUserId) {
+            window.Echo.private(`user.${window.authUserId}`).listen('.CallStatusChanged', async (e) => {
+                if (e.call_id !== this.id) return;
+                if (['ended', 'missed', 'declined'].includes(e.status)) await this.finish(e.status);
+                else if (e.status === 'active' && this.status === 'ringing') this.status = 'active';
             });
+        }
+        window.addEventListener('pagehide', () => {
+            const fd = new FormData(); fd.append('_token', window.csrfToken);
+            navigator.sendBeacon(`/calls/${this.id}/end`, fd);
+        });
+        await this.connect();
     },
 
-    async sendMessage() {
-        if (!this.message.trim()) return;
-        await fetch(`/live/${liveId}/message`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': window.csrfToken },
-            body: JSON.stringify({ content: this.message }),
-        });
-        this.message = '';
+    async connect() {
+        const { ok, data } = await postJson(`/calls/${this.id}/token`, this.roomToken ? { room: this.roomToken } : {});
+        if (!ok) { this.status = 'error'; this.error = data.message || 'Impossible de rejoindre l\'appel.'; return; }
+        try {
+            this.room = await lkOpen({
+                url: data.url, token: data.token, stage: this.$refs.stage, audioHost: this.$refs.audio,
+                onState: (k, v) => { if (k === 'audio') this.audioBlocked = !v; if (k === 'connection' && v === 'disconnected' && this.status !== 'ended') this.finish('ended'); },
+                onRemote: () => { this.remote = this.room ? this.room.remoteParticipants.size : 0; this.refreshStatus(); },
+            });
+            await this.room.localParticipant.setMicrophoneEnabled(true);
+            if (this.type === 'video') await this.room.localParticipant.setCameraEnabled(true); else this.videoOff = true;
+            this.remote = this.room.remoteParticipants.size;
+            this.status = this.remote > 0 ? 'active' : 'ringing';
+            this.refreshStatus();
+        } catch (e) {
+            this.status = 'error'; this.error = lkErrorMessage(e);
+            await this.room?.disconnect().catch(() => {});
+        }
     },
 
-    async sendReaction(type) {
-        const emojis = { like:'👍', love:'❤️', haha:'😂', wow:'😮' };
-        await fetch(`/live/${liveId}/react`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': window.csrfToken },
-            body: JSON.stringify({ type }),
-        });
+    refreshStatus() {
+        if (this.remote > 0 && this.status !== 'ended') {
+            this.status = 'active';
+            if (!this._timer) this._timer = setInterval(() => this.duration++, 1000);
+        }
+    },
+
+    async toggleMute() { this.muted = !this.muted; await this.room?.localParticipant.setMicrophoneEnabled(!this.muted); },
+    async toggleVideo() { this.videoOff = !this.videoOff; await this.room?.localParticipant.setCameraEnabled(!this.videoOff); },
+    async shareScreen() {
+        try { this.sharing = !this.sharing; await this.room?.localParticipant.setScreenShareEnabled(this.sharing); }
+        catch { this.sharing = false; }
+    },
+    enableAudio() { this.room?.startAudio(); this.audioBlocked = false; },
+
+    async finish(reason) {
+        clearInterval(this._timer); this._timer = null;
+        const r = this.room; this.room = null;
+        this.status = 'ended'; this.endReason = reason;
+        if (r) { try { await r.disconnect(); } catch {} }
+    },
+    async hangup() {
+        const was = this.status;
+        await postJson(`/calls/${this.id}/end`);
+        await this.finish('ended');
+    },
+
+    get durationFormatted() {
+        const m = Math.floor(this.duration / 60), s = this.duration % 60;
+        return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    },
+    get statusLabel() {
+        return { connecting: 'Connexion…', ringing: 'Ça sonne…', active: 'En communication ' + this.durationFormatted, ended: 'Appel terminé', error: 'Erreur' }[this.status] || '';
     },
 }));
 
 /* ─────────────────────────────────────────────────────────────
-   COMPOSANT : WEBRTC CALL
+   COMPOSANT : GESTIONNAIRE D'APPELS (global) — appel entrant + lancement
 ───────────────────────────────────────────────────────────── */
-Alpine.data('webrtcCall', (callId, callType) => ({
-    localStream:    null,
-    remoteStream:   null,
-    pc:             null,
-    muted:          false,
-    videoOff:       false,
-    sharing:        false,
-    status:         'connecting',
-    duration:       0,
-    _durationTimer: null,
+Alpine.data('callManager', () => ({
+    incoming: null, _ringTimer: null, _audio: null, _dismiss: null,
 
-    async init() {
-        const constraints = {
-            audio: true,
-            video: callType === 'video' ? { width:{ideal:1280}, height:{ideal:720}, facingMode:'user' } : false,
-        };
+    init() {
+        if (!window.Echo || !window.authUserId) return;
+        window.Echo.private(`user.${window.authUserId}`)
+            .listen('.CallStarted', (e) => this.ring(e.call))
+            .listen('.CallStatusChanged', (e) => { if (this.incoming && this.incoming.id === e.call_id && e.status !== 'ringing') this.stop(); });
+    },
+
+    ring(call) {
+        this.incoming = call;
+        this.beep();
+        this._ringTimer = setInterval(() => this.beep(), 2000);
+        this._dismiss = setTimeout(() => this.stop(), 45000);
+    },
+    stop() {
+        this.incoming = null;
+        clearInterval(this._ringTimer); clearTimeout(this._dismiss);
+        try { this._audio?.close(); } catch {} this._audio = null;
+    },
+    beep() {
         try {
-            this.localStream = await navigator.mediaDevices.getUserMedia(constraints);
-            if (this.$refs.localVideo) this.$refs.localVideo.srcObject = this.localStream;
-            await this.setupPeer();
-        } catch (err) {
-            window.toast('Impossible d\'accéder à la caméra/micro', 'error');
-        }
+            this._audio = this._audio || new (window.AudioContext || window.webkitAudioContext)();
+            const o = this._audio.createOscillator(), g = this._audio.createGain();
+            o.frequency.value = 440; g.gain.value = 0.08;
+            o.connect(g); g.connect(this._audio.destination);
+            o.start(); o.stop(this._audio.currentTime + 0.6);
+        } catch { /* le navigateur bloque le son avant tout geste : la fenêtre reste visible */ }
     },
-
-    async setupPeer() {
-        this.pc = new RTCPeerConnection({
-            iceServers: [
-                { urls: 'stun:stun.l.google.com:19302' },
-                { urls: 'stun:stun1.l.google.com:19302' },
-            ]
-        });
-        this.localStream?.getTracks().forEach(t => this.pc.addTrack(t, this.localStream));
-        this.pc.ontrack = (e) => {
-            this.remoteStream = e.streams[0];
-            if (this.$refs.remoteVideo) this.$refs.remoteVideo.srcObject = this.remoteStream;
-            this.status = 'connected';
-            this._durationTimer = setInterval(() => this.duration++, 1000);
-        };
-        this.pc.onicecandidate = (e) => {
-            if (e.candidate && window.Echo) {
-                window.Echo.private(`call.${callId}`).whisper('ice-candidate', { candidate: e.candidate });
-            }
-        };
-        if (window.Echo) {
-            window.Echo.private(`call.${callId}`)
-                .listenForWhisper('offer',         async (d) => { await this.pc.setRemoteDescription(d.offer);  const ans = await this.pc.createAnswer(); await this.pc.setLocalDescription(ans); window.Echo.private(`call.${callId}`).whisper('answer', { answer: ans }); })
-                .listenForWhisper('answer',        async (d) => { await this.pc.setRemoteDescription(d.answer); })
-                .listenForWhisper('ice-candidate', async (d) => { try { await this.pc.addIceCandidate(d.candidate); } catch {} });
-        }
-        const offer = await this.pc.createOffer();
-        await this.pc.setLocalDescription(offer);
-        if (window.Echo) window.Echo.private(`call.${callId}`).whisper('offer', { offer });
+    async accept() {
+        const id = this.incoming.id;
+        const { ok, data } = await postJson(`/calls/${id}/join`);
+        this.stop();
+        if (ok) window.location.href = data.url; else window.toast?.(data.message || 'Appel terminé', 'error');
     },
-
-    toggleMute()  { this.muted = !this.muted; this.localStream?.getAudioTracks().forEach(t => t.enabled = !this.muted); },
-    toggleVideo() { this.videoOff = !this.videoOff; this.localStream?.getVideoTracks().forEach(t => t.enabled = !this.videoOff); },
-
-    async shareScreen() {
-        if (this.sharing) {
-            this.sharing = false;
-            this.localStream?.getVideoTracks().forEach(t => { this.pc.getSenders().find(s => s.track?.kind==='video')?.replaceTrack(t); });
-        } else {
-            const screen = await navigator.mediaDevices.getDisplayMedia({ video: true }).catch(() => null);
-            if (!screen) return;
-            this.sharing = true;
-            this.pc.getSenders().find(s => s.track?.kind==='video')?.replaceTrack(screen.getVideoTracks()[0]);
-        }
+    async decline() {
+        const id = this.incoming.id; this.stop();
+        await postJson(`/calls/${id}/decline`);
     },
-
-    end() {
-        clearInterval(this._durationTimer);
-        this.localStream?.getTracks().forEach(t => t.stop());
-        this.pc?.close();
-        fetch(`/calls/${callId}/end`, { method:'POST', headers:{'X-CSRF-TOKEN':window.csrfToken} });
-        window.location = '/';
-    },
-
-    get durationFormatted() {
-        const m = Math.floor(this.duration/60), s = this.duration%60;
-        return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+    async start(detail) {
+        const { ok, data } = await postJson('/calls', { conversation_id: detail.conversation_id, type: detail.type });
+        if (ok) window.location.href = data.url; else window.toast?.(data.message || 'Appel impossible', 'error');
     },
 }));
 
@@ -678,28 +1091,30 @@ Alpine.data('marketplaceFilter', () => ({
 /* ─────────────────────────────────────────────────────────────
    COMPOSANT : POLL VOTE
 ───────────────────────────────────────────────────────────── */
-Alpine.data('pollVote', (pollId, options, userVoted) => ({
+Alpine.data('pollVote', (pollId, options, myVotes, multiple) => ({
     pollId,
     options:   options || [],
-    voted:     userVoted || null,
+    mine:      Array.isArray(myVotes) ? myVotes : (myVotes ? [myVotes] : []),
+    multiple:  !!multiple,
     loading:   false,
 
+    get voted() { return this.mine.length > 0; },
     get totalVotes() { return this.options.reduce((a,o) => a + (o.votes_count||0), 0); },
     pct(o) { return this.totalVotes ? Math.round((o.votes_count||0)/this.totalVotes*100) : 0; },
 
     async vote(optId) {
-        if (this.voted) return;
+        if (this.loading || (this.voted && !this.multiple)) return;
         this.loading = true;
         try {
             const r = await fetch(`/polls/${pollId}/vote`, {
                 method: 'POST',
-                headers: { 'Content-Type':'application/json', 'X-CSRF-TOKEN': window.csrfToken },
+                headers: { 'Content-Type':'application/json', 'Accept':'application/json', 'X-CSRF-TOKEN': window.csrfToken },
                 body: JSON.stringify({ option_id: optId }),
             });
             const d = await r.json();
-            this.options = d.options;
-            this.voted   = optId;
-        } catch {}
+            if (!r.ok) { window.toast?.(d.message || 'Vote impossible', 'error'); }
+            else { this.options = d.options; this.mine = d.my_votes || []; }
+        } catch { window.toast?.('Réseau indisponible', 'error'); }
         this.loading = false;
     },
 }));
@@ -707,6 +1122,52 @@ Alpine.data('pollVote', (pollId, options, userVoted) => ({
 /* ─────────────────────────────────────────────────────────────
    UTILITAIRE : TOAST
 ───────────────────────────────────────────────────────────── */
+/* Appel JSON générique (CSRF inclus) : renvoie les données ou lève une erreur affichée en toast. */
+window.act = async function(url, method = 'POST', body = null, opts = {}) {
+    const r = await fetch(url, {
+        method,
+        headers: { 'X-CSRF-TOKEN': window.csrfToken, 'Accept': 'application/json', ...(body ? { 'Content-Type': 'application/json' } : {}) },
+        body: body ? JSON.stringify(body) : null,
+    });
+    let data = null;
+    try { data = await r.json(); } catch (e) { /* réponse vide */ }
+    if (!r.ok) {
+        const msg = data?.message || (data?.errors ? Object.values(data.errors).flat()[0] : null) || 'Action impossible';
+        if (!opts.silent) window.toast?.(msg, 'error');
+        const err = new Error(msg);
+        err.handled = true;   // déjà signalée à l'utilisateur par un toast : pas de bruit dans la console
+        err.status = r.status;
+        throw err;
+    }
+    return data;
+};
+window.addEventListener('unhandledrejection', (e) => { if (e.reason && e.reason.handled) e.preventDefault(); });
+
+/* Signalement générique (profil, page, groupe, événement, annonce…) : petite boîte de dialogue sans dépendance. */
+window.reportContent = function(type, id) {
+    const reasons = { spam:'Spam ou contenu indésirable', nudity:'Nudité ou activité sexuelle', violence:'Violence ou automutilation', hate_speech:'Discours haineux', false_information:'Fausses informations', scam:'Arnaque ou fraude', harassment:'Harcèlement', suicide:'Suicide ou automutilation', other:'Autre raison' };
+    const wrap = document.createElement('div');
+    wrap.className = 'modal-backdrop';
+    wrap.innerHTML = '<div class="modal modal-sm p-5"><h3 class="font-bold text-lg mb-3">🚩 Signaler</h3><div class="space-y-1" data-reasons></div><textarea class="input mt-3 text-sm" rows="2" maxlength="1000" placeholder="Précisions (facultatif)"></textarea><button class="btn btn-ghost btn-full mt-3" data-cancel>Annuler</button></div>';
+    const list = wrap.querySelector('[data-reasons]');
+    Object.entries(reasons).forEach(([k, label]) => {
+        const b = document.createElement('button');
+        b.className = 'w-full text-left p-2.5 rounded-lg hover:bg-hover transition text-sm';
+        b.textContent = label;
+        b.onclick = async () => {
+            try {
+                await window.act('/reports', 'POST', { reportable_type: type, reportable_id: id, reason: k, description: wrap.querySelector('textarea').value || null });
+                window.toast('Merci pour votre signalement', 'success');
+            } catch (e) { /* toast déjà affiché */ }
+            wrap.remove();
+        };
+        list.appendChild(b);
+    });
+    wrap.querySelector('[data-cancel]').onclick = () => wrap.remove();
+    wrap.addEventListener('click', e => { if (e.target === wrap) wrap.remove(); });
+    document.body.appendChild(wrap);
+};
+
 window.toast = function(message, type = 'info', url = null) {
     const icons = { success:'✅', error:'❌', warning:'⚠️', info:'ℹ️' };
     const container = document.getElementById('toast-container');
@@ -767,19 +1228,66 @@ if (reverbMeta && reverbMeta.dataset.key) {
 /* ─────────────────────────────────────────────────────────────
    VITE CONFIG / PREFETCH
 ───────────────────────────────────────────────────────────── */
-// Prefetch les routes probables
-if ('requestIdleCallback' in window) {
-    requestIdleCallback(() => {
-        ['/', '/notifications', '/messages'].forEach(url => {
-            const link = document.createElement('link');
-            link.rel  = 'prefetch'; link.href = url;
-            document.head.appendChild(link);
-        });
+/* Boost d'une publication : fenêtre de saisie (budget, durée, estimation de portée), retenue sur le portefeuille, validation par un administrateur */
+window.openBoost = function (postId) {
+    const src = document.querySelector('.boost-open'); const min = parseInt(src?.dataset.min || '1000', 10); const cpm = parseFloat(src?.dataset.cpm || '1000');
+    document.getElementById('boost-modal')?.remove();
+    const el = document.createElement('div'); el.id = 'boost-modal';
+    el.style.cssText = 'position:fixed;inset:0;z-index:99998;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:1rem';
+    el.innerHTML = `<div class="card card-body" style="max-width:24rem;width:100%" role="dialog" aria-modal="true">
+        <h3 class="font-bold text-lg mb-1">🚀 Booster cette publication</h3>
+        <p class="text-sm text-muted mb-3">Elle sera proposée à plus de monde, signalée « Sponsorisé ». Le budget est retenu sur votre portefeuille ; ce qui n'est pas dépensé vous est remboursé. Un administrateur valide avant diffusion.</p>
+        <label class="text-xs text-muted">Budget (XOF, min. ${min})<input id="boost-budget" type="number" min="${min}" step="100" value="${Math.max(min, 2000)}" class="input-field w-full"></label>
+        <label class="text-xs text-muted mt-2 block">Durée
+            <select id="boost-days" class="input-field w-full">${[1,3,7,14,30].map(d => `<option value="${d}" ${d === 7 ? 'selected' : ''}>${d} jour${d > 1 ? 's' : ''}</option>`).join('')}</select></label>
+        <p class="text-sm mt-3" id="boost-est"></p>
+        <p class="text-sm text-red-600 mt-1" id="boost-err" hidden></p>
+        <div class="flex gap-2 mt-4"><button type="button" class="btn-primary flex-1" id="boost-go">Booster</button><button type="button" class="btn-ghost" id="boost-cancel">Annuler</button></div></div>`;
+    document.body.appendChild(el);
+    const budget = el.querySelector('#boost-budget'), days = el.querySelector('#boost-days'), est = el.querySelector('#boost-est'), err = el.querySelector('#boost-err');
+    const refresh = () => { const b = parseFloat(budget.value) || 0; est.textContent = b >= min ? `≈ ${Math.round(b / cpm * 1000).toLocaleString('fr-FR')} affichages estimés · ${Math.round(b / parseInt(days.value, 10)).toLocaleString('fr-FR')} XOF par jour` : ''; };
+    budget.addEventListener('input', refresh); days.addEventListener('change', refresh); refresh();
+    const close = () => el.remove();
+    el.addEventListener('click', (e) => { if (e.target === el) close(); });
+    el.querySelector('#boost-cancel').onclick = close;
+    el.querySelector('#boost-go').onclick = async () => {
+        err.hidden = true; const b = parseFloat(budget.value);
+        if (!(b >= min)) { err.textContent = `Le budget minimum est de ${min} XOF.`; err.hidden = false; return; }
+        const btn = el.querySelector('#boost-go'); btn.disabled = true;
+        try { await window.act(`/posts/${postId}/boost`, 'POST', { budget: b, duration_days: parseInt(days.value, 10) }, { silent: true }); close(); window.toast?.('Boost soumis à validation', 'success'); }
+        catch (e) { err.textContent = e?.message || 'Le boost n\'a pas pu être créé.'; err.hidden = false; btn.disabled = false; }
+    };
+};
+
+// Retour visuel immédiat à chaque navigation : une barre de progression apparaît dès le toucher d'un lien,
+// avant même la réponse du serveur (l'application paraît réagir « tac »). Pas de préchargement de pages en arrière-plan :
+// chaque page préchargée coûte une requête serveur + base de données à chaque affichage.
+(function navigationFeedback() {
+    let bar = null, timer = null;
+    const show = () => {
+        if (!bar) { bar = document.createElement('div'); bar.className = 'nav-progress'; document.body.appendChild(bar); }
+        bar.style.opacity = '1'; bar.style.width = '0'; bar.getBoundingClientRect();
+        bar.style.width = '70%';
+        clearTimeout(timer); timer = setTimeout(() => { if (bar) bar.style.width = '92%'; }, 900);
+    };
+    const hide = () => { clearTimeout(timer); if (bar) { bar.style.width = '100%'; setTimeout(() => { if (bar) bar.style.opacity = '0'; }, 200); } };
+    document.addEventListener('click', (e) => {
+        if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        const a = e.target.closest && e.target.closest('a[href]');
+        if (!a || a.target === '_blank' || a.hasAttribute('download') || a.hasAttribute('data-no-progress')) return;
+        const url = new URL(a.href, location.href);
+        if (url.origin !== location.origin || (url.pathname === location.pathname && url.search === location.search) || !/^https?:$/.test(url.protocol)) return;
+        show();
     });
-}
+    document.addEventListener('submit', (e) => { if (!e.defaultPrevented && e.target.method && e.target.method.toLowerCase() === 'get') show(); });
+    window.addEventListener('pageshow', hide);
+    window.addEventListener('pagehide', () => { /* la page se ferme : la barre reste jusqu'à la suivante */ });
+})();
 
 /* ─────────────────────────────────────────────────────────────
    LANCEMENT ALPINE
 ───────────────────────────────────────────────────────────── */
-Alpine.start();
+// window.Alpine doit exister AVANT start() : les scripts de page enregistrent leurs composants sur « alpine:init »
 window.Alpine = Alpine;
+registerPwa(Alpine);
+Alpine.start();

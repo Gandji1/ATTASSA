@@ -1,0 +1,53 @@
+{{-- Réglages du mode hors ligne : géré par le magasin Alpine « offline » (resources/js/offline.js) --}}
+<div class="card card-body space-y-5" data-offline-settings x-data x-init="$store.offline.refresh()">
+    <div>
+        <h2 class="text-lg font-bold">Mode hors ligne</h2>
+        <p class="text-sm text-muted mt-1">Quand vous êtes connecté, {{ config('app.name') }} garde sur cet appareil les publications, images et vidéos que vous avez consultées. Sans réseau, vous continuez à les voir pendant <strong>1 heure</strong> après votre dernière visite en ligne (le délai repart à chaque visite).</p>
+    </div>
+
+    <template x-if="!$store.offline.supported">
+        <p class="alert alert-error text-sm">Ce navigateur ne permet pas le mode hors ligne.</p>
+    </template>
+
+    <template x-if="$store.offline.supported">
+        <div class="space-y-5">
+            <div class="flex items-center justify-between gap-4">
+                <span><span class="font-medium block">Activer le mode hors ligne</span><span class="text-xs text-muted">Désactivé : rien n'est conservé et tout ce qui l'était est effacé.</span></span>
+                <label class="toggle w-12 flex-shrink-0">
+                    <input type="checkbox" data-offline-toggle aria-label="Activer le mode hors ligne" :checked="$store.offline.enabled" @change="$store.offline.setEnabled($event.target.checked)">
+                    <div class="toggle-track"></div><div class="toggle-thumb"></div>
+                </label>
+            </div>
+
+            <div x-show="$store.offline.enabled" class="space-y-5">
+                <div>
+                    <label class="font-medium block mb-1" for="offline-videos">Vidéos</label>
+                    <select id="offline-videos" class="input-field" :value="$store.offline.videos" @change="$store.offline.setVideos($event.target.value)">
+                        <option value="wifi">Garder les vidéos seulement en Wi-Fi / connexion rapide (recommandé)</option>
+                        <option value="always">Toujours garder les vidéos (consomme des données mobiles)</option>
+                        <option value="never">Ne pas garder les vidéos</option>
+                    </select>
+                    <p class="text-xs text-muted mt-1">Les images et les publications sont toujours gardées. Une vidéo de plus de 80 Mo n'est pas conservée.</p>
+                </div>
+
+                <div class="grid grid-cols-3 gap-3 text-center">
+                    <div class="rounded-xl p-3" style="background:var(--c-hover)"><div class="text-xl font-bold" x-text="$store.offline.pages">0</div><div class="text-xs text-muted">pages</div></div>
+                    <div class="rounded-xl p-3" style="background:var(--c-hover)"><div class="text-xl font-bold" x-text="$store.offline.media">0</div><div class="text-xs text-muted">images / vidéos</div></div>
+                    <div class="rounded-xl p-3" style="background:var(--c-hover)"><div class="text-xl font-bold"><span x-text="$store.offline.sizeMb">0</span> Mo</div><div class="text-xs text-muted">sur l'appareil</div></div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-3">
+                    <button type="button" class="btn-ghost" data-offline-clear @click="$store.offline.clear();toast('Contenu hors ligne effacé.','success')">Effacer le contenu hors ligne</button>
+                    <button type="button" class="btn-ghost" @click="$store.offline.refresh()">Actualiser</button>
+                </div>
+            </div>
+
+            <ul class="text-xs text-muted space-y-1 list-disc ml-5">
+                <li><strong>Lives en direct</strong> : un direct se regarde en temps réel, il nécessite donc une connexion. Hors ligne, vous voyez la liste des lives et leurs vignettes telles qu'elles étaient.</li>
+                <li>Publier, aimer, commenter, envoyer un message ou payer demandent une connexion : ces actions sont refusées avec un message clair.</li>
+                <li>Les pages de paiement (Attasa Pay), de réglages, de messagerie privée et d'administration ne sont jamais conservées.</li>
+                <li>Tout est effacé automatiquement quand vous vous déconnectez.</li>
+            </ul>
+        </div>
+    </template>
+</div>

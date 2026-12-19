@@ -1,0 +1,160 @@
+<?php
+
+namespace App\Services\LiveKit;
+
+use App\Models\User;
+use Firebase\JWT\JWT;
+use Firebase\JWT\Key;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+
+/**
+ * Intégration LiveKit : émission des jetons d'accès (JWT HS256), vérification des
+ * webhooks et appels à l'API serveur (RoomService / Twirp).
+ *
+ * Aucune donnée média ne transite par Laravel : le navigateur se connecte directement
+ * au serveur LiveKit avec le jeton émis ici.
+ */
+class LiveKitService
+{
+    public function isConfigured(): bool
+    {
+        return filled(config('services.livekit.url'))
+            && filled(config('services.livekit.api_key'))
+            && filled(config('services.livekit.api_secret'));
+    }
+
+    public function url(): string
+    {
+        return (string) config('services.livekit.url');
+    }
+
+    public function liveRoom(int $liveId): string { return 'live-'.$liveId; }
+    public function callRoom(int $callId): string { return 'call-'.$callId; }
+
+    public function identity(User|int $user): string
+    {
+        return 'u'.($user instanceof User ? $user->id : $user);
+    }
+
+    /** Retrouve l'id utilisateur depuis une identité LiveKit ("u42"). */
+    public function userIdFromIdentity(?string $identity): ?int
+    {
+        return $identity !== null && preg_match('/^u(\d+)$/', $identity, $m) ? (int) $m[1] : null;
+    }
+
+    /**
+     * @param  bool  $canPublish  true = peut émettre audio/vidéo (hôte, invité, participant d'appel)
+     */
+    public function token(User $user, string $room, bool $canPublish, bool $roomAdmin = false, ?int $ttl = null): string
+    {
+        $this->assertConfigured();
+        $now = time();
+        $ttl ??= (int) config('services.livekit.token_ttl', 7200);
+
+        $video = [
+            'room'           => $room,
+            'roomJoin'       => true,
+            'canSubscribe'   => true,
+            // Le chat passe par Laravel (modération, blocages) : jamais de canal de données pour un spectateur.
+            'canPublishData' => $canPublish,
+        ];
+        $video['canPublish'] = $canPublish;
+        if (! $canPublish) {
+            $video['canPublishSources'] = [];
+        }
+        if ($roomAdmin) {
+            $video['roomAdmin'] = true;
+        }
+
+        return JWT::encode([
+            'iss'      => config('services.livekit.api_key'),
+            'sub'      => $this->identity($user),
+            'name'     => $user->full_name,
+            'nbf'      => $now,
+            'exp'      => $now + $ttl,
+            'jti'      => $this->identity($user),
+            'metadata' => json_encode(['user_id' => $user->id, 'username' => $user->username, 'avatar' => $user->avatar_url]),
+            'video'    => $video,
+        ], (string) config('services.livekit.api_secret'), 'HS256');
+    }
+
+    /**
+     * Vérifie un webhook LiveKit : l'en-tête Authorization contient un JWT signé avec le secret
+     * d'API dont le claim "sha256" est le hash base64 du corps brut.
+     */
+    public function verifyWebhook(string $body, ?string $authorization): bool
+    {
+        if (! $this->isConfigured() || blank($authorization)) {
+            return false;
+        }
+        $jwt = trim(preg_replace('/^Bearer\s+/i', '', $authorization));
+        try {
+            $claims = (array) JWT::decode($jwt, new Key((string) config('services.livekit.api_secret'), 'HS256'));
+        } catch (\Throwable) {
+            return false;
+        }
+        if (($claims['iss'] ?? null) !== config('services.livekit.api_key')) {
+            return false;
+        }
+
+        return isset($claims['sha256']) && hash_equals(base64_encode(hash('sha256', $body, true)), (string) $claims['sha256']);
+    }
+
+    /** Ferme la salle : tous les participants sont déconnectés. Retourne false (et journalise) en cas d'échec. */
+    public function deleteRoom(string $room): bool
+    {
+        return $this->twirp('DeleteRoom', ['room' => $room], ['roomCreate' => true]);
+    }
+
+    public function removeParticipant(string $room, User|int $user): bool
+    {
+        return $this->twirp('RemoveParticipant', ['room' => $room, 'identity' => $this->identity($user)], ['roomAdmin' => true, 'room' => $room]);
+    }
+
+    private function twirp(string $method, array $payload, array $grant): bool
+    {
+        if (! $this->isConfigured()) {
+            return false;
+        }
+        $now = time();
+        $jwt = JWT::encode([
+            'iss' => config('services.livekit.api_key'),
+            'nbf' => $now,
+            'exp' => $now + 60,
+            'video' => $grant,
+        ], (string) config('services.livekit.api_secret'), 'HS256');
+
+        try {
+            $res = Http::withToken($jwt)->acceptJson()->timeout(8)
+                ->post(rtrim($this->apiUrl(), '/').'/twirp/livekit.RoomService/'.$method, $payload);
+        } catch (\Throwable $e) {
+            Log::warning('LiveKit '.$method.' injoignable', ['error' => $e->getMessage()]);
+            return false;
+        }
+        // 404 "not_found" : la salle n'existe plus (déjà vide) — résultat voulu.
+        if ($res->successful() || $res->status() === 404) {
+            return true;
+        }
+        Log::warning('LiveKit '.$method.' refusé', ['status' => $res->status(), 'body' => $res->body()]);
+
+        return false;
+    }
+
+    private function apiUrl(): string
+    {
+        $api = config('services.livekit.api_url');
+        if (filled($api)) {
+            return $api;
+        }
+
+        return preg_replace(['#^wss://#i', '#^ws://#i'], ['https://', 'http://'], $this->url());
+    }
+
+    private function assertConfigured(): void
+    {
+        if (! $this->isConfigured()) {
+            throw new LiveKitNotConfigured('LiveKit n\'est pas configuré (LIVEKIT_URL, LIVEKIT_API_KEY, LIVEKIT_API_SECRET).');
+        }
+    }
+}

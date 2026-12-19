@@ -18,7 +18,7 @@ class LoginRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'login.required'    => 'Email ou numéro de téléphone requis.',
+            'login.required'    => 'Numéro de téléphone requis.',
             'password.required' => 'Mot de passe requis.',
         ];
     }

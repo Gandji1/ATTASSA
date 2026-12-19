@@ -1,0 +1,99 @@
+<?php
+
+namespace App\Jobs;
+
+use App\Models\PostMedia;
+use App\Models\Reel;
+use App\Services\VideoProcessor;
+use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Foundation\Bus\Dispatchable;
+use Illuminate\Queue\InteractsWithQueue;
+use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Throwable;
+
+/**
+ * Prépare une vidéo de publication pour la lecture : MP4 H.264/AAC « démarrage rapide » de 720 p au plus, sans métadonnées
+ * (position GPS comprise), durée et dimensions réelles, et image d'aperçu.
+ * La vidéo d'origine reste lisible tant que la tâche n'est pas terminée ; en cas d'échec, elle est conservée telle quelle.
+ */
+class ProcessPostVideoJob implements ShouldQueue
+{
+    use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
+
+    public int $tries = 1;
+    public int $timeout = 1800;
+
+    public function __construct(public PostMedia $media)
+    {
+        $this->onQueue('media');
+        $this->timeout = (int) config('media.video.timeout') + 120;
+    }
+
+    public function handle(VideoProcessor $ff): void
+    {
+        $media = $this->media->fresh();
+        if (! $media || $media->type !== 'video' || ! $ff->available()) return;
+
+        $disk = Storage::disk(media_disk());
+        if (! $disk->exists($media->path)) return;
+
+        $tmp = sys_get_temp_dir().'/vid_'.Str::random(12);
+        @mkdir($tmp, 0700, true);
+        $src = $tmp.'/source';
+        try {
+            $stream = $disk->readStream($media->path);
+            file_put_contents($src, $stream);
+            if (is_resource($stream)) fclose($stream);
+
+            $info = $ff->probe($src);
+            $update = ['duration' => $info['duration'], 'width' => $info['width'], 'height' => $info['height']];
+            $dir  = trim(dirname($media->path), '/');
+            $name = Str::random(40);
+
+            // 1. Aperçu (sauf si le membre en a fourni un)
+            if (! $media->thumbnail) {
+                try {
+                    $ff->poster($src, $tmp.'/poster.jpg', $info['duration']);
+                    $tpath = $dir.'/thumbs/'.$name.'.jpg';
+                    $disk->put($tpath, file_get_contents($tmp.'/poster.jpg'));
+                    $update['thumbnail'] = $tpath;
+                } catch (Throwable $e) {
+                    Log::warning('Aperçu vidéo impossible', ['media' => $media->id, 'erreur' => $e->getMessage()]);
+                }
+            }
+
+            // 2. Conversion
+            $oldPath = $media->path;
+            try {
+                $ff->convert($src, $tmp.'/out.mp4', $info);
+                $newPath = $dir.'/'.$name.'.mp4';
+                $disk->put($newPath, file_get_contents($tmp.'/out.mp4'));
+                $out = $ff->probe($tmp.'/out.mp4');
+                $update += ['path' => $newPath, 'size' => filesize($tmp.'/out.mp4'), 'mime_type' => 'video/mp4'];
+                $update['duration'] = $out['duration'] ?? $update['duration'];
+                $update['width'] = $out['width'] ?? $update['width'];
+                $update['height'] = $out['height'] ?? $update['height'];
+            } catch (Throwable $e) {
+                Log::warning('Conversion vidéo impossible : la vidéo d\'origine est conservée', ['media' => $media->id, 'erreur' => $e->getMessage()]);
+            }
+
+            $media->update($update);
+            if (isset($update['path'])) {
+                Reel::where('video_path', $oldPath)->update(array_filter(['video_path' => $update['path'], 'duration' => $update['duration'] ?? null]) + (isset($update['thumbnail']) ? ['thumbnail' => $update['thumbnail']] : []));
+                $disk->delete($oldPath);
+            } elseif (isset($update['thumbnail'])) {
+                Reel::where('video_path', $oldPath)->whereNull('thumbnail')->update(['thumbnail' => $update['thumbnail']]);
+            }
+        } catch (Throwable $e) {
+            // Jamais d'échec visible pour le membre : sa vidéo d'origine reste en place
+            Log::warning('Traitement vidéo abandonné', ['media' => $media->id, 'erreur' => $e->getMessage()]);
+        } finally {
+            foreach (glob($tmp.'/*') ?: [] as $f) @unlink($f);
+            @rmdir($tmp);
+        }
+    }
+}

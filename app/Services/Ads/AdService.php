@@ -1,0 +1,451 @@
+<?php
+namespace App\Services\Ads;
+
+use App\Models\Ad;
+use App\Models\AdAccount;
+use App\Models\AdCampaign;
+use App\Models\AdSet;
+use App\Models\Post;
+use App\Models\PostBoost;
+use App\Models\User;
+use App\Models\Wallet;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Publicité prépayée : le budget est retenu sur le portefeuille à la création,
+ * consommé à l'impression (CPM) ou au clic (CPC), et le reste est remboursé à la clôture.
+ * Une annonce n'est facturée qu'une fois par membre, par jour et par type d'événement.
+ */
+class AdService
+{
+    /* ───────────── Création et cycle de vie ───────────── */
+
+    public function createCampaign(User $user, array $data, array $adSetData, array $adData): AdCampaign
+    {
+        $budget = (float) $data['total_budget'];
+        abort_if($budget < (float) config('monetization.ads.min_budget'), 422, 'Budget total minimum : '.number_format(config('monetization.ads.min_budget'), 0, ',', ' ').' XOF.');
+
+        return DB::transaction(function () use ($user, $data, $adSetData, $adData, $budget) {
+            $account = $user->adAccount ?? AdAccount::create(['user_id' => $user->id, 'name' => $user->full_name.' - Compte publicitaire']);
+            abort_if($account->status === 'disabled', 403, 'Votre compte publicitaire est désactivé.');
+            abort_if($account->spending_limit && ((float) $account->total_spent + $budget) > (float) $account->spending_limit, 422, 'Ce budget dépasse la limite de dépenses de votre compte.');
+
+            $campaign = $account->campaigns()->create([
+                ...$data,
+                'user_id'     => $user->id,
+                'status'      => 'pending_review',
+                'budget_held' => $budget,
+            ]);
+            // Débit atomique : refus net si le solde est insuffisant.
+            Wallet::forUser($user)->debit($budget, 'Budget publicitaire « '.$campaign->name.' »', 'ADHOLD-C'.$campaign->id);
+
+            $adSet = $campaign->adSets()->create($adSetData);
+            $adSet->ads()->create($adData);
+
+            return $campaign;
+        });
+    }
+
+    public function createBoost(User $user, Post $post, float $budget, int $days, ?array $audience): PostBoost
+    {
+        abort_if($budget < (float) config('monetization.ads.min_budget'), 422, 'Budget minimum : '.number_format(config('monetization.ads.min_budget'), 0, ',', ' ').' XOF.');
+        abort_if($post->privacy !== 'public', 422, 'Seule une publication publique peut être boostée.');
+
+        return DB::transaction(function () use ($user, $post, $budget, $days, $audience) {
+            $boost = PostBoost::create([
+                'post_id' => $post->id, 'user_id' => $user->id, 'budget' => $budget, 'budget_held' => $budget,
+                'duration_days' => $days, 'audience' => $audience, 'currency' => config('monetization.currency'), 'status' => 'pending_review',
+            ]);
+            Wallet::forUser($user)->debit($budget, 'Boost de publication #'.$post->id, 'ADHOLD-B'.$boost->id);
+            return $boost;
+        });
+    }
+
+    public function approveCampaign(AdCampaign $campaign): AdCampaign
+    {
+        abort_unless($campaign->status === 'pending_review', 409, 'Cette campagne n\'est plus en attente.');
+        $campaign->update(['status' => 'active']);
+        return $campaign;
+    }
+
+    public function approveBoost(PostBoost $boost): PostBoost
+    {
+        abort_unless($boost->status === 'pending_review', 409, 'Ce boost n\'est plus en attente.');
+        $boost->update(['status' => 'active', 'starts_at' => now(), 'ends_at' => now()->addDays($boost->duration_days)]);
+        return $boost;
+    }
+
+    public function rejectCampaign(AdCampaign $campaign, string $reason): AdCampaign
+    {
+        abort_unless($campaign->status === 'pending_review', 409, 'Cette campagne n\'est plus en attente.');
+        $campaign->update(['status' => 'rejected', 'rejection_reason' => $reason]);
+        return $this->closeCampaign($campaign, 'rejected');
+    }
+
+    public function rejectBoost(PostBoost $boost, string $reason): PostBoost
+    {
+        abort_unless($boost->status === 'pending_review', 409, 'Ce boost n\'est plus en attente.');
+        $boost->update(['status' => 'rejected', 'rejection_reason' => $reason]);
+        return $this->closeBoost($boost, 'rejected');
+    }
+
+    /** Pause / reprise / annulation par l'annonceur. */
+    public function changeCampaignStatus(AdCampaign $campaign, string $action): AdCampaign
+    {
+        if ($action === 'cancel') {
+            abort_unless(in_array($campaign->status, ['active', 'paused', 'pending_review'], true), 409, 'Campagne déjà terminée.');
+            return $this->closeCampaign($campaign, 'cancelled');
+        }
+        if ($action === 'pause') {
+            abort_unless($campaign->status === 'active', 409, 'Seule une campagne active peut être mise en pause.');
+            $campaign->update(['status' => 'paused']);
+        } elseif ($action === 'resume') {
+            abort_unless($campaign->status === 'paused', 409, 'Seule une campagne en pause peut reprendre.');
+            $campaign->update(['status' => 'active']);
+        }
+        return $campaign;
+    }
+
+    public function cancelBoost(PostBoost $boost): PostBoost
+    {
+        abort_unless(in_array($boost->status, ['active', 'paused', 'pending_review'], true), 409, 'Boost déjà terminé.');
+        return $this->closeBoost($boost, 'cancelled');
+    }
+
+    /** Clôture une campagne et rembourse ce qui n'a pas été dépensé (une seule fois). */
+    public function closeCampaign(AdCampaign $campaign, string $status = 'completed'): AdCampaign
+    {
+        return DB::transaction(function () use ($campaign, $status) {
+            $c = AdCampaign::whereKey($campaign->id)->lockForUpdate()->firstOrFail();
+            $reste = round(max((float) $c->budget_held - (float) $c->total_spent, 0), 2);
+
+            if (!$c->refunded_at) {
+                if ($reste > 0) {
+                    Wallet::forUser($c->user)->credit($reste, 'Remboursement budget publicitaire « '.$c->name.' »', 'ADREFUND-C'.$c->id);
+                }
+                $c->refunded_at = now();
+            }
+            if ($c->status !== 'rejected' || $status === 'rejected') {
+                $c->status = $status;
+            }
+            $c->save();
+            return $c;
+        });
+    }
+
+    public function closeBoost(PostBoost $boost, string $status = 'completed'): PostBoost
+    {
+        return DB::transaction(function () use ($boost, $status) {
+            $b = PostBoost::whereKey($boost->id)->lockForUpdate()->firstOrFail();
+            $reste = round(max((float) $b->budget_held - (float) $b->spent, 0), 2);
+
+            if (!$b->refunded_at) {
+                if ($reste > 0) {
+                    Wallet::forUser($b->user)->credit($reste, 'Remboursement boost #'.$b->id, 'ADREFUND-B'.$b->id);
+                }
+                $b->refunded_at = now();
+            }
+            $b->status = $status;
+            $b->save();
+            return $b;
+        });
+    }
+
+    /** Tâche planifiée : ferme les campagnes échues ou épuisées et rend le reliquat. */
+    public function settleFinished(): int
+    {
+        $n = 0;
+        AdCampaign::whereIn('status', ['active', 'paused'])
+            ->where(fn ($q) => $q->where('ends_at', '<=', now())->orWhereColumn('total_spent', '>=', 'budget_held'))
+            ->each(function ($c) use (&$n) { $this->closeCampaign($c); $n++; });
+
+        PostBoost::whereIn('status', ['active', 'paused'])
+            ->where(fn ($q) => $q->where('ends_at', '<=', now())->orWhereColumn('spent', '>=', 'budget_held'))
+            ->each(function ($b) use (&$n) { $this->closeBoost($b); $n++; });
+
+        return $n;
+    }
+
+    /* ───────────── Diffusion ───────────── */
+
+    /**
+     * Choisit au plus un élément sponsorisé pour ce membre : une annonce ou une publication boostée.
+     * @return array{kind: string, subject: string, ad?: Ad, boost?: PostBoost, post?: Post}|null
+     */
+    public function pickForFeed(User $viewer): ?array
+    {
+        $candidats = [];
+
+        // Annonces et boosts candidats : lus une fois toutes les 30 s pour TOUS les membres (chaque requête SQL coûte un aller-retour
+        // vers la base distante) puis filtrés en mémoire ; le budget reste revérifié, verrou à l'appui, à chaque impression facturée.
+        $ads = Cache::remember(self::candidatesKey('feed-ads'), 30, fn () => Ad::where('status', 'active')
+            ->whereHas('adSet', fn ($q) => $q->where('status', 'active')
+                ->whereHas('campaign', fn ($c) => $c->where('status', 'active')
+                    ->where('starts_at', '<=', now())
+                    ->where(fn ($e) => $e->whereNull('ends_at')->orWhere('ends_at', '>', now()))
+                    ->whereColumn('total_spent', '<', 'budget_held')))
+            ->with('adSet.campaign')->inRandomOrder()->limit(60)->get())->shuffle();
+
+        foreach ($ads as $ad) {
+            $campagne = $ad->adSet->campaign;
+            if ($campagne->user_id === $viewer->id) continue;
+            $placements = $ad->adSet->placements;
+            if (!empty($placements) && !in_array('feed', $placements, true)) continue;
+            if (!$this->matchesAudience($ad->adSet->audience, $viewer)) continue;
+            if ($this->dailyCapReached($campagne->daily_budget, 'campaign_id', $campagne->id)) continue;
+            $candidats[] = ['kind' => 'ad', 'subject' => 'ad:'.$ad->id, 'ad' => $ad, 'weight' => max($this->rate($ad->adSet, $campagne), 1)];
+        }
+
+        $boosts = Cache::remember(self::candidatesKey('feed-boosts'), 30, fn () => PostBoost::where('status', 'active')
+            ->where('starts_at', '<=', now())->where('ends_at', '>', now())
+            ->whereColumn('spent', '<', 'budget_held')
+            ->with('post.user', 'post.media')->inRandomOrder()->limit(30)->get())->shuffle();
+
+        foreach ($boosts as $boost) {
+            if ($boost->user_id === $viewer->id) continue;
+            if (!$boost->post || $boost->post->privacy !== 'public') continue;
+            if (!$this->matchesAudience($boost->audience, $viewer)) continue;
+            if ($this->blocked($viewer, $boost->post->user_id)) continue;
+            $dailyCap = (float) $boost->budget / max($boost->duration_days, 1) * 1.5;   // étale la dépense sur la durée
+            if ($this->dailyCapReached($dailyCap, 'boost_id', $boost->id)) continue;
+            $candidats[] = ['kind' => 'boost', 'subject' => 'boost:'.$boost->id, 'boost' => $boost, 'post' => $boost->post, 'weight' => (float) config('monetization.ads.cpm')];
+        }
+
+        if (!$candidats) return null;
+
+        // Privilégie ce que le membre n'a pas vu récemment (jeton de diffusion posé il y a moins d'une heure) : zéro requête SQL.
+        $neufs = array_values(array_filter($candidats, fn ($c) => !Cache::has($this->servedKey($viewer->id, $c['subject']))));
+        $pool = $neufs ?: $candidats;
+
+        // Tirage pondéré par l'enchère.
+        $total = array_sum(array_column($pool, 'weight'));
+        $tirage = mt_rand() / mt_getrandmax() * $total;
+        $choix = end($pool);
+        foreach ($pool as $c) {
+            $tirage -= $c['weight'];
+            if ($tirage <= 0) { $choix = $c; break; }
+        }
+
+        // Jeton de diffusion : sans lui, ni impression ni clic ne sont acceptés (empêche de vider le budget d'autrui à l'aveugle).
+        Cache::put($this->servedKey($viewer->id, $choix['subject']), true, now()->addMinutes(60));
+        unset($choix['weight']);
+        return $choix;
+    }
+
+    /** Clé des listes de candidats : le numéro de version change dès qu'une annonce, une campagne ou un boost change d'état. */
+    public static function candidatesKey(string $name): string
+    {
+        return "ads:{$name}:v".Cache::get('ads:candidates:version', 1);
+    }
+
+    public static function bumpCandidates(): void
+    {
+        Cache::add('ads:candidates:version', 1);
+        Cache::increment('ads:candidates:version');
+    }
+
+    /** Une vidéo est « populaire » quand son score d'engagement ou son nombre de vues atteint le seuil réglé. */
+    public function isPopularVideo(Post $video): bool
+    {
+        return (float) $video->hot_score >= (float) config('monetization.ads.video_min_hot')
+            || (int) $video->views_count >= (int) config('monetization.ads.video_min_views');
+    }
+
+    /**
+     * Publicité à diffuser AVANT une vidéo populaire (Watch) ou entre deux reels : annonces au format vidéo dont l'emplacement
+     * `video` (ou aucun emplacement précisé) est accepté. Jamais sur sa propre vidéo ni plus d'une fois par `video_gap_seconds`.
+     * @return array{kind: string, subject: string, ad: Ad}|null
+     */
+    public function pickForVideo(User $viewer, ?Post $video = null, string $placement = 'video'): ?array
+    {
+        if ($video && ($video->user_id === $viewer->id || ! $this->isPopularVideo($video))) return null;
+        $gap = (int) config('monetization.ads.video_gap_seconds');
+        if ($gap > 0 && Cache::has("videoad:gap:{$viewer->id}")) return null;
+
+        $ads = Ad::where('status', 'active')->whereIn('format', ['video', 'reel'])
+            ->whereHas('adSet', fn ($q) => $q->where('status', 'active')
+                ->whereHas('campaign', fn ($c) => $c->where('status', 'active')
+                    ->where('starts_at', '<=', now())
+                    ->where(fn ($e) => $e->whereNull('ends_at')->orWhere('ends_at', '>', now()))
+                    ->whereColumn('total_spent', '<', 'budget_held')
+                    ->where('user_id', '!=', $viewer->id)))
+            ->with('adSet.campaign')->inRandomOrder()->limit(30)->get();
+
+        $pool = [];
+        foreach ($ads as $ad) {
+            $media = $ad->media[0] ?? null;
+            if (! $media || ! preg_match('/\.(mp4|webm)$/i', $media)) continue;
+            $placements = $ad->adSet->placements;
+            if (! empty($placements) && ! in_array($placement, $placements, true) && ! in_array('video', $placements, true)) continue;
+            $campagne = $ad->adSet->campaign;
+            if (! $this->matchesAudience($ad->adSet->audience, $viewer)) continue;
+            if ($this->dailyCapReached($campagne->daily_budget, 'campaign_id', $campagne->id)) continue;
+            $pool[] = ['kind' => 'ad', 'subject' => 'ad:'.$ad->id, 'ad' => $ad, 'weight' => max($this->rate($ad->adSet, $campagne), 1)];
+        }
+        if (! $pool) return null;
+
+        $total = array_sum(array_column($pool, 'weight'));
+        $tirage = mt_rand() / mt_getrandmax() * $total;
+        $choix = end($pool);
+        foreach ($pool as $c) { $tirage -= $c['weight']; if ($tirage <= 0) { $choix = $c; break; } }
+
+        Cache::put($this->servedKey($viewer->id, $choix['subject']), true, now()->addMinutes(60));
+        if ($gap > 0) Cache::put("videoad:gap:{$viewer->id}", 1, $gap);
+        unset($choix['weight']);
+        return $choix;
+    }
+
+    /* ───────────── Mesure et facturation ───────────── */
+
+    public function recordImpression(string $kind, int $id, User $viewer): bool
+    {
+        return $this->record($kind, $id, $viewer, 'impression');
+    }
+
+    public function recordClick(string $kind, int $id, User $viewer): bool
+    {
+        return $this->record($kind, $id, $viewer, 'click');
+    }
+
+    public function servedKey(int $userId, string $subject): string
+    {
+        return "ad_served:{$userId}:{$subject}";
+    }
+
+    private function record(string $kind, int $id, User $viewer, string $type): bool
+    {
+        abort_unless(in_array($kind, ['ad', 'boost'], true), 404);
+        $subject = $kind.':'.$id;
+
+        if (!Cache::has($this->servedKey($viewer->id, $subject))) {
+            return false;   // jamais diffusée à ce membre
+        }
+
+        return DB::transaction(function () use ($kind, $id, $viewer, $type, $subject) {
+            if ($kind === 'ad') {
+                $ad = Ad::with('adSet')->find($id);
+                if (!$ad) return false;
+                $campaign = AdCampaign::whereKey($ad->adSet->campaign_id)->lockForUpdate()->first();
+                if (!$campaign || $campaign->status !== 'active' || $campaign->user_id === $viewer->id) return false;
+                $remaining = (float) $campaign->budget_held - (float) $campaign->total_spent;
+                $cost = $this->costFor($type, $campaign->objective, $this->rate($ad->adSet, $campaign));
+                $dailyCap = $campaign->daily_budget;
+                $statFk = ['campaign_id' => $campaign->id];
+            } else {
+                $boost = PostBoost::whereKey($id)->lockForUpdate()->first();
+                if (!$boost || $boost->status !== 'active' || $boost->user_id === $viewer->id) return false;
+                $remaining = (float) $boost->budget_held - (float) $boost->spent;
+                $cost = $type === 'impression' ? (float) config('monetization.ads.cpm') / 1000 : 0.0;
+                $dailyCap = (float) $boost->budget / max($boost->duration_days, 1) * 1.5;
+                $statFk = ['boost_id' => $boost->id];
+            }
+
+            if ($remaining <= 0) return false;
+            if ($cost > 0 && $this->dailyCapReached($dailyCap, key($statFk), current($statFk))) return false;
+            $cost = min($cost, $remaining);
+
+            // Déduplication : si l'événement existe déjà aujourd'hui pour ce membre, rien n'est facturé.
+            $insere = DB::table('ad_events')->insertOrIgnore([
+                'subject_key' => $subject, 'user_id' => $viewer->id, 'type' => $type,
+                'event_date' => now()->toDateString(), 'cost' => $cost, 'created_at' => now(), 'updated_at' => now(),
+            ]);
+            if ($insere === 0) return false;
+
+            $this->applyCounters($kind, $kind === 'ad' ? $campaign : $boost, $kind === 'ad' ? $ad : null, $type, $cost, $subject, $statFk, $viewer);
+            return true;
+        });
+    }
+
+    private function applyCounters(string $kind, $parent, ?Ad $ad, string $type, float $cost, string $subject, array $statFk, User $viewer): void
+    {
+        $col = $type === 'impression' ? 'impressions' : 'clicks';
+
+        $parent->increment($col);
+        if ($kind === 'ad') {
+            $ad->increment($col);
+            $parent->increment('total_spent', $cost);
+            AdAccount::whereKey($parent->ad_account_id)->increment('total_spent', $cost);
+            $parent->refresh();
+            $parent->update([
+                'ctr' => $parent->impressions ? round($parent->clicks / $parent->impressions, 4) : 0,
+                'cpm' => $parent->impressions ? round((float) $parent->total_spent / $parent->impressions * 1000, 2) : 0,
+                'cpc' => $parent->clicks ? round((float) $parent->total_spent / $parent->clicks, 2) : 0,
+            ]);
+        } else {
+            $parent->increment('spent', $cost);
+            AdAccount::where('user_id', $parent->user_id)->increment('total_spent', $cost);
+            if ($type === 'impression') {
+                // Portée : membres distincts ayant vu le boost au moins une fois.
+                $deja = DB::table('ad_events')->where('subject_key', $subject)->where('user_id', $viewer->id)->where('type', 'impression')->count();
+                if ($deja <= 1) $parent->increment('reach');
+            }
+        }
+
+        $today = now()->toDateString();
+        DB::table('ad_daily_stats')->insertOrIgnore([
+            'subject_key' => $subject, 'stat_date' => $today, ...$statFk, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        DB::table('ad_daily_stats')->where('subject_key', $subject)->where('stat_date', $today)->update([
+            $col => DB::raw($col.' + 1'), 'spent' => DB::raw('spent + '.$cost), 'updated_at' => now(),
+        ]);
+
+        // Budget épuisé : on ferme tout de suite (le reliquat éventuel est remboursé).
+        $parent->refresh();
+        $epuise = $kind === 'ad' ? (float) $parent->total_spent >= (float) $parent->budget_held : (float) $parent->spent >= (float) $parent->budget_held;
+        if ($epuise) {
+            $kind === 'ad' ? $this->closeCampaign($parent) : $this->closeBoost($parent);
+        }
+    }
+
+    /* ───────────── Outils ───────────── */
+
+    /** CPM pour notoriété/portée/vidéo (par 1000 impressions), CPC pour les autres objectifs. */
+    private function costFor(string $type, string $objective, float $rate): float
+    {
+        $cpm = in_array($objective, config('monetization.ads.cpm_objectives'), true);
+        return match (true) {
+            $type === 'impression' && $cpm   => $rate / 1000,
+            $type === 'click' && !$cpm       => $rate,
+            default                          => 0.0,
+        };
+    }
+
+    private function rate(AdSet $set, AdCampaign $campaign): float
+    {
+        if ($set->bid_amount) return (float) $set->bid_amount;
+        return (float) (in_array($campaign->objective, config('monetization.ads.cpm_objectives'), true)
+            ? config('monetization.ads.cpm') : config('monetization.ads.cpc'));
+    }
+
+    private function dailyCapReached(?float $cap, string $fk, int $id): bool
+    {
+        if (!$cap) return false;
+        $depense = (float) DB::table('ad_daily_stats')->where($fk, $id)->where('stat_date', now()->toDateString())->sum('spent');
+        return $depense >= (float) $cap;
+    }
+
+    private function blocked(User $viewer, int $authorId): bool
+    {
+        return DB::table('user_blocks')->where(fn ($q) => $q->where('blocker_id', $viewer->id)->where('blocked_id', $authorId))
+            ->orWhere(fn ($q) => $q->where('blocker_id', $authorId)->where('blocked_id', $viewer->id))->exists();
+    }
+
+    /** Ciblage : genre, tranche d'âge, villes. Un champ absent ne filtre rien. */
+    private function matchesAudience(?array $a, User $viewer): bool
+    {
+        if (!$a) return true;
+        // Ciblage = utilisation du genre, de l'âge ou de la ville du membre : seulement avec son consentement
+        $villes = array_values(array_filter(array_map(fn ($v) => mb_strtolower(trim((string) $v)), (array) ($a['cities'] ?? []))));   // un champ « ville » laissé vide ne cible rien
+        $cible = (!empty($a['gender']) && $a['gender'] !== 'all') || !empty($a['age_min']) || !empty($a['age_max']) || $villes !== [];
+        if ($cible && $viewer->ad_personalization !== true) return false;
+        if (!empty($a['gender']) && $a['gender'] !== 'all' && $viewer->gender !== $a['gender']) return false;
+        $age = $viewer->birth_date ? $viewer->birth_date->age : null;
+        if (!empty($a['age_min']) && ($age === null || $age < (int) $a['age_min'])) return false;
+        if (!empty($a['age_max']) && ($age === null || $age > (int) $a['age_max'])) return false;
+        if ($villes !== []) {
+            if (!in_array(mb_strtolower((string) $viewer->current_city), $villes, true)) return false;
+        }
+        return true;
+    }
+}

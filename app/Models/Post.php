@@ -5,20 +5,32 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Post extends Model {
-    use HasFactory, SoftDeletes;
+    use HasFactory, SoftDeletes, \App\Models\Concerns\ScopesPostVisibility;
     protected $fillable = [
         'user_id','postable_type','postable_id','content','type','privacy',
         'privacy_custom','background_color','feeling','feeling_emoji','activity',
         'location_name','location_lat','location_lng','link_url','link_title',
         'link_description','link_image','shared_post_id','shared_message',
         'is_pinned','is_sponsored','comments_disabled','reactions_disabled',
-        'tagged_with','tagged_users','views_count','shares_count','published_at',
+        'tagged_with','tagged_users','views_count','shares_count','published_at','edited_at','subscribers_only','group_section_id',
     ];
     protected $casts = [
         'privacy_custom'=>'array','tagged_users'=>'array','is_pinned'=>'boolean',
-        'is_sponsored'=>'boolean','comments_disabled'=>'boolean','reactions_disabled'=>'boolean',
-        'published_at'=>'datetime','location_lat'=>'decimal:7','location_lng'=>'decimal:7',
+        'is_sponsored'=>'boolean','subscribers_only'=>'boolean','comments_disabled'=>'boolean','reactions_disabled'=>'boolean',
+        'published_at'=>'datetime','edited_at'=>'datetime','location_lat'=>'decimal:7','location_lng'=>'decimal:7',
     ];
+
+    protected static function booted(): void
+    {
+        // Par défaut, une publication appartient au profil de son auteur.
+        // Sans cela, PostgreSQL (et MySQL en mode strict) refuse l'insertion.
+        static::creating(function (Post $post) {
+            if (empty($post->postable_type) || empty($post->postable_id)) {
+                $post->postable_type = User::class;
+                $post->postable_id   = $post->user_id;
+            }
+        });
+    }
 
     public function user()       { return $this->belongsTo(User::class); }
     public function postable()   { return $this->morphTo(); }
@@ -32,6 +44,7 @@ class Post extends Model {
     public function boost()      { return $this->hasOne(PostBoost::class); }
     public function hashtags()   { return $this->morphToMany(Hashtag::class,'hashtaggable'); }
     public function reel()       { return $this->hasOne(Reel::class); }
+    public function audiences()  { return $this->hasMany(PostAudience::class); }
 
     public function reactionCountByType(): array {
         return $this->reactions()->selectRaw('type,COUNT(*) as count')
@@ -50,7 +63,17 @@ class Post extends Model {
                 ->where('reactable_type', 'App\\Models\\Post')
                 ->where('user_id', $userId)
                 ->limit(1),
+            'is_saved' => \App\Models\SavedPost::selectRaw('true')
+                ->whereColumn('post_id', 'posts.id')
+                ->where('user_id', $userId)
+                ->limit(1),
         ]);
+    }
+
+    /** Compteurs et « ma réaction » en une requête (évite 3 requêtes par carte). */
+    public function scopeForViewer($query, User $viewer)
+    {
+        return $query->select('posts.*')->withMyReaction($viewer->id)->withCount(['reactions', 'allComments']);
     }
 
     public function getMyReactionForUser(int $userId): ?string

@@ -15,6 +15,15 @@ return [
                 'useTLS' => env('REVERB_SCHEME', 'http') === 'https',
             ],
             'client_options' => [],
+            // Adresse que le NAVIGATEUR utilise pour se connecter. Par défaut, la même que celle
+            // où le serveur publie les événements (options ci-dessus). Les deux diffèrent quand
+            // Reverb est joint en interne (docker compose : REVERB_HOST=reverb) mais publié
+            // ailleurs pour les visiteurs (REVERB_CLIENT_HOST=localhost ou ws.mondomaine.com).
+            'client' => [
+                'host'   => env('REVERB_CLIENT_HOST'),
+                'port'   => env('REVERB_CLIENT_PORT'),
+                'scheme' => env('REVERB_CLIENT_SCHEME'),
+            ],
         ],
         'pusher' => [
             'driver' => 'pusher',
