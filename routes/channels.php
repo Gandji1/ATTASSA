@@ -26,3 +26,6 @@ Broadcast::channel('live.{liveId}', function ($user, $liveId) {
     $live = \App\Models\Live::find($liveId);
     return $live && $live->canBeWatchedBy($user);
 });
+
+// Fil d'actualité en direct : tout membre connecté et non banni peut écouter « il y a du nouveau » (aucun contenu n'y circule).
+Broadcast::channel('feed', fn ($user) => (bool) $user->is_active);

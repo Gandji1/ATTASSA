@@ -17,6 +17,10 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Taux de commission réglés par l'administration (les valeurs du .env sont les valeurs par défaut)
+        \App\Services\FinanceRates::apply();
+        \Illuminate\Support\Facades\Queue::before(fn () => \App\Services\FinanceRates::apply());
+
         // Les listes de publicités candidates sont gardées 30 s en cache : tout changement d'état les invalide aussitôt
         foreach ([\App\Models\Ad::class, \App\Models\AdSet::class, \App\Models\AdCampaign::class, \App\Models\PostBoost::class] as $model) {
             $model::saved(function ($m) { if ($m->wasRecentlyCreated || $m->wasChanged(['status', 'budget_held', 'starts_at', 'ends_at', 'placements', 'audience'])) \App\Services\Ads\AdService::bumpCandidates(); });

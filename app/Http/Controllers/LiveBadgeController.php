@@ -76,7 +76,7 @@ class LiveBadgeController extends Controller
 
             $lb = LiveBadge::create([
                 'live_id' => $live->id, 'sender_id' => $me->id, 'receiver_id' => $recipient->id, 'badge_type' => $key,
-                'amount' => $total, 'currency' => 'XOF', 'quantity' => $qty, 'battle_id' => $battle?->id,
+                'amount' => $total, 'creator_amount' => $share, 'currency' => 'XOF', 'quantity' => $qty, 'battle_id' => $battle?->id,
             ]);
 
             $goalBefore = (float) $live->fresh()->gifts_total;

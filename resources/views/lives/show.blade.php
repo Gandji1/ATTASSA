@@ -356,6 +356,13 @@
             <div><b x-text="fmt(summary?.favorites)"></b><small>Favoris</small></div>
             <div><b x-text="fmt(summary?.gifts_total)+' XOF'"></b><small>Cadeaux reçus</small></div>
         </div>
+        <div class="p-3" x-show="summary && summary.gifts_total > 0">
+            <div class="rounded-xl p-3" style="background:rgba(34,197,94,.12)">
+                <p class="text-sm">Votre gain net : <b x-text="fmt(summary?.earned)+' XOF'"></b></p>
+                <p class="text-xs opacity-80 mt-1">Déjà crédité dans votre portefeuille, après la commission d'Attasa (<span x-text="summary?.commission_percent"></span> %). Vous pouvez le retirer vers votre Mobile Money.</p>
+                <a href="/wallet" class="btn btn-ghost btn-sm mt-2">Voir mon portefeuille et retirer</a>
+            </div>
+        </div>
         <div class="p-3" x-show="summary && summary.top_gifters.length"><p class="text-sm font-semibold mb-1"><svg class="lv-i lv-i-sm lv-c-star"><use href="#i-trophy"/></svg> Vos plus grands fans</p>
             <template x-for="(g,i) in (summary?.top_gifters||[])" :key="g.id"><div class="lv-row"><span class="lv-rank" x-text="i+1"></span><img :src="g.avatar" class="lv-row-avatar" alt=""><span class="flex-1" x-text="g.name"></span><b x-text="fmt(g.total)+' XOF'"></b></div></template></div>
         <div class="p-3"><a href="{{ route('lives.index') }}" class="btn btn-primary w-full">Terminer</a></div>

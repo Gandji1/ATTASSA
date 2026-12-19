@@ -24,6 +24,15 @@ Le créateur demande un retrait (minimum 5 000 XOF, `WITHDRAWAL_MIN`) vers Mobil
 ## Suivi
 Administration → **Finances** : commissions du jour / du mois / depuis le début, détail par source (cadeaux, pourboires, étoiles, abonnements, billets, crédits offerts), cadeaux du mois, soldes détenus, retraits à traiter, recharges récentes.
 
+## Taux réglables par l'administration
+Administration → Finances → **Taux de commission et retraits** : part gardée par Attasa sur les cadeaux de live, étoiles, abonnements de pages, billets, pourboires ; frais et minimum de retrait. Appliqué aussitôt aux opérations suivantes (sans redéploiement) et inscrit au journal d'audit (avant/après). Les valeurs du `.env` ci-dessous ne servent que de valeurs par défaut.
+
+## Qui reçoit quoi, et quand
+- **Instantané** : à chaque cadeau/pourboire/étoile/abonnement/billet, la part du bénéficiaire est créditée sur son portefeuille et la commission d'Attasa inscrite au registre, dans la même transaction. Rien n'attend la fin du live.
+- À la fin du live, le bilan indique le **gain net** (ce qui est déjà dans le portefeuille) et la commission ; le créateur retire ensuite sa part (Mobile Money / banque).
+- L'argent réel des recharges est sur le compte marchand CinetPay du propriétaire ; les soldes des membres sont une dette envers eux ; les commissions sont la marge d'Attasa (Finances → Trésorerie donne les repères).
+- Les ventes du Marketplace ne passent pas par le portefeuille (accord et paiement entre membres) : pas de commission sur elles.
+
 ## Réglages (variables d'environnement)
 `BADGE_CREATOR_SHARE` (0,80), `TIP_COMMISSION` (0,05), `STAR_PRICE` / `STAR_CREATOR_SHARE`, `PAGE_SUBSCRIPTION_SHARE`, `EVENT_TICKET_SHARE`, `TOPUP_MIN`, `WITHDRAWAL_MIN`, `WITHDRAWAL_FEE_PERCENT`, `CINETPAY_API_KEY` / `CINETPAY_SITE_ID` / `CINETPAY_SECRET_KEY`.
 Les cadeaux (prix, icônes) sont dans `config/live.php` : de 10 XOF (Confetti) à 20 000 XOF (Univers).

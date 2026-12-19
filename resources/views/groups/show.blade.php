@@ -83,6 +83,7 @@
         </form>
         @endif
 
+<div id="live-posts" class="space-y-4">
         @forelse($posts as $post)
             <div>
                 @include('components.post-card', ['post' => $post])
@@ -98,6 +99,9 @@
         @empty
         <div class="card text-center py-10 text-muted">{{ $isMember || $group->privacy === 'public' ? 'Aucune publication dans ce groupe.' : 'Rejoignez le groupe pour voir ses publications.' }}</div>
         @endforelse
+</div>
+<script>document.addEventListener('DOMContentLoaded', () => window.initLiveFeed && window.initLiveFeed({ kind: 'post', list: '#live-posts', url: '/feed/fresh', scope: 'group:{{ $group->id }}', now: {{ now()->timestamp }}, poll: {{ (int) config('feed.poll_seconds', 45) }} }));</script>
+
         @if($posts instanceof \Illuminate\Contracts\Pagination\Paginator){{ $posts->links() }}@endif
     </div>
 </div>

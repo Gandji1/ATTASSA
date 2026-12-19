@@ -42,7 +42,12 @@ class FinanceController extends Controller
         $processed_withdrawals = WithdrawalRequest::with('user', 'reviewer')->where('status', '!=', 'pending')->latest('reviewed_at')->limit(15)->get();
         $recent_payments = PaymentTransaction::with('user')->latest()->limit(15)->get();
 
-        return view('admin.finance.index', compact('stats','commissions_by_source','recent_transactions','pending_withdrawals','processed_withdrawals','recent_payments'));
+        $stats['topups_total']    = (float) PaymentTransaction::where('status', 'succeeded')->sum('amount');
+        $stats['withdrawn_total'] = (float) WithdrawalRequest::where('status', 'paid')->sum('net_amount');
+        $stats['pending_withdrawals_total'] = (float) WithdrawalRequest::where('status', 'pending')->sum('net_amount');
+        $rates = \App\Services\FinanceRates::current();
+
+        return view('admin.finance.index', compact('rates', 'stats','commissions_by_source','recent_transactions','pending_withdrawals','processed_withdrawals','recent_payments'));
     }
 
     /** Le retrait a été envoyé au membre (Mobile Money, virement...) : on le marque payé. */
@@ -93,6 +98,17 @@ class FinanceController extends Controller
             \App\Support\Audit::log('wallet_grant', $user, ['amount' => $data['amount'], 'reason' => $data['reason'], 'reference' => $ref], $request->user());
         });
         return back()->with('success', number_format((int) $data['amount'], 0, ',', ' ')." XOF offerts à {$user->full_name}.");
+    }
+
+    /** Taux de commission et règles de retrait (appliqués aussitôt, sans redéploiement). */
+    public function updateRates(Request $request)
+    {
+        $data = $request->validate(\App\Services\FinanceRates::validationRules());
+        $avant = \App\Services\FinanceRates::current();
+        $values = array_map(fn ($v) => is_numeric($v) ? $v + 0 : $v, $data);
+        \App\Services\FinanceRates::save($values);
+        \App\Support\Audit::log('finance_rates_updated', null, ['avant' => $avant, 'apres' => $values], $request->user());
+        return back()->with('success', 'Taux enregistrés : ils s\'appliquent aux prochaines opérations.');
     }
 
     public function transactions(Request $request)

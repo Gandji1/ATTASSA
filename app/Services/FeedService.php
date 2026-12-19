@@ -42,16 +42,21 @@ class FeedService
     public static function forgetStories(int $userId): void { \Illuminate\Support\Facades\Cache::forget("feedw:stories:{$userId}"); }
 
     /**
-     * Fil d'actualité : publications visibles (règle unique Post::visibleTo) de mes amis et abonnements,
-     * des pages que je suis et des groupes dont je suis membre ; sans les comptes masqués ni les posts masqués.
+     * Publications candidates pour mon fil (avant classement) : visibles pour moi (règle unique Post::visibleTo), sans les comptes
+     * masqués ni les publications masquées, issues de :
+     *  • mes amis, mes abonnements et moi ; les pages que je suis ; les groupes dont je suis membre ;
+     *  • la DÉCOUVERTE : publications publiques d'inconnus (profils, groupes publics, pages publiques) qui sont soit toutes
+     *    neuves (fenêtre d'exposition de départ), soit déjà remarquées (score d'engagement).
      */
-    public function getFeedPosts(User $user, int $page = 1): \Illuminate\Contracts\Pagination\Paginator
+    public function candidates(User $user): \Illuminate\Database\Eloquent\Builder
     {
         $id = $user->id;
-        $posts = Post::visibleTo($user)->forViewer($user)
+        $freshSince = now()->subHours((int) config('feed.fresh_hours', 24));
+        $discoverySince = now()->subDays((int) config('feed.discovery_days', 3));
+        return Post::visibleTo($user)->forViewer($user)
             ->whereNotIn('posts.id', fn ($q) => $q->select('post_id')->from('hidden_posts')->where('user_id', $id))
             ->whereNotIn('posts.user_id', fn ($q) => $q->select('muted_user_id')->from('muted_users')->where('user_id', $id))
-            ->where(function ($q) use ($id) {
+            ->where(function ($q) use ($id, $freshSince, $discoverySince) {
                 $q->where(fn ($u) => $u->where('posts.postable_type', User::class)
                         ->where(fn ($w) => $w->where('posts.user_id', $id)
                             ->orWhereIn('posts.user_id', fn ($s) => $s->select('following_id')->from('follows')->where('follower_id', $id))
@@ -60,18 +65,54 @@ class FeedService
                         ->whereIn('posts.postable_id', fn ($s) => $s->select('page_id')->from('page_followers')->where('user_id', $id)))
                   ->orWhere(fn ($g) => $g->where('posts.postable_type', \App\Models\Group::class)
                         ->whereIn('posts.postable_id', fn ($s) => $s->select('group_id')->from('group_members')->where('user_id', $id)->where('status', 'approved')))
-                  // Découverte : publication publique d'un inconnu qui s'est fait remarquer (aimée, commentée, qui étonne), récente
-                  ->orWhere(fn ($d) => $d->where('posts.postable_type', User::class)->where('posts.privacy', 'public')
-                        ->where('posts.hot_score', '>=', EngagementRanker::DISCOVERY_MIN)
-                        ->where(fn ($t) => $t->where('posts.published_at', '>=', now()->subDays(3))->orWhere(fn ($u) => $u->whereNull('posts.published_at')->where('posts.created_at', '>=', now()->subDays(3)))));
-            })
-            ->with(['user', 'media', 'poll.options', 'postable', 'sharedPost.user', 'sharedPost.media'])
+                  // Découverte : publique (visibleTo écarte déjà groupes privés, pages non publiées, publications d'abonnés payants)
+                  ->orWhere(fn ($d) => $d->where('posts.privacy', 'public')
+                        ->where(fn ($t) => $t->where('posts.published_at', '>=', $discoverySince)->orWhere(fn ($u) => $u->whereNull('posts.published_at')->where('posts.created_at', '>=', $discoverySince)))
+                        ->where(fn ($o) => $o->where('posts.hot_score', '>=', EngagementRanker::DISCOVERY_MIN)
+                            ->orWhere(fn ($f) => $f->where(fn ($t) => $t->where('posts.published_at', '>=', $freshSince)->orWhere(fn ($u) => $u->whereNull('posts.published_at')->where('posts.created_at', '>=', $freshSince))))));
+            });
+    }
+
+    /**
+     * Fil d'actualité. $view = 'algo' (« Pour vous » : classé par engagement) ou 'chrono' (« Récent » : du plus récent au plus ancien).
+     */
+    public function getFeedPosts(User $user, int $page = 1, string $view = 'algo'): \Illuminate\Contracts\Pagination\Paginator
+    {
+        $q = $this->candidates($user)
+            ->with(['user', 'media', 'poll.options', 'postable', 'sharedPost.user', 'sharedPost.media']);
+        if ($view === 'chrono') {
+            $q->orderByRaw('COALESCE(posts.published_at, posts.created_at) DESC')->orderByDesc('posts.id');
+        } else {
             // Classement : ce qui est aimé, commenté, partagé ou étonne remonte ; le temps fait redescendre
-            ->orderByRaw(EngagementRanker::rankSql($id, $this->circleIds($user)).' DESC')
-            ->orderByDesc('posts.id')
-            ->simplePaginate(15, ['posts.*'], 'page', $page);   // sans COUNT(*) : une requête de moins, et pas de comptage sur tout le classement
+            $q->orderByRaw(EngagementRanker::rankSql($user->id, $this->circleIds($user)).' DESC')->orderByDesc('posts.id');
+        }
+        $posts = $q->simplePaginate(15, ['posts.*'], 'page', $page);   // sans COUNT(*) : une requête de moins
 
         return $this->decorate($posts, $user);
+    }
+
+    /**
+     * Publications ARRIVÉES depuis que le lecteur a chargé son fil, selon les mêmes règles de visibilité.
+     * $scope : null (fil), 'group:ID' (page d'un groupe), 'user:ID' (profil).
+     */
+    public function freshPosts(User $user, int $afterId, ?\Carbon\Carbon $since = null, ?string $scope = null, int $limit = 10): \Illuminate\Support\Collection
+    {
+        if ($scope && preg_match('/^(group|user|page):(\d+)$/', $scope, $m)) {
+            $q = Post::visibleTo($user)->forViewer($user)
+                ->where('posts.postable_type', ['group' => \App\Models\Group::class, 'user' => User::class, 'page' => \App\Models\Page::class][$m[1]])
+                ->when($m[1] === 'user', fn ($w) => $w->where('posts.user_id', (int) $m[2]), fn ($w) => $w->where('posts.postable_id', (int) $m[2]));
+        } else {
+            $q = $this->candidates($user);
+        }
+        // Nouvelle = id plus grand, ou parue (publication programmée) depuis mon dernier contrôle
+        $posts = $q->where(fn ($n) => $n->where('posts.id', '>', $afterId)
+                ->when($since, fn ($w) => $w->orWhereRaw('COALESCE(posts.published_at, posts.created_at) > ?', [$since])))
+            ->where('posts.user_id', '!=', $user->id)
+            ->with(['user', 'media', 'poll.options', 'postable', 'sharedPost.user', 'sharedPost.media'])
+            ->orderByDesc('posts.id')->limit($limit)->get();
+        $this->decorateCollection($posts, $user);
+        $posts->each->markSeenBy($user);
+        return $posts;
     }
 
     /** Proches (amis + abonnements) pour pondérer le classement : 60 s de cache, sans incidence sur la confidentialité (visibleTo reste la règle). */

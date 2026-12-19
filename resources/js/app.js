@@ -5,6 +5,7 @@
 
 import './bootstrap.js';
 import { registerLive } from './live.js';
+import { registerLiveFeed } from './live-feed.js';
 import { registerPwa } from './pwa.js';
 import './profile-images.js';
 import Alpine from 'alpinejs';
@@ -1290,4 +1291,5 @@ window.openBoost = function (postId) {
 // window.Alpine doit exister AVANT start() : les scripts de page enregistrent leurs composants sur « alpine:init »
 window.Alpine = Alpine;
 registerPwa(Alpine);
+registerLiveFeed();
 Alpine.start();

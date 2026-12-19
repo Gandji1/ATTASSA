@@ -80,6 +80,7 @@
         </form>
         @endif
 
+<div id="live-posts" class="space-y-4">
         @foreach($posts as $post)
             <div>
                 @include('components.post-card', ['post' => $post])
@@ -88,6 +89,9 @@
                 @endif
             </div>
         @endforeach
+</div>
+<script>document.addEventListener('DOMContentLoaded', () => window.initLiveFeed && window.initLiveFeed({ kind: 'post', list: '#live-posts', url: '/feed/fresh', scope: 'page:{{ $page->id }}', now: {{ now()->timestamp }}, poll: {{ (int) config('feed.poll_seconds', 45) }} }));</script>
+
         @if($lockedCount > 0)
         <div class="card text-center py-8" data-testid="locked">
             <div class="text-3xl mb-2">🔒</div>

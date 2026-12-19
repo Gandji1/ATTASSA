@@ -26,8 +26,21 @@ class PostController extends Controller
         // Une publication programmée n'est annoncée qu'à sa parution
         if (! $post->published_at || $post->published_at->lte(now())) {
             broadcast(new PostCreated($post))->toOthers();
+            $this->announce($post);
         }
         return response()->json($this->postService->formatPost($post, $user), 201);
+    }
+
+    /** Prévient les navigateurs ouverts qu'une publication non privée vient de paraître (voir FeedUpdated). */
+    public static function announce(Post $post): void
+    {
+        if ($post->privacy === 'only_me') return;
+        $scope = match ($post->postable_type) {
+            \App\Models\Group::class => 'group:'.$post->postable_id,
+            \App\Models\Page::class  => 'page:'.$post->postable_id,
+            default => 'user:'.$post->user_id,
+        };
+        try { broadcast(new \App\Events\FeedUpdated('post', $post->id, $post->user_id, $scope))->toOthers(); } catch (\Throwable $e) { report($e); }
     }
 
     public function show(Post $post)

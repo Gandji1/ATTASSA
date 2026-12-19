@@ -159,6 +159,7 @@
                 </div>
             </div>
             @endif
+<div id="live-posts" class="space-y-4">
             @forelse($posts ?? [] as $post)
                 @include('components.post-card', ['post' => $post])
             @empty
@@ -166,6 +167,9 @@
                 <p>Aucune publication pour l'instant.</p>
             </div>
             @endforelse
+</div>
+<script>document.addEventListener('DOMContentLoaded', () => window.initLiveFeed && window.initLiveFeed({ kind: 'post', list: '#live-posts', url: '/feed/fresh', scope: 'user:{{ $profile->id }}', now: {{ now()->timestamp }}, poll: {{ (int) config('feed.poll_seconds', 45) }} }));</script>
+
             @if(isset($posts) && method_exists($posts, 'links'))
             <div>{{ $posts->links() }}</div>
             @endif

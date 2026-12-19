@@ -1374,3 +1374,12 @@ video, img, canvas, svg, iframe { transition: none !important; }
 
 /* Barre de progression de navigation (retour visuel immédiat au toucher d'un lien) */
 .nav-progress { position: fixed; top: 0; left: 0; height: 3px; width: 0; z-index: 99999; background: linear-gradient(90deg, #1877f2, #ff2d55); box-shadow: 0 0 8px rgba(24,119,242,.6); opacity: 0; pointer-events: none; transition: width .8s cubic-bezier(.1,.7,.2,1), opacity .25s; }
+
+/* Fil en direct : pastille « ↑ N nouvelles publications » et mise en évidence de ce qui vient d'arriver */
+.live-pill { position: fixed; top: 4.4rem; left: 50%; transform: translateX(-50%); z-index: 60; border: 0; cursor: pointer; padding: .55rem 1.1rem; border-radius: 9999px;
+  background: var(--c-primary, #1877f2); color: #fff; font-weight: 700; font-size: .85rem; box-shadow: 0 6px 20px rgba(0,0,0,.28); animation: live-pill-in .25s ease-out; }
+.live-pill[hidden] { display: none; }
+@keyframes live-pill-in { from { opacity: 0; transform: translate(-50%, -8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+.live-new { animation: live-new-flash 1.6s ease-out; }
+@keyframes live-new-flash { 0% { box-shadow: 0 0 0 3px rgba(24,119,242,.55); opacity: .2; transform: translateY(-6px); } 30% { opacity: 1; transform: none; } 100% { box-shadow: 0 0 0 0 rgba(24,119,242,0); } }
+@media (prefers-reduced-motion: reduce) { .live-new, .live-pill { animation: none; } }

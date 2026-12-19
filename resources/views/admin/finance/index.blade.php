@@ -10,6 +10,31 @@
         <div class="card card-body text-center"><p class="text-2xl font-bold">{{ number_format($stats['total_balance_held'],0,',',' ') }}</p><p class="text-xs text-muted">XOF en portefeuilles</p></div>
     </div>
     <div class="card card-body mb-6">
+        <h3 class="font-bold mb-1">Taux de commission et retraits</h3>
+        <p class="text-xs text-muted mb-3">« Part d'Attasa » = pourcentage gardé par la plateforme sur chaque paiement entre membres ; le reste est <b>crédité immédiatement</b> au bénéficiaire (créateur, vendeur de billets, page…). Les changements s'appliquent aux opérations suivantes, sans redéploiement.</p>
+        <form method="POST" action="{{ route('admin.finance.rates') }}" class="grid grid-cols-2 md:grid-cols-4 gap-3 items-end">
+            @csrf
+            @foreach(\App\Services\FinanceRates::COMMISSIONS as $k => [$label])
+            <label class="text-xs text-muted">{{ $label }} (%)<input type="number" step="0.1" min="0" max="60" name="{{ $k }}" value="{{ old($k, $rates[$k]) }}" class="input-field w-full"></label>
+            @endforeach
+            <label class="text-xs text-muted">Pourboires — part d'Attasa (%)<input type="number" step="0.1" min="0" max="60" name="tip" value="{{ old('tip', $rates['tip']) }}" class="input-field w-full"></label>
+            <label class="text-xs text-muted">Frais de retrait (%)<input type="number" step="0.1" min="0" max="20" name="withdrawal_fee" value="{{ old('withdrawal_fee', $rates['withdrawal_fee']) }}" class="input-field w-full"></label>
+            <label class="text-xs text-muted">Retrait minimum (XOF)<input type="number" step="100" min="100" name="withdrawal_min" value="{{ old('withdrawal_min', $rates['withdrawal_min']) }}" class="input-field w-full"></label>
+            <button class="btn btn-primary">Enregistrer les taux</button>
+        </form>
+        @if($errors->any())<p class="text-sm text-red-600 mt-2">{{ $errors->first() }}</p>@endif
+    </div>
+    <div class="card card-body mb-6">
+        <h3 class="font-bold mb-1">Trésorerie (repères)</h3>
+        <p class="text-xs text-muted mb-3">L'argent des recharges arrive sur votre compte marchand CinetPay ; les soldes des membres sont ce que vous leur devez.</p>
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-center">
+            <div><p class="text-xl font-bold">{{ number_format($stats['topups_total'],0,',',' ') }}</p><p class="text-xs text-muted">XOF rechargés (confirmés)</p></div>
+            <div><p class="text-xl font-bold">{{ number_format($stats['total_balance_held'],0,',',' ') }}</p><p class="text-xs text-muted">XOF dus aux membres (portefeuilles)</p></div>
+            <div><p class="text-xl font-bold text-primary">{{ number_format($stats['pending_withdrawals_total'],0,',',' ') }}</p><p class="text-xs text-muted">XOF de retraits à envoyer</p></div>
+            <div><p class="text-xl font-bold">{{ number_format($stats['withdrawn_total'],0,',',' ') }}</p><p class="text-xs text-muted">XOF déjà versés aux membres</p></div>
+        </div>
+    </div>
+    <div class="card card-body mb-6">
         <h3 class="font-bold mb-1">Commissions d'Attasa</h3>
         <p class="text-xs text-muted mb-3">Part gardée par la plateforme sur chaque cadeau, pourboire, étoile, abonnement de page et billet (le reste est crédité au bénéficiaire).</p>
         <div class="grid grid-cols-3 gap-3 mb-4 text-center">

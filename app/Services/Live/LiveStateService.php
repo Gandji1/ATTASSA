@@ -71,6 +71,10 @@ class LiveStateService
             'peak_viewers' => (int) $live->peak_viewers,
             'likes' => (int) $live->reactions_count,
             'gifts_total' => (float) $live->gifts_total,
+            // Gain net de l'hôte : ce qui a été crédité sur SON portefeuille (après commission), cadeaux des spectateurs uniquement
+            'earned' => (float) \App\Models\LiveBadge::where('live_id', $live->id)->where('receiver_id', $live->user_id)->where('sender_id', '!=', $live->user_id)->sum('creator_amount'),
+            'commission' => (float) \App\Models\LiveBadge::where('live_id', $live->id)->where('receiver_id', $live->user_id)->where('sender_id', '!=', $live->user_id)->selectRaw('COALESCE(SUM(amount - creator_amount), 0) as c')->value('c'),
+            'commission_percent' => round((1 - (float) config('monetization.badge_creator_share')) * 100, 1),
             'comments' => $live->messages()->reorder()->count(),
             'favorites' => $live->favorites()->count(),
             'top_gifters' => $this->topGifters($live, 5),

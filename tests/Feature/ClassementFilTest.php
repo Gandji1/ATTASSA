@@ -72,7 +72,8 @@ class ClassementFilTest extends TestCase
     public function test_une_publication_publique_populaire_d_un_inconnu_est_proposee_mais_pas_une_publication_ordinaire_ou_privee(): void
     {
         $moi = $this->membre(); $inconnu = $this->membre();
-        $buzz = $this->publier($inconnu); $calme = $this->publier($inconnu); $prive = $this->publier($inconnu, ['privacy' => 'friends']);
+        $ancien = ['created_at' => now()->subDays(2), 'published_at' => now()->subDays(2)];   // hors de la fenêtre d'exposition des publications neuves
+        $buzz = $this->publier($inconnu, $ancien); $calme = $this->publier($inconnu, $ancien); $prive = $this->publier($inconnu, $ancien + ['privacy' => 'friends']);
         $this->aimer($buzz, 20); $this->aimer($prive, 20);
         app(EngagementRanker::class)->refresh([$buzz->id, $calme->id, $prive->id]);
 

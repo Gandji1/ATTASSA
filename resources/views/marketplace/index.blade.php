@@ -26,7 +26,7 @@
         <input name="location" value="{{ request('location') }}" placeholder="Lieu" class="input">
         <input name="price_min" type="number" min="0" value="{{ request('price_min') }}" placeholder="Prix min" class="input">
         <input name="price_max" type="number" min="0" value="{{ request('price_max') }}" placeholder="Prix max" class="input">
-        <select name="sort" class="select">@foreach($sorts as $k=>$l)<option value="{{ $k }}" @selected(request('sort','recent')===$k)>{{ $l }}</option>@endforeach</select>
+        <select name="sort" class="select">@foreach($sorts as $k=>$l)<option value="{{ $k }}" @selected(request('sort','relevant')===$k)>{{ $l }}</option>@endforeach</select>
         <button class="btn btn-primary">Filtrer</button>
     </form>
 
@@ -37,9 +37,9 @@
         @endforeach
     </div>
 
-    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+    <div id="market-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
         @forelse($listings as $l)
-        <a href="{{ route('marketplace.show', $l) }}" class="market-card card card-flush overflow-hidden block hover:shadow-lg transition">
+        <a href="{{ route('marketplace.show', $l) }}" data-listing-id="{{ $l->id }}" class="market-card card card-flush overflow-hidden block hover:shadow-lg transition">
             <div class="aspect-1-1 bg-hover" style="position:relative">
                 <img src="{{ $l->first_image_url ?? '/images/placeholder.svg' }}" alt="" class="w-full h-full object-cover" loading="lazy">
                 @if($l->status==='reserved')<span class="badge badge-warning" style="position:absolute;top:.5rem;left:.5rem">Réservé</span>@endif
@@ -58,4 +58,11 @@
     </div>
     <div class="mt-6">{{ $listings->withQueryString()->links() }}</div>
 </div>
+@if(($tab ?? 'all') !== 'saved')
+@push('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', () => window.initLiveFeed && window.initLiveFeed({ kind: 'listing', list: '#market-grid', url: '/marketplace/fresh', after: {{ (int) \App\Models\MarketplaceListing::max('id') }}, poll: {{ (int) config('feed.poll_seconds', 45) }} }));
+</script>
+@endpush
+@endif
 @endsection

@@ -93,6 +93,7 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
 
     // ─── Feed ─────────────────────────────────────────────────────────────
     Route::get('/', [FeedController::class, 'index'])->name('feed.index');
+    Route::get('/feed/fresh', [FeedController::class, 'fresh'])->name('feed.fresh');
     Route::get('/feed/more', [FeedController::class, 'loadMore'])->name('feed.more');
     Route::get('/feed/chronological', [FeedController::class, 'chronological'])->name('feed.chronological');
     Route::get('/saved', [FeedController::class, 'saved'])->name('feed.saved');
@@ -360,6 +361,7 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::get('/marketplace', [MarketplaceController::class, 'index'])->name('marketplace.index');
     Route::get('/marketplace/create', [MarketplaceController::class, 'create'])->name('marketplace.create');
     Route::get('/marketplace/selling', [MarketplaceController::class, 'seller'])->name('marketplace.seller');
+    Route::get('/marketplace/fresh', [MarketplaceController::class, 'fresh'])->name('marketplace.fresh');
     Route::get('/marketplace/filter', [MarketplaceController::class, 'filter'])->name('marketplace.filter');
     Route::post('/marketplace', [MarketplaceController::class, 'store'])->middleware('throttle:uploads')->name('marketplace.store');
     Route::get('/marketplace/{listing}', [MarketplaceController::class, 'show'])->name('marketplace.show');
@@ -496,6 +498,7 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
         // L'argent n'est géré que par les administrateurs, pas par les modérateurs.
         Route::middleware('role:super-admin|admin')->group(function () {
             Route::get('/finance', [Admin\FinanceController::class, 'index'])->name('finance.index');
+            Route::post('/finance/rates', [Admin\FinanceController::class, 'updateRates'])->name('finance.rates');
             Route::post('/finance/grant', [Admin\FinanceController::class, 'grantCredit'])->middleware('throttle:wallet')->name('finance.grant');
             Route::get('/finance/transactions', [Admin\FinanceController::class, 'transactions'])->name('finance.transactions');
             Route::post('/finance/withdrawals/{withdrawal}/pay', [Admin\FinanceController::class, 'payWithdrawal'])->name('finance.withdrawals.pay');

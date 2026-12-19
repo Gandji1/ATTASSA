@@ -157,7 +157,10 @@ class CoeurSocialTest extends TestCase
         $html = $this->actingAs($moi)->get('/')->assertOk()->getContent();
         $this->assertStringContainsString("id=\"post-{$pAmi->id}\"", $html);
         $this->assertStringNotContainsString("id=\"post-{$pBruit->id}\"", $html);
-        $this->assertStringNotContainsString("id=\"post-{$pInconnu->id}\"", $html);   // ni ami ni suivi
+        // Ni ami ni suivi : une publication PUBLIQUE toute neuve est tout de même proposée (découverte), jamais une publication d'amis
+        $this->assertStringContainsString("id=\"post-{$pInconnu->id}\"", $html);
+        $prive = $this->publier($inconnu, 'friends');
+        $this->assertStringNotContainsString("id=\"post-{$prive->id}\"", $this->actingAs($moi)->get('/')->getContent());
     }
 
     // ───────────────────────── Amitiés, suivis, blocages ─────────────────────────

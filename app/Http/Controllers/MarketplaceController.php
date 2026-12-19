@@ -19,7 +19,7 @@ class MarketplaceController extends Controller
         'home'=>'Maison & jardin','hobbies'=>'Loisirs','family'=>'Famille','services'=>'Services','other'=>'Autres',
     ];
     public const CONDITIONS = ['new'=>'Neuf','like_new'=>'Comme neuf','good'=>'Bon état','fair'=>'État correct','poor'=>'À rénover'];
-    public const SORTS = ['recent' => 'Plus récentes', 'price_asc' => 'Prix croissant', 'price_desc' => 'Prix décroissant'];
+    public const SORTS = ['relevant' => 'Pour vous (populaires et récentes)', 'recent' => 'Plus récentes', 'price_asc' => 'Prix croissant', 'price_desc' => 'Prix décroissant'];
 
     public function __construct(private MarketplaceOfferService $offers) {}
 
@@ -52,7 +52,30 @@ class MarketplaceController extends Controller
             ->when($request->filled('q'), fn ($q) => $q->where(fn ($s) => $s
                 ->whereLike('title', '%'.$request->q.'%')->orWhereLike('description', '%'.$request->q.'%')))
             ->when($request->input('sort') === 'price_asc', fn ($q) => $q->orderBy('price')->orderByDesc('id'),
-                fn ($q) => $request->input('sort') === 'price_desc' ? $q->orderByDesc('price')->orderByDesc('id') : $q->latest()->orderByDesc('id'));
+                fn ($q) => match ($request->input('sort')) {
+                    'price_desc' => $q->orderByDesc('price')->orderByDesc('id'),
+                    'recent'     => $q->latest()->orderByDesc('id'),
+                    // « Pour vous » (défaut) : les annonces regardées, enregistrées et sur lesquelles on fait des offres remontent ;
+                    // le temps les fait redescendre ; une annonce toute neuve est d'abord montrée à tout le monde.
+                    default      => $q->orderByRaw(self::relevanceSql().' DESC')->orderByDesc('marketplace_listings.id'),
+                });
+    }
+
+    /** Rang d'une annonce : (vues×0,2 + enregistrements×3 + offres×4 + 1) / (âge en heures + 2)^1,2 ; ×3 pendant les 6 premières heures. */
+    public static function relevanceSql(): string
+    {
+        $age = 'GREATEST(EXTRACT(EPOCH FROM (NOW() - marketplace_listings.created_at)) / 3600.0, 0)';
+        return "((COALESCE(marketplace_listings.views_count,0) * 0.2 + COALESCE(marketplace_listings.saves_count,0) * 3"
+            ." + (SELECT COUNT(*) FROM marketplace_offers mo WHERE mo.listing_id = marketplace_listings.id) * 4 + 1) / POWER($age + 2, 1.2))"
+            ." * (CASE WHEN $age < 6 THEN 3 ELSE 1 END)";
+    }
+
+    /** Annonces parues depuis mon dernier contrôle (même visibilité et mêmes filtres que le parcours). GET /marketplace/fresh?after=ID */
+    public function fresh(Request $request)
+    {
+        $after = (int) $request->input('after', 0);
+        $q = $this->browseQuery($request)->reorder()->where('marketplace_listings.id', '>', $after)->where('marketplace_listings.user_id', '!=', Auth::id());
+        return response()->json(['count' => (clone $q)->count(), 'latest_id' => (int) (clone $q)->max('marketplace_listings.id')])->header('Cache-Control', 'no-store');
     }
 
     public function index(Request $request)
@@ -173,6 +196,7 @@ class MarketplaceController extends Controller
             $this->storeImages($l, $request->file('images', []));
             return $l;
         });
+        try { broadcast(new \App\Events\FeedUpdated('listing', $listing->id, $listing->user_id, $listing->group_id ? 'group:'.$listing->group_id : null))->toOthers(); } catch (\Throwable $e) { report($e); }
         return response()->json(['listing_id' => $listing->id], 201);
     }
 

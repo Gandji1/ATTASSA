@@ -14,10 +14,12 @@ class FeedController extends Controller
     public function index(Request $request)
     {
         $user  = Auth::user();
-        $posts = $this->feedService->getFeedPosts($user);
+        $view  = $request->input('view') === 'chrono' ? 'chrono' : 'algo';
+        $posts = $this->feedService->getFeedPosts($user, 1, $view);
 
         return view('feed.index', [
             'posts'          => $posts,
+            'view'           => $view,
             'sponsored'      => $this->ads->pickForFeed($user),
             'stories'        => $this->feedService->getStories($user)->toArray(),
             'suggestions'    => $this->feedService->getFriendSuggestions($user, 5)->toArray(),
@@ -30,13 +32,31 @@ class FeedController extends Controller
     {
         $user  = Auth::user();
         $page  = $request->integer('page', 2);
-        $posts = $this->feedService->getFeedPosts($user, $page);
+        $posts = $this->feedService->getFeedPosts($user, $page, $request->input('view') === 'chrono' ? 'chrono' : 'algo');
         // Le fil infini attend le HTML de chaque carte ; un élément sponsorisé s'intercale en 4e position.
         $items = $posts->getCollection()->map(fn ($post) => ['id' => $post->id, 'html' => view('components.post-card', ['post' => $post])->render()])->values();
         if ($sponsored = $this->ads->pickForFeed($user)) {
             $items->splice(min(3, $items->count()), 0, [['id' => 'ad', 'html' => view('components.sponsored', ['sponsored' => $sponsored])->render()]]);
         }
         return response()->json(['data' => $items->all(), 'current_page' => $posts->currentPage(), 'last_page' => $posts->hasMorePages() ? $posts->currentPage() + 1 : $posts->currentPage()]);
+    }
+
+    /**
+     * Nouvelles publications depuis mon dernier contrôle (fil, page de groupe, profil) : le navigateur les affiche en haut
+     * (ou propose « N nouvelles publications » si je suis en train de lire plus bas).
+     * GET /feed/fresh?after=ID&since=TIMESTAMP[&scope=group:12|user:5|page:3]
+     */
+    public function fresh(Request $request)
+    {
+        $data = $request->validate(['after' => 'nullable|integer|min:0', 'since' => 'nullable|integer', 'scope' => 'nullable|string|max:24']);
+        $user = Auth::user();
+        $since = isset($data['since']) ? \Carbon\Carbon::createFromTimestamp((int) $data['since']) : null;
+        $posts = $this->feedService->freshPosts($user, (int) ($data['after'] ?? 0), $since, $data['scope'] ?? null, 10);
+        return response()->json([
+            'now'   => now()->timestamp,
+            'count' => $posts->count(),
+            'items' => $posts->map(fn ($p) => ['id' => $p->id, 'html' => view('components.post-card', ['post' => $p])->render()])->values(),
+        ])->header('Cache-Control', 'no-store');
     }
 
     public function chronological()
