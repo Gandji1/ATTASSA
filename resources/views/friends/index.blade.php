@@ -31,7 +31,7 @@
                 </div>
             </div>
             @empty
-            <div class="col-span-2 text-center py-10 text-muted">Aucune demande en attente.</div>
+            <x-empty span="col-span-2" icon="🤝" title="Aucune demande en attente" text="Retrouvez vos amis dans l'onglet Suggestions." />
             @endforelse
         </div>
     </div>
@@ -63,7 +63,7 @@
                 <button onclick="act('/friends/{{ $suggest->id }}/send').then(()=>{this.textContent='✉️ Envoyée';this.disabled=true})" class="btn-primary text-xs py-1.5 w-full mt-2">+ Ajouter</button>
             </div>
             @empty
-            <div class="col-span-3 text-center py-10 text-muted">Aucune suggestion.</div>
+            <x-empty span="col-span-3" icon="🔎" title="Aucune suggestion pour le moment" text="Utilisez la recherche pour trouver quelqu'un par son nom ou son numéro." :href="route('search.index')" action="Rechercher"/>
             @endforelse
         </div>
     </div>
@@ -78,7 +78,7 @@
                 <button onclick="act('/friendships/{{ $s->id }}','DELETE').then(()=>this.closest('.card').remove())" class="btn-ghost text-xs py-1.5 w-full mt-2">Annuler</button>
             </div>
             @empty
-            <div class="col-span-3 text-center py-10 text-muted">Aucune demande envoyée.</div>
+            <x-empty span="col-span-3" icon="📨" title="Aucune demande envoyée" />
             @endforelse
         </div>
     </div>

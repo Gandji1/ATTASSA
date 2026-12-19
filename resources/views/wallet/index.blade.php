@@ -3,25 +3,25 @@
 @section('content')
 <div class="max-w-2xl mx-auto px-4 py-6" x-data="{tab:'overview'}">
     <h1 class="text-2xl font-bold mb-6">💳 Attasa Pay</h1>
-    <div class="rounded-2xl p-6 text-white mb-6" style="background:linear-gradient(135deg,var(--c-primary),var(--c-accent))">
-        <p class="text-sm opacity-80 mb-1">Solde disponible</p>
+    <div class="rounded-3xl p-6 text-white mb-6 shadow-lg relative overflow-hidden" style="background:linear-gradient(135deg,#F97316 0%,#EA580C 55%,#BE123C 100%)"><span class="absolute -right-8 -top-8 w-36 h-36 rounded-full bg-white/10"></span><span class="absolute right-10 -bottom-10 w-28 h-28 rounded-full bg-white/10"></span>
+        <p class="text-sm opacity-90 mb-1 relative">Solde disponible</p>
         <p class="text-4xl font-bold">{{ number_format($wallet->balance,0,',',' ') }} <span class="text-xl">XOF</span></p>
         <p class="text-sm opacity-70 mt-1">En attente : {{ number_format($wallet->pending_balance,0,',',' ') }} XOF</p>
     </div>
     @if(session('success'))<div class="mb-4 p-3 rounded-xl bg-green-50 text-green-800 text-sm">{{ session('success') }}</div>@endif
     @if(session('error'))<div class="mb-4 p-3 rounded-xl bg-red-50 text-red-800 text-sm">{{ session('error') }}</div>@endif
-    <div class="grid grid-cols-4 gap-3 mb-6">
-        <button @click="tab='topup'" :class="tab==='topup'?'ring-2 ring-primary':''" class="card text-center p-4 hover:shadow-card-hover cursor-pointer">
-            <div class="text-2xl mb-1">➕</div><p class="text-sm font-semibold">Recharger</p>
+    <div class="grid grid-cols-4 gap-2 sm:gap-3 mb-6">
+        <button @click="tab='topup'" :class="tab==='topup'?'ring-2 ring-primary':''" class="card text-center px-1 py-3 sm:p-4 hover:shadow-card-hover cursor-pointer min-w-0">
+            <div class="text-2xl mb-1">➕</div><p class="text-xs sm:text-sm font-semibold">Recharger</p>
         </button>
-        <button @click="tab='send'" :class="tab==='send'?'ring-2 ring-primary':''" class="card text-center p-4 hover:shadow-card-hover cursor-pointer">
-            <div class="text-2xl mb-1">↗️</div><p class="text-sm font-semibold">Envoyer</p>
+        <button @click="tab='send'" :class="tab==='send'?'ring-2 ring-primary':''" class="card text-center px-1 py-3 sm:p-4 hover:shadow-card-hover cursor-pointer min-w-0">
+            <div class="text-2xl mb-1">↗️</div><p class="text-xs sm:text-sm font-semibold">Envoyer</p>
         </button>
-        <button @click="tab='withdraw'" :class="tab==='withdraw'?'ring-2 ring-primary':''" class="card text-center p-4 hover:shadow-card-hover cursor-pointer">
-            <div class="text-2xl mb-1">🏦</div><p class="text-sm font-semibold">Retirer</p>
+        <button @click="tab='withdraw'" :class="tab==='withdraw'?'ring-2 ring-primary':''" class="card text-center px-1 py-3 sm:p-4 hover:shadow-card-hover cursor-pointer min-w-0">
+            <div class="text-2xl mb-1">🏦</div><p class="text-xs sm:text-sm font-semibold">Retirer</p>
         </button>
-        <button @click="tab='history'" :class="tab==='history'||tab==='overview'?'ring-2 ring-primary':''" class="card text-center p-4 hover:shadow-card-hover cursor-pointer">
-            <div class="text-2xl mb-1">📋</div><p class="text-sm font-semibold">Historique</p>
+        <button @click="tab='history'" :class="tab==='history'||tab==='overview'?'ring-2 ring-primary':''" class="card text-center px-1 py-3 sm:p-4 hover:shadow-card-hover cursor-pointer min-w-0">
+            <div class="text-2xl mb-1">📋</div><p class="text-xs sm:text-sm font-semibold">Historique</p>
         </button>
     </div>
     <div x-show="tab==='topup'" x-cloak class="card card-body mb-6" x-data="{amount:'', busy:false, err:''}">

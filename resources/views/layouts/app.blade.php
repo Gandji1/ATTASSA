@@ -264,7 +264,7 @@ $navLinks = [
                     <img src="{{ auth()->user()->avatar_url }}" class="avatar avatar-lg" data-me-avatar>
                     <div class="min-w-0">
                         <div class="font-bold truncate-1">{{ auth()->user()->full_name }}</div>
-                        <div class="text-sm text-muted">@{{ auth()->user()->username }}</div>
+                        <div class="text-sm text-muted">{{ '@'.auth()->user()->username }}</div>
                     </div>
                 </a>
                 <div class="dropdown-divider"></div>

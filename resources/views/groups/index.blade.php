@@ -21,6 +21,9 @@
     </div>
     @endif
     <h2 class="text-lg font-semibold mb-3">Groupes suggérés</h2>
+    @if($suggestions->isEmpty())
+    <x-empty icon="🏘️" title="Aucun groupe à vous proposer" text="Créez un groupe autour d'une passion, d'un quartier ou d'un métier et invitez vos amis." :href="route('groups.create')" action="Créer un groupe"/>
+    @endif
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
         @foreach($suggestions as $group)
         <div class="card card-body flex items-center gap-3">

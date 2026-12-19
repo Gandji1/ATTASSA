@@ -4,7 +4,7 @@
 <div class="max-w-4xl mx-auto">
     {{-- Couverture & Avatar --}}
     <div class="relative">
-        <img src="{{ $profile->cover_url }}" alt="Photo de couverture" data-profile-cover class="w-full h-40 sm:h-64 object-cover rounded-b-xl">
+        <img src="{{ $profile->cover_url }}" alt="Photo de couverture" data-profile-cover class="w-full h-40 sm:h-64 object-cover sm:rounded-t-2xl">
         @if($is_owner)
         <label class="absolute bottom-3 right-3 btn-ghost text-sm cursor-pointer">
             <input type="file" class="hidden" accept="image/*" onchange="uploadProfileImage(this, 'cover')">
@@ -13,7 +13,7 @@
         @endif
         <div class="absolute -bottom-16 left-6">
             <div class="relative">
-                <img src="{{ $profile->avatar_url }}" class="avatar avatar-2xl border-4 border-white shadow-lg" @if($is_owner) data-profile-avatar @endif>
+                <img src="{{ $profile->avatar_url }}" class="avatar avatar-2xl border-4 shadow-lg" style="border-color:var(--c-card)" @if($is_owner) data-profile-avatar @endif>
                 @if($is_owner)
                 <label class="absolute bottom-1 right-1 w-8 h-8 bg-surface rounded-full flex items-center justify-center cursor-pointer border border-border shadow text-sm">
                     <input type="file" class="hidden" accept="image/*" onchange="uploadProfileImage(this, 'avatar')">
@@ -25,7 +25,7 @@
     </div>
 
     {{-- Infos & Actions --}}
-    <div class="mt-20 px-6 pb-4 card rounded-t-none border-t-0">
+    <div class="pt-[4.75rem] px-4 sm:px-6 pb-4 card rounded-t-none border-t-0">
         <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
             <div>
                 <h1 class="text-2xl font-bold flex items-center gap-2">

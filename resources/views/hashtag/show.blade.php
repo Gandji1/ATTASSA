@@ -10,7 +10,7 @@
         @forelse($posts as $post)
             @include('components.post-card', ['post' => $post])
         @empty
-        <div class="card text-center py-10 text-muted">Aucune publication avec #{{ $hashtag->name }}</div>
+        <x-empty icon="#️⃣" :title="'Aucune publication avec #'.$hashtag->name" text="Soyez le premier à utiliser ce hashtag."/>
         @endforelse
     </div>
     <div class="mt-4">{{ $posts->links() }}</div>

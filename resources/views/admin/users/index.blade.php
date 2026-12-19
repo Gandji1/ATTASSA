@@ -16,7 +16,7 @@
             <tbody class="divide-y" style="--tw-divide-color:var(--c-border)">
                 @forelse($users as $user)
                 <tr class="hover:bg-surface transition">
-                    <td class="p-3"><div class="flex items-center gap-2"><img src="{{ $user->avatar_url }}" class="avatar avatar-sm"><div><p class="font-semibold">{{ $user->full_name }}</p><p class="text-xs text-muted">@{{ $user->username }}</p></div></div></td>
+                    <td class="p-3"><div class="flex items-center gap-2"><img src="{{ $user->avatar_url }}" class="avatar avatar-sm"><div><p class="font-semibold">{{ $user->full_name }}</p><p class="text-xs text-muted">{{ '@'.$user->username }}</p></div></div></td>
                     <td class="p-3">{{ $user->email }}</td>
                     <td class="p-3 text-muted">{{ $user->created_at->format('d/m/Y') }}</td>
                     <td class="p-3">

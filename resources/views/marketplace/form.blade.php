@@ -22,7 +22,11 @@
         @endif
         <div>
             <label class="input-label">{{ $editing ? 'Ajouter des photos' : 'Photos (1 à 10)' }}</label>
-            <input type="file" name="images[]" accept="image/*" multiple {{ $editing ? '' : 'required' }} class="input w-full">
+            <label class="photo-drop" x-data="{files:[]}" @change="files=[...$event.target.files].slice(0,10).map(f=>URL.createObjectURL(f))">
+                <input type="file" name="images[]" accept="image/*" multiple {{ $editing ? '' : 'required' }} class="sr-only">
+                <template x-if="!files.length"><span class="flex flex-col items-center gap-1 text-muted"><span class="text-3xl">📷</span><span class="font-semibold text-sm" style="color:var(--c-text)">Ajouter des photos</span><span class="text-xs">Touchez pour choisir (jusqu'à 10)</span></span></template>
+                <div class="grid grid-cols-4 gap-2 w-full" x-show="files.length"><template x-for="u in files"><img :src="u" class="aspect-square w-full object-cover rounded-lg" alt=""></template></div>
+            </label>
         </div>
         <div><label class="input-label">Titre</label><input name="title" maxlength="100" required class="input w-full" value="{{ $listing?->title }}" placeholder="Ex. : iPhone 13, 128 Go"></div>
         <div class="grid grid-cols-2 gap-3">

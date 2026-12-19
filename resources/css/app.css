@@ -675,7 +675,7 @@
 .avatar-3xl { width: 7.5rem; height: 7.5rem; border-width: 4px; }
 
 .avatar-frame {
-  background: linear-gradient(135deg, var(--c-primary), var(--c-accent));
+  background: linear-gradient(135deg, #FB923C 0%, var(--c-primary) 45%, #E11D48 100%);
   border-radius: var(--r-full);
   padding: 2.5px;
   display: inline-block;
@@ -863,7 +863,7 @@
 /* ── STORY RING ── */
 .story-ring {
   padding: 2.5px;
-  background: linear-gradient(135deg, var(--c-primary), var(--c-accent));
+  background: linear-gradient(135deg, #FB923C 0%, var(--c-primary) 45%, #E11D48 100%);
   border-radius: var(--r-full);
   display: inline-block;
 }
@@ -1284,10 +1284,10 @@
     background: linear-gradient(135deg, var(--c-primary), var(--c-primary-d));
   }
   .gradient-brand {
-    background: linear-gradient(135deg, var(--c-primary), var(--c-accent));
+    background: linear-gradient(135deg, #FB923C 0%, var(--c-primary) 45%, #E11D48 100%);
   }
   .gradient-text-brand {
-    background: linear-gradient(135deg, var(--c-primary), var(--c-accent));
+    background: linear-gradient(135deg, #FB923C 0%, var(--c-primary) 45%, #E11D48 100%);
     -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
   }
 
@@ -1383,3 +1383,14 @@ video, img, canvas, svg, iframe { transition: none !important; }
 .live-new { animation: live-new-flash 1.6s ease-out; }
 @keyframes live-new-flash { 0% { box-shadow: 0 0 0 3px rgba(24,119,242,.55); opacity: .2; transform: translateY(-6px); } 30% { opacity: 1; transform: none; } 100% { box-shadow: 0 0 0 0 rgba(24,119,242,0); } }
 @media (prefers-reduced-motion: reduce) { .live-new, .live-pill { animation: none; } }
+
+/* ── États vides : jamais une page blanche, toujours une suite logique ── */
+.empty-state { display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:2.5rem 1.25rem; border-radius:1rem; background:var(--c-card); border:1px dashed var(--c-border); }
+.empty-state-icon { width:4rem; height:4rem; display:flex; align-items:center; justify-content:center; font-size:2rem; border-radius:9999px; background:linear-gradient(135deg, rgba(249,115,22,.15), rgba(59,130,246,.12)); margin-bottom:.75rem; }
+.empty-state-title { font-weight:700; font-size:1rem; }
+.empty-state-text { margin-top:.25rem; font-size:.875rem; color:var(--c-muted, #6b7280); max-width:22rem; }
+
+/* Zone d'ajout de photos + boutons de fichier cohérents */
+.photo-drop { display:flex; align-items:center; justify-content:center; min-height:7.5rem; padding:1rem; border:2px dashed var(--c-border-strong); border-radius:1rem; background:var(--c-hover); cursor:pointer; text-align:center; transition:border-color .15s, background .15s; }
+.photo-drop:hover, .photo-drop:focus-within { border-color:var(--c-primary); background:rgba(249,115,22,.06); }
+input[type=file]:not(.sr-only)::file-selector-button { margin-right:.75rem; padding:.45rem .9rem; border:0; border-radius:9999px; background:var(--c-primary); color:#fff; font-weight:600; cursor:pointer; }

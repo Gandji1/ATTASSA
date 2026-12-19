@@ -22,10 +22,22 @@ class FeedController extends Controller
             'view'           => $view,
             'sponsored'      => $this->ads->pickForFeed($user),
             'stories'        => $this->feedService->getStories($user)->toArray(),
-            'suggestions'    => $this->feedService->getFriendSuggestions($user, 5)->toArray(),
-            'birthdays'      => $this->feedService->getTodayBirthdays($user)->toArray(),
+            'suggestions'    => $this->people($this->feedService->getFriendSuggestions($user, 5)),
+            'birthdays'      => $this->people($this->feedService->getTodayBirthdays($user)),
             'upcomingEvents' => $this->feedService->getUpcomingEvents($user, 3)->toArray(),
         ]);
+    }
+
+    /** Personnes affichées dans les blocs latéraux : nom, avatar et pseudo (attributs calculés absents de toArray()). */
+    private function people($users): array
+    {
+        return $users->map(fn ($u) => [
+            'id'         => $u->id,
+            'username'   => $u->username,
+            'full_name'  => $u->full_name,
+            'avatar_url' => $u->avatar_url,
+            'is_online'  => $u->is_online,
+        ])->values()->all();
     }
 
     public function loadMore(Request $request)

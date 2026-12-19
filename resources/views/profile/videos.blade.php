@@ -4,7 +4,7 @@
 <div class="max-w-5xl mx-auto px-4 py-6">
     <h2 class="text-xl font-bold mb-4">🎬 Vidéos de {{ $profile->first_name }}</h2>
     @if($videos->isEmpty())
-        <div class="card text-center py-12 text-muted">Aucune vidéo publiée.</div>
+        <x-empty icon="🎬" title="Aucune vidéo publiée" />
     @else
     <div class="grid grid-cols-2 md:grid-cols-3 gap-4">
         @foreach($videos as $post)

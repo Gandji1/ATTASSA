@@ -5,7 +5,7 @@
 @php
 $other = $conversation->type === 'private' ? $conversation->participants->firstWhere('id','!=',auth()->id()) : null;
 @endphp
-<div class="flex h-[calc(100vh-3.5rem)]" x-data="messenger({{ $conversation->id }}, {{ auth()->id() }}, {{ $conversation->type === 'group' ? 'true' : 'false' }})">
+<div class="flex h-[calc(100dvh-3.5rem)]" x-data="messenger({{ $conversation->id }}, {{ auth()->id() }}, {{ $conversation->type === 'group' ? 'true' : 'false' }})">
     {{-- En-tête --}}
     <div class="flex-1 flex flex-col">
         <div x-data="convPanel({{ $conversation->id }}, {{ $conversation->type === 'group' ? 'true' : 'false' }})" x-init="load()">

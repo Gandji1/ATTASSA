@@ -23,7 +23,7 @@
             @if($key === 'mine' && ! $page->is_published)<p class="text-xs text-amber-600">Non publiée</p>@endif
         </a>
         @empty
-        <div class="col-span-full text-center py-10 text-muted">{{ $empty }}</div>
+        <x-empty span="col-span-full" icon="📄" :title="$empty" text="Une page permet de présenter une marque, un commerce ou une communauté." :href="route('pages.create')" action="Créer une page"/>
         @endforelse
     </div>
     @endforeach

@@ -27,7 +27,7 @@
             </div>
         </a>
         @empty
-        <div class="col-span-full text-center py-10 text-muted">Aucun événement ici pour le moment.</div>
+        <x-empty span="col-span-full" icon="📅" title="Aucun événement ici" text="Organisez un moment avec vos amis : anniversaire, concert, rencontre…" :href="route('events.create')" action="Créer un événement"/>
         @endforelse
     </div>
     @endforeach

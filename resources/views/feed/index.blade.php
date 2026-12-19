@@ -8,27 +8,29 @@
     <div class="card mb-4 p-3 overflow-hidden">
         <div class="flex gap-2 overflow-x-auto no-scroll pb-1 -mx-1 px-1">
             {{-- Ajouter ma story --}}
-            <a href="{{ route('stories.create') }}"
-                 class="flex-shrink-0 w-24 cursor-pointer group">
-                <div class="relative">
-                    <div class="w-24 h-36 rounded-xl overflow-hidden bg-surface relative"
-                         style="background:linear-gradient(to bottom,var(--c-card),var(--c-hover))">
-                        <img src="{{ auth()->user()->avatar_url }}"
-                             class="w-full h-full object-cover opacity-70">
-                        <div class="absolute bottom-0 left-0 right-0 flex justify-center pb-2">
-                            <div class="w-9 h-9 rounded-full bg-primary text-white flex items-center justify-center text-xl font-bold shadow-md border-2 border-card">+</div>
-                        </div>
+            <a href="{{ route('stories.create') }}" class="flex-shrink-0 w-24 group">
+                <div class="relative w-24 h-36 rounded-2xl overflow-hidden" style="background:linear-gradient(160deg,#fed7aa,#fdba74 55%,#93c5fd)">
+                    <img src="{{ auth()->user()->avatar_url }}" alt="" class="absolute inset-x-0 top-0 w-full h-[70%] object-cover">
+                    <div class="absolute inset-x-0 bottom-0 h-[38%] flex items-end justify-center pb-2" style="background:var(--c-card)">
+                        <span class="text-xs font-semibold">Créer</span>
                     </div>
+                    <div class="absolute left-1/2 -translate-x-1/2 top-[58%] w-9 h-9 rounded-full bg-primary text-white flex items-center justify-center text-xl font-bold shadow-md border-[3px]" style="border-color:var(--c-card)">+</div>
                 </div>
-                <p class="text-xs font-semibold text-center mt-1.5 truncate">Créer</p>
             </a>
+
+            @if(empty($stories) || count($stories) === 0)
+            <div class="flex-1 min-w-[10rem] self-center px-2 text-sm text-muted">
+                <p class="font-semibold" style="color:var(--c-text)">Partagez un moment</p>
+                <p>Une story reste visible 24 h pour vos amis. Celles de vos amis apparaîtront ici.</p>
+            </div>
+            @endif
 
             {{-- Stories des amis --}}
             @foreach($stories as $group)
             <div class="flex-shrink-0 w-24 cursor-pointer"
                  @click="$dispatch('open-story',{group:{{ $loop->index }},story:0})">
                 <div class="relative">
-                    <div class="w-24 h-36 rounded-xl overflow-hidden">
+                    <div class="relative w-24 h-36 rounded-2xl overflow-hidden">
                         <img src="{{ $group['latest_story']['media_url'] ?? $group['user']['avatar_url'] ?? asset('images/default-avatar.svg') }}"
                              class="w-full h-full object-cover"
                              loading="lazy">

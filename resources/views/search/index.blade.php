@@ -74,7 +74,7 @@
                         <a href="/{{ $u->username }}" class="font-semibold hover:underline truncate-1">{{ $u->full_name }}</a>
                         @if($u->is_verified)<span class="verified-icon text-[10px]">✓</span>@endif
                     </div>
-                    <p class="text-xs text-muted">@{{ $u->username }}</p>
+                    <p class="text-xs text-muted">{{ '@'.$u->username }}</p>
                 </div>
                 <button onclick="fetch('/friends/{{ $u->id }}/send',{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}'}}).then(()=>this.textContent='✓').then(()=>this.disabled=true)" class="btn btn-ghost btn-sm text-accent border border-accent/20">+ Ajouter</button>
             </div>

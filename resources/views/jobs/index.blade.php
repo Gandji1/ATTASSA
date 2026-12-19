@@ -14,7 +14,7 @@
     <form method="GET" class="card card-body mb-5 grid grid-cols-2 md:grid-cols-5 gap-2 items-end">
         <input name="q" value="{{ request('q') }}" placeholder="Poste, mot-clé…" class="input col-span-2">
         <select name="type" class="select">
-            <option value="">Tous les contrats</option>
+            <option value="">Contrat</option>
             @foreach($types as $k=>$l)<option value="{{ $k }}" @selected(request('type')===$k)>{{ $l }}</option>@endforeach
         </select>
         <input name="location" value="{{ request('location') }}" placeholder="Ville" class="input">
@@ -47,10 +47,7 @@
                 @if(in_array($job->id, $applied))<div class="badge badge-success mt-1">Déjà postulé</div>@endif</div>
         </a>
         @empty
-        <div class="card card-body text-center text-muted py-12">
-            Aucune offre ne correspond à votre recherche.
-            <a href="{{ route('jobs.recruiter') }}" class="text-primary">Espace recruteur</a>.
-        </div>
+        <x-empty icon="💼" title="Aucune offre ne correspond" text="Modifiez vos critères, ou publiez vous-même une offre depuis l'espace recruteur." :href="route('jobs.recruiter')" action="Espace recruteur"/>
         @endforelse
     </div>
     <div class="mt-6">{{ $jobs->withQueryString()->links() }}</div>

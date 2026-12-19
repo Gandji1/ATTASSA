@@ -19,7 +19,7 @@ class GamesController extends Controller
     {
         $games = [[
             'id' => 'chess', 'name' => 'Échecs', 'description' => 'Défiez un ami pour une partie sur Lichess (gratuit, sans inscription).',
-            'icon' => 'https://img.icons8.com/color/96/chess.png',
+            'icon' => '♟️',
         ]];
         return view('games.index', ['games' => $games] + $this->lobbyData());
     }

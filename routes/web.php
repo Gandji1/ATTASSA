@@ -128,6 +128,7 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::get('/polls/{poll}/results', [PollController::class, 'results'])->name('polls.results');
 
     // ─── Profil ───────────────────────────────────────────────────────────
+    Route::get('/profile', fn () => redirect()->route('profile.show', auth()->user()->username));
     Route::get('/profile/edit', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::post('/profile/avatar', [ProfileController::class, 'updateAvatar'])->middleware('throttle:uploads')->name('profile.avatar');
