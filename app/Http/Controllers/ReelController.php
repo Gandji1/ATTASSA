@@ -30,7 +30,8 @@ class ReelController extends Controller
         }
         if ($tab === 'all') {
             // « Pour vous » : les reels les plus aimés/commentés/qui étonnent remontent, le temps les fait redescendre
-            $q->orderByRaw('(((SELECT p.hot_score FROM posts p WHERE p.id = reels.post_id) + 1) / POWER(GREATEST(EXTRACT(EPOCH FROM (NOW() - reels.created_at)) / 3600.0, 0) + 2, 1.5)) DESC')->orderByDesc('reels.id');
+            $age = \App\Support\Sql::ageHours('reels.created_at');
+            $q->orderByRaw('(((SELECT p.hot_score FROM posts p WHERE p.id = reels.post_id) + 1) / POWER(GREATEST('.$age.', 0) + 2, 1.5)) DESC')->orderByDesc('reels.id');
         } else {
             $q->latest('reels.created_at');
         }

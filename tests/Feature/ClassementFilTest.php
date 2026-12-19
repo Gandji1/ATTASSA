@@ -38,6 +38,22 @@ class ClassementFilTest extends TestCase
         return collect($this->actingAs($user)->getJson('/feed/more?page=1')->assertOk()->json('data'))->pluck('id')->filter(fn ($i) => $i !== 'ad')->values()->all();
     }
 
+    public function test_une_publication_sans_aucune_reaction_nest_ni_controversee_ni_surprenante(): void
+    {
+        // Régression : « LEAST(1.0, NULL) » vaut 1.0 sous PostgreSQL. Une publication
+        // que personne n'avait touchée recevait donc controverse = 1 et surprise = 1,
+        // soit le maximum, ce qui gonflait son score de 2,3×. Sous MySQL, la même
+        // expression valait NULL et l'écriture échouait.
+        $post = $this->publier($this->membre());
+
+        app(\App\Services\Ranking\EngagementRanker::class)->refresh([$post->id]);
+
+        $post->refresh();
+        $this->assertEquals(0.0, (float) $post->controversy, 'Sans réaction, la controverse doit être nulle.');
+        $this->assertEquals(0.0, (float) $post->surprise, 'Sans réaction, la surprise doit être nulle.');
+        $this->assertNotNull($post->hot_score);
+    }
+
     public function test_une_publication_tres_aimee_passe_devant_une_plus_recente_sans_reaction(): void
     {
         $moi = $this->membre(); $ami = $this->membre();

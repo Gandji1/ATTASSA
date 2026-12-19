@@ -64,7 +64,7 @@ class MarketplaceController extends Controller
     /** Rang d'une annonce : (vues×0,2 + enregistrements×3 + offres×4 + 1) / (âge en heures + 2)^1,2 ; ×3 pendant les 6 premières heures. */
     public static function relevanceSql(): string
     {
-        $age = 'GREATEST(EXTRACT(EPOCH FROM (NOW() - marketplace_listings.created_at)) / 3600.0, 0)';
+        $age = 'GREATEST('.\App\Support\Sql::ageHours('marketplace_listings.created_at').', 0)';
         return "((COALESCE(marketplace_listings.views_count,0) * 0.2 + COALESCE(marketplace_listings.saves_count,0) * 3"
             ." + (SELECT COUNT(*) FROM marketplace_offers mo WHERE mo.listing_id = marketplace_listings.id) * 4 + 1) / POWER($age + 2, 1.2))"
             ." * (CASE WHEN $age < 6 THEN 3 ELSE 1 END)";
