@@ -30,6 +30,9 @@ class NotifyLiveStarted implements ShouldQueue
         $ids = $host->friends()->pluck('users.id');
         if ($live->privacy === 'public') {
             $ids = $ids->merge($host->followers()->pluck('users.id'));
+            // Spectateurs qui ont mis un de ses précédents lives en favori
+            $ids = $ids->merge(\App\Models\LiveFavorite::join('lives', 'lives.id', '=', 'live_favorites.live_id')
+                ->where('lives.user_id', $host->id)->pluck('live_favorites.user_id'));
         }
         $ids = $ids->unique()->reject(fn ($id) => $id === $host->id)->values();
         if ($ids->isEmpty()) return;

@@ -30,7 +30,11 @@ class LiveController extends Controller
         $lives = Live::discoverFor(Auth::user());
         $amis = Auth::user()->friends()->pluck('users.id');
         $scheduled = Auth::user()->lives()->where('status', 'scheduled')->orderBy('scheduled_at')->get();
-        return view('lives.index', compact('lives', 'amis', 'scheduled'));
+        // Hôtes que j'ai mis en favori (via un de leurs lives) : onglet « Favoris »
+        $favoriteHosts = \App\Models\LiveFavorite::where('live_favorites.user_id', Auth::id())
+            ->join('lives', 'lives.id', '=', 'live_favorites.live_id')->pluck('lives.user_id')->unique()->values();
+        $favoriteLiveIds = \App\Models\LiveFavorite::where('user_id', Auth::id())->pluck('live_id');
+        return view('lives.index', compact('lives', 'amis', 'scheduled', 'favoriteHosts', 'favoriteLiveIds'));
     }
 
     /** Live suivant / précédent (glisser vers le haut / le bas, façon TikTok). */
@@ -46,6 +50,18 @@ class LiveController extends Controller
             $id = $ids[($cur + ($request->dir === 'prev' ? -1 : 1) + $ids->count()) % $ids->count()];
         }
         return response()->json(['id' => $id, 'url' => route('lives.show', $id)]);
+    }
+
+    /** Met le live en favori / le retire. L'hôte est prévenu en direct (compteur) et le spectateur sera averti de ses prochains directs. */
+    public function favorite(Live $live) {
+        $me = Auth::user();
+        abort_unless($live->canBeWatchedBy($me), 403);
+        abort_if($live->user_id === $me->id, 422, 'Vous ne pouvez pas mettre votre propre live en favori.');
+        $existing = $live->favorites()->where('user_id', $me->id)->first();
+        if ($existing) { $existing->delete(); } else { $live->favorites()->create(['user_id' => $me->id]); }
+        $count = $live->favorites()->count();
+        if ($live->status === 'live') broadcast(new LiveSignal($live, 'favorites', ['count' => $count]))->toOthers();
+        return response()->json(['favorite' => ! $existing, 'count' => $count]);
     }
 
     public function snapshot(Live $live) {
@@ -82,6 +98,7 @@ class LiveController extends Controller
             'balance' => (float) \App\Models\Wallet::forUser($me)->balance,
             'isFollowing' => ! $isHost && $me->following()->where('users.id', $live->user_id)->exists(),
             'moderatorIds' => $live->moderators()->pluck('user_id'),
+            'isFavorite' => ! $isHost && $live->isFavoriteOf($me),
             'fanLevel' => $isHost ? 0 : Live::fanLevel((float) \App\Models\LiveBadge::where('sender_id', $me->id)->where('receiver_id', $live->user_id)->sum('amount')),
         ]);
     }

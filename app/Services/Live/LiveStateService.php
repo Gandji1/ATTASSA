@@ -48,6 +48,8 @@ class LiveStateService
             'peak_viewers' => (int) $live->peak_viewers,
             'likes' => (int) $live->reactions_count,
             'gifts_total' => (float) $live->gifts_total,
+            'favorites' => $live->favorites()->count(),
+            'comments' => $live->messages()->reorder()->count(),
             'goal' => $this->goal($live),
             'pinned' => $this->pinned($live),
             'top_gifters' => $this->topGifters($live),
@@ -69,7 +71,8 @@ class LiveStateService
             'peak_viewers' => (int) $live->peak_viewers,
             'likes' => (int) $live->reactions_count,
             'gifts_total' => (float) $live->gifts_total,
-            'comments' => $live->messages()->count(),
+            'comments' => $live->messages()->reorder()->count(),
+            'favorites' => $live->favorites()->count(),
             'top_gifters' => $this->topGifters($live, 5),
         ];
     }

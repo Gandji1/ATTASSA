@@ -1,13 +1,15 @@
 @extends('layouts.app')
 @section('title','Passer en direct')
+@section('no_bottom_nav', '1')
 @section('content')
+@include('partials.live-icons')
 <div class="lv-root" x-data="liveStudio">
-  <div class="lv-stage">
+  <div class="lv-stage lv-is-host" @touchstart.passive="pinchStart($event)" @touchmove.passive="pinchMove($event)" @touchend.passive="pinchEnd()">
     {{-- Aperçu caméra --}}
-    <div x-ref="preview" class="lv-preview" :class="{ mirror: facing==='user' }"></div>
+    <div x-ref="preview" class="lv-preview"></div>
     <div class="lv-poster" x-show="camState!=='ready'" x-cloak>
         <div class="lv-poster-inner">
-            <div class="text-5xl">📷</div>
+            <svg class="lv-i lv-i-xl"><use href="#i-camera"/></svg>
             <p class="text-sm opacity-90" x-show="camState==='loading'">Ouverture de la caméra…</p>
             <p class="text-sm" x-show="camState==='error'" x-text="camError" style="color:#fca5a5"></p>
             <button class="btn btn-primary btn-sm" x-show="camState==='error'" @click="openCamera()">Réessayer</button>
@@ -16,16 +18,25 @@
     <div class="lv-shade-top"></div><div class="lv-shade-bottom"></div>
 
     <div class="lv-top">
-        <a href="{{ route('lives.index') }}" class="lv-icon-btn" aria-label="Fermer">✕</a>
-        <div class="lv-top-right">
-            <button class="lv-icon-btn" @click="flip()" aria-label="Retourner la caméra">🔄</button>
-        </div>
+        <a href="{{ route('lives.index') }}" class="lv-icon-btn" aria-label="Fermer"><svg class="lv-i"><use href="#i-x"/></svg></a>
     </div>
+
+    {{-- Outils caméra --}}
+    <div class="lv-rail lv-rail-studio" data-no-swipe>
+        <button type="button" class="lv-rb" @click="flip()" aria-label="Retourner la caméra"><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-flip-cam"/></svg></span><em>Retourner</em></button>
+        <button type="button" class="lv-rb" :class="{ on: mirror }" @click="toggleMirror()" aria-label="Miroir"><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-mirror"/></svg></span><em>Miroir</em></button>
+        <button type="button" class="lv-rb" :class="{ on: zoomOpen || zoom>1.01 }" @click="zoomOpen=!zoomOpen" aria-label="Zoom"><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-zoom"/></svg></span><em x-text="zoom>1.01 ? zoom.toFixed(1)+'×' : 'Zoom'"></em></button>
+    </div>
+    <div class="lv-zoombar lv-zoombar-studio" data-no-swipe x-show="zoomOpen" x-cloak>
+        <template x-for="z in [1,2,3,5]" :key="z"><button type="button" :class="{ on: Math.abs(zoom - z) < 0.15 }" @click="setZoom(z)" x-text="z+'×'"></button></template>
+        <input type="range" min="1" max="5" step="0.05" :value="zoom" @input="setZoom($event.target.value)" aria-label="Niveau de zoom">
+    </div>
+    <div class="lv-zoom-ind" x-show="zoomFlash" x-transition.opacity x-cloak x-text="zoom.toFixed(1)+'×'"></div>
 
     {{-- Filtres --}}
     <div class="lv-studio-filters" data-no-swipe>
         <template x-for="(f,k) in filters" :key="k">
-            <button :class="{ on: filterKey===k }" @click="setFilter(k)"><span x-text="f.emoji"></span><small x-text="f.label"></small></button>
+            <button type="button" :class="{ on: filterKey===k }" @click="setFilter(k)"><i class="lv-fswatch" :style="'filter:'+(f.css||'none')"></i><small x-text="f.label"></small></button>
         </template>
     </div>
     <p class="lv-studio-note" x-show="!filtersOk" x-cloak>Les filtres ne sont pas pris en charge par ce navigateur (utilisez Chrome, Edge ou Firefox).</p>
@@ -34,9 +45,9 @@
     <form class="lv-studio-form" @submit.prevent="go()">
         <input x-model="form.title" class="lv-input" maxlength="100" placeholder="Donnez un titre à votre live…">
         <div class="lv-privacy">
-            <button type="button" :class="{ on: form.privacy==='public' }" @click="form.privacy='public'">🌍 Tout le monde</button>
-            <button type="button" :class="{ on: form.privacy==='friends' }" @click="form.privacy='friends'">👥 Amis</button>
-            <button type="button" :class="{ on: form.privacy==='only_me' }" @click="form.privacy='only_me'">🔒 Moi (test)</button>
+            <button type="button" :class="{ on: form.privacy==='public' }" @click="form.privacy='public'"><svg class="lv-i lv-i-sm"><use href="#i-globe"/></svg> Tout le monde</button>
+            <button type="button" :class="{ on: form.privacy==='friends' }" @click="form.privacy='friends'"><svg class="lv-i lv-i-sm"><use href="#i-users"/></svg> Amis</button>
+            <button type="button" :class="{ on: form.privacy==='only_me' }" @click="form.privacy='only_me'"><svg class="lv-i lv-i-sm"><use href="#i-lock"/></svg> Moi (test)</button>
         </div>
         <button type="button" class="lv-more-toggle" @click="more=!more" x-text="more ? '− Moins d\'options' : '+ Plus d\'options (objectif, mode lent, programmation)'"></button>
         <div x-show="more" x-cloak class="lv-more">
@@ -51,7 +62,7 @@
             <label class="block text-xs opacity-80">Programmer pour plus tard (optionnel)<input x-model="form.scheduled_at" type="datetime-local" class="lv-input"></label>
         </div>
         <p x-show="err" x-text="err" class="text-sm" style="color:#fca5a5"></p>
-        <button class="lv-go" :disabled="starting" x-text="form.scheduled_at ? '📅 Programmer' : '🔴 GO LIVE'"></button>
+        <button class="lv-go" :disabled="starting" x-text="form.scheduled_at ? 'Programmer le live' : 'GO LIVE'"></button>
     </form>
 
     <div class="lv-countdown" x-show="countdown>0" x-cloak><span :key="countdown" x-text="countdown"></span></div>

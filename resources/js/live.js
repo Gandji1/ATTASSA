@@ -3,7 +3,7 @@
  * duels, message épinglé, mode lent, modération, glisser pour changer de live, studio de l'hôte (filtres, caméra).
  */
 import { floatHeart, heartBurst, emojiBurst, confetti } from './live-fx.js';
-import { FILTERS, filtersSupported, FilteredCamera, videoSnapshot } from './live-camera.js';
+import { FILTERS, PUBLISH_VIDEO, cameraPipelineSupported, filtersSupported, FilteredCamera, videoSnapshot } from './live-camera.js';
 
 const REACTION_EMOJI = { like: '👍', love: '❤️', haha: '😂', wow: '😮', sad: '😢', angry: '😡' };
 
@@ -25,7 +25,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
         invite: cfg.invite, guests: cfg.guests || [], canModerate: cfg.canModerate, following: cfg.following,
         room: null, connection: 'idle', tiles: 0, audioBlocked: false, micOn: true, camOn: true, error: '',
         // ── temps réel ───────────────────────────────────────────────
-        viewers: 0, likes: 0, giftsTotal: 0, goal: null, pinned: null, topGifters: [], battle: null, battleAt: 0, now: Date.now(),
+        viewers: 0, likes: 0, favorites: 0, commentsCount: 0, isFavorite: !!cfg.favorite, giftsTotal: 0, goal: null, pinned: null, topGifters: [], battle: null, battleAt: 0, now: Date.now(),
         slowMode: 0, allowComments: true, allowReactions: true, muted: false, slowUntil: 0,
         // ── chat ─────────────────────────────────────────────────────
         messages: [], chatInput: '', modTarget: null, uiHidden: false,
@@ -33,9 +33,10 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
         gifts: cfg.gifts || {}, balance: cfg.balance || 0, panel: null, selGift: null, qty: 1, giftTo: 'host', sending: false,
         cards: [], big: null, bigQueue: [], lastGift: null, comboLeft: 0, fanLevel: cfg.fanLevel || 0,
         // ── cœurs ────────────────────────────────────────────────────
-        pendingLikes: 0, _likeTimer: null, _lastTap: 0,
+        pendingLikes: 0, _likeTimer: null, _lastTap: 0, _hold: null, _burstTimer: null, _holdTimer: null, _suppressClick: false,
         // ── hôte ─────────────────────────────────────────────────────
-        summary: null, ended: false, filterKey: 'none', filters: FILTERS, filtersOk: filtersSupported(), facing: 'user',
+        summary: null, ended: false, filterKey: 'none', filters: FILTERS, filtersOk: filtersSupported(), facing: 'user', camPipeline: cameraPipelineSupported(),
+        mirror: true, zoom: 1, zoomOpen: false, zoomFlash: false, flipping: false, _pinch: null,
         cam: null, camTrack: null, countdown: 0, settingsForm: { goal_label: '', goal_amount: '', slow: 0 }, battleForm: { opponent: '', duration: 180 },
         // ── navigation ───────────────────────────────────────────────
         navLock: false, touch: null,
@@ -62,7 +63,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
                 navigator.sendBeacon(`/live/${this.id}/leave`, fd);
             });
             window.addEventListener('keydown', (e) => {
-                if (/input|textarea|select/i.test(e.target.tagName) || this.panel) return;
+                if (this.isHost || /input|textarea|select/i.test(e.target.tagName) || this.panel) return;
                 if (e.key === 'ArrowDown') this.go('next'); else if (e.key === 'ArrowUp') this.go('prev');
             });
             if (this.status === 'live' && this.ready) await this.connect();
@@ -74,6 +75,8 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
         applySnapshot(s) {
             if (!s) return;
             this.viewers = s.viewers; this.likes = Math.max(this.likes, s.likes); this.giftsTotal = s.gifts_total; this.goal = s.goal;
+            if (s.favorites !== undefined) this.favorites = s.favorites;
+            if (s.comments !== undefined) this.commentsCount = Math.max(this.commentsCount, s.comments);
             this.pinned = s.pinned; this.topGifters = s.top_gifters || [];
             this.setBattle(s.battle); this.slowMode = s.slow_mode; this.allowComments = s.allow_comments; this.allowReactions = s.allow_reactions; this.muted = s.muted;
             if (s.status === 'ended' && this.status !== 'ended') this.onEnded();
@@ -126,6 +129,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
         onSignal(type, d) {
             switch (type) {
                 case 'viewers': this.viewers = d.count; break;
+                case 'favorites': this.favorites = d.count; break;
                 case 'joined': if (d.user_id !== this.authId) this.pushNotice('join', `${d.name} a rejoint`, d); break;
                 case 'pinned': this.pinned = d.message; break;
                 case 'message_deleted': this.messages = this.messages.filter(m => m.id !== d.id); break;
@@ -148,6 +152,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
         addMessage(m) {
             if (this.messages.find(x => x.id === m.id)) return;
             this.messages.push({ ...m, kind: 'msg', key: 'm' + m.id });
+            this.commentsCount++;
             this.trimChat();
         },
         pushNotice(kind, text, extra = {}) {
@@ -168,18 +173,62 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
 
         // ═════════════════════ cœurs ═════════════════════
         tap(e) {
+            if (this._suppressClick) { this._suppressClick = false; return; }   // la rafale (appui prolongé) a déjà tout envoyé
             if (this.isHost) return;
-            if (e.target.closest('[data-no-tap]')) return;
+            if (e.target.closest('[data-no-tap]') && !e.target.closest('[data-hold-like]')) return;
             if (this.touch && this.touch.moved) return;
             const layer = this.$refs.hearts; if (!layer) return;
             const r = layer.getBoundingClientRect();
+            const btn = e.target.closest('[data-hold-like]');
+            if (btn) { const b = btn.getBoundingClientRect(); this.like(b.left + b.width / 2 - r.left, b.top - r.top); return; }
             this.like(e.clientX - r.left, e.clientY - r.top);
         },
-        like(x = null, y = null) {
+        /** Appui prolongé sur l'écran (ou sur le cœur) : une rafale de « J'aime » tant que le doigt reste posé. */
+        holdStart(e) {
+            if (this.isHost || this.status !== 'live' || this.panel || !this.allowReactions) return;
+            if (e.pointerType === 'mouse' && e.button !== 0) return;
+            const onHeart = !!e.target.closest('[data-hold-like]');
+            if (e.target.closest('[data-no-tap]') && !onHeart) return;
+            if (e.target.closest('input, textarea, select, a')) return;
+            this.holdEnd(true);
+            this._hold = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, active: false, onHeart };
+            this._holdTimer = setTimeout(() => this.burstStart(), onHeart ? 150 : 260);
+        },
+        holdMove(e) {
+            const h = this._hold; if (!h) return;
+            h.x = e.clientX; h.y = e.clientY;
+            // le doigt glisse (changement de live, défilement) : ce n'est pas un appui prolongé
+            if (!h.active && Math.hypot(h.x - h.sx, h.y - h.sy) > 14) this.holdEnd(true);
+        },
+        holdEnd(silent = false) {
+            clearTimeout(this._holdTimer); clearInterval(this._burstTimer);
+            const was = this._hold; this._hold = null;
+            if (was?.active) { this.flushLikes(); setTimeout(() => { this._suppressClick = false; }, 450); }
+            else if (silent) this._suppressClick = false;
+        },
+        burstStart() {
+            const h = this._hold; if (!h) return;
+            h.active = true; this._suppressClick = true;
+            let n = 0;
+            const tick = () => {
+                if (!this._hold || this.status !== 'live') { this.holdEnd(); return; }
+                const layer = this.$refs.hearts; if (!layer) return;
+                const r = layer.getBoundingClientRect();
+                const hold = this._hold;
+                const btn = hold.onHeart ? document.querySelector('[data-hold-like]')?.getBoundingClientRect() : null;
+                const x = btn ? btn.left + btn.width / 2 - r.left : hold.x - r.left;
+                const y = btn ? btn.top - r.top : hold.y - r.top;
+                this.like(x, y, { burst: true });
+                if (++n % 6 === 0) navigator.vibrate?.(6);
+            };
+            tick(); this._burstTimer = setInterval(tick, 85);
+        },
+        like(x = null, y = null, { burst = false } = {}) {
             if (!this.allowReactions) { window.toast?.('Les cœurs sont désactivés sur ce live.', 'info'); return; }
             if (this.status !== 'live') return;
-            const layer = this.$refs.hearts, r = layer.getBoundingClientRect();
-            if (x === null) { heartBurst(layer, 3, true); } else { for (let i = 0; i < 3; i++) floatHeart(layer, x + (Math.random() * 30 - 15), y - i * 8); }
+            const layer = this.$refs.hearts;
+            const n = burst ? 2 : 3;
+            if (x === null) { heartBurst(layer, n, true); } else { for (let i = 0; i < n; i++) floatHeart(layer, x + (Math.random() * 40 - 20), y - i * 10); }
             this.likes++; this.pendingLikes++;
             clearTimeout(this._likeTimer);
             this._likeTimer = setTimeout(() => this.flushLikes(), 700);
@@ -193,6 +242,16 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
                 const { ok, status } = await postJson(`/live/${this.id}/react`, { type: 'love', count: c });
                 if (!ok && (status === 429 || status === 403)) break;
             }
+        },
+        async toggleFavorite() {
+            if (this.isHost) return;
+            const was = this.isFavorite;
+            this.isFavorite = !was; this.favorites = Math.max(0, this.favorites + (was ? -1 : 1));
+            if (!was) { const r = this.$refs.hearts.getBoundingClientRect(); emojiBurst(this.$refs.hearts, r.width - 40, r.height * 0.55, '⭐', 8); }
+            const { ok, data } = await postJson(`/live/${this.id}/favorite`);
+            if (!ok) { this.isFavorite = was; this.favorites = Math.max(0, this.favorites + (was ? 1 : -1)); window.toast?.(data.message || 'Impossible de modifier vos favoris.', 'error'); return; }
+            this.isFavorite = data.favorite; this.favorites = data.count;
+            window.toast?.(data.favorite ? 'Ajouté à vos favoris. Vous serez prévenu de ses prochains directs.' : 'Retiré de vos favoris.', 'success');
         },
 
         // ═════════════════════ cadeaux ═════════════════════
@@ -286,20 +345,32 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
         async unpin() { try { await window.act(`/live/${this.id}/pin`, 'DELETE'); } catch {} },
 
         // ═════════════════════ navigation (glisser / molette / clavier) ═════════════════════
-        touchStart(e) { const t = e.touches[0]; this.touch = { x: t.clientX, y: t.clientY, moved: false, skip: !!e.target.closest('[data-no-swipe]') }; },
-        touchMove(e) { if (!this.touch) return; const t = e.touches[0]; if (Math.abs(t.clientY - this.touch.y) > 12 || Math.abs(t.clientX - this.touch.x) > 12) this.touch.moved = true; },
+        touchStart(e) {
+            if (this.isHost && e.touches.length === 2 && this.cam) {   // pincement : zoom de la caméra
+                this._pinch = { d0: this.pinchDistance(e), z0: this.zoom }; this.touch = null; return;
+            }
+            const t = e.touches[0]; this.touch = { x: t.clientX, y: t.clientY, moved: false, skip: !!e.target.closest('[data-no-swipe]') };
+        },
+        pinchDistance(e) { const a = e.touches[0], b = e.touches[1]; return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); },
+        touchMove(e) {
+            if (this._pinch && e.touches.length === 2) { this.setZoom(this._pinch.z0 * this.pinchDistance(e) / Math.max(1, this._pinch.d0)); return; }
+            if (!this.touch) return; const t = e.touches[0]; if (Math.abs(t.clientY - this.touch.y) > 12 || Math.abs(t.clientX - this.touch.x) > 12) this.touch.moved = true;
+        },
         touchEnd(e) {
+            if (this._pinch) { if (e.touches.length < 2) this._pinch = null; return; }
             const t = this.touch; if (!t) return;
             const c = e.changedTouches[0], dy = c.clientY - t.y, dx = c.clientX - t.x;
-            if (!t.skip && Math.abs(dy) > 90 && Math.abs(dx) < 70 && !this.panel) this.go(dy < 0 ? 'next' : 'prev');
+            if (!this.isHost && !t.skip && Math.abs(dy) > 90 && Math.abs(dx) < 70 && !this.panel) this.go(dy < 0 ? 'next' : 'prev');
             setTimeout(() => { this.touch = null; }, 30);
         },
         wheel(e) {
-            if (e.target.closest('[data-no-swipe]') || this.panel || Math.abs(e.deltaY) < 50) return;
+            if (e.target.closest('[data-no-swipe]') || this.panel) return;
+            if (this.isHost) { if (this.cam) this.setZoom(this.zoom * (e.deltaY < 0 ? 1.08 : 1 / 1.08)); return; }   // l'hôte ne change jamais de live : la molette zoome
+            if (Math.abs(e.deltaY) < 50) return;
             this.go(e.deltaY > 0 ? 'next' : 'prev');
         },
         async go(dir) {
-            if (this.navLock) return; this.navLock = true;
+            if (this.isHost || this.navLock) return; this.navLock = true;
             try {
                 const { ok, data } = await api(`/live/next?current=${this.id}&dir=${dir}`);
                 if (ok && data.url) { this.flushLikes(); this.$root.classList.add(dir === 'next' ? 'lv-out-up' : 'lv-out-down'); setTimeout(() => { window.location.href = data.url; }, 220); return; }
@@ -328,17 +399,25 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
                 this.micOn = true; this.camOn = true;
                 const saved = sessionStorage.getItem('lv_filter') || 'none';
                 this.facing = sessionStorage.getItem('lv_facing') || 'user';
-                if (this.isHost && saved !== 'none' && this.filtersOk && FILTERS[saved]) { this.filterKey = saved; await this.publishFiltered(); }
-                else await this.room.localParticipant.setCameraEnabled(true, { facingMode: this.facing, resolution: { width: 720, height: 1280, frameRate: 30 } });
+                this.filterKey = this.filtersOk && FILTERS[saved] ? saved : 'none';
+                if (this.camPipeline) await this.publishCamera();
+                else await this.room.localParticipant.setCameraEnabled(true, { facingMode: this.facing, resolution: { width: PUBLISH_VIDEO.width, height: PUBLISH_VIDEO.height, frameRate: PUBLISH_VIDEO.fps } },
+                    { videoEncoding: PUBLISH_VIDEO.encoding, simulcast: true });
                 if (this.isHost) this.thumbLoop();
             } catch (e) { this.error = lkErrorMessage(e); }
         },
-        async publishFiltered() {
+        /** Une seule piste (flux d'un canvas 540×960 à 24 i/s) publiée pour tout le live : voir live-camera.js. */
+        async publishCamera() {
             const { LocalVideoTrack } = await import('livekit-client');
-            this.cam = window.noReactive(new FilteredCamera({ facing: this.facing, filter: this.filterKey }));
+            const m = sessionStorage.getItem('lv_mirror');
+            this.cam = window.noReactive(new FilteredCamera({ facing: this.facing, filter: this.filterKey, mirror: m === null ? null : m === '1', zoom: Number(sessionStorage.getItem('lv_zoom')) || 1 }));
             await this.cam.start();
+            this.mirror = this.cam.mirror; this.zoom = this.cam.zoom;
             this.camTrack = window.noReactive(new LocalVideoTrack(this.cam.track));
-            await this.room.localParticipant.publishTrack(this.camTrack, { source: 'camera', name: 'camera', simulcast: true });
+            await this.room.localParticipant.publishTrack(this.camTrack, {
+                source: 'camera', name: 'camera', simulcast: true,
+                videoEncoding: PUBLISH_VIDEO.encoding, degradationPreference: 'maintain-framerate',
+            });
         },
         async disconnect() {
             const r = this.room; this.room = null;
@@ -357,30 +436,35 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             else await this.room?.localParticipant.setCameraEnabled(this.camOn);
         },
         async flipCamera() {
-            this.facing = this.facing === 'user' ? 'environment' : 'user';
-            sessionStorage.setItem('lv_facing', this.facing);
-            try {
-                if (this.cam) { await this.cam.flip(); return; }
-                const pub = this.room?.localParticipant.getTrackPublication('camera');
-                await pub?.videoTrack?.restartTrack({ facingMode: this.facing });
-            } catch (e) { window.toast?.('Impossible de changer de caméra.', 'error'); }
-        },
-        async setFilter(key) {
-            if (!this.filtersOk && key !== 'none') { window.toast?.('Les filtres ne sont pas pris en charge par ce navigateur.', 'warning'); return; }
-            this.filterKey = key; sessionStorage.setItem('lv_filter', key);
-            if (!this.room) return;
+            if (this.flipping) return; this.flipping = true;
             try {
                 if (this.cam) {
-                    this.cam.setFilter(key);
-                    if (key === 'none') {
-                        await this.room.localParticipant.unpublishTrack(this.camTrack); this.cam.stop(); this.cam = null; this.camTrack = null;
-                        await this.room.localParticipant.setCameraEnabled(true, { facingMode: this.facing });
-                    }
-                } else if (key !== 'none') {
-                    await this.room.localParticipant.setCameraEnabled(false);
-                    await this.publishFiltered();
+                    this.facing = await this.cam.flip();
+                    this.mirror = this.cam.mirror; this.zoom = this.cam.zoom;
+                    sessionStorage.removeItem('lv_mirror'); sessionStorage.removeItem('lv_zoom');
+                } else {
+                    const next = this.facing === 'user' ? 'environment' : 'user';
+                    const pub = this.room?.localParticipant.getTrackPublication('camera');
+                    await pub?.videoTrack?.restartTrack({ facingMode: next });
+                    this.facing = next;
                 }
-            } catch (e) { window.toast?.('Filtre indisponible : ' + lkErrorMessage(e), 'error'); }
+                sessionStorage.setItem('lv_facing', this.facing);
+            } catch (e) { window.toast?.('Impossible de changer de caméra (cet appareil n\'en a peut-être qu\'une).', 'error'); }
+            finally { this.flipping = false; }
+        },
+        toggleMirror() {
+            if (!this.cam) return;
+            this.mirror = !this.mirror; this.cam.setMirror(this.mirror); sessionStorage.setItem('lv_mirror', this.mirror ? '1' : '0');
+        },
+        setZoom(z) {
+            if (!this.cam) return;
+            this.zoom = this.cam.setZoom(z); sessionStorage.setItem('lv_zoom', String(this.zoom));
+            this.zoomFlash = true; clearTimeout(this._zf); this._zf = setTimeout(() => { this.zoomFlash = false; }, 1100);
+        },
+        setFilter(key) {
+            if (!this.filtersOk && key !== 'none') { window.toast?.('Les filtres ne sont pas pris en charge par ce navigateur.', 'warning'); return; }
+            this.filterKey = key; sessionStorage.setItem('lv_filter', key);
+            this.cam?.setFilter(key);     // le filtre ne change que le dessin : aucune republication, aucune coupure
         },
         thumbLoop() {
             const snap = async () => {
@@ -447,6 +531,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
         form: { title: '', description: '', privacy: 'public', scheduled_at: '', goal_label: '', goal_amount: '', slow_mode_seconds: 0, allow_comments: true, allow_reactions: true },
         cam: null, camState: 'loading', camError: '', filters: FILTERS, filtersOk: filtersSupported(), filterKey: sessionStorage.getItem('lv_filter') || 'none',
         facing: sessionStorage.getItem('lv_facing') || 'user', more: false, countdown: 0, starting: false, err: '',
+        mirror: true, zoom: 1, zoomOpen: false, zoomFlash: false, _pinch: null,
 
         async init() {
             if (!this.filtersOk) this.filterKey = 'none';
@@ -459,17 +544,32 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             try {
                 if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error('Votre navigateur ne permet pas d\'accéder à la caméra (HTTPS requis).'), { name: 'NotSupported' });
                 this.cam?.stop();
-                this.cam = window.noReactive(new FilteredCamera({ facing: this.facing, filter: this.filterKey }));
+                const m = sessionStorage.getItem('lv_mirror');
+                this.cam = window.noReactive(new FilteredCamera({ facing: this.facing, filter: this.filterKey, mirror: m === null ? null : m === '1', zoom: Number(sessionStorage.getItem('lv_zoom')) || 1 }));
                 await this.cam.start();
+                this.mirror = this.cam.mirror; this.zoom = this.cam.zoom;
                 this.$refs.preview.replaceChildren(this.cam.canvas);
                 this.camState = 'ready';
             } catch (e) { this.camState = 'error'; this.camError = lkErrorMessage(e); }
         },
         async flip() {
-            this.facing = this.facing === 'user' ? 'environment' : 'user';
-            sessionStorage.setItem('lv_facing', this.facing);
-            try { await this.cam?.flip(); } catch { window.toast?.('Impossible de changer de caméra.', 'error'); }
+            if (!this.cam) return;
+            try {
+                this.facing = await this.cam.flip();
+                this.mirror = this.cam.mirror; this.zoom = this.cam.zoom;
+                sessionStorage.setItem('lv_facing', this.facing); sessionStorage.removeItem('lv_mirror'); sessionStorage.removeItem('lv_zoom');
+            } catch { window.toast?.('Impossible de changer de caméra (cet appareil n\'en a peut-être qu\'une).', 'error'); }
         },
+        toggleMirror() { if (!this.cam) return; this.mirror = !this.mirror; this.cam.setMirror(this.mirror); sessionStorage.setItem('lv_mirror', this.mirror ? '1' : '0'); },
+        setZoom(z) {
+            if (!this.cam) return;
+            this.zoom = this.cam.setZoom(z); sessionStorage.setItem('lv_zoom', String(this.zoom));
+            this.zoomFlash = true; clearTimeout(this._zf); this._zf = setTimeout(() => { this.zoomFlash = false; }, 1100);
+        },
+        pinchDistance(e) { const a = e.touches[0], b = e.touches[1]; return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); },
+        pinchStart(e) { if (e.touches.length === 2 && this.cam) this._pinch = { d0: this.pinchDistance(e), z0: this.zoom }; },
+        pinchMove(e) { if (this._pinch && e.touches.length === 2) this.setZoom(this._pinch.z0 * this.pinchDistance(e) / Math.max(1, this._pinch.d0)); },
+        pinchEnd() { this._pinch = null; },
         setFilter(k) {
             if (!this.filtersOk && k !== 'none') { window.toast?.('Les filtres ne sont pas pris en charge par ce navigateur.', 'warning'); return; }
             this.filterKey = k; this.cam?.setFilter(k); sessionStorage.setItem('lv_filter', k);

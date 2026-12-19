@@ -9,11 +9,16 @@ export function floatHeart(layer, x, y, emoji = '❤️') {
     if (!layer || layer.childElementCount > MAX_HEARTS) return;
     const el = document.createElement('span');
     el.className = 'lv-heart';
-    el.textContent = emoji;
     const size = rand(22, 40);
     const dx = rand(-70, 70), rise = rand(180, 340), rot = rand(-35, 35);
-    el.style.cssText = `left:${x}px;top:${y}px;font-size:${size}px;--dx:${dx}px;--rise:${rise}px;--rot:${rot}deg;--dur:${rand(1.6, 2.6)}s;` +
-        (emoji === '❤️' ? `filter:drop-shadow(0 0 6px ${HEART_COLORS[Math.floor(Math.random() * HEART_COLORS.length)]})` : '');
+    let extra = '';
+    if (emoji === '❤️') {
+        // vrai cœur vectoriel (net sur tous les écrans, couleurs variées) plutôt que l'emoji de la police
+        const c = HEART_COLORS[Math.floor(Math.random() * HEART_COLORS.length)];
+        el.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.5 3.6 13.2A5.6 5.6 0 0 1 11.5 5.3l.5.5.5-.5a5.6 5.6 0 0 1 7.9 7.9Z"/></svg>';
+        extra = `color:${c};filter:drop-shadow(0 2px 6px ${c}88);`;
+    } else { el.textContent = emoji; }
+    el.style.cssText = `left:${x}px;top:${y}px;font-size:${size}px;--dx:${dx}px;--rise:${rise}px;--rot:${rot}deg;--dur:${rand(1.6, 2.6)}s;` + extra;
     layer.appendChild(el);
     el.addEventListener('animationend', () => el.remove(), { once: true });
 }
@@ -22,7 +27,7 @@ export function floatHeart(layer, x, y, emoji = '❤️') {
 export function heartBurst(layer, n, fromRight = true, emoji = '❤️') {
     if (!layer) return;
     const r = layer.getBoundingClientRect();
-    const x0 = fromRight ? r.width - 50 : r.width / 2, y0 = r.height - 90;
+    const x0 = fromRight ? r.width - 44 : r.width / 2, y0 = r.height - 130;
     for (let i = 0; i < n; i++) setTimeout(() => floatHeart(layer, x0 + rand(-18, 18), y0 + rand(-10, 10), emoji), i * 55);
 }
 

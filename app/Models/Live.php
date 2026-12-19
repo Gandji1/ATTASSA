@@ -13,6 +13,8 @@ class Live extends Model {
     public function moderators() { return $this->hasMany(LiveModerator::class); }
     public function restrictions() { return $this->hasMany(LiveRestriction::class); }
     public function battles() { return $this->hasMany(LiveBattle::class); }
+    public function favorites() { return $this->hasMany(LiveFavorite::class); }
+    public function isFavoriteOf(User $user): bool { return $this->favorites()->where('user_id', $user->id)->exists(); }
     public function getThumbnailUrlAttribute(): ?string { return $this->thumbnail ? media_url($this->thumbnail) : null; }
     public function isLive(): bool { return $this->status === 'live'; }
 

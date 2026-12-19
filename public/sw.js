@@ -6,7 +6,7 @@
       si le réseau est coupé. Les pages ne sont stockées que si le serveur les marque « membre connecté » (X-Attasa-Auth)
       et jamais celles de paiement, de réglages, de messagerie privée ou d'administration. Tout est effacé à la déconnexion.
    Jamais mis en cache : envois (POST…), WebSocket, données financières et privées, pages de visiteur. */
-const VERSION = 'attasa-v3';
+const VERSION = 'attasa-v4';
 const STATIC = VERSION + '-static';
 // Ces trois caches survivent aux mises à jour du service worker (le contenu hors ligne ne disparaît pas à chaque version)
 const PAGES = 'attasa-offline-pages';

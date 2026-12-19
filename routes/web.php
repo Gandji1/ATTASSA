@@ -277,6 +277,7 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::post('/live/{live}/guests/{user}/remove', [LiveController::class, 'removeGuest'])->name('lives.guests.remove');
     Route::post('/live/{live}/message', [LiveController::class, 'sendMessage'])->middleware('throttle:messages')->name('lives.message');
     Route::post('/live/{live}/react', [LiveController::class, 'react'])->middleware('throttle:live-react')->name('lives.react');
+    Route::post('/live/{live}/favorite', [LiveController::class, 'favorite'])->middleware('throttle:live-snapshot')->name('lives.favorite');
     Route::get('/live/{live}/snapshot', [LiveController::class, 'snapshot'])->middleware('throttle:live-snapshot')->name('lives.snapshot');
     Route::post('/live/{live}/thumbnail', [LiveController::class, 'thumbnail'])->middleware('throttle:uploads')->name('lives.thumbnail');
     Route::patch('/live/{live}/settings', [LiveModerationController::class, 'settings'])->name('lives.settings');
