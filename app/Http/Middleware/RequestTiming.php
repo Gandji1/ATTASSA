@@ -33,7 +33,7 @@ class RequestTiming
         }
         // Échantillon (1 requête sur 20) pour suivre la vitesse réelle, et recopie unique du résultat de la sonde de latence du planificateur
         if ($seuil > 0 && ! $request->is('up', 'fpm-*', 'broadcasting/*')) {
-            if ($totalMs < $seuil && random_int(1, 20) === 1) {
+            if ($totalMs < $seuil && ! app()->runningUnitTests() && random_int(1, 20) === 1) {
                 error_log(sprintf('[req] %s %s -> %d en %.0f ms (SQL : %d requêtes, %.0f ms)', $request->method(), $request->path(), $response->getStatusCode(), $totalMs, $queries, $dbMs));
             }
             try {

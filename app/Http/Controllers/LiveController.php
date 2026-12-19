@@ -77,7 +77,7 @@ class LiveController extends Controller
             'vues'      => (int) Auth::user()->lives()->sum('total_viewers'),
             'pic'       => (int) Auth::user()->lives()->max('peak_viewers'),
             'reactions' => (int) Auth::user()->lives()->sum('reactions_count'),
-            'badges'    => (float) \App\Models\LiveBadge::whereIn('live_id', Auth::user()->lives()->select('id'))->sum('amount'),
+            'badges'    => (float) \App\Models\LiveBadge::whereIn('live_id', Auth::user()->lives()->select('id'))->where('sender_id', '!=', Auth::id())->sum('amount'),
         ];
         return view('lives.stats', compact('lives', 'totaux'));
     }

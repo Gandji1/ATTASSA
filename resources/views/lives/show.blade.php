@@ -139,6 +139,7 @@
         <button class="lv-rb" :class="{ on: mirror }" x-show="cam" @click.stop="toggleMirror()" aria-label="Miroir"><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-mirror"/></svg></span><em>Miroir</em></button>
         <button class="lv-rb" :class="{ on: zoomOpen || zoom>1.01 }" x-show="cam" @click.stop="zoomOpen=!zoomOpen" aria-label="Zoom"><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-zoom"/></svg></span><em x-text="zoom>1.01 ? zoom.toFixed(1)+'×' : 'Zoom'"></em></button>
         <button class="lv-rb" x-show="room" @click.stop="panel='filters'" aria-label="Filtres"><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-sparkles"/></svg></span><em>Filtres</em></button>
+        <button class="lv-rb" @click.stop="openGifts()" aria-label="Offrir un cadeau à un spectateur"><span class="lv-rb-ic lv-rb-gift"><svg class="lv-i"><use href="#i-gift"/></svg></span><em>Cadeau</em></button>
         <button class="lv-rb" :class="{ off: !micOn }" x-show="room" @click.stop="toggleMic()" aria-label="Micro"><span class="lv-rb-ic"><svg class="lv-i"><use :href="micOn ? '#i-mic' : '#i-mic-off'"/></svg></span><em x-text="micOn ? 'Micro' : 'Coupé'"></em></button>
         <button class="lv-rb" :class="{ off: !camOn }" x-show="room" @click.stop="toggleCam()" aria-label="Caméra"><span class="lv-rb-ic"><svg class="lv-i"><use :href="camOn ? '#i-video' : '#i-video-off'"/></svg></span><em x-text="camOn ? 'Caméra' : 'Coupée'"></em></button>
         <button class="lv-rb" @click.stop="panel='more'" aria-label="Plus d'options"><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-sliders"/></svg></span><em>Options</em></button>
@@ -217,8 +218,18 @@
 
     {{-- Cadeaux --}}
     <div class="lv-sheet" x-show="panel==='gifts'" x-cloak data-no-tap data-no-swipe @click.stop>
-        <div class="lv-sheet-head"><b>Offrir un cadeau</b><span class="lv-balance"><svg class="lv-i lv-i-sm"><use href="#i-coins"/></svg> <span x-text="fmt(balance)"></span> XOF</span></div>
-        <div class="lv-battle-to" x-show="battle && battle.status==='active'">
+        <div class="lv-sheet-head"><b x-text="isHost ? 'Offrir un cadeau à un spectateur' : 'Offrir un cadeau'"></b><span class="lv-balance"><svg class="lv-i lv-i-sm"><use href="#i-coins"/></svg> <span x-text="fmt(balance)"></span> XOF</span></div>
+        @if($isHost)
+        <div class="lv-audience" data-no-swipe>
+            <p class="lv-audience-t" x-text="audience.length ? 'Offrir à…' : 'Personne d\'autre n\'est dans votre live pour le moment.'"></p>
+            <div class="lv-audience-row">
+                <template x-for="a in audience" :key="a.id">
+                    <button class="lv-aud" :class="{ on: giftToUser===a.id }" @click="giftToUser=a.id"><img :src="a.avatar" alt=""><span x-text="a.name"></span></button>
+                </template>
+            </div>
+        </div>
+        @endif
+        <div class="lv-battle-to" x-show="!{{ $isHost ? 'true' : 'false' }} && battle && battle.status==='active'">
             <button :class="{ on: giftTo==='host' }" @click="giftTo='host'" x-text="'Pour '+battle?.host.name"></button>
             <button :class="{ on: giftTo==='opponent' }" @click="giftTo='opponent'" x-text="'Pour '+battle?.opponent.name"></button>
         </div>
@@ -271,6 +282,7 @@
     <div class="lv-sheet" x-show="panel==='mod'" x-cloak data-no-tap @click.stop>
         <div class="lv-sheet-head"><b x-text="modTarget?.user.name"></b><small class="opacity-70" x-text="modTarget?.content"></small></div>
         <div class="lv-menu">
+            @if($isHost)<button @click="giftToMessageAuthor()"><svg class="lv-i"><use href="#i-gift"/></svg> Offrir un cadeau à cette personne</button>@endif
             <button @click="modDo('pin')"><svg class="lv-i"><use href="#i-pin"/></svg> Épingler ce message</button>
             <button @click="modDo('delete')"><svg class="lv-i"><use href="#i-trash"/></svg> Supprimer le message</button>
             <button @click="modDo('mute')"><svg class="lv-i"><use href="#i-volume-x"/></svg> Réduire au silence (10 min)</button>

@@ -30,7 +30,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
         // ── chat ─────────────────────────────────────────────────────
         messages: [], chatInput: '', modTarget: null, uiHidden: false,
         // ── cadeaux ──────────────────────────────────────────────────
-        gifts: cfg.gifts || {}, balance: cfg.balance || 0, panel: null, selGift: null, qty: 1, giftTo: 'host', sending: false,
+        gifts: cfg.gifts || {}, balance: cfg.balance || 0, panel: null, selGift: null, qty: 1, giftTo: 'host', sending: false, audience: [], giftToUser: null,
         cards: [], big: null, bigQueue: [], lastGift: null, comboLeft: 0, fanLevel: cfg.fanLevel || 0,
         // ── cœurs ────────────────────────────────────────────────────
         pendingLikes: 0, _likeTimer: null, _lastTap: 0, _hold: null, _burstTimer: null, _holdTimer: null, _suppressClick: false,
@@ -256,19 +256,30 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
         },
 
         // ═════════════════════ cadeaux ═════════════════════
-        openGifts() {
-            if (this.isHost) return;
+        openGifts(toUser = null) {
             this.panel = 'gifts'; if (!this.selGift) this.selGift = Object.keys(this.gifts)[1] || Object.keys(this.gifts)[0];
             api('/live/badges').then(({ ok, data }) => { if (ok) { this.balance = data.balance; this.gifts = data.gifts; } });
+            if (this.isHost) {
+                // L'hôte choisit parmi les personnes présentes dans son live
+                if (toUser) this.giftToUser = toUser;
+                api(`/live/${this.id}/audience`).then(({ ok, data }) => {
+                    if (!ok) return;
+                    this.audience = data;
+                    if (!this.giftToUser && data.length === 1) this.giftToUser = data[0].id;
+                    if (this.giftToUser && !data.some(a => a.id === this.giftToUser)) this.giftToUser = null;
+                });
+            }
         },
+        giftToMessageAuthor() { const m = this.modTarget; if (!m) return; this.modTarget = null; this.openGifts(m.user.id); },
         giftTotal() { return this.selGift ? this.gifts[this.selGift].price * this.qty : 0; },
         async sendGift(key = null, qty = null) {
             if (this.sending) return;
             key = key || this.selGift; qty = qty || this.qty;
             if (!key) return;
+            if (this.isHost && !this.giftToUser) { window.toast?.('Choisissez la personne à qui offrir ce cadeau.', 'warning'); return; }
             this.sending = true;
             try {
-                const { ok, data } = await postJson(`/live/${this.id}/badges`, { badge_type: key, quantity: qty, to: this.battle?.status === 'active' ? this.giftTo : 'host' });
+                const { ok, data } = await postJson(`/live/${this.id}/badges`, { badge_type: key, quantity: qty, to: this.battle?.status === 'active' ? this.giftTo : 'host', ...(this.isHost ? { to_user: this.giftToUser } : {}) });
                 if (!ok) {
                     window.toast?.(data.message || 'Cadeau non envoyé', 'error');
                     if (data.message === 'Solde insuffisant.') this.panel = 'topup';
@@ -295,6 +306,8 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             if (r) for (let i = 0; i < Math.min(g.quantity, 6) * (g.tier === 1 ? 1 : 2); i++) setTimeout(() => floatHeart(layer, 40 + Math.random() * 60, r.height * 0.55, g.emoji), i * 90);
             if (g.tier >= 3) { this.bigQueue.push(g); this.nextBig(); }
             if (g.goal_reached) { this.pushNotice('goal', `🎉 Objectif atteint : ${g.goal.label || 'objectif'} !`); confetti(this.$refs.fx, { count: 200, y: 0.25 }); }
+            // Un cadeau de l'hôte pour moi : je dois le sentir
+            if (g.from_host && g.recipient_id === this.authId) { window.toast?.(`🎁 ${g.sender.name} vous a offert ${g.emoji} ${g.label}${g.quantity > 1 ? ' ×' + g.quantity : ''} !`, 'success'); navigator.vibrate?.([60, 40, 120]); }
             if (g.level_up && mine) window.toast?.(`Niveau de fan ${g.sender.level} débloqué ! 🔥`, 'success');
         },
         pushCard(g) {

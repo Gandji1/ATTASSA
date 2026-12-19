@@ -291,6 +291,7 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::post('/live/{live}/battle/end', [LiveModerationController::class, 'battleEnd'])->name('lives.battle.end');
     Route::post('/live/{live}/end', [LiveController::class, 'end'])->name('lives.end');
     Route::post('/live/{live}/invite', [LiveController::class, 'inviteGuest'])->name('lives.invite');
+    Route::get('/live/{live}/audience', [LiveBadgeController::class, 'audience'])->name('lives.audience');
     Route::post('/live/{live}/badges', [LiveBadgeController::class, 'buy'])->middleware('throttle:live-gift')->name('lives.badges.buy');
 
     // ─── Stories ──────────────────────────────────────────────────────────

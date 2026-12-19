@@ -14,7 +14,7 @@ class LiveStateService
     /** Meilleurs donateurs de ce live (montant cumulé), du plus généreux au moins généreux. */
     public function topGifters(Live $live, int $n = 3): array
     {
-        $rows = LiveBadge::where('live_id', $live->id)->select('sender_id', DB::raw('SUM(amount) as total'))
+        $rows = LiveBadge::where('live_id', $live->id)->where('sender_id', '!=', $live->user_id)->select('sender_id', DB::raw('SUM(amount) as total'))
             ->groupBy('sender_id')->orderByDesc('total')->limit($n)->get();
         if ($rows->isEmpty()) return [];
         $users = User::whereIn('id', $rows->pluck('sender_id'))->get()->keyBy('id');

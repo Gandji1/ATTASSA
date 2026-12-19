@@ -138,4 +138,61 @@ class CadeauxFinancesTest extends TestCase
         $this->actingAs($simple)->post('/admin/finance/grant', ['member' => (string) $membre->id, 'amount' => 500, 'reason' => 'x'])->assertForbidden();
         $this->assertEquals(500, $this->solde($membre));
     }
+
+    private function entrer(User $u, $live): void
+    {
+        \App\Models\LiveViewer::create(['live_id' => $live->id, 'user_id' => $u->id, 'joined_at' => now()]);
+    }
+
+    public function test_l_hote_offre_un_cadeau_a_un_spectateur_present(): void
+    {
+        $host = $this->riche(1000); $fan = $this->riche(0); $autre = $this->riche(0);
+        $live = $this->live($host);
+        $this->entrer($fan, $live);
+
+        // L'audience n'est visible que de l'hôte, et ne contient que les présents
+        $this->actingAs($host)->getJson("/live/{$live->id}/audience")->assertOk()->assertJsonCount(1)->assertJsonPath('0.id', $fan->id);
+        $this->actingAs($fan)->getJson("/live/{$live->id}/audience")->assertForbidden();
+
+        $r = $this->actingAs($host)->postJson("/live/{$live->id}/badges", ['badge_type' => 'rose', 'quantity' => 2, 'to_user' => $fan->id])->assertOk()
+            ->assertJsonPath('gift.from_host', true)->assertJsonPath('gift.recipient_id', $fan->id);
+
+        $this->assertEquals(900, $r->json('balance'));
+        $this->assertEquals(900, $this->solde($host));
+        $this->assertEquals(80, $this->solde($fan), '80 % de 100 XOF');
+        $this->assertEquals(20, (float) PlatformRevenue::sole()->commission);
+        $this->assertEquals(0, (float) $live->fresh()->gifts_total, 'Ce n\'est pas un cadeau reçu : ni objectif ni total du live');
+        $this->assertSame(1, $fan->notifications()->count());
+        Event::assertDispatched(LiveGiftEvent::class, fn ($e) => $e->payload['from_host'] === true && $e->payload['recipient_id'] === $fan->id);
+        $this->assertSame([], app(\App\Services\Live\LiveStateService::class)->topGifters($live), 'Les cadeaux de l\'hôte ne figurent pas parmi les meilleurs donateurs');
+    }
+
+    public function test_l_hote_ne_peut_pas_offrir_a_un_absent_a_lui_meme_ou_sans_destinataire_ni_sans_solde(): void
+    {
+        $host = $this->riche(1000); $fan = $this->riche(0); $absent = $this->riche(0); $parti = $this->riche(0);
+        $live = $this->live($host);
+        $this->entrer($fan, $live);
+        \App\Models\LiveViewer::create(['live_id' => $live->id, 'user_id' => $parti->id, 'joined_at' => now()->subMinutes(5), 'left_at' => now()]);
+
+        $this->actingAs($host)->postJson("/live/{$live->id}/badges", ['badge_type' => 'rose'])->assertStatus(422);
+        $this->actingAs($host)->postJson("/live/{$live->id}/badges", ['badge_type' => 'rose', 'to_user' => $host->id])->assertStatus(422);
+        $this->actingAs($host)->postJson("/live/{$live->id}/badges", ['badge_type' => 'rose', 'to_user' => $absent->id])->assertStatus(422);
+        $this->actingAs($host)->postJson("/live/{$live->id}/badges", ['badge_type' => 'rose', 'to_user' => $parti->id])->assertStatus(422);
+        $this->assertEquals(1000, $this->solde($host));
+
+        $pauvre = $this->live($this->riche(5));
+        $this->entrer($fan, $pauvre);
+        $this->actingAs($pauvre->user)->postJson("/live/{$pauvre->id}/badges", ['badge_type' => 'crown', 'to_user' => $fan->id])->assertStatus(400);
+        $this->assertSame(0, LiveBadge::count());
+    }
+
+    public function test_un_spectateur_ne_peut_pas_se_faire_passer_pour_l_hote_avec_to_user(): void
+    {
+        $host = $this->riche(0); $fan = $this->riche(1000); $copain = $this->riche(0);
+        $live = $this->live($host);
+        $this->entrer($copain, $live);
+        $this->actingAs($fan)->postJson("/live/{$live->id}/badges", ['badge_type' => 'rose', 'to_user' => $copain->id])->assertOk();
+        $this->assertEquals(0, $this->solde($copain));
+        $this->assertEquals(40, $this->solde($host), 'Le cadeau va toujours à l\'hôte quand c\'est un spectateur qui l\'envoie');
+    }
 }

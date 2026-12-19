@@ -25,6 +25,7 @@ class MoneyReceived extends Notification implements ShouldQueue
     public function toArray($n): array
     {
         $msg = match($this->type) {
+            'live_gift' => "🎁 {$this->sender->full_name} vous a offert un cadeau pendant son live : +" . number_format($this->amount, 0, ',', ' ') . ' XOF',
             'tip'    => "💰 {$this->sender->full_name} vous a envoyé un pourboire de " . number_format($this->amount, 0, ',', ' ') . " XOF",
             'stars'  => "⭐ {$this->sender->full_name} vous a envoyé {$this->count} étoile(s) — " . number_format($this->amount, 0, ',', ' ') . " XOF",
             'event_ticket' => "🎟️ Billet vendu pour votre événement ({$this->sender->full_name}) : +" . number_format($this->amount, 0, ',', ' ') . ' XOF',
