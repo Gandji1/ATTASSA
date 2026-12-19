@@ -94,13 +94,13 @@ class Live extends Model {
     /** Lives en cours que cet utilisateur peut voir, classés : amis d'abord, puis par audience. */
     public static function discoverFor(User $me)
     {
-        $bloques = UserBlock::where('blocker_id', $me->id)->pluck('blocked_id')
-            ->merge(UserBlock::where('blocked_id', $me->id)->pluck('blocker_id'));
-        $amis = $me->friends()->pluck('users.id');
-        $kicked = LiveRestriction::where('user_id', $me->id)->where('type', 'kick')->active()->pluck('live_id');
+        // Un seul aller-retour par critère (la base est distante) : blocages et expulsions en sous-requêtes, amis lus une fois par requête HTTP
+        $amis = app(\App\Services\FeedService::class)->friendIds($me);
 
         return static::where('status', 'live')->with('user')->withCount(['viewers as watching_count' => fn ($q) => $q->whereNull('left_at')])
-            ->whereNotIn('user_id', $bloques)->whereNotIn('id', $kicked)
+            ->whereNotIn('user_id', fn ($q) => $q->select('blocked_id')->from('user_blocks')->where('blocker_id', $me->id))
+            ->whereNotIn('user_id', fn ($q) => $q->select('blocker_id')->from('user_blocks')->where('blocked_id', $me->id))
+            ->whereNotIn('id', LiveRestriction::where('user_id', $me->id)->where('type', 'kick')->active()->select('live_id'))
             ->where(fn ($q) => $q->where('privacy', 'public')
                 ->orWhere('user_id', $me->id)
                 ->orWhere(fn ($f) => $f->where('privacy', 'friends')->whereIn('user_id', $amis)))

@@ -1371,3 +1371,6 @@ video, img, canvas, svg, iframe { transition: none !important; }
 .lk-label { position:absolute; left:.5rem; bottom:.5rem; z-index:1; color:#fff; font-size:.75rem; padding:.1rem .5rem; border-radius:.5rem; background:rgba(0,0,0,.55); }
 .lk-float { position:absolute; bottom:1rem; font-size:1.75rem; animation:lk-up 2.2s ease-out forwards; }
 @keyframes lk-up { from { transform:translateY(0); opacity:1; } to { transform:translateY(-12rem); opacity:0; } }
+
+/* Barre de progression de navigation (retour visuel immédiat au toucher d'un lien) */
+.nav-progress { position: fixed; top: 0; left: 0; height: 3px; width: 0; z-index: 99999; background: linear-gradient(90deg, #1877f2, #ff2d55); box-shadow: 0 0 8px rgba(24,119,242,.6); opacity: 0; pointer-events: none; transition: width .8s cubic-bezier(.1,.7,.2,1), opacity .25s; }

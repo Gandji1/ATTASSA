@@ -1228,16 +1228,30 @@ if (reverbMeta && reverbMeta.dataset.key) {
 /* ─────────────────────────────────────────────────────────────
    VITE CONFIG / PREFETCH
 ───────────────────────────────────────────────────────────── */
-// Prefetch les routes probables
-if ('requestIdleCallback' in window) {
-    requestIdleCallback(() => {
-        ['/', '/notifications', '/messages'].forEach(url => {
-            const link = document.createElement('link');
-            link.rel  = 'prefetch'; link.href = url;
-            document.head.appendChild(link);
-        });
+// Retour visuel immédiat à chaque navigation : une barre de progression apparaît dès le toucher d'un lien,
+// avant même la réponse du serveur (l'application paraît réagir « tac »). Pas de préchargement de pages en arrière-plan :
+// chaque page préchargée coûte une requête serveur + base de données à chaque affichage.
+(function navigationFeedback() {
+    let bar = null, timer = null;
+    const show = () => {
+        if (!bar) { bar = document.createElement('div'); bar.className = 'nav-progress'; document.body.appendChild(bar); }
+        bar.style.opacity = '1'; bar.style.width = '0'; bar.getBoundingClientRect();
+        bar.style.width = '70%';
+        clearTimeout(timer); timer = setTimeout(() => { if (bar) bar.style.width = '92%'; }, 900);
+    };
+    const hide = () => { clearTimeout(timer); if (bar) { bar.style.width = '100%'; setTimeout(() => { if (bar) bar.style.opacity = '0'; }, 200); } };
+    document.addEventListener('click', (e) => {
+        if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        const a = e.target.closest && e.target.closest('a[href]');
+        if (!a || a.target === '_blank' || a.hasAttribute('download') || a.hasAttribute('data-no-progress')) return;
+        const url = new URL(a.href, location.href);
+        if (url.origin !== location.origin || (url.pathname === location.pathname && url.search === location.search) || !/^https?:$/.test(url.protocol)) return;
+        show();
     });
-}
+    document.addEventListener('submit', (e) => { if (!e.defaultPrevented && e.target.method && e.target.method.toLowerCase() === 'get') show(); });
+    window.addEventListener('pageshow', hide);
+    window.addEventListener('pagehide', () => { /* la page se ferme : la barre reste jusqu'à la suivante */ });
+})();
 
 /* ─────────────────────────────────────────────────────────────
    LANCEMENT ALPINE
