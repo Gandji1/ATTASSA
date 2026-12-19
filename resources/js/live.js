@@ -174,7 +174,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
         // ═════════════════════ cœurs ═════════════════════
         tap(e) {
             if (this._suppressClick) { this._suppressClick = false; return; }   // la rafale (appui prolongé) a déjà tout envoyé
-            if (this.isHost) return;
+            if (this._pinch) return;
             if (e.target.closest('[data-no-tap]') && !e.target.closest('[data-hold-like]')) return;
             if (this.touch && this.touch.moved) return;
             const layer = this.$refs.hearts; if (!layer) return;
@@ -185,7 +185,8 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
         },
         /** Appui prolongé sur l'écran (ou sur le cœur) : une rafale de « J'aime » tant que le doigt reste posé. */
         holdStart(e) {
-            if (this.isHost || this.status !== 'live' || this.panel || !this.allowReactions) return;
+            if (this.status !== 'live' || this.panel || !this.allowReactions) return;
+            if (e.isPrimary === false) { this.holdEnd(true); return; }   // 2e doigt (pincement pour zoomer) : pas de rafale
             if (e.pointerType === 'mouse' && e.button !== 0) return;
             const onHeart = !!e.target.closest('[data-hold-like]');
             if (e.target.closest('[data-no-tap]') && !onHeart) return;

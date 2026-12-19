@@ -8,6 +8,30 @@ use Illuminate\Pagination\LengthAwarePaginator;
 
 class FeedService
 {
+    /** Identifiants de mes amis, calculés UNE fois par requête HTTP (chaque requête SQL coûte un aller-retour vers la base distante). */
+    public function friendIds(User $user): \Illuminate\Support\Collection
+    {
+        $bag = request()->attributes; $k = 'feed.friendIds.'.$user->id;
+        if (! $bag->has($k)) $bag->set($k, $user->friends()->pluck('users.id'));
+        return $bag->get($k);
+    }
+
+    /** Membres bloqués dans un sens ou dans l'autre (une seule fois par requête). */
+    public function blockedIds(User $user): \Illuminate\Support\Collection
+    {
+        $bag = request()->attributes; $k = 'feed.blockedIds.'.$user->id;
+        if (! $bag->has($k)) $bag->set($k, $user->blockedUsers()->pluck('blocked_id')->merge($user->blockedBy()->pluck('blocker_id')));
+        return $bag->get($k);
+    }
+
+    /** Résultat coûteux mais non critique (suggestions, anniversaires…) gardé quelques instants par membre. */
+    private function remember(string $name, User $user, int $seconds, \Closure $fn): mixed
+    {
+        return \Illuminate\Support\Facades\Cache::remember("feedw:{$name}:{$user->id}", $seconds, $fn);
+    }
+
+    public static function forgetStories(int $userId): void { \Illuminate\Support\Facades\Cache::forget("feedw:stories:{$userId}"); }
+
     /**
      * Fil d'actualité : publications visibles (règle unique Post::visibleTo) de mes amis et abonnements,
      * des pages que je suis et des groupes dont je suis membre ; sans les comptes masqués ni les posts masqués.
@@ -79,8 +103,14 @@ class FeedService
     /** Stories actives visibles par le membre : les siennes, celles de ses amis (privacy amis/public), hors blocages. */
     public function getStories(User $user): \Illuminate\Support\Collection
     {
-        $friendIds  = $user->friends()->pluck('users.id');
-        $blockedIds = $user->blockedUsers()->pluck('blocked_id')->merge($user->blockedBy()->pluck('blocker_id'));
+        // Les stories d'amis changent peu : 45 s de cache par membre (les siennes : invalidé à la publication)
+        return $this->remember('stories', $user, 45, fn () => $this->computeStories($user));
+    }
+
+    private function computeStories(User $user): \Illuminate\Support\Collection
+    {
+        $friendIds  = $this->friendIds($user);
+        $blockedIds = $this->blockedIds($user);
 
         return Story::where('expires_at', '>', now())
             ->whereNotIn('user_id', $blockedIds)
@@ -104,35 +134,36 @@ class FeedService
 
     public function getFriendSuggestions(User $user, int $limit = 6): \Illuminate\Support\Collection
     {
-        $existingIds = $user->friends()->pluck('users.id')
-            ->merge($user->sentFriendRequests()->pluck('receiver_id'))
-            ->merge($user->receivedFriendRequests()->pluck('sender_id'))
-            ->merge($user->blockedUsers()->pluck('blocked_id'))
-            ->push($user->id);
+        // Suggestions : 5 min de cache par membre (aléatoire mais stable le temps de naviguer)
+        return $this->remember('suggestions'.$limit, $user, 300, function () use ($user, $limit) {
+            $existingIds = $this->friendIds($user)
+                ->merge($user->sentFriendRequests()->pluck('receiver_id'))
+                ->merge($user->receivedFriendRequests()->pluck('sender_id'))
+                ->merge($user->blockedUsers()->pluck('blocked_id'))
+                ->push($user->id);
 
-        return User::whereNotIn('id', $existingIds)
-            ->where('is_active', true)
-            ->inRandomOrder()
-            ->limit($limit)
-            ->get();
+            return User::whereNotIn('id', $existingIds)
+                ->where('is_active', true)
+                ->inRandomOrder()
+                ->limit($limit)
+                ->get();
+        });
     }
 
     public function getTodayBirthdays(User $user): \Illuminate\Support\Collection
     {
-        $friendIds = $user->friends()->pluck('users.id');
-        return User::whereIn('id', $friendIds)
+        return $this->remember('birthdays'.now()->format('md'), $user, 900, fn () => User::whereIn('id', $this->friendIds($user))
             ->whereMonth('birth_date', now()->month)
             ->whereDay('birth_date', now()->day)
-            ->get();
+            ->get());
     }
 
     public function getUpcomingEvents(User $user, int $limit = 3): \Illuminate\Support\Collection
     {
-        $friendIds = $user->friends()->pluck('users.id');
-        return Event::whereIn('user_id', $friendIds)
+        return $this->remember('events'.$limit, $user, 300, fn () => Event::whereIn('user_id', $this->friendIds($user))
             ->where('starts_at', '>', now())
             ->orderBy('starts_at')
             ->limit($limit)
-            ->get();
+            ->get());
     }
 }

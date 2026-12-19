@@ -9,6 +9,9 @@ return [
     'url'      => env('APP_URL', 'https://attasabook.com'),
     'asset_url'=> env('ASSET_URL'),
     'timezone' => env('APP_TIMEZONE', 'Africa/Abidjan'),
+
+    /** Au-delà de ce délai (ms), une requête web est signalée dans les journaux (voir RequestTiming). 0 = désactivé. */
+    'slow_request_ms' => (int) env('SLOW_REQUEST_MS', 600),
     'locale'   => env('APP_LOCALE', 'fr'),
     'fallback_locale' => 'fr',
     // Mot de passe du super administrateur créé par les seeders (obligatoire en production).

@@ -35,6 +35,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->validateCsrfTokens(except: ['webhooks/*', 'wallet/topup/return', 'auth/apple/callback', 'px/*']);
 
         $middleware->web(append: [
+            \App\Http\Middleware\RequestTiming::class,
             \App\Http\Middleware\SecurityHeaders::class,
             \App\Http\Middleware\SetLocale::class,
             \App\Http\Middleware\EnsureUserNotBanned::class,

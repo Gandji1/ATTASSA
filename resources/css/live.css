@@ -297,3 +297,4 @@
 .lv-card-count { display:inline-flex; align-items:center; gap:.2rem; }
 .lv-privacy button { white-space:nowrap; font-size:.72rem; padding-left:.2rem; padding-right:.2rem; }
 .lv-balance { display:inline-flex; align-items:center; gap:.35rem; }
+.lv-chat { pointer-events:none; } .lv-chat .lv-msg { pointer-events:auto; }

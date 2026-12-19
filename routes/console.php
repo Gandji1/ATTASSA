@@ -42,6 +42,9 @@ Schedule::command('ads:settle')->hourly()->name('pub-cloture')->withoutOverlappi
 Schedule::command('creator:accrue')->dailyAt('03:30')->name('gains-createurs')->withoutOverlapping()->onOneServer();
 
 // Appels : sonneries restées sans réponse → « manqué » (chaque minute)
+// Mesure de latence base/Redis (visible dans les journaux du conteneur planificateur)
+Schedule::command('perf:latency')->everyTenMinutes()->name('mesure-latence')->withoutOverlapping()->onOneServer();
+
 Schedule::command('calls:expire')->everyMinute()->name('appels-manques')->withoutOverlapping()->onOneServer();
 
 // Abonnements de pages : renouvellement des échéances du jour, expiration des autres (chaque jour à 3 h)

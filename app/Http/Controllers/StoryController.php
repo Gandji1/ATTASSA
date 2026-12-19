@@ -42,6 +42,8 @@ class StoryController extends Controller
             'expires_at'       => now()->addDay(),
         ]);
 
+        \App\Services\FeedService::forgetStories(Auth::id());
+
         if ($story->type === 'video' && \App\Jobs\ProcessStoredVideoJob::isVideoPath($story->media_path)) {
             \App\Jobs\ProcessStoredVideoJob::dispatch(Story::class, $story->id)->afterCommit();
         }
@@ -109,6 +111,7 @@ class StoryController extends Controller
     {
         abort_unless($story->user_id === Auth::id(), 403);
         $story->delete();
+        \App\Services\FeedService::forgetStories(Auth::id());
         return response()->json(['ok' => true]);
     }
 }

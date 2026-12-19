@@ -100,7 +100,7 @@
     </div>
 
     {{-- ═══ Bas : cadeaux reçus + discussion ═══ --}}
-    <div class="lv-bottom-left" data-no-tap>
+    <div class="lv-bottom-left">
         <div x-ref="cards" class="lv-cards">
             <template x-for="c in cards" :key="c.key">
                 <div class="lv-card" :class="'lv-card-t'+c.tier">
@@ -113,7 +113,7 @@
         </div>
         <div x-ref="chat" class="lv-chat" data-no-swipe>
             <template x-for="m in messages" :key="m.key">
-                <div class="lv-msg" :class="{ 'lv-msg-notice': m.kind!=='msg', 'lv-msg-gift': m.kind==='gift', 'lv-msg-goal': m.kind==='goal' }" @click.stop="openMod(m)">
+                <div class="lv-msg" :class="{ 'lv-msg-notice': m.kind!=='msg', 'lv-msg-gift': m.kind==='gift', 'lv-msg-goal': m.kind==='goal' }" @click="if (canModerate) { $event.stopPropagation(); openMod(m); }">
                     <template x-if="m.kind==='msg'">
                         <span>
                             <span class="lv-lvl" x-show="m.level>0" :data-l="m.level" x-text="'Nv '+m.level"></span>
