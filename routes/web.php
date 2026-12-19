@@ -13,7 +13,7 @@ use App\Http\Controllers\{
     AdController, AppealController, BirthdayController, CallController, CommentController,
     ConversationController, CreatorController, DataExportController, EventController,
     FeedController, FriendController, FriendListController, GamesController, GroupController, HashtagController,
-    JobController, LiveBadgeController, LiveController, LiveModerationController, MarketplaceController, MessageController,
+    JobController, LiveBadgeController, LiveController, LiveModerationController, MarketplaceController, MarketplaceOrderController, MessageController,
     NotificationController, PageController, PageReviewController, PageSubscriptionController,
     PaymentMethodController, PollController, PostController, PostViewController, ProfileController, ReelController,
     StoryHighlightController, ReportController, SearchController, SearchHistoryController, SettingsController, StarController,
@@ -360,6 +360,7 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
 
     // ─── Marketplace ──────────────────────────────────────────────────────
     Route::get('/marketplace', [MarketplaceController::class, 'index'])->name('marketplace.index');
+    Route::get('/marketplace/orders', [MarketplaceOrderController::class, 'index'])->name('marketplace.orders');
     Route::get('/marketplace/create', [MarketplaceController::class, 'create'])->name('marketplace.create');
     Route::get('/marketplace/selling', [MarketplaceController::class, 'seller'])->name('marketplace.seller');
     Route::get('/marketplace/fresh', [MarketplaceController::class, 'fresh'])->name('marketplace.fresh');
@@ -370,6 +371,12 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::put('/marketplace/{listing}', [MarketplaceController::class, 'update'])->middleware('throttle:uploads')->name('marketplace.update');
     Route::post('/marketplace/{listing}/status', [MarketplaceController::class, 'setStatus'])->name('marketplace.status');
     Route::post('/marketplace/{listing}/contact', [MarketplaceController::class, 'contact'])->middleware('throttle:messages')->name('marketplace.contact');
+    Route::post('/marketplace/{listing}/pay', [MarketplaceOrderController::class, 'pay'])->middleware('throttle:wallet')->name('marketplace.pay');
+    Route::post('/marketplace-orders/{order}/deliver', [MarketplaceOrderController::class, 'deliver'])->name('marketplace.orders.deliver');
+    Route::post('/marketplace-orders/{order}/confirm', [MarketplaceOrderController::class, 'confirm'])->name('marketplace.orders.confirm');
+    Route::post('/marketplace-orders/{order}/cancel', [MarketplaceOrderController::class, 'cancel'])->name('marketplace.orders.cancel');
+    Route::post('/marketplace-orders/{order}/dispute', [MarketplaceOrderController::class, 'dispute'])->name('marketplace.orders.dispute');
+    Route::post('/marketplace-orders/{order}/reply', [MarketplaceOrderController::class, 'reply'])->name('marketplace.orders.reply');
     Route::post('/marketplace-offers/{offer}', [MarketplaceController::class, 'respondOffer'])->name('marketplace.offers.respond');
     Route::delete('/marketplace/{listing}', [MarketplaceController::class, 'destroy'])->name('marketplace.destroy');
     Route::post('/marketplace/{listing}/save', [MarketplaceController::class, 'save'])->name('marketplace.save');
@@ -503,6 +510,8 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
         // L'argent n'est géré que par les administrateurs, pas par les modérateurs.
         Route::middleware('role:super-admin|admin')->group(function () {
             Route::get('/finance', [Admin\FinanceController::class, 'index'])->name('finance.index');
+            Route::get('/marketplace-orders', [Admin\MarketplaceOrderManagerController::class, 'index'])->name('marketplace-orders.index');
+            Route::post('/marketplace-orders/{order}/resolve', [Admin\MarketplaceOrderManagerController::class, 'resolve'])->name('marketplace-orders.resolve');
             Route::post('/finance/rates', [Admin\FinanceController::class, 'updateRates'])->name('finance.rates');
             Route::post('/finance/grant', [Admin\FinanceController::class, 'grantCredit'])->middleware('throttle:wallet')->name('finance.grant');
             Route::get('/finance/transactions', [Admin\FinanceController::class, 'transactions'])->name('finance.transactions');

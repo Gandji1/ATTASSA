@@ -16,6 +16,7 @@ class PlatformRevenue extends Model
         'etoiles'          => 'Étoiles',
         'abonnement_page'  => 'Abonnements de pages',
         'billet_evenement' => 'Billets d\'événements',
+        'vente_marketplace' => 'Ventes sécurisées Marketplace',
         'transfert'        => 'Transferts',
         'credit_offert'    => 'Crédits offerts (dépense)',
     ];

@@ -142,7 +142,17 @@ class MarketplaceController extends Controller
         }
 
         $listing->load('images', 'seller', 'group', 'buyer');
+        $orders = app(\App\Services\MarketplaceOrderService::class);
+        $secure = null;
+        if (! $mine) {
+            $myOrder = \App\Models\MarketplaceOrder::where('listing_id', $listing->id)->where('buyer_id', $me->id)->whereIn('status', \App\Models\MarketplaceOrder::HELD)->latest('id')->first();
+            $amount = $orders->priceFor($listing, $me);
+            $secure = ['order' => $myOrder, 'blocked' => $myOrder ? null : $orders->cannotPay($listing, $me), 'amount' => $amount,
+                       'balance' => (float) \App\Models\Wallet::forUser($me)->balance];
+        }
         return view('marketplace.show', [
+            'secure'     => $secure,
+            'openOrder'  => $mine ? $listing->openOrder() : null,
             'listing'    => $listing,
             'mine'       => $mine,
             'saved'      => MarketplaceSave::where(['user_id' => $me->id, 'listing_id' => $listing->id])->exists(),
@@ -258,6 +268,7 @@ class MarketplaceController extends Controller
     public function destroy(MarketplaceListing $listing)
     {
         abort_unless($listing->user_id === Auth::id() || Auth::user()->hasRole(['super-admin', 'admin', 'moderator']), 403);
+        abort_if($listing->openOrder(), 422, 'Une vente sécurisée est en cours sur cette annonce : elle ne peut pas être supprimée.');
         $this->offers->closeOpenOffers($listing);
         $listing->delete();
         return response()->json(['deleted' => true]);

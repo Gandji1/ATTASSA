@@ -17,6 +17,9 @@ class MarketplaceListing extends Model {
     public function saves()   { return $this->hasMany(MarketplaceSave::class,'listing_id'); }
     public function offers()  { return $this->hasMany(MarketplaceOffer::class,'listing_id'); }
     public function group()   { return $this->belongsTo(Group::class); }
+    public function orders()  { return $this->hasMany(MarketplaceOrder::class, 'listing_id'); }
+    /** Vente sécurisée en cours (argent en séquestre) : l'annonce ne peut plus être modifiée dans son statut. */
+    public function openOrder(): ?MarketplaceOrder { return $this->orders()->whereIn('status', MarketplaceOrder::HELD)->latest('id')->first(); }
     public function getFirstImageUrlAttribute(): ?string { return $this->images->first()?->url; }
 
     /**

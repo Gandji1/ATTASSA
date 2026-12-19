@@ -40,6 +40,9 @@ class FinanceRates
             $d['ads_cpc'] = (float) config('monetization.ads.cpc');
             $d['ads_min_budget'] = (int) config('monetization.ads.min_budget');
             $d['boost_min'] = (int) config('monetization.ads.boost_min_budget');
+            $d['marketplace_fee'] = (float) config('monetization.marketplace.fee_percent');
+            $d['marketplace_min_fee'] = (int) config('monetization.marketplace.min_fee');
+            $d['marketplace_release_hours'] = (int) config('monetization.marketplace.auto_release_hours');
             $d['boost_auto'] = config('monetization.ads.boost_auto_approve') ? 1 : 0;
             self::$defaults = $d;
         }
@@ -67,6 +70,9 @@ class FinanceRates
                 'monetization.ads.cpc' => (float) $r['ads_cpc'],
                 'monetization.ads.min_budget' => (int) $r['ads_min_budget'],
                 'monetization.ads.boost_min_budget' => (int) $r['boost_min'],
+                'monetization.marketplace.fee_percent' => (float) $r['marketplace_fee'],
+                'monetization.marketplace.min_fee' => (int) $r['marketplace_min_fee'],
+                'monetization.marketplace.auto_release_hours' => (int) $r['marketplace_release_hours'],
                 'monetization.ads.boost_auto_approve' => (bool) $r['boost_auto'],
             ]);
         } catch (\Throwable $e) {
@@ -87,7 +93,8 @@ class FinanceRates
         $rules = ['withdrawal_fee' => 'required|numeric|min:0|max:20', 'withdrawal_min' => 'required|integer|min:100|max:1000000', 'tip' => 'required|numeric|min:0|max:'.self::MAX_COMMISSION];
         // Publicité et boost (facultatifs dans le formulaire : une valeur absente garde le réglage en vigueur)
         $rules += ['ads_cpm' => 'sometimes|numeric|min:50|max:50000', 'ads_cpc' => 'sometimes|numeric|min:1|max:5000', 'ads_min_budget' => 'sometimes|integer|min:100|max:100000',
-                   'boost_min' => 'sometimes|integer|min:50|max:100000', 'boost_auto' => 'sometimes|in:0,1'];
+                   'boost_min' => 'sometimes|integer|min:50|max:100000', 'boost_auto' => 'sometimes|in:0,1',
+                   'marketplace_fee' => 'sometimes|numeric|min:0|max:'.self::MAX_COMMISSION, 'marketplace_min_fee' => 'sometimes|integer|min:0|max:10000', 'marketplace_release_hours' => 'sometimes|integer|min:24|max:720'];
         foreach (array_keys(self::COMMISSIONS) as $k) $rules[$k] = 'required|numeric|min:0|max:'.self::MAX_COMMISSION;
         return $rules;
     }

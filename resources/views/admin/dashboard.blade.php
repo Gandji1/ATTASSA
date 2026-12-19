@@ -26,6 +26,7 @@
         <a href="{{ route('admin.groups.index') }}" class="card text-center p-4 hover:shadow-card-hover transition">👪<p class="mt-2 font-semibold">Groupes</p></a>
         <a href="{{ route('admin.announcements.index') }}" class="card text-center p-4 hover:shadow-card-hover transition">📢<p class="mt-2 font-semibold">Annonces</p></a>
         @role('super-admin|admin')
+        <a href="{{ route('admin.marketplace-orders.index') }}" class="card text-center p-4 hover:shadow-card-hover transition">🛡️<p class="mt-2 font-semibold">Ventes sécurisées</p></a>
         <a href="{{ route('admin.finance.index') }}" class="card text-center p-4 hover:shadow-card-hover transition">💰<p class="mt-2 font-semibold">Finances</p></a>
         <a href="{{ route('admin.audit.index') }}" class="card text-center p-4 hover:shadow-card-hover transition">🧾<p class="mt-2 font-semibold">Journal d'audit</p></a>
         <a href="{{ route('admin.settings.index') }}" class="card text-center p-4 hover:shadow-card-hover transition">⚙️<p class="mt-2 font-semibold">Paramètres</p></a>

@@ -47,6 +47,13 @@
                     <div class="text-xs text-muted">Membre depuis {{ $listing->seller->created_at->translatedFormat('F Y') }}</div></div>
             </div>
 
+            @if($mine && $openOrder)
+            <a href="{{ route('marketplace.orders', ['tab'=>'sales']) }}" class="card card-body flex items-center gap-3" style="border-color:var(--c-primary)">
+                <span class="text-2xl">🛡️</span>
+                <span class="flex-1"><b>Vente sécurisée en cours</b><br><span class="text-sm text-muted">{{ $openOrder->label() }} · {{ $fmt($openOrder->seller_amount) }} XOF pour vous</span></span>
+                <span class="text-primary font-semibold">Gérer →</span>
+            </a>
+            @endif
             @if($mine)
             <div class="card card-body space-y-3">
                 <p class="font-semibold">Votre annonce · {{ $statusLabels[$listing->status] }}@if($listing->status==='sold' && $listing->buyer) · vendu à {{ $listing->buyer->full_name }}@endif</p>
@@ -84,6 +91,32 @@
                 <button class="btn btn-primary w-full" x-on:click="contact()">💬 Écrire au vendeur</button>
                 <button type="button" class="btn btn-ghost w-full" x-on:click="toggleSave()" x-text="saved ? '★ Enregistrée' : '☆ Enregistrer'"></button>
             </div>
+
+            @if($secure)
+            @if($secure['order'])
+            <a href="{{ route('marketplace.orders', ['tab'=>'purchases']) }}" class="card card-body flex items-center gap-3" style="border-color:var(--c-primary)">
+                <span class="text-2xl">🛡️</span>
+                <span class="flex-1"><b>Achat sécurisé en cours</b><br><span class="text-sm text-muted">{{ $secure['order']->label() }}</span></span>
+                <span class="text-primary font-semibold">Suivre →</span>
+            </a>
+            @elseif(! $secure['blocked'])
+            <div class="card card-body space-y-3" id="secure-pay" x-data="{open:false,pin:'',busy:false,err:''}">
+                <div class="flex items-start gap-3">
+                    <span class="text-2xl">🛡️</span>
+                    <div><p class="font-semibold">Payer en sécurité avec Attasa Pay</p>
+                    <p class="text-sm text-muted">L'argent est gardé par Attasa. Le vendeur n'est payé qu'après votre confirmation de réception ; en cas de problème, vous êtes remboursé.</p></div>
+                </div>
+                <button type="button" class="btn btn-primary w-full" x-show="!open" x-on:click="open=true">Payer {{ $fmt($secure['amount']) }} XOF</button>
+                <form x-show="open" x-cloak class="space-y-2" x-on:submit.prevent="busy=true;err='';window.act('/marketplace/{{ $listing->id }}/pay','POST',{pin:pin},{silent:true}).then(d=>location.href=d.url).catch(e=>{err=e.message;busy=false})">
+                    <p class="text-sm">Solde : <b>{{ $fmt($secure['balance']) }} XOF</b>@if($secure['balance'] < $secure['amount']) — <a href="{{ route('wallet.index') }}" class="text-primary">recharger mon portefeuille</a>@endif</p>
+                    <input type="password" inputmode="numeric" autocomplete="off" x-model="pin" class="input w-full" placeholder="Votre code PIN Attasa Pay" required maxlength="12">
+                    <p class="text-sm" style="color:#dc2626" x-text="err" x-show="err"></p>
+                    <button class="btn btn-primary w-full" :disabled="busy" x-text="busy ? 'Paiement…' : 'Confirmer le paiement de {{ $fmt($secure['amount']) }} XOF'"></button>
+                    <p class="text-xs text-muted">Pas encore de code PIN ? <a href="{{ route('wallet.index') }}" class="text-primary">Définissez-le dans Attasa Pay</a>. Vous pouvez aussi convenir d'un paiement en main propre : il reste possible, sans protection.</p>
+                </form>
+            </div>
+            @endif
+            @endif
 
             @if($myOffer && $myOffer->isOpen())
             <div class="card card-body space-y-2" id="my-offer">

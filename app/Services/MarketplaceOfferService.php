@@ -146,6 +146,7 @@ class MarketplaceOfferService
     {
         return DB::transaction(function () use ($listing, $status, $buyerId) {
             $locked = MarketplaceListing::whereKey($listing->id)->lockForUpdate()->firstOrFail();
+            abort_if($locked->openOrder(), 422, 'Une vente sécurisée est en cours : terminez-la depuis « Mes commandes » avant de changer l\'état de l\'annonce.');
             switch ($status) {
                 case 'active':
                     $locked->update(['status' => 'active', 'sold_at' => null, 'sold_to_id' => null]);

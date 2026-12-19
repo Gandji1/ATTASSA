@@ -24,6 +24,9 @@
             <label class="text-xs text-muted">Pub : prix pour 1000 affichages (XOF)<input type="number" step="50" min="50" name="ads_cpm" value="{{ old('ads_cpm', $rates['ads_cpm']) }}" class="input-field w-full"></label>
             <label class="text-xs text-muted">Pub : prix par clic (XOF)<input type="number" step="5" min="1" name="ads_cpc" value="{{ old('ads_cpc', $rates['ads_cpc']) }}" class="input-field w-full"></label>
             <label class="text-xs text-muted">Campagne : budget minimum (XOF)<input type="number" step="100" min="100" name="ads_min_budget" value="{{ old('ads_min_budget', $rates['ads_min_budget']) }}" class="input-field w-full"></label>
+            <label class="text-xs text-muted">Marketplace sécurisé — part d'Attasa (%)<input type="number" step="0.1" min="0" max="60" name="marketplace_fee" value="{{ old('marketplace_fee', $rates['marketplace_fee']) }}" class="input-field w-full"></label>
+            <label class="text-xs text-muted">Marketplace sécurisé — commission minimum (XOF)<input type="number" step="50" min="0" name="marketplace_min_fee" value="{{ old('marketplace_min_fee', $rates['marketplace_min_fee']) }}" class="input-field w-full"></label>
+            <label class="text-xs text-muted">Marketplace sécurisé — libération auto après remise (heures)<input type="number" step="12" min="24" max="720" name="marketplace_release_hours" value="{{ old('marketplace_release_hours', $rates['marketplace_release_hours']) }}" class="input-field w-full"></label>
             <label class="text-xs text-muted col-span-2 flex items-center gap-2"><input type="hidden" name="boost_auto" value="0"><input type="checkbox" name="boost_auto" value="1" @checked(old('boost_auto', $rates['boost_auto']))> Les boosts démarrent seuls quand les contrôles automatiques passent</label>
             <button class="btn btn-primary">Enregistrer les taux</button>
         </form>
@@ -37,6 +40,7 @@
             <div><p class="text-xl font-bold">{{ number_format($stats['total_balance_held'],0,',',' ') }}</p><p class="text-xs text-muted">XOF dus aux membres (portefeuilles)</p></div>
             <div><p class="text-xl font-bold text-primary">{{ number_format($stats['pending_withdrawals_total'],0,',',' ') }}</p><p class="text-xs text-muted">XOF de retraits à envoyer</p></div>
             <div><p class="text-xl font-bold">{{ number_format($stats['withdrawn_total'],0,',',' ') }}</p><p class="text-xs text-muted">XOF déjà versés aux membres</p></div>
+            <div><p class="text-xl font-bold">{{ number_format($stats['marketplace_escrow'],0,',',' ') }}</p><p class="text-xs text-muted">XOF en séquestre (ventes sécurisées) — <a class="text-primary" href="{{ route('admin.marketplace-orders.index') }}">voir</a></p></div>
         </div>
     </div>
     <div class="card card-body mb-6">

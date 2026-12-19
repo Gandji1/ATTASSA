@@ -8,6 +8,7 @@
         <div class="flex flex-wrap gap-2">
             <a href="{{ route('marketplace.index', ['tab'=>'saved']) }}" class="btn {{ $tab==='saved' ? 'btn-primary' : 'btn-ghost' }}">★ Enregistrées</a>
             <a href="{{ route('marketplace.seller') }}" class="btn btn-ghost">Mes annonces</a>
+            <a href="{{ route('marketplace.orders') }}" class="btn btn-ghost">🛡️ Mes commandes</a>
             <a href="{{ route('marketplace.create') }}" class="btn btn-primary">+ Vendre un article</a>
         </div>
     </div>

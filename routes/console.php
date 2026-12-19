@@ -66,3 +66,6 @@ Schedule::command('db:backup --keep='.config('backup.keep'))->dailyAt('02:15')->
 // Battement du planificateur : lu par `app:preflight` pour vérifier que le service « scheduler » tourne.
 Schedule::call(fn () => \Illuminate\Support\Facades\Cache::put('scheduler:heartbeat', now()->toIso8601String(), 600))
     ->everyMinute()->name('battement-planificateur');
+
+// Ventes sécurisées Marketplace : libération automatique après délai, remboursement si rien n'est remis, rappels aux vendeurs
+Schedule::command('marketplace:settle-orders')->hourly()->name('ventes-securisees')->withoutOverlapping()->onOneServer();

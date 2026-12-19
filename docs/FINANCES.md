@@ -42,3 +42,17 @@ Les cadeaux (prix, icônes) sont dans `config/live.php` : de 10 XOF (Confetti) �
 - **Mes boosts** (`/ads/boosts`) : personnes atteintes, affichages, clics, dépenses, détail par jour ; pause, reprise (la durée en pause est rendue), arrêt avec remboursement ; notifications au démarrage, à la fin (bilan) et à l'arrêt.
 - Un administrateur peut arrêter un boost en cours (Administration → Publicités → « Arrêter », motif obligatoire, remboursement automatique, annonceur prévenu).
 - Ciblage facultatif : genre, tranche d'âge, ville (seuls les membres ayant accepté la publicité personnalisée sont ciblés).
+
+## Paiement sécurisé Marketplace (séquestre)
+
+Sur une annonce, l'acheteur peut **payer en sécurité avec Attasa Pay** (code PIN requis). Le paiement en main propre reste possible, sans protection ni commission.
+
+1. **Payé** : le montant est débité du portefeuille de l'acheteur et gardé en séquestre (table `marketplace_orders`). L'annonce passe « réservée » et ne peut plus être archivée, supprimée ou remise en ligne tant que la vente n'est pas close. Prix négocié (offre acceptée) respecté ; minimum 500 XOF.
+2. **Remise** : le vendeur clique « J'ai remis l'article » → l'acheteur a 72 h (réglable) pour confirmer ; sans réaction, le paiement est libéré automatiquement.
+3. **Confirmation** : l'acheteur clique « J'ai reçu l'article » (possible dès le paiement) → le vendeur est crédité du prix moins la commission ; la commission est inscrite dans `platform_revenues` (source `vente_marketplace`).
+4. **Remboursement** : annulation avant remise (acheteur ou vendeur), ou rien remis sous 7 jours → l'acheteur est remboursé intégralement et l'annonce repasse en ligne. Rappel au vendeur à mi-délai.
+5. **Litige** : l'acheteur signale un problème (motif obligatoire) → fonds bloqués, le vendeur peut répondre ; l'administration tranche depuis *Administration → Ventes sécurisées* (payer le vendeur ou rembourser), avec motif obligatoire envoyé aux deux parties et inscrit au journal d'audit.
+
+Commission : **5 %** du prix, minimum **100 XOF** (jamais plus que le prix), à la charge du vendeur — l'acheteur paie exactement le prix affiché. Réglable sans redéploiement dans *Administration → Finances → Taux* (part d'Attasa, commission minimum, délai de libération automatique). Variables d'environnement par défaut : `MARKETPLACE_FEE_PERCENT`, `MARKETPLACE_MIN_FEE`, `MARKETPLACE_MIN_AMOUNT`, `MARKETPLACE_AUTO_RELEASE_HOURS`, `MARKETPLACE_DELIVERY_DAYS`.
+
+La tâche planifiée `marketplace:settle-orders` (toutes les heures) libère, rembourse et rappelle. Le total en séquestre apparaît dans le bloc « Trésorerie » : c'est de l'argent que vous détenez mais qui n'est pas à vous.

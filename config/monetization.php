@@ -58,6 +58,14 @@ return [
     'event_ticket_share'  => (float) env('EVENT_TICKET_SHARE', 0.95),
     'event_ticket_min'    => (int) env('EVENT_TICKET_MIN', 100),
     'event_refund_hours'  => (int) env('EVENT_REFUND_HOURS', 24),
+    // Paiement sécurisé Marketplace (séquestre) : commission en %, minimum en XOF, délais en heures/jours
+    'marketplace' => [
+        'fee_percent'          => (float) env('MARKETPLACE_FEE_PERCENT', 5),
+        'min_fee'              => (int) env('MARKETPLACE_MIN_FEE', 100),
+        'min_amount'           => (int) env('MARKETPLACE_MIN_AMOUNT', 500),
+        'auto_release_hours'   => (int) env('MARKETPLACE_AUTO_RELEASE_HOURS', 72),
+        'delivery_deadline_days' => (int) env('MARKETPLACE_DELIVERY_DAYS', 7),
+    ],
     'page_subscription_share' => (float) env('PAGE_SUBSCRIPTION_SHARE', 0.85),
     'badge_creator_share'  => (float) env('BADGE_CREATOR_SHARE', 0.80),
     'creator' => [

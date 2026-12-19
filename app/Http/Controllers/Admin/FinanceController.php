@@ -45,6 +45,7 @@ class FinanceController extends Controller
         $stats['topups_total']    = (float) PaymentTransaction::where('status', 'succeeded')->sum('amount');
         $stats['withdrawn_total'] = (float) WithdrawalRequest::where('status', 'paid')->sum('net_amount');
         $stats['pending_withdrawals_total'] = (float) WithdrawalRequest::where('status', 'pending')->sum('net_amount');
+        $stats['marketplace_escrow'] = (float) \App\Models\MarketplaceOrder::whereIn('status', \App\Models\MarketplaceOrder::HELD)->sum('amount');
         $rates = \App\Services\FinanceRates::current();
 
         return view('admin.finance.index', compact('rates', 'stats','commissions_by_source','recent_transactions','pending_withdrawals','processed_withdrawals','recent_payments'));
