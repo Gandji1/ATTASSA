@@ -343,6 +343,33 @@ Voir `.env.example`, commenté. Les points qui bloquent la mise en ligne s'ils s
 - **Échecs** : défis ouverts Lichess, sans clé ni compte.
 - **Tâches planifiées ajoutées** : `ads:settle` (toutes les heures), `creator:accrue` (03 h 30), `calls:expire` (chaque minute).
 
+### Partage vers les réseaux sociaux (Facebook, WhatsApp, X, Telegram)
+
+Chaque annonce Marketplace et chaque publication publique dispose de boutons de partage.
+Juste après la mise en ligne d'une annonce, le vendeur arrive sur sa fiche avec l'invitation
+à la faire connaître.
+
+Les réseaux sociaux ne sont pas connectés au site : ils lisent eux-mêmes la page partagée.
+Le lien envoyé pointe donc sur un **aperçu public**, consultable sans compte :
+
+- `/s/annonce/{id}` et son image `/s/annonce/{id}/image.jpg`
+- `/s/publication/{id}` et son image `/s/publication/{id}/image.jpg`
+
+Ces pages portent les balises Open Graph et Twitter Card. L'image d'aperçu fait 1200×630,
+elle est fabriquée à la demande puis gardée une semaine en cache :
+
+| Contenu | Image affichée chez le destinataire |
+|---------|--------------------------------------|
+| Annonce Marketplace | **la photo du produit, et elle seule**, recadrée plein cadre |
+| Publication avec photo | la photo de la publication |
+| Publication sans photo | **la photo de profil de l'auteur**, posée sur un fond flouté |
+| Aucune des deux | fond aux couleurs du site avec son icône |
+
+Le message WhatsApp d'une annonce reprend le produit, le prix, le lieu et une invitation à agir.
+
+Seul du contenu déjà public sort du site : une annonce en ligne hors groupe, ou une publication
+dont la confidentialité est « tout le monde ». Tout le reste répond 404 aux robots comme aux visiteurs.
+
 ### Limitation de débit
 
 Connexion (5 essais/minute par identifiant, 20 par IP), inscription, mot de passe oublié, double authentification,

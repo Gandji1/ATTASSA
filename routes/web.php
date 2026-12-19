@@ -29,6 +29,17 @@ Route::view('/privacy', 'legal.privacy')->name('privacy');
 // Désinscription en un clic d'un type d'e-mail de notification : lien signé, sans connexion
 Route::get('/notifications/email/{user}/{key}', [NotificationController::class, 'unsubscribeEmail'])->whereNumber('user')->where('key', '[a-z_]+')->middleware(['signed', 'throttle:20,1'])->name('notifications.unsubscribe');
 Route::get('/cookies', [\App\Http\Controllers\CookieConsentController::class, 'policy'])->name('cookies');
+
+// ─── Aperçus publics pour les réseaux sociaux (Facebook, WhatsApp…) ───────
+// Ces pages sont ouvertes sans compte : les robots des réseaux ne sont jamais
+// connectés et ne verraient sinon que l'écran de connexion. Elles ne montrent
+// que du contenu déjà public (annonce en ligne, publication « tout le monde »).
+Route::middleware('throttle:60,1')->group(function () {
+    Route::get('/s/annonce/{listing}', [\App\Http\Controllers\ShareController::class, 'listing'])->name('share.listing');
+    Route::get('/s/publication/{post}', [\App\Http\Controllers\ShareController::class, 'post'])->name('share.post');
+    Route::get('/s/annonce/{listing}/image.jpg', [\App\Http\Controllers\ShareController::class, 'listingImage'])->name('share.listing.image');
+    Route::get('/s/publication/{post}/image.jpg', [\App\Http\Controllers\ShareController::class, 'postImage'])->name('share.post.image');
+});
 Route::post('/cookies/consent', [\App\Http\Controllers\CookieConsentController::class, 'store'])->middleware('throttle:30,1')->name('cookies.consent');
 // ─── Installation : PWA (manifeste, hors ligne), page /installer, téléchargements, liaison Android ───
 Route::get('/installer', [\App\Http\Controllers\InstallerController::class, 'page'])->name('installer');

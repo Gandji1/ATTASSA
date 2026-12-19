@@ -15,6 +15,7 @@
     <meta name="theme-color" content="{{ config('installers.theme_color') }}">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="{{ config('app.name') }}">
+    @stack('head')
     @vite(['resources/css/app.css','resources/js/app.js'])
 </head>
 <body class="min-h-full" style="background:var(--c-bg)" data-no-install-banner>

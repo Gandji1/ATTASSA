@@ -54,6 +54,23 @@
                 <span class="text-primary font-semibold">Gérer →</span>
             </a>
             @endif
+            {{-- Envoyer l'annonce vers l'extérieur : le lien partagé affiche la photo
+                 du produit et un message commercial chez le destinataire. --}}
+            @if($listing->group_id === null && in_array($listing->status, ['active','reserved','sold'], true))
+            @php $vientDEtrePubliee = $mine && request()->boolean('publiee'); @endphp
+            <div class="card card-body space-y-2 @if($vientDEtrePubliee) ring-primary @endif"
+                 @if($vientDEtrePubliee) style="box-shadow:0 0 0 2px var(--c-primary)" @endif>
+                @if($vientDEtrePubliee)
+                    <p class="font-semibold">✅ Votre annonce est en ligne. Faites-la connaître !</p>
+                    <p class="text-xs text-muted">Un message avec la photo du produit et le prix part vers vos contacts.</p>
+                @else
+                    <p class="font-semibold">Faire connaître cette annonce</p>
+                    <p class="text-xs text-muted">La photo du produit et le prix s'affichent chez vos contacts.</p>
+                @endif
+                <x-share-menu :subject="$listing" variant="row" />
+            </div>
+            @endif
+
             @if($mine)
             <div class="card card-body space-y-3">
                 <p class="font-semibold">Votre annonce · {{ $statusLabels[$listing->status] }}@if($listing->status==='sold' && $listing->buyer) · vendu à {{ $listing->buyer->full_name }}@endif</p>

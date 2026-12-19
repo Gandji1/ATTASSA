@@ -57,7 +57,7 @@ document.getElementById('sell-form').addEventListener('submit', async e => {
     try {
         const r = await fetch(form.dataset.action, {method:'POST', headers:{'X-CSRF-TOKEN':window.csrfToken,'Accept':'application/json'}, body:fd});
         const d = await r.json().catch(() => ({}));
-        if (r.ok) location.href = '/marketplace/' + d.listing_id;
+        if (r.ok) location.href = '/marketplace/' + d.listing_id + @js($editing ? '' : '?publiee=1');
         else err.textContent = (d.errors ? Object.values(d.errors).flat()[0] : null) || d.message || 'Erreur lors de l\'enregistrement.';
     } finally { btn.disabled = false; }
 });

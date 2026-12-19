@@ -303,7 +303,14 @@ $isSaved = $me && $isModel
                 </button>
                 <div x-show="showShareMenu" x-cloak class="dropdown-menu" style="bottom:calc(100% + 6px);top:auto;left:50%;transform:translateX(-50%)" @click="showShareMenu=false">
                     <button @click="shareOpen=true" class="dropdown-item">👤 Partager sur mon profil…</button>
-                    <button onclick="navigator.share?navigator.share({url:'{{ url('/posts/'.$postId) }}'}).catch(()=>{}):(navigator.clipboard?.writeText('{{ url('/posts/'.$postId) }}').then(()=>toast('Lien copié !','success')))" class="dropdown-item">🔗 Copier le lien</button>
+                    @if($isModel && $privacy === 'public')
+                        {{-- Vers l'extérieur : le lien pointe sur l'aperçu public, que les
+                             réseaux sociaux savent lire pour afficher l'image et le texte. --}}
+                        <div class="dropdown-divider"></div>
+                        <x-share-menu :subject="$shareTarget" variant="menu" />
+                    @else
+                        <button onclick="navigator.clipboard?.writeText('{{ url('/posts/'.$postId) }}').then(()=>toast('Lien copié !','success'))" class="dropdown-item">🔗 Copier le lien</button>
+                    @endif
                 </div>
             </div>
             @endif

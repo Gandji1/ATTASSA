@@ -1090,6 +1090,45 @@ Alpine.data('marketplaceFilter', () => ({
 }));
 
 /* ─────────────────────────────────────────────────────────────
+   COMPOSANT : PARTAGE VERS L'EXTÉRIEUR (WhatsApp, Facebook…)
+───────────────────────────────────────────────────────────── */
+Alpine.data('shareLinks', (url, title, text) => ({
+    url, title, text,
+    // Le partage natif n'existe que sur mobile et en HTTPS : le bouton reste
+    // caché ailleurs plutôt que d'échouer au clic.
+    canShareNatively: typeof navigator !== 'undefined' && typeof navigator.share === 'function',
+
+    async copy() {
+        try {
+            if (navigator.clipboard?.writeText) {
+                await navigator.clipboard.writeText(this.url);
+            } else {
+                const zone = document.createElement('textarea');
+                zone.value = this.url;
+                zone.setAttribute('readonly', '');
+                zone.style.position = 'fixed';
+                zone.style.opacity = '0';
+                document.body.appendChild(zone);
+                zone.select();
+                document.execCommand('copy');
+                zone.remove();
+            }
+            window.toast?.('Lien copié !', 'success');
+        } catch {
+            window.toast?.('Impossible de copier le lien.', 'error');
+        }
+    },
+
+    async native() {
+        try {
+            await navigator.share({ title: this.title, text: this.text, url: this.url });
+        } catch {
+            // L'utilisateur a simplement fermé la fenêtre de partage.
+        }
+    },
+}));
+
+/* ─────────────────────────────────────────────────────────────
    COMPOSANT : POLL VOTE
 ───────────────────────────────────────────────────────────── */
 Alpine.data('pollVote', (pollId, options, myVotes, multiple) => ({
