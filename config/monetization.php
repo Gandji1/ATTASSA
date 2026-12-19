@@ -73,5 +73,10 @@ return [
         'min_budget'         => (int) env('ADS_MIN_BUDGET', 1000),
         // Objectifs facturés à l'impression ; tous les autres sont facturés au clic.
         'cpm_objectives'     => ['awareness', 'reach', 'video_views'],
+        // Publicités dans les vidéos : seulement sur les vidéos populaires (score d'engagement ou vues), au plus une toutes les `video_gap_seconds` par membre.
+        'video_min_hot'      => (float) env('ADS_VIDEO_MIN_HOT', 10),
+        'video_min_views'    => (int) env('ADS_VIDEO_MIN_VIEWS', 100),
+        'video_gap_seconds'  => (int) env('ADS_VIDEO_GAP_SECONDS', 180),
+        'video_skip_after'   => (int) env('ADS_VIDEO_SKIP_AFTER', 5),
     ],
 ];

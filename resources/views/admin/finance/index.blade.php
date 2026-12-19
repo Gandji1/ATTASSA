@@ -9,6 +9,25 @@
         <div class="card card-body text-center"><p class="text-2xl font-bold">{{ number_format($stats['revenue_total'],0,',',' ') }}</p><p class="text-xs text-muted">XOF total</p></div>
         <div class="card card-body text-center"><p class="text-2xl font-bold">{{ number_format($stats['total_balance_held'],0,',',' ') }}</p><p class="text-xs text-muted">XOF en portefeuilles</p></div>
     </div>
+    <div class="card card-body mb-6">
+        <h3 class="font-bold mb-1">Commissions d'Attasa</h3>
+        <p class="text-xs text-muted mb-3">Part gardée par la plateforme sur chaque cadeau, pourboire, étoile, abonnement de page et billet (le reste est crédité au bénéficiaire).</p>
+        <div class="grid grid-cols-3 gap-3 mb-4 text-center">
+            <div><p class="text-xl font-bold text-green-600">{{ number_format($stats['commission_today'],0,',',' ') }}</p><p class="text-xs text-muted">XOF aujourd'hui</p></div>
+            <div><p class="text-xl font-bold text-primary">{{ number_format($stats['commission_month'],0,',',' ') }}</p><p class="text-xs text-muted">XOF ce mois</p></div>
+            <div><p class="text-xl font-bold">{{ number_format($stats['commission_total'],0,',',' ') }}</p><p class="text-xs text-muted">XOF depuis le début</p></div>
+        </div>
+        <table class="w-full text-sm">
+            <thead><tr class="border-b text-muted" style="border-color:var(--c-border)"><th class="text-left p-2">Source (ce mois)</th><th class="text-right p-2">Opérations</th><th class="text-right p-2">Payé par les membres</th><th class="text-right p-2">Versé aux créateurs</th><th class="text-right p-2">Commission</th></tr></thead>
+            <tbody>
+            @forelse($commissions_by_source as $c)
+                <tr class="border-b" style="border-color:var(--c-border)"><td class="p-2">{{ \App\Models\PlatformRevenue::SOURCES[$c->source] ?? $c->source }}</td><td class="p-2 text-right">{{ $c->n }}</td><td class="p-2 text-right">{{ number_format($c->gross,0,',',' ') }}</td><td class="p-2 text-right">{{ number_format($c->payee,0,',',' ') }}</td><td class="p-2 text-right font-bold">{{ number_format($c->commission,0,',',' ') }}</td></tr>
+            @empty
+                <tr><td colspan="5" class="p-4 text-center text-muted">Aucune commission ce mois-ci.</td></tr>
+            @endforelse
+            </tbody>
+        </table>
+    </div>
     @if(session('success'))<div class="mb-4 p-3 rounded-xl bg-green-50 text-green-800 text-sm">{{ session('success') }}</div>@endif
     <div class="card overflow-x-auto mb-6">
         <h3 class="font-bold mb-4">Retraits à traiter ({{ $pending_withdrawals->count() }})</h3>

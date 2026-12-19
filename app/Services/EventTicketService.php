@@ -86,6 +86,13 @@ class EventTicketService
                     $organizer = $event->organizer;
                     if ($net > 0) Wallet::forUser($organizer)->credit($net, "Billet vendu : {$event->title}", $locked->ticket_reference.'-CR');
                     $locked->update(['ticket_settled_at' => now()]);
+                    $commission = round((float) $locked->ticket_amount - $net, 2);
+                    if ($commission > 0) {
+                        \App\Models\PlatformRevenue::create([
+                            'source' => 'billet_evenement', 'reference' => $locked->ticket_reference, 'payer_id' => $locked->user_id, 'payee_id' => $organizer->id,
+                            'gross' => $locked->ticket_amount, 'payee_amount' => $net, 'commission' => $commission,
+                        ]);
+                    }
                     if ($net > 0 && $g->user) $organizer->notify(new MoneyReceived($g->user, $net, 'event_ticket'));
                     $n++;
                 });

@@ -28,10 +28,21 @@ class ReelController extends Controller
               ->whereNotIn('reels.user_id', fn ($m) => $m->select('muted_user_id')->from('muted_users')->where('user_id', $me->id));
             if ($tab === 'friends') $q->whereIn('reels.user_id', User::friendIdsOf($me->id));
         }
-        $reels = $q->latest('reels.created_at')->paginate(8)->withQueryString();
+        if ($tab === 'all') {
+            // « Pour vous » : les reels les plus aimés/commentés/qui étonnent remontent, le temps les fait redescendre
+            $q->orderByRaw('(((SELECT p.hot_score FROM posts p WHERE p.id = reels.post_id) + 1) / POWER(GREATEST(EXTRACT(EPOCH FROM (NOW() - reels.created_at)) / 3600.0, 0) + 2, 1.5)) DESC')->orderByDesc('reels.id');
+        } else {
+            $q->latest('reels.created_at');
+        }
+        $reels = $q->paginate(8)->withQueryString();
         $feed->decorateCollection($reels->getCollection()->pluck('post')->filter(), $me);
 
-        return view('reels.index', ['reels' => $reels, 'tab' => $tab]);
+        // Une annonce vidéo s'intercale entre deux reels, seulement quand la page contient des reels populaires
+        $ads = app(\App\Services\Ads\AdService::class);
+        $sponsored = $tab === 'all' && $reels->getCollection()->contains(fn ($r) => $r->post && $ads->isPopularVideo($r->post))
+            ? $ads->pickForVideo($me, null, 'reel') : null;
+
+        return view('reels.index', ['reels' => $reels, 'tab' => $tab, 'sponsored' => $sponsored]);
     }
 
     public function show(Reel $reel, FeedService $feed)

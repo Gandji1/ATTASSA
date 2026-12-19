@@ -34,7 +34,7 @@ class StarController extends Controller
         $ref = 'STAR-'.Str::upper(Str::random(10));
         $net = $totalPrice * $this->creatorShare();
         Wallet::transfer($wallet, Wallet::forUser($receiver), $totalPrice, $net,
-            "⭐ {$request->amount} étoiles → {$receiver->full_name}", "⭐ {$request->amount} étoiles reçues de {$sender->full_name}", $ref);
+            "⭐ {$request->amount} étoiles → {$receiver->full_name}", "⭐ {$request->amount} étoiles reçues de {$sender->full_name}", $ref, 'etoiles');
 
         Star::create([
             'sender_id'         => $sender->id,

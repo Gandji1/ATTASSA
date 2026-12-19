@@ -13,6 +13,9 @@
     </div>
 
     @forelse($reels as $reel)
+        @if($loop->iteration === 4 && ! empty($sponsored))
+        <div class="mb-5">@include('components.sponsored', ['sponsored' => $sponsored])</div>
+        @endif
         @if($reel->post)
         <div class="mb-5" id="reel-{{ $reel->id }}">
             @include('components.post-card', ['post' => $reel->post])
@@ -29,4 +32,16 @@
     @endforelse
     <div class="mt-6">{{ $reels->links() }}</div>
 </div>
+@if(! empty($sponsored))
+<script>
+(function(){
+    const seen=new Set();
+    const obs=new IntersectionObserver(es=>es.forEach(e=>{const el=e.target;
+        if(e.isIntersecting&&e.intersectionRatio>=0.5){el._t=setTimeout(()=>{const k=el.dataset.adKind+el.dataset.adId;if(seen.has(k))return;seen.add(k);
+            fetch('/ads/'+el.dataset.adKind+'/'+el.dataset.adId+'/impression',{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}','Accept':'application/json'}});obs.unobserve(el)},1000);}
+        else clearTimeout(el._t);}),{threshold:[0.5]});
+    document.querySelectorAll('.sponsored-item').forEach(el=>obs.observe(el));
+})();
+</script>
+@endif
 @endsection

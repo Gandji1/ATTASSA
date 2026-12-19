@@ -233,6 +233,57 @@ class AdService
         return $choix;
     }
 
+    /** Une vidéo est « populaire » quand son score d'engagement ou son nombre de vues atteint le seuil réglé. */
+    public function isPopularVideo(Post $video): bool
+    {
+        return (float) $video->hot_score >= (float) config('monetization.ads.video_min_hot')
+            || (int) $video->views_count >= (int) config('monetization.ads.video_min_views');
+    }
+
+    /**
+     * Publicité à diffuser AVANT une vidéo populaire (Watch) ou entre deux reels : annonces au format vidéo dont l'emplacement
+     * `video` (ou aucun emplacement précisé) est accepté. Jamais sur sa propre vidéo ni plus d'une fois par `video_gap_seconds`.
+     * @return array{kind: string, subject: string, ad: Ad}|null
+     */
+    public function pickForVideo(User $viewer, ?Post $video = null, string $placement = 'video'): ?array
+    {
+        if ($video && ($video->user_id === $viewer->id || ! $this->isPopularVideo($video))) return null;
+        $gap = (int) config('monetization.ads.video_gap_seconds');
+        if ($gap > 0 && Cache::has("videoad:gap:{$viewer->id}")) return null;
+
+        $ads = Ad::where('status', 'active')->whereIn('format', ['video', 'reel'])
+            ->whereHas('adSet', fn ($q) => $q->where('status', 'active')
+                ->whereHas('campaign', fn ($c) => $c->where('status', 'active')
+                    ->where('starts_at', '<=', now())
+                    ->where(fn ($e) => $e->whereNull('ends_at')->orWhere('ends_at', '>', now()))
+                    ->whereColumn('total_spent', '<', 'budget_held')
+                    ->where('user_id', '!=', $viewer->id)))
+            ->with('adSet.campaign')->inRandomOrder()->limit(30)->get();
+
+        $pool = [];
+        foreach ($ads as $ad) {
+            $media = $ad->media[0] ?? null;
+            if (! $media || ! preg_match('/\.(mp4|webm)$/i', $media)) continue;
+            $placements = $ad->adSet->placements;
+            if (! empty($placements) && ! in_array($placement, $placements, true) && ! in_array('video', $placements, true)) continue;
+            $campagne = $ad->adSet->campaign;
+            if (! $this->matchesAudience($ad->adSet->audience, $viewer)) continue;
+            if ($this->dailyCapReached($campagne->daily_budget, 'campaign_id', $campagne->id)) continue;
+            $pool[] = ['kind' => 'ad', 'subject' => 'ad:'.$ad->id, 'ad' => $ad, 'weight' => max($this->rate($ad->adSet, $campagne), 1)];
+        }
+        if (! $pool) return null;
+
+        $total = array_sum(array_column($pool, 'weight'));
+        $tirage = mt_rand() / mt_getrandmax() * $total;
+        $choix = end($pool);
+        foreach ($pool as $c) { $tirage -= $c['weight']; if ($tirage <= 0) { $choix = $c; break; } }
+
+        Cache::put($this->servedKey($viewer->id, $choix['subject']), true, now()->addMinutes(60));
+        if ($gap > 0) Cache::put("videoad:gap:{$viewer->id}", 1, $gap);
+        unset($choix['weight']);
+        return $choix;
+    }
+
     /* ───────────── Mesure et facturation ───────────── */
 
     public function recordImpression(string $kind, int $id, User $viewer): bool

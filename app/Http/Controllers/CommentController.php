@@ -19,7 +19,10 @@ class CommentController extends Controller
         $viewer = Auth::user();
         $page = Comment::visibleTo($viewer, $post)->where('post_id', $post->id)->whereNull('parent_id')
             ->with('user')->withMyReaction($viewer->id)
-            ->orderByDesc('is_pinned')->orderByDesc('id')
+            ->orderByDesc('is_pinned')
+            // Un commentaire vif qui déclenche des réponses est mis en avant (juste après l'épinglé) : c'est ce qui fait réagir
+            ->orderByRaw('(CASE WHEN comments.heat >= 0.5 AND comments.replies_count >= 1 THEN 1 ELSE 0 END) DESC')
+            ->orderByDesc('id')
             ->paginate(self::PER_PAGE);
 
         return response()->json([
@@ -51,14 +54,17 @@ class CommentController extends Controller
         }
 
         $mentioned = collect(app(MentionService::class)->resolve($validated['content'] ?? null, $viewer))->pluck('id')->all();
+        $contenu = app(\App\Services\WordFilterService::class)->apply($validated['content'] ?? null);
         $comment = $post->allComments()->create([
             'user_id'         => $viewer->id,
             'parent_id'       => $parent?->id,
-            'content'         => app(\App\Services\WordFilterService::class)->apply($validated['content'] ?? null),
+            'content'         => $contenu,
+            'heat'            => \App\Services\Ranking\CommentHeat::score($contenu),
             'gif_url'         => $validated['gif_url'] ?? null,
             'mentioned_users' => $mentioned ?: null,
         ]);
         if ($parent) $parent->increment('replies_count');
+        \App\Services\Ranking\EngagementRanker::touch($post->id);
 
         $this->notify($post, $comment, $viewer, $parent);
 
@@ -84,7 +90,9 @@ class CommentController extends Controller
     {
         $this->authorize('update', $comment);
         $request->validate(['content' => 'required|string|max:8000']);
-        $comment->update(['content' => app(\App\Services\WordFilterService::class)->apply($request->content), 'edited_at' => now()]);
+        $contenu = app(\App\Services\WordFilterService::class)->apply($request->content);
+        $comment->update(['content' => $contenu, 'heat' => \App\Services\Ranking\CommentHeat::score($contenu), 'edited_at' => now()]);
+        \App\Services\Ranking\EngagementRanker::touch($comment->post_id);
         return response()->json($this->format($comment->fresh('user'), $comment->post, Auth::user()));
     }
 
@@ -152,6 +160,7 @@ class CommentController extends Controller
             'content'      => $c->content,
             'gif_url'      => $c->gif_url,
             'is_pinned'    => (bool) $c->is_pinned,
+            'is_hot'       => ! $c->parent_id && (float) $c->heat >= 0.5 && (int) $c->replies_count >= 1,
             'replies_count'=> (int) $c->replies_count,
             'created_at'   => $c->created_at?->toIso8601String(),
             'created_human'=> $c->created_at?->diffForHumans(),

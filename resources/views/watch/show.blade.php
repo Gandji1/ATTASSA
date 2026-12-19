@@ -2,14 +2,28 @@
 @section('title', ($post->content ? \Illuminate\Support\Str::limit($post->content, 50) : 'Vidéo').' – Watch')
 @section('content')
 @php $m = $post->media->first(); $qs = $playlist ? '?list='.$playlist->id : ''; @endphp
-<div class="max-w-6xl mx-auto px-4 py-6" x-data="watchShow({{ $post->id }}, @js($saved), {{ (int) $resumeAt }}, @js($nextId ? route('watch.show', $nextId).$qs : null))">
+<div class="max-w-6xl mx-auto px-4 py-6" x-data="watchShow({{ $post->id }}, @js($saved), {{ (int) $resumeAt }}, @js($nextId ? route('watch.show', $nextId).$qs : null), @js($preroll ? ['id' => $preroll['ad']->id, 'skip' => (int) config('monetization.ads.video_skip_after')] : null))">
     <a href="{{ $playlist ? route('watch.playlist', $playlist) : route('watch.index') }}" class="text-sm text-primary">← {{ $playlist ? $playlist->title : 'Watch' }}</a>
     <div class="grid lg:grid-cols-3 gap-6 mt-3">
         <div class="lg:col-span-2">
             <div class="video-wrapper bg-black rounded-lg overflow-hidden aspect-16-9">
                 @if($m)
-                <video x-ref="player" src="{{ $m->url }}" @if($m->thumbnail_url) poster="{{ $m->thumbnail_url }}" @endif controls autoplay playsinline class="w-full h-full"
+                <video x-ref="player" src="{{ $m->url }}" @if($m->thumbnail_url) poster="{{ $m->thumbnail_url }}" @endif controls @unless($preroll) autoplay @endunless playsinline class="w-full h-full"
                        x-on:loadedmetadata="resume()" x-on:timeupdate.throttle.10000ms="report(false)" x-on:pause="report(false)" x-on:ended="ended()"></video>
+                @if($preroll)
+                @php $pAd = $preroll['ad']; $pAdv = $pAd->adSet->campaign->user; @endphp
+                {{-- Publicité avant une vidéo populaire : ignorable après quelques secondes --}}
+                <div class="absolute inset-0 z-10 bg-black" x-show="adActive" x-cloak>
+                    <video x-ref="adVideo" src="{{ media_url($pAd->media[0]) }}" autoplay muted playsinline class="w-full h-full object-contain"
+                           x-on:playing.once="adPlaying()" x-on:timeupdate="adTick()" x-on:ended="adDone()" x-on:error="adDone()"></video>
+                    <span class="absolute top-2 left-2 text-xs bg-black/70 text-white px-2 py-1 rounded">Publicité · {{ $pAdv->full_name }}</span>
+                    @if($pAd->destination_url)
+                    <a href="{{ route('ads.click', ['kind' => 'ad', 'id' => $pAd->id]) }}" target="_blank" rel="nofollow noopener" class="absolute bottom-3 left-3 btn btn-primary text-sm">{{ $pAd->cta_button ?: 'En savoir plus' }}</a>
+                    @endif
+                    <button type="button" class="absolute bottom-3 right-3 text-sm bg-black/70 text-white px-3 py-2 rounded" :disabled="adLeft > 0" x-on:click="adDone()"
+                            x-text="adLeft > 0 ? 'Ignorer dans ' + adLeft + ' s' : 'Ignorer la pub ⏭'"></button>
+                </div>
+                @endif
                 @else
                 <div class="w-full h-full flex items-center justify-center text-white">Vidéo indisponible</div>
                 @endif
@@ -47,8 +61,12 @@
 </div>
 @push('scripts')
 <script>
-function watchShow(id, saved, resumeAt, nextUrl){
-    return { saved, resumeAt, nextUrl, _last: 0,
+function watchShow(id, saved, resumeAt, nextUrl, preroll){
+    return { saved, resumeAt, nextUrl, _last: 0, adActive: !!preroll, adLeft: preroll ? preroll.skip : 0, _adSeen: false,
+        adPlaying(){ if(this._adSeen||!preroll) return; this._adSeen=true;
+            fetch('/ads/ad/'+preroll.id+'/impression',{method:'POST',headers:{'X-CSRF-TOKEN':window.csrfToken,'Accept':'application/json'}}).catch(()=>{}); },
+        adTick(){ const v=this.$refs.adVideo; if(v&&preroll) this.adLeft=Math.max(0, Math.ceil(preroll.skip - v.currentTime)); },
+        adDone(){ if(!this.adActive) return; this.adActive=false; const a=this.$refs.adVideo; if(a) a.pause(); const v=this.$refs.player; if(v){ v.play().catch(()=>{}); } },
         resume(){ const v=this.$refs.player; if(v && this.resumeAt>0 && this.resumeAt < v.duration - 5){ v.currentTime=this.resumeAt; } },
         report(done){ const v=this.$refs.player; if(!v) return; const s=Math.floor(v.currentTime); if(!done && Math.abs(s-this._last)<3) return; this._last=s;
             fetch('/watch/'+id+'/progress',{method:'POST',keepalive:true,headers:{'X-CSRF-TOKEN':window.csrfToken,'Accept':'application/json','Content-Type':'application/json'},body:JSON.stringify({seconds:s,completed:!!done})}).catch(()=>{}) },

@@ -106,6 +106,7 @@ class PostController extends Controller
             }
         }
 
+        \App\Services\Ranking\EngagementRanker::touch($post->id);
         $counts = $post->reactionCountByType();
         return response()->json(['action' => $action, 'counts' => $counts, 'total' => array_sum($counts)]);
     }
@@ -120,6 +121,7 @@ class PostController extends Controller
 
         $shared = $this->postService->sharePost($user, $original, $request->message, $request->privacy ?? $user->privacy_posts_default ?? 'friends');
         $original->increment('shares_count');
+        \App\Services\Ranking\EngagementRanker::touch($original->id);
         if ($original->user_id !== $user->id) {
             $original->user->notify(new \App\Notifications\PostShared($original, $user));
         }

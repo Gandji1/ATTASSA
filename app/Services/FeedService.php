@@ -5,6 +5,7 @@ use App\Models\Post;
 use App\Models\Story;
 use App\Models\Event;
 use Illuminate\Pagination\LengthAwarePaginator;
+use App\Services\Ranking\EngagementRanker;
 
 class FeedService
 {
@@ -13,6 +14,14 @@ class FeedService
     {
         $bag = request()->attributes; $k = 'feed.friendIds.'.$user->id;
         if (! $bag->has($k)) $bag->set($k, $user->friends()->pluck('users.id'));
+        return $bag->get($k);
+    }
+
+    /** Membres que je suis (une seule fois par requête). */
+    public function followingIds(User $user): \Illuminate\Support\Collection
+    {
+        $bag = request()->attributes; $k = 'feed.followingIds.'.$user->id;
+        if (! $bag->has($k)) $bag->set($k, \Illuminate\Support\Facades\DB::table('follows')->where('follower_id', $user->id)->pluck('following_id'));
         return $bag->get($k);
     }
 
@@ -50,10 +59,15 @@ class FeedService
                   ->orWhere(fn ($p) => $p->where('posts.postable_type', \App\Models\Page::class)
                         ->whereIn('posts.postable_id', fn ($s) => $s->select('page_id')->from('page_followers')->where('user_id', $id)))
                   ->orWhere(fn ($g) => $g->where('posts.postable_type', \App\Models\Group::class)
-                        ->whereIn('posts.postable_id', fn ($s) => $s->select('group_id')->from('group_members')->where('user_id', $id)->where('status', 'approved')));
+                        ->whereIn('posts.postable_id', fn ($s) => $s->select('group_id')->from('group_members')->where('user_id', $id)->where('status', 'approved')))
+                  // Découverte : publication publique d'un inconnu qui s'est fait remarquer (aimée, commentée, qui étonne), récente
+                  ->orWhere(fn ($d) => $d->where('posts.postable_type', User::class)->where('posts.privacy', 'public')
+                        ->where('posts.hot_score', '>=', EngagementRanker::DISCOVERY_MIN)
+                        ->where(fn ($t) => $t->where('posts.published_at', '>=', now()->subDays(3))->orWhere(fn ($u) => $u->whereNull('posts.published_at')->where('posts.created_at', '>=', now()->subDays(3)))));
             })
             ->with(['user', 'media', 'poll.options', 'postable', 'sharedPost.user', 'sharedPost.media'])
-            ->orderByRaw('COALESCE(posts.published_at, posts.created_at) DESC')
+            // Classement : ce qui est aimé, commenté, partagé ou étonne remonte ; le temps fait redescendre
+            ->orderByRaw(EngagementRanker::rankSql($id, $this->friendIds($user)->merge($this->followingIds($user))->all()).' DESC')
             ->orderByDesc('posts.id')
             ->paginate(15, ['posts.*'], 'page', $page);
 

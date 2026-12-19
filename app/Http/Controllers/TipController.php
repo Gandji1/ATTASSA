@@ -33,7 +33,7 @@ class TipController extends Controller
         $commission = $request->amount * (float) config('monetization.tip_commission');
         $net        = $request->amount - $commission;
         Wallet::transfer($wallet, Wallet::forUser($receiver), $request->amount, $net,
-            "Pourboire à {$receiver->full_name}", "Pourboire de {$sender->full_name}", $ref);
+            "Pourboire à {$receiver->full_name}", "Pourboire de {$sender->full_name}", $ref, 'pourboire');
 
         $tip = Tip::create([
             'sender_id'      => $sender->id,

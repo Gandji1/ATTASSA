@@ -2,6 +2,8 @@
 namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\WalletTransaction;
+use App\Models\PlatformRevenue;
+use App\Models\LiveBadge;
 use App\Models\AdCampaign;
 use App\Models\Wallet;
 use App\Models\PaymentTransaction;
@@ -23,6 +25,14 @@ class FinanceController extends Controller
             'total_balance_held'  => Wallet::sum('balance'),
         ];
 
+        // Commissions réellement gardées par la plateforme (registre alimenté à chaque paiement entre membres)
+        $stats['commission_today'] = (float) PlatformRevenue::where('created_at', '>=', today())->sum('commission');
+        $stats['commission_month'] = (float) PlatformRevenue::where('created_at', '>=', now()->startOfMonth())->sum('commission');
+        $stats['commission_total'] = (float) PlatformRevenue::sum('commission');
+        $stats['gifts_month']      = (float) LiveBadge::where('created_at', '>=', now()->startOfMonth())->sum('amount');
+        $commissions_by_source = PlatformRevenue::selectRaw('source, COUNT(*) as n, SUM(gross) as gross, SUM(payee_amount) as payee, SUM(commission) as commission')
+            ->where('created_at', '>=', now()->startOfMonth())->groupBy('source')->orderByDesc('commission')->get();
+
         $recent_transactions = WalletTransaction::with('wallet.user')
             ->latest()
             ->paginate(30);
@@ -31,7 +41,7 @@ class FinanceController extends Controller
         $processed_withdrawals = WithdrawalRequest::with('user', 'reviewer')->where('status', '!=', 'pending')->latest('reviewed_at')->limit(15)->get();
         $recent_payments = PaymentTransaction::with('user')->latest()->limit(15)->get();
 
-        return view('admin.finance.index', compact('stats','recent_transactions','pending_withdrawals','processed_withdrawals','recent_payments'));
+        return view('admin.finance.index', compact('stats','commissions_by_source','recent_transactions','pending_withdrawals','processed_withdrawals','recent_payments'));
     }
 
     /** Le retrait a été envoyé au membre (Mobile Money, virement...) : on le marque payé. */

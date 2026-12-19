@@ -328,6 +328,7 @@ $isSaved = $me && $isModel
                                         <a :href="c.user.url" class="font-semibold hover:underline" x-text="c.user.name"></a>
                                         <span x-show="c.user.verified" class="verified-icon text-[10px]">✓</span>
                                         <span x-show="c.is_pinned" title="Épinglé par l'auteur">📌</span>
+                                        <span x-show="c.is_hot && !c.is_pinned" x-cloak class="text-xs font-semibold text-orange-600" title="Ce commentaire fait réagir">🔥 Fait réagir</span>
                                     </div>
                                     <template x-if="editing !== c.id">
                                         <p class="text-sm break-words" x-html="rich(c.content)"></p>

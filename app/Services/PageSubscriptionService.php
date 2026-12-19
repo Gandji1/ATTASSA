@@ -96,7 +96,7 @@ class PageSubscriptionService
 
         Wallet::transfer(
             Wallet::forUser($payer), Wallet::forUser($owner), $price, $net,
-            "Abonnement à la page {$page->name}", "Abonné à la page {$page->name}", $ref
+            "Abonnement à la page {$page->name}", "Abonné à la page {$page->name}", $ref, 'abonnement_page'
         );
         if ($owner->id !== $payer->id) {
             $owner->notify(new MoneyReceived($payer, $net, 'page_subscription'));

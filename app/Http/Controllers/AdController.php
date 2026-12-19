@@ -55,10 +55,13 @@ class AdController extends Controller
             $paths[] = app(\App\Services\ImageProcessor::class)->storePath($file, 'ads/'.date('Y/m'), 'ad');
         }
 
+        // Le format se déduit du fichier envoyé : une vidéo est aussi diffusée avant les vidéos populaires et entre les reels
+        $format = $v['format'] ?? (collect($paths)->contains(fn ($f) => preg_match('/\.(mp4|webm)$/i', $f)) ? 'video' : 'image');
+
         $campaign = $ads->createCampaign(Auth::user(),
             ['name'=>$v['name'],'objective'=>$v['objective'],'daily_budget'=>$v['daily_budget'] ?? null,'total_budget'=>$v['total_budget'],'starts_at'=>$v['starts_at'],'ends_at'=>$v['ends_at'] ?? null],
-            ['name'=>$v['name'].' — ensemble','audience'=>$v['audience'] ?? null,'placements'=>['feed'],'bid_amount'=>$v['bid_amount'] ?? null],
-            ['name'=>$v['name'].' — annonce','format'=>$v['format'] ?? 'image','headline'=>$v['headline'],'body'=>$v['body'] ?? null,'cta_button'=>$v['cta_button'] ?? null,'destination_url'=>$v['destination_url'] ?? null,'media'=>$paths]
+            ['name'=>$v['name'].' — ensemble','audience'=>$v['audience'] ?? null,'placements'=>$format === 'video' ? ['feed', 'video'] : ['feed'],'bid_amount'=>$v['bid_amount'] ?? null],
+            ['name'=>$v['name'].' — annonce','format'=>$format,'headline'=>$v['headline'],'body'=>$v['body'] ?? null,'cta_button'=>$v['cta_button'] ?? null,'destination_url'=>$v['destination_url'] ?? null,'media'=>$paths]
         );
         \App\Models\Ad::whereHas('adSet', fn ($q) => $q->where('campaign_id', $campaign->id))->get()->each(fn ($ad) => $this->transcodeVideos($ad));
         return response()->json($campaign, 201);

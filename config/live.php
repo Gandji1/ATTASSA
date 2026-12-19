@@ -6,6 +6,8 @@
  */
 return [
     'gifts' => [
+        'confetti' => ['label' => 'Confetti',  'emoji' => '🎉', 'price' => 10,    'tier' => 1],
+        'clap'     => ['label' => 'Bravo',     'emoji' => '👏', 'price' => 25,    'tier' => 1],
         'rose'     => ['label' => 'Rose',      'emoji' => '🌹', 'price' => 50,    'tier' => 1],
         'heart'    => ['label' => 'Cœur',      'emoji' => '❤️', 'price' => 100,   'tier' => 1],
         'star'     => ['label' => 'Étoile',    'emoji' => '⭐', 'price' => 250,   'tier' => 1],

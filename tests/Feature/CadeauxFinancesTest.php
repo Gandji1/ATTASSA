@@ -1,0 +1,120 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Events\LiveGiftEvent;
+use App\Events\LiveReactionEvent;
+use App\Events\LiveSignal;
+use App\Events\LiveStateChanged;
+use App\Models\LiveBadge;
+use App\Models\PlatformRevenue;
+use App\Models\User;
+use App\Models\Wallet;
+use App\Models\WalletTransaction;
+use Database\Seeders\RolesSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Event;
+use Tests\TestCase;
+
+/** Petits cadeaux (10 et 25 XOF) et comptabilité : chaque franc débité est retrouvable (bénéficiaire + commission). */
+class CadeauxFinancesTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(RolesSeeder::class);
+        Cache::flush();
+        config(['services.livekit' => ['url' => 'wss://lk.test', 'api_url' => null, 'api_key' => 'APItestkey',
+            'api_secret' => 'secret-de-test-assez-long-pour-hs256-0123456789', 'token_ttl' => 7200, 'call_room_max' => 12]]);
+        Event::fake([LiveStateChanged::class, LiveSignal::class, LiveGiftEvent::class, LiveReactionEvent::class, \App\Events\LiveMessageEvent::class]);
+        \Illuminate\Support\Facades\Http::fake();
+    }
+
+    private function live(User $host)
+    {
+        return $host->lives()->create(['title' => 'T', 'privacy' => 'public', 'status' => 'live', 'stream_key' => bin2hex(random_bytes(8)),
+            'liveable_type' => User::class, 'liveable_id' => $host->id, 'started_at' => now()]);
+    }
+
+    private function riche(float $solde): User
+    {
+        $u = User::factory()->create();
+        if ($solde > 0) Wallet::forUser($u)->credit($solde, 'Recharge de test');
+        return $u;
+    }
+
+    private function solde(User $u): float { return (float) Wallet::forUser($u)->fresh()->balance; }
+
+    public function test_le_catalogue_propose_des_cadeaux_a_10_et_25_francs_en_premier(): void
+    {
+        $gifts = config('live.gifts');
+        $this->assertSame(10, $gifts['confetti']['price']);
+        $this->assertSame(25, $gifts['clap']['price']);
+        $prices = array_column($gifts, 'price');
+        $sorted = $prices; sort($sorted);
+        $this->assertSame($sorted, $prices, 'Le catalogue est classé du moins cher au plus cher');
+        $this->assertSame(10, min($prices));
+
+        $fan = $this->riche(100);
+        $this->actingAs($fan)->getJson('/live/badges')->assertOk()->assertJsonPath('gifts.confetti.price', 10)->assertJsonPath('balance', 100);
+    }
+
+    public function test_un_cadeau_de_10_francs_debite_credite_et_enregistre_la_commission(): void
+    {
+        $host = $this->riche(0); $fan = $this->riche(100);
+        $live = $this->live($host);
+
+        $this->actingAs($fan)->postJson("/live/{$live->id}/badges", ['badge_type' => 'confetti', 'quantity' => 3])->assertOk()
+            ->assertJsonPath('gift.amount', 30)->assertJsonPath('balance', 70);
+
+        $this->assertEquals(70, $this->solde($fan));
+        $this->assertEquals(24, $this->solde($host), '80 % de 30 XOF');
+        $rev = PlatformRevenue::sole();
+        $this->assertSame('cadeau_live', $rev->source);
+        $this->assertEquals([30, 24, 6], [(float) $rev->gross, (float) $rev->payee_amount, (float) $rev->commission]);
+        $this->assertSame($fan->id, $rev->payer_id);
+        $this->assertSame($host->id, $rev->payee_id);
+        $this->assertEquals(30, (float) LiveBadge::sum('amount'));
+    }
+
+    public function test_solde_insuffisant_ne_laisse_aucune_trace_comptable(): void
+    {
+        $host = $this->riche(0); $fan = $this->riche(20);
+        $live = $this->live($host);
+
+        $this->actingAs($fan)->postJson("/live/{$live->id}/badges", ['badge_type' => 'clap'])->assertStatus(400);   // 25 XOF > 20 XOF
+        $this->assertSame(0, PlatformRevenue::count());
+        $this->assertSame(0, LiveBadge::count());
+        $this->assertEquals(20, $this->solde($fan));
+        $this->actingAs($fan)->postJson("/live/{$live->id}/badges", ['badge_type' => 'confetti', 'quantity' => 2])->assertOk();   // 20 XOF pile
+        $this->assertEquals(0, $this->solde($fan));
+    }
+
+    public function test_aucun_franc_ne_se_perd_somme_des_debits_egale_credits_plus_commissions(): void
+    {
+        $host = $this->riche(0); [$a, $b] = [$this->riche(5000), $this->riche(5000)];
+        $live = $this->live($host);
+        $this->actingAs($a)->postJson("/live/{$live->id}/badges", ['badge_type' => 'rose', 'quantity' => 7])->assertOk();
+        $this->actingAs($b)->postJson("/live/{$live->id}/badges", ['badge_type' => 'clap', 'quantity' => 13])->assertOk();
+        $this->actingAs($a)->postJson("/live/{$live->id}/badges", ['badge_type' => 'confetti', 'quantity' => 1])->assertOk();
+
+        $debits  = (float) WalletTransaction::where('type', 'debit')->sum('amount');
+        $credits = (float) WalletTransaction::where('type', 'credit')->where('description', 'like', 'Cadeau reçu%')->sum('amount');
+        $commission = (float) PlatformRevenue::sum('commission');
+        $this->assertEqualsWithDelta($debits, $credits + $commission, 0.001);
+        $this->assertEquals(7 * 50 + 13 * 25 + 10, $debits);
+        $this->assertEquals(3, PlatformRevenue::count());
+    }
+
+    public function test_la_page_finances_de_l_admin_affiche_les_commissions(): void
+    {
+        $host = $this->riche(0); $fan = $this->riche(1000);
+        $this->actingAs($fan)->postJson("/live/{$this->live($host)->id}/badges", ['badge_type' => 'crown'])->assertOk();
+
+        $admin = User::factory()->create(); $admin->assignRole('admin');
+        $this->actingAs($admin)->get('/admin/finance')->assertOk()->assertSee('Commissions d')->assertSee('Cadeaux de live')->assertSee('200');
+    }
+}

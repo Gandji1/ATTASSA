@@ -51,7 +51,7 @@ class LiveBadgeController extends Controller
             $avant = (float) LiveBadge::where('sender_id', $me->id)->where('receiver_id', $recipient->id)->sum('amount');
 
             Wallet::transfer($wallet, Wallet::forUser($recipient), $total, $share,
-                "Cadeau {$gift['label']} × {$qty} (live #{$live->id})", "Cadeau reçu pendant le live #{$live->id}", 'BADGE-'.Str::upper(Str::random(8)));
+                "Cadeau {$gift['label']} × {$qty} (live #{$live->id})", "Cadeau reçu pendant le live #{$live->id}", 'BADGE-'.Str::upper(Str::random(8)), 'cadeau_live');
 
             $lb = LiveBadge::create([
                 'live_id' => $live->id, 'sender_id' => $me->id, 'receiver_id' => $recipient->id, 'badge_type' => $key,

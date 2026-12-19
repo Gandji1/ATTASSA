@@ -45,6 +45,9 @@ Schedule::command('creator:accrue')->dailyAt('03:30')->name('gains-createurs')->
 // Mesure de latence base/Redis (visible dans les journaux du conteneur planificateur)
 Schedule::command('perf:latency')->everyTenMinutes()->name('mesure-latence')->withoutOverlapping()->onOneServer();
 
+// Classement du fil : les scores se mettent aussi à jour à chaque interaction, ceci rattrape le reste
+Schedule::command('feed:rank')->everyFiveMinutes()->name('classement-fil')->withoutOverlapping()->onOneServer();
+
 Schedule::command('calls:expire')->everyMinute()->name('appels-manques')->withoutOverlapping()->onOneServer();
 
 // Abonnements de pages : renouvellement des échéances du jour, expiration des autres (chaque jour à 3 h)

@@ -88,6 +88,7 @@ class WatchController extends Controller
             ->orderByRaw('(posts.user_id = ?) DESC', [$post->user_id])->orderByDesc('posts.views_count')->limit(12)->get();
 
         return view('watch.show', [
+            'preroll' => app(\App\Services\Ads\AdService::class)->pickForVideo($me, $full, 'watch'),
             'post' => $full, 'related' => $related, 'playlist' => $playlist, 'prevId' => $prev, 'nextId' => $next,
             'saved' => SavedVideo::where(['user_id' => $me->id, 'post_id' => $post->id])->exists(),
             'resumeAt' => ($history->completed || $history->watched_seconds < 5) ? 0 : (int) $history->watched_seconds,

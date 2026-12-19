@@ -37,7 +37,7 @@
             <textarea name="body" placeholder="Texte (125 car.)" maxlength="125" class="input-field col-span-2" rows="2"></textarea>
             <input type="url" name="destination_url" placeholder="Adresse de destination https://…" class="input-field">
             <input type="text" name="cta_button" placeholder="Bouton (ex. Acheter)" maxlength="40" class="input-field">
-            <label class="text-xs text-muted col-span-2">Image ou vidéo (jpg, png, webp, mp4 — 50 Mo max)<input type="file" name="media[]" accept="image/*,video/mp4,video/webm" class="input-field"></label>
+            <label class="text-xs text-muted col-span-2">Image ou vidéo (jpg, png, webp, mp4 — 50 Mo max). Une vidéo est aussi diffusée avant les vidéos populaires et entre les reels<input type="file" name="media[]" accept="image/*,video/mp4,video/webm" class="input-field"></label>
             <select name="audience[gender]" class="input-field"><option value="all">Tous les genres</option><option value="male">Hommes</option><option value="female">Femmes</option></select>
             <input type="text" name="audience[cities][]" placeholder="Ville ciblée (optionnel)" class="input-field">
             <input type="number" name="audience[age_min]" placeholder="Âge min." class="input-field" min="13" max="100">
