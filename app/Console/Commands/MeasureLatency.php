@@ -32,7 +32,8 @@ class MeasureLatency extends Command
         $connect = (microtime(true) - $t) * 1000;
 
         $line = sprintf('[latence] base : %.1f ms par requête ; Redis : %.1f ms ; ouverture d\'une connexion base : %.0f ms ; une page de 10 requêtes ≈ %.0f ms de base', $db, $redis, $connect, $db * 10);
-        error_log($line);
+        // Le planificateur n'affiche pas la sortie de ses commandes : le résultat est déposé dans Redis et le serveur web le recopie une fois dans ses journaux.
+        Cache::put('perf:latency:last', $line, 7200);
         $this->info($line);
         return self::SUCCESS;
     }

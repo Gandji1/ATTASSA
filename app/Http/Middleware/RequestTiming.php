@@ -3,6 +3,7 @@ namespace App\Http\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -29,6 +30,16 @@ class RequestTiming
         if ($seuil > 0 && $totalMs >= $seuil && ! $request->is('up', 'fpm-*', 'broadcasting/*')) {
             error_log(sprintf('[lent] %s %s -> %d en %.0f ms (SQL : %d requêtes, %.0f ms ; route : %s)',
                 $request->method(), $request->path(), $response->getStatusCode(), $totalMs, $queries, $dbMs, $request->route()?->getName() ?? '-'));
+        }
+        // Échantillon (1 requête sur 20) pour suivre la vitesse réelle, et recopie unique du résultat de la sonde de latence du planificateur
+        if ($seuil > 0 && ! $request->is('up', 'fpm-*', 'broadcasting/*')) {
+            if ($totalMs < $seuil && random_int(1, 20) === 1) {
+                error_log(sprintf('[req] %s %s -> %d en %.0f ms (SQL : %d requêtes, %.0f ms)', $request->method(), $request->path(), $response->getStatusCode(), $totalMs, $queries, $dbMs));
+            }
+            try {
+                $sonde = Cache::get('perf:latency:last');
+                if ($sonde && Cache::add('perf:latency:logged:'.md5($sonde), 1, 7200)) error_log($sonde);
+            } catch (\Throwable) { /* mesure facultative */ }
         }
         return $response;
     }
