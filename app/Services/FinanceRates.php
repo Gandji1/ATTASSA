@@ -36,6 +36,11 @@ class FinanceRates
             $d['tip'] = round((float) config('monetization.tip_commission') * 100, 2);
             $d['withdrawal_fee'] = (float) config('monetization.withdrawal.fee_percent');
             $d['withdrawal_min'] = (int) config('monetization.withdrawal.min');
+            $d['ads_cpm'] = (float) config('monetization.ads.cpm');
+            $d['ads_cpc'] = (float) config('monetization.ads.cpc');
+            $d['ads_min_budget'] = (int) config('monetization.ads.min_budget');
+            $d['boost_min'] = (int) config('monetization.ads.boost_min_budget');
+            $d['boost_auto'] = config('monetization.ads.boost_auto_approve') ? 1 : 0;
             self::$defaults = $d;
         }
         return self::$defaults;
@@ -58,6 +63,11 @@ class FinanceRates
                 'monetization.tip_commission' => round($r['tip'] / 100, 4),
                 'monetization.withdrawal.fee_percent' => (float) $r['withdrawal_fee'],
                 'monetization.withdrawal.min' => (int) $r['withdrawal_min'],
+                'monetization.ads.cpm' => (float) $r['ads_cpm'],
+                'monetization.ads.cpc' => (float) $r['ads_cpc'],
+                'monetization.ads.min_budget' => (int) $r['ads_min_budget'],
+                'monetization.ads.boost_min_budget' => (int) $r['boost_min'],
+                'monetization.ads.boost_auto_approve' => (bool) $r['boost_auto'],
             ]);
         } catch (\Throwable $e) {
             // Base indisponible au démarrage (migrations en cours, build) : on garde les valeurs par défaut.
@@ -68,12 +78,16 @@ class FinanceRates
     public static function save(array $values): void
     {
         $row = Setting::firstOrNew(['key' => self::KEY]);
+        $values = array_replace(self::current(), $values);   // un formulaire partiel ne perd pas les autres réglages
         $row->fill(['value' => json_encode($values), 'type' => 'json', 'group' => 'finance', 'label' => 'Taux de commission et retraits'])->save();
     }
 
     public static function validationRules(): array
     {
         $rules = ['withdrawal_fee' => 'required|numeric|min:0|max:20', 'withdrawal_min' => 'required|integer|min:100|max:1000000', 'tip' => 'required|numeric|min:0|max:'.self::MAX_COMMISSION];
+        // Publicité et boost (facultatifs dans le formulaire : une valeur absente garde le réglage en vigueur)
+        $rules += ['ads_cpm' => 'sometimes|numeric|min:50|max:50000', 'ads_cpc' => 'sometimes|numeric|min:1|max:5000', 'ads_min_budget' => 'sometimes|integer|min:100|max:100000',
+                   'boost_min' => 'sometimes|integer|min:50|max:100000', 'boost_auto' => 'sometimes|in:0,1'];
         foreach (array_keys(self::COMMISSIONS) as $k) $rules[$k] = 'required|numeric|min:0|max:'.self::MAX_COMMISSION;
         return $rules;
     }

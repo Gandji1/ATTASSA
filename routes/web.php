@@ -402,6 +402,9 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::post('/ads/campaigns', [AdController::class, 'storeCampaign'])->middleware('throttle:wallet')->name('ads.campaigns.store');
     Route::post('/ads/campaigns/{campaign}/action', [AdController::class, 'campaignAction'])->name('ads.campaigns.action');
     Route::post('/ads/boosts/{boost}/cancel', [AdController::class, 'boostAction'])->name('ads.boosts.cancel');
+    Route::post('/ads/boosts/{boost}/{action}', [AdController::class, 'boostAction'])->whereIn('action', ['pause', 'resume'])->whereNumber('boost')->name('ads.boosts.action');
+    Route::get('/ads/boosts', [AdController::class, 'boosts'])->name('ads.boosts');
+    Route::get('/ads/boosts/{boost}/stats', [AdController::class, 'boostStats'])->whereNumber('boost')->name('ads.boosts.stats');
     Route::post('/ads/{kind}/{id}/impression', [AdController::class, 'impression'])->middleware('throttle:ads')->whereIn('kind', ['ad','boost'])->whereNumber('id')->name('ads.impression');
     Route::get('/ads/{kind}/{id}/click', [AdController::class, 'click'])->middleware('throttle:ads')->whereIn('kind', ['ad','boost'])->whereNumber('id')->name('ads.click');
     Route::get('/ads/campaigns/{campaign}/stats', [AdController::class, 'campaignStats'])->name('ads.campaigns.stats');
@@ -486,6 +489,7 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
         Route::post('/ads/{campaign}/reject', [Admin\AdManagerController::class, 'reject'])->name('ads.reject');
         Route::post('/boosts/{boost}/approve', [Admin\AdManagerController::class, 'approveBoost'])->name('boosts.approve');
         Route::post('/boosts/{boost}/reject', [Admin\AdManagerController::class, 'rejectBoost'])->name('boosts.reject');
+        Route::post('/boosts/{boost}/stop', [Admin\AdManagerController::class, 'stopBoost'])->name('boosts.stop');
         Route::get('/groups', [Admin\GroupManagerController::class, 'index'])->name('groups.index');
         Route::post('/groups/{group}/suspend', [Admin\GroupManagerController::class, 'suspend'])->name('groups.suspend');
         Route::post('/groups/{group}/restore', [Admin\GroupManagerController::class, 'restore'])->name('groups.restore');

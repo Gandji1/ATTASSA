@@ -36,3 +36,9 @@ Administration → Finances → **Taux de commission et retraits** : part gardé
 ## Réglages (variables d'environnement)
 `BADGE_CREATOR_SHARE` (0,80), `TIP_COMMISSION` (0,05), `STAR_PRICE` / `STAR_CREATOR_SHARE`, `PAGE_SUBSCRIPTION_SHARE`, `EVENT_TICKET_SHARE`, `TOPUP_MIN`, `WITHDRAWAL_MIN`, `WITHDRAWAL_FEE_PERCENT`, `CINETPAY_API_KEY` / `CINETPAY_SITE_ID` / `CINETPAY_SECRET_KEY`.
 Les cadeaux (prix, icônes) sont dans `config/live.php` : de 10 XOF (Confetti) à 20 000 XOF (Univers).
+
+## Boost et publicité
+- **Boost libre-service** : menu ⋯ d'une publication publique → « Booster », dès **200 XOF** (réglable : Finances → Taux, `ADS_BOOST_MIN`). Budget retenu sur le portefeuille, démarrage immédiat si les contrôles automatiques passent (publique, parue, non signalée, aucun mot interdit, auteur non suspendu, pas déjà boostée) — sinon examen par un administrateur. Facturé à l'affichage (CPM, 1 000 XOF les 1 000), jamais au-delà du budget ; reliquat remboursé à la fin, à l'arrêt ou au refus.
+- **Mes boosts** (`/ads/boosts`) : personnes atteintes, affichages, clics, dépenses, détail par jour ; pause, reprise (la durée en pause est rendue), arrêt avec remboursement ; notifications au démarrage, à la fin (bilan) et à l'arrêt.
+- Un administrateur peut arrêter un boost en cours (Administration → Publicités → « Arrêter », motif obligatoire, remboursement automatique, annonceur prévenu).
+- Ciblage facultatif : genre, tranche d'âge, ville (seuls les membres ayant accepté la publicité personnalisée sont ciblés).

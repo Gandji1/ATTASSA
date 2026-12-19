@@ -71,6 +71,11 @@ return [
         'cpm'                => (float) env('ADS_CPM', 1000),   // XOF pour 1000 impressions
         'cpc'                => (float) env('ADS_CPC', 60),     // XOF par clic
         'min_budget'         => (int) env('ADS_MIN_BUDGET', 1000),
+        // Boost d'une publication (libre-service) : budget minimum, démarrage automatique après contrôles, durée maximale.
+        'boost_min_budget'   => (int) env('ADS_BOOST_MIN', 200),
+        'boost_auto_approve' => filter_var(env('ADS_BOOST_AUTO', true), FILTER_VALIDATE_BOOLEAN),
+        'boost_max_days'     => 30,
+        'boost_presets'      => [200, 500, 1000, 2000, 5000],
         // Objectifs facturés à l'impression ; tous les autres sont facturés au clic.
         'cpm_objectives'     => ['awareness', 'reach', 'video_views'],
         // Publicités dans les vidéos : seulement sur les vidéos populaires (score d'engagement ou vues), au plus une toutes les `video_gap_seconds` par membre.

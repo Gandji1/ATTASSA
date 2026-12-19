@@ -20,6 +20,11 @@
             <label class="text-xs text-muted">Pourboires — part d'Attasa (%)<input type="number" step="0.1" min="0" max="60" name="tip" value="{{ old('tip', $rates['tip']) }}" class="input-field w-full"></label>
             <label class="text-xs text-muted">Frais de retrait (%)<input type="number" step="0.1" min="0" max="20" name="withdrawal_fee" value="{{ old('withdrawal_fee', $rates['withdrawal_fee']) }}" class="input-field w-full"></label>
             <label class="text-xs text-muted">Retrait minimum (XOF)<input type="number" step="100" min="100" name="withdrawal_min" value="{{ old('withdrawal_min', $rates['withdrawal_min']) }}" class="input-field w-full"></label>
+            <label class="text-xs text-muted">Boost : budget minimum (XOF)<input type="number" step="50" min="50" name="boost_min" value="{{ old('boost_min', $rates['boost_min']) }}" class="input-field w-full"></label>
+            <label class="text-xs text-muted">Pub : prix pour 1000 affichages (XOF)<input type="number" step="50" min="50" name="ads_cpm" value="{{ old('ads_cpm', $rates['ads_cpm']) }}" class="input-field w-full"></label>
+            <label class="text-xs text-muted">Pub : prix par clic (XOF)<input type="number" step="5" min="1" name="ads_cpc" value="{{ old('ads_cpc', $rates['ads_cpc']) }}" class="input-field w-full"></label>
+            <label class="text-xs text-muted">Campagne : budget minimum (XOF)<input type="number" step="100" min="100" name="ads_min_budget" value="{{ old('ads_min_budget', $rates['ads_min_budget']) }}" class="input-field w-full"></label>
+            <label class="text-xs text-muted col-span-2 flex items-center gap-2"><input type="hidden" name="boost_auto" value="0"><input type="checkbox" name="boost_auto" value="1" @checked(old('boost_auto', $rates['boost_auto']))> Les boosts démarrent seuls quand les contrôles automatiques passent</label>
             <button class="btn btn-primary">Enregistrer les taux</button>
         </form>
         @if($errors->any())<p class="text-sm text-red-600 mt-2">{{ $errors->first() }}</p>@endif

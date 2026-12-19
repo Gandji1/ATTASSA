@@ -42,4 +42,12 @@ class AdManagerController extends Controller
         \App\Support\Audit::log('boost_rejected', $boost, ['reason' => $request->reason]);
         return response()->json(['rejected'=>true]);
     }
+
+    /** Arrêt d'un boost en cours (contenu contraire aux règles) : le reliquat est remboursé, l'annonceur est prévenu. */
+    public function stopBoost(Request $request, PostBoost $boost, AdService $ads) {
+        $request->validate(['reason'=>'required|string|max:500']);
+        $ads->stopBoostByAdmin($boost, $request->reason);
+        \App\Support\Audit::log('boost_stopped', $boost, ['reason' => $request->reason]);
+        return response()->json(['stopped'=>true]);
+    }
 }

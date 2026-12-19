@@ -291,8 +291,7 @@ class PubliciteEtGainsTest extends TestCase
         $boost = PostBoost::findOrFail($r->json('id'));
         $this->assertEquals(18000, $this->solde($a));
 
-        $admin = $this->membre(0, 'admin');
-        $this->actingAs($admin)->postJson("/admin/boosts/{$boost->id}/approve")->assertOk();
+        $this->assertSame('active', $boost->status, 'les contrôles automatiques passent : le boost démarre tout de suite');
 
         $v = $this->membre();
         $this->actingAs($v);

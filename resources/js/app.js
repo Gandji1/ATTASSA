@@ -1231,22 +1231,33 @@ if (reverbMeta && reverbMeta.dataset.key) {
 ───────────────────────────────────────────────────────────── */
 /* Boost d'une publication : fenêtre de saisie (budget, durée, estimation de portée), retenue sur le portefeuille, validation par un administrateur */
 window.openBoost = function (postId) {
-    const src = document.querySelector('.boost-open'); const min = parseInt(src?.dataset.min || '1000', 10); const cpm = parseFloat(src?.dataset.cpm || '1000');
+    const src = document.querySelector('.boost-open'); const min = parseInt(src?.dataset.min || '200', 10); const cpm = parseFloat(src?.dataset.cpm || '1000');
     document.getElementById('boost-modal')?.remove();
+    const presets = [min, 500, 1000, 2000, 5000].filter((v, i, a) => v >= min && a.indexOf(v) === i);
     const el = document.createElement('div'); el.id = 'boost-modal';
-    el.style.cssText = 'position:fixed;inset:0;z-index:99998;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:1rem';
-    el.innerHTML = `<div class="card card-body" style="max-width:24rem;width:100%" role="dialog" aria-modal="true">
+    el.style.cssText = 'position:fixed;inset:0;z-index:99998;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:1rem;overflow:auto';
+    el.innerHTML = `<div class="card card-body" style="max-width:26rem;width:100%;max-height:92vh;overflow:auto" role="dialog" aria-modal="true">
         <h3 class="font-bold text-lg mb-1">🚀 Booster cette publication</h3>
-        <p class="text-sm text-muted mb-3">Elle sera proposée à plus de monde, signalée « Sponsorisé ». Le budget est retenu sur votre portefeuille ; ce qui n'est pas dépensé vous est remboursé. Un administrateur valide avant diffusion.</p>
-        <label class="text-xs text-muted">Budget (XOF, min. ${min})<input id="boost-budget" type="number" min="${min}" step="100" value="${Math.max(min, 2000)}" class="input-field w-full"></label>
+        <p class="text-sm text-muted mb-3">Elle sera montrée à plus de monde, signalée « Sponsorisé », et démarre tout de suite. Le budget est retenu sur votre portefeuille ; ce qui n'est pas dépensé vous est remboursé.</p>
+        <div class="flex gap-2 flex-wrap mb-2" id="boost-presets">${presets.map(v => `<button type="button" class="badge badge-muted" data-v="${v}" style="cursor:pointer;padding:.35rem .7rem">${v.toLocaleString('fr-FR')} XOF</button>`).join('')}</div>
+        <label class="text-xs text-muted">Budget (XOF, minimum ${min.toLocaleString('fr-FR')})<input id="boost-budget" type="number" min="${min}" step="50" value="${Math.max(min, 500)}" class="input-field w-full"></label>
         <label class="text-xs text-muted mt-2 block">Durée
             <select id="boost-days" class="input-field w-full">${[1,3,7,14,30].map(d => `<option value="${d}" ${d === 7 ? 'selected' : ''}>${d} jour${d > 1 ? 's' : ''}</option>`).join('')}</select></label>
+        <details class="mt-3"><summary class="text-sm font-semibold" style="cursor:pointer">🎯 Choisir le public (facultatif)</summary>
+            <p class="text-[11px] text-muted mt-1">Sans choix, tout le monde peut voir la publication. Seuls les membres qui ont accepté la publicité personnalisée sont ciblés : un public étroit réduit la portée.</p>
+            <div class="grid grid-cols-2 gap-2 mt-2">
+                <label class="text-xs text-muted">Genre<select id="boost-gender" class="input-field w-full"><option value="all">Tous</option><option value="female">Femmes</option><option value="male">Hommes</option></select></label>
+                <label class="text-xs text-muted">Ville<input id="boost-city" class="input-field w-full" placeholder="Ex. Cotonou" maxlength="60"></label>
+                <label class="text-xs text-muted">Âge min.<input id="boost-amin" type="number" min="13" max="90" class="input-field w-full"></label>
+                <label class="text-xs text-muted">Âge max.<input id="boost-amax" type="number" min="13" max="90" class="input-field w-full"></label>
+            </div></details>
         <p class="text-sm mt-3" id="boost-est"></p>
         <p class="text-sm text-red-600 mt-1" id="boost-err" hidden></p>
-        <div class="flex gap-2 mt-4"><button type="button" class="btn-primary flex-1" id="boost-go">Booster</button><button type="button" class="btn-ghost" id="boost-cancel">Annuler</button></div></div>`;
+        <div class="flex gap-2 mt-4"><button type="button" class="btn-primary flex-1" id="boost-go">Booster maintenant</button><button type="button" class="btn-ghost" id="boost-cancel">Annuler</button></div></div>`;
     document.body.appendChild(el);
     const budget = el.querySelector('#boost-budget'), days = el.querySelector('#boost-days'), est = el.querySelector('#boost-est'), err = el.querySelector('#boost-err');
-    const refresh = () => { const b = parseFloat(budget.value) || 0; est.textContent = b >= min ? `≈ ${Math.round(b / cpm * 1000).toLocaleString('fr-FR')} affichages estimés · ${Math.round(b / parseInt(days.value, 10)).toLocaleString('fr-FR')} XOF par jour` : ''; };
+    const refresh = () => { const b = parseFloat(budget.value) || 0; est.textContent = b >= min ? `≈ ${Math.round(b / cpm * 1000).toLocaleString('fr-FR')} affichages estimés · ${Math.max(1, Math.round(b / parseInt(days.value, 10))).toLocaleString('fr-FR')} XOF par jour` : ''; };
+    el.querySelectorAll('#boost-presets button').forEach((btn) => btn.addEventListener('click', () => { budget.value = btn.dataset.v; refresh(); }));
     budget.addEventListener('input', refresh); days.addEventListener('change', refresh); refresh();
     const close = () => el.remove();
     el.addEventListener('click', (e) => { if (e.target === el) close(); });
@@ -1254,9 +1265,17 @@ window.openBoost = function (postId) {
     el.querySelector('#boost-go').onclick = async () => {
         err.hidden = true; const b = parseFloat(budget.value);
         if (!(b >= min)) { err.textContent = `Le budget minimum est de ${min} XOF.`; err.hidden = false; return; }
+        const audience = {};
+        const g = el.querySelector('#boost-gender').value; if (g !== 'all') audience.gender = g;
+        const amin = el.querySelector('#boost-amin').value, amax = el.querySelector('#boost-amax').value, city = el.querySelector('#boost-city').value.trim();
+        if (amin) audience.age_min = parseInt(amin, 10); if (amax) audience.age_max = parseInt(amax, 10); if (city) audience.cities = [city];
         const btn = el.querySelector('#boost-go'); btn.disabled = true;
-        try { await window.act(`/posts/${postId}/boost`, 'POST', { budget: b, duration_days: parseInt(days.value, 10) }, { silent: true }); close(); window.toast?.('Boost soumis à validation', 'success'); }
-        catch (e) { err.textContent = e?.message || 'Le boost n\'a pas pu être créé.'; err.hidden = false; btn.disabled = false; }
+        try {
+            const r = await window.act(`/posts/${postId}/boost`, 'POST', { budget: b, duration_days: parseInt(days.value, 10), audience: Object.keys(audience).length ? audience : undefined }, { silent: true });
+            close();
+            window.toast?.(r?.status === 'active' ? 'Boost en ligne ! Suivez les résultats dans « Mes boosts ».' : 'Boost reçu : il démarre après un court examen.', 'success');
+            setTimeout(() => { location.href = '/ads/boosts'; }, 1200);
+        } catch (e) { err.textContent = e?.message || 'Le boost n\'a pas pu être créé.'; err.hidden = false; btn.disabled = false; }
     };
 };
 

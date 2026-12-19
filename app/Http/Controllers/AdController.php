@@ -81,9 +81,34 @@ class AdController extends Controller
         return response()->json($ads->changeCampaignStatus($campaign, $action)->only(['id','status']));
     }
 
-    public function boostAction(PostBoost $boost, AdService $ads) {
+    /** Pause, reprise ou arrêt (remboursement du reliquat) d'un de mes boosts. */
+    public function boostAction(Request $request, PostBoost $boost, AdService $ads, ?string $action = null) {
         abort_unless($boost->user_id === Auth::id(), 403);
-        return response()->json($ads->cancelBoost($boost)->only(['id','status']));
+        $action = $action ?? 'cancel';
+        $b = $action === 'cancel' ? $ads->cancelBoost($boost) : $ads->changeBoostStatus($boost, $action);
+        return response()->json($b->only(['id','status']));
+    }
+
+    /** « Mes boosts » : résultats en direct, pause, reprise, arrêt. */
+    public function boosts() {
+        $user = Auth::user();
+        $boosts = PostBoost::where('user_id', $user->id)->with('post.media')->latest()->get();
+        $wallet = \App\Models\Wallet::forUser($user);
+        $totals = [
+            'spent' => (float) $boosts->sum('spent'), 'reach' => (int) $boosts->sum('reach'),
+            'clicks' => (int) $boosts->sum('clicks'), 'active' => $boosts->whereIn('status', ['active', 'paused'])->count(),
+        ];
+        return view('ads.boosts', compact('boosts', 'wallet', 'totals'));
+    }
+
+    /** Détail jour par jour d'un boost. */
+    public function boostStats(PostBoost $boost) {
+        abort_unless($boost->user_id === Auth::id(), 403);
+        return response()->json([
+            'impressions' => (int) $boost->impressions, 'reach' => (int) $boost->reach, 'clicks' => (int) $boost->clicks,
+            'spent' => (float) $boost->spent, 'budget' => (float) $boost->budget_held, 'status' => $boost->status,
+            'daily' => \Illuminate\Support\Facades\DB::table('ad_daily_stats')->where('boost_id', $boost->id)->orderBy('stat_date')->get(['stat_date as date','impressions','clicks','spent']),
+        ]);
     }
 
     /** Impression signalée par le navigateur quand l'annonce est réellement visible. */
@@ -160,12 +185,17 @@ class AdController extends Controller
     public function boostPost(Request $request, Post $post, AdService $ads) {
         abort_unless($post->user_id === Auth::id(), 403);
         $validated = $request->validate([
-            'budget'       =>'required|numeric|min:'.config('monetization.ads.min_budget').'|max:2000000',
-            'duration_days'=>'required|integer|min:1|max:30',
+            'budget'       =>'required|numeric|min:'.config('monetization.ads.boost_min_budget').'|max:2000000',
+            'duration_days'=>'required|integer|min:1|max:'.config('monetization.ads.boost_max_days', 30),
             'audience'     =>'nullable|array',
+            'audience.gender' => 'nullable|in:all,male,female',
+            'audience.age_min' => 'nullable|integer|min:13|max:90',
+            'audience.age_max' => 'nullable|integer|min:13|max:90',
+            'audience.cities'  => 'nullable|array|max:10',
+            'audience.cities.*' => 'nullable|string|max:60',
         ]);
         $boost = $ads->createBoost(Auth::user(), $post, (float) $validated['budget'], (int) $validated['duration_days'], $validated['audience'] ?? null);
-        return response()->json($boost, 201);
+        return response()->json($boost->only(['id','status','budget','duration_days','starts_at','ends_at']), 201);
     }
 
     public function campaignStats(AdCampaign $campaign) {

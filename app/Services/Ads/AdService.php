@@ -47,12 +47,23 @@ class AdService
         });
     }
 
+    /**
+     * Crée un boost en libre-service. Le budget (minimum `boost_min_budget`, 200 XOF) est retenu sur le portefeuille ;
+     * le boost démarre AUSSITÔT si les contrôles automatiques passent (publication publique, publiée, non signalée,
+     * texte sans mot interdit, auteur non suspendu, pas déjà boostée) — sinon il attend l'examen d'un administrateur.
+     * Ce qui n'est pas dépensé est remboursé à la fin, à l'arrêt ou au refus.
+     */
     public function createBoost(User $user, Post $post, float $budget, int $days, ?array $audience): PostBoost
     {
-        abort_if($budget < (float) config('monetization.ads.min_budget'), 422, 'Budget minimum : '.number_format(config('monetization.ads.min_budget'), 0, ',', ' ').' XOF.');
+        $min = (float) config('monetization.ads.boost_min_budget');
+        abort_if($budget < $min, 422, 'Budget minimum : '.number_format($min, 0, ',', ' ').' XOF.');
         abort_if($post->privacy !== 'public', 422, 'Seule une publication publique peut être boostée.');
+        abort_if($post->published_at && $post->published_at->isFuture(), 422, 'Cette publication n\'est pas encore parue.');
+        abort_if(PostBoost::where('post_id', $post->id)->whereIn('status', ['active', 'paused', 'pending_review'])->exists(), 409, 'Cette publication est déjà boostée : arrêtez le boost en cours pour en créer un autre.');
+        $days = max(1, min($days, (int) config('monetization.ads.boost_max_days', 30)));
+        $audience = $this->cleanAudience($audience);
 
-        return DB::transaction(function () use ($user, $post, $budget, $days, $audience) {
+        $boost = DB::transaction(function () use ($user, $post, $budget, $days, $audience) {
             $boost = PostBoost::create([
                 'post_id' => $post->id, 'user_id' => $user->id, 'budget' => $budget, 'budget_held' => $budget,
                 'duration_days' => $days, 'audience' => $audience, 'currency' => config('monetization.currency'), 'status' => 'pending_review',
@@ -60,6 +71,39 @@ class AdService
             Wallet::forUser($user)->debit($budget, 'Boost de publication #'.$post->id, 'ADHOLD-B'.$boost->id);
             return $boost;
         });
+
+        if ($this->passesAutomaticChecks($user, $post)) {
+            $boost = $this->approveBoost($boost, auto: true);
+            try { $user->notify(new \App\Notifications\BoostStatus($boost, 'started')); } catch (\Throwable $e) { report($e); }
+        }
+        return $boost;
+    }
+
+    /** Contrôles automatiques avant diffusion immédiate. */
+    public function passesAutomaticChecks(User $user, Post $post): bool
+    {
+        if (! config('monetization.ads.boost_auto_approve')) return false;
+        if ($user->is_banned || $user->is_active === false) return false;
+        if (\App\Models\Report::where('reportable_type', Post::class)->where('reportable_id', $post->id)->whereIn('status', ['pending', 'resolved'])->exists()) return false;
+        // Texte : aucun mot de la liste interdite (le filtre remplace les mots ; s'il a changé quelque chose, on fait examiner).
+        $texte = (string) $post->content;
+        if ($texte !== '' && app(\App\Services\WordFilterService::class)->apply($texte) !== $texte) return false;
+        return true;
+    }
+
+    /** Ciblage : on ne garde que des valeurs valides ; aucune valeur = tout le monde. */
+    private function cleanAudience(?array $a): ?array
+    {
+        if (! $a) return null;
+        $out = [];
+        if (in_array($a['gender'] ?? null, ['male', 'female'], true)) $out['gender'] = $a['gender'];
+        foreach (['age_min', 'age_max'] as $k) {
+            if (isset($a[$k]) && is_numeric($a[$k]) && (int) $a[$k] >= 13 && (int) $a[$k] <= 90) $out[$k] = (int) $a[$k];
+        }
+        if (isset($out['age_min'], $out['age_max']) && $out['age_min'] > $out['age_max']) [$out['age_min'], $out['age_max']] = [$out['age_max'], $out['age_min']];
+        $villes = array_values(array_filter(array_map(fn ($v) => trim((string) $v), (array) ($a['cities'] ?? []))));
+        if ($villes) $out['cities'] = array_slice($villes, 0, 10);
+        return $out ?: null;
     }
 
     public function approveCampaign(AdCampaign $campaign): AdCampaign
@@ -69,11 +113,37 @@ class AdService
         return $campaign;
     }
 
-    public function approveBoost(PostBoost $boost): PostBoost
+    public function approveBoost(PostBoost $boost, bool $auto = false): PostBoost
     {
         abort_unless($boost->status === 'pending_review', 409, 'Ce boost n\'est plus en attente.');
-        $boost->update(['status' => 'active', 'starts_at' => now(), 'ends_at' => now()->addDays($boost->duration_days)]);
+        $boost->update(['status' => 'active', 'starts_at' => now(), 'ends_at' => now()->addDays($boost->duration_days), 'auto_approved' => $auto]);
         return $boost;
+    }
+
+    /** Pause / reprise par l'annonceur. La durée passée en pause est rendue (la fin est repoussée d'autant). */
+    public function changeBoostStatus(PostBoost $boost, string $action): PostBoost
+    {
+        return DB::transaction(function () use ($boost, $action) {
+            $b = PostBoost::whereKey($boost->id)->lockForUpdate()->firstOrFail();
+            if ($action === 'pause') {
+                abort_unless($b->status === 'active', 409, 'Seul un boost actif peut être mis en pause.');
+                $b->update(['status' => 'paused', 'paused_at' => now()]);
+            } elseif ($action === 'resume') {
+                abort_unless($b->status === 'paused', 409, 'Seul un boost en pause peut reprendre.');
+                $b->update(['status' => 'active', 'ends_at' => $b->ends_at->copy()->addSeconds(max(0, (int) $b->paused_at->diffInSeconds(now()))), 'paused_at' => null]);
+            } else {
+                abort(422, 'Action inconnue.');
+            }
+            return $b;
+        });
+    }
+
+    /** Arrêt par un administrateur (contenu contraire aux règles) : le reliquat est remboursé. */
+    public function stopBoostByAdmin(PostBoost $boost, string $reason): PostBoost
+    {
+        abort_unless(in_array($boost->status, ['active', 'paused', 'pending_review'], true), 409, 'Ce boost est déjà terminé.');
+        $boost->update(['rejection_reason' => $reason]);
+        return $this->closeBoost($boost, 'rejected');
     }
 
     public function rejectCampaign(AdCampaign $campaign, string $reason): AdCampaign
@@ -148,6 +218,9 @@ class AdService
             }
             $b->status = $status;
             $b->save();
+            DB::afterCommit(function () use ($b, $status, $reste) {
+                try { $b->user?->notify(new \App\Notifications\BoostStatus($b, $status === 'completed' ? 'finished' : $status, $reste)); } catch (\Throwable $e) { report($e); }
+            });
             return $b;
         });
     }

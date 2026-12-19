@@ -69,6 +69,8 @@
                     @if($b->status === 'pending_review')
                     <button class="text-xs btn-ghost" style="color:#16a34a" onclick="act('/admin/boosts/{{ $b->id }}/approve','POST').then(()=>location.reload()).catch(()=>{})">✓ Approuver</button>
                     <button class="text-xs btn-ghost" style="color:#dc2626" onclick="const r=prompt('Motif du rejet :');if(r)act('/admin/boosts/{{ $b->id }}/reject','POST',{reason:r}).then(()=>location.reload()).catch(()=>{})">✕ Rejeter</button>
+                    @elseif(in_array($b->status, ['active','paused']))
+                    <button class="text-xs btn-ghost" style="color:#dc2626" onclick="const r=prompt('Motif de l\'arrêt (le reliquat est remboursé) :');if(r)act('/admin/boosts/{{ $b->id }}/stop','POST',{reason:r}).then(()=>location.reload()).catch(()=>{})">⏹ Arrêter</button>
                     @endif
                 </td>
             </tr>
