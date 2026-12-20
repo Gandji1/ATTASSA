@@ -7,10 +7,13 @@ use App\Models\Wallet;
 use App\Models\WithdrawalRequest;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use App\Services\Payments\CinetPayTransferGateway;
 
 /**
- * Retraits : le montant est débité tout de suite du portefeuille (il ne peut plus être dépensé),
- * puis un administrateur envoie l'argent et marque la demande « payée », ou la refuse (remboursement).
+ * Retraits : le montant est débité tout de suite du portefeuille (il ne peut plus être dépensé).
+ * Mobile Money + clés CinetPay Transfert saisies : l'argent part AUTOMATIQUEMENT (pending → processing → paid ; si
+ * l'opérateur refuse, le membre est remboursé). Sinon, ou si l'envoi automatique échoue : un administrateur envoie
+ * l'argent puis marque la demande « payée », ou la refuse (remboursement).
  */
 class WithdrawalService
 {
@@ -23,10 +26,12 @@ class WithdrawalService
         $min = (float) config('monetization.withdrawal.min');
         abort_if($amount < $min, 422, 'Le retrait minimum est de '.number_format($min, 0, ',', ' ').' XOF.');
 
-        $fee = round($amount * (float) config('monetization.withdrawal.fee_percent') / 100, 2);
+        // XOF : pas de pièce de moins de 5 F, et l'envoi Mobile Money se fait par multiples de 5
+        abort_if(fmod($amount, 5) !== 0.0, 422, 'Le montant doit être un multiple de 5 XOF.');
+        $fee = round($amount * (float) config('monetization.withdrawal.fee_percent') / 100 / 5) * 5;
         $ref = 'WDR'.now()->format('YmdHis').Str::upper(Str::random(6));
 
-        return DB::transaction(function () use ($user, $amount, $fee, $method, $ref) {
+        $retrait = DB::transaction(function () use ($user, $amount, $fee, $method, $ref) {
             // Débit atomique : refuse si le solde est insuffisant.
             Wallet::forUser($user)->debit($amount, 'Demande de retrait '.$ref, $ref);
 
@@ -42,6 +47,39 @@ class WithdrawalService
                 'status'            => 'pending',
             ]);
         });
+
+        if ($this->autoEnabled() && app(CinetPayTransferGateway::class)->supports($retrait)) {
+            \App\Jobs\SendWithdrawalPayout::dispatch($retrait->id)->afterCommit();
+        }
+
+        return $retrait;
+    }
+
+    /** L'envoi automatique est-il actif ? (réglage + clés CinetPay Transfert saisies) */
+    public function autoEnabled(): bool
+    {
+        return (bool) config('monetization.withdrawal.auto') && app(CinetPayTransferGateway::class)->configured();
+    }
+
+    /** Résultat connu chez CinetPay (notification vérifiée ou contrôle périodique) : paid → versé ; failed → remboursé ; pending → on attend. */
+    public function settleFromGateway(WithdrawalRequest $request, string $status, ?string $payoutReference = null): WithdrawalRequest
+    {
+        return DB::transaction(function () use ($request, $status, $payoutReference) {
+            $r = WithdrawalRequest::whereKey($request->id)->lockForUpdate()->firstOrFail();
+            if (! in_array($r->status, ['pending', 'processing'], true)) return $r;   // déjà réglé (notification reçue deux fois…)
+
+            if ($status === 'paid') {
+                $r->update(['status' => 'paid', 'reviewed_at' => now(), 'payout_reference' => $payoutReference ?: $r->payout_reference, 'payout_error' => null]);
+                Wallet::where('user_id', $r->user_id)->increment('total_withdrawn', (float) $r->amount);
+                $r->user->notify(new \App\Notifications\WithdrawalProcessed($r));
+            } elseif ($status === 'failed') {
+                Wallet::forUser($r->user)->credit((float) $r->amount, 'Retrait refusé par l\'opérateur, remboursement '.$r->reference, 'REFUND-'.$r->reference);
+                $r->update(['status' => 'rejected', 'reviewed_at' => now(), 'rejection_reason' => 'Transfert refusé par l\'opérateur Mobile Money (numéro invalide ou compte non éligible).']);
+                $r->user->notify(new \App\Notifications\WithdrawalProcessed($r));
+            }
+
+            return $r;
+        });
     }
 
     public function markPaid(WithdrawalRequest $request, User $admin, ?string $payoutReference): WithdrawalRequest
@@ -52,6 +90,7 @@ class WithdrawalService
 
             $request->update([
                 'status'           => 'paid',
+                'payout_error'     => null,
                 'reviewed_by'      => $admin->id,
                 'reviewed_at'      => now(),
                 'payout_reference' => $payoutReference,

@@ -21,6 +21,8 @@ return [
     'withdrawal' => [
         'min'         => (int) env('WITHDRAWAL_MIN', 5000),
         'fee_percent' => (float) env('WITHDRAWAL_FEE_PERCENT', 0),
+        // Envoi automatique sur Mobile Money (CinetPay Transfert) dès que les clés sont saisies ; sinon retrait à traiter par un administrateur.
+        'auto'        => (bool) env('WITHDRAWAL_AUTO', true),
         // Moyens de réception proposés (les cartes ne sont jamais enregistrées : elles servent seulement à la recharge, chez CinetPay).
         'max_methods' => 5,
         'mobile_money_providers' => [

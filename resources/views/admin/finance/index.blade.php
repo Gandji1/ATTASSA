@@ -74,8 +74,14 @@
         @error('member')<p class="text-sm text-red-600 mt-2">{{ $message }}</p>@enderror
     </div>
     @if(session('success'))<div class="mb-4 p-3 rounded-xl bg-green-50 text-green-800 text-sm">{{ session('success') }}</div>@endif
+    @if(session('error'))<div class="mb-4 p-3 rounded-xl bg-red-50 text-red-800 text-sm">{{ session('error') }}</div>@endif
     <div class="card overflow-x-auto mb-6">
-        <h3 class="font-bold mb-4">Retraits à traiter ({{ $pending_withdrawals->count() }})</h3>
+        <h3 class="font-bold mb-1">Retraits à traiter ({{ $pending_withdrawals->count() }})</h3>
+        <p class="text-xs mb-4 {{ $payout_auto ? 'text-green-700' : 'text-amber-700' }}">
+            @if($payout_auto) ✅ Envoi automatique Mobile Money actif (CinetPay Transfert) : les retraits partent seuls ; ne restent ici que ceux qui demandent votre attention.
+            @else ⚠️ Envoi automatique inactif : envoyez l'argent vous-même puis cliquez « Payé ». Pour l'activer, saisissez <code>CINETPAY_TRANSFER_PASSWORD</code> (et approvisionnez le solde de transfert CinetPay).
+            @endif
+        </p>
         <table class="w-full text-sm">
             <thead><tr class="border-b text-muted" style="border-color:var(--c-border)"><th class="text-left p-3">Membre</th><th class="text-left p-3">Montant net</th><th class="text-left p-3">Destination</th><th class="text-left p-3">Date</th><th class="p-3">Actions</th></tr></thead>
             <tbody>
@@ -86,10 +92,17 @@
                     <td class="p-3 text-xs">@foreach((array) $w->destination as $k=>$v)@if(is_scalar($v))<div>{{ $k }} : {{ $v }}</div>@endif @endforeach @if($w->status==='pending' && $w->paymentMethod?->account_number)<div class="font-semibold">compte : {{ $w->paymentMethod->account_number }}</div>@endif</td>
                     <td class="p-3 text-muted">{{ $w->created_at->format('d/m/Y H:i') }}</td>
                     <td class="p-3">
+                        @if($w->status === 'processing')
+                            <span class="badge">⏳ Envoi en cours chez l'opérateur</span>
+                            <p class="text-xs text-muted mt-1">Réf. CinetPay : {{ $w->payout_reference ?: '—' }} · mise à jour automatique.</p>
+                        @else
+                        @if($w->payout_error)<p class="text-xs text-red-600 mb-2">⚠️ Envoi automatique impossible : {{ $w->payout_error }}</p>@endif
+                        @if($payout_auto)<form method="POST" action="{{ route('admin.finance.withdrawals.retry', $w) }}" class="mb-2">@csrf<button class="btn-secondary text-xs px-3">↻ Réessayer l'envoi automatique</button></form>@endif
                         <form method="POST" action="{{ route('admin.finance.withdrawals.pay', $w) }}" class="flex gap-2 mb-2">@csrf
                             <input name="payout_reference" class="input-field text-xs" placeholder="Réf. du versement"><button class="btn-primary text-xs px-3">Payé</button></form>
                         <form method="POST" action="{{ route('admin.finance.withdrawals.reject', $w) }}" class="flex gap-2">@csrf
                             <input name="reason" class="input-field text-xs" placeholder="Motif du refus" required><button class="btn-secondary text-xs px-3">Refuser</button></form>
+                        @endif
                     </td>
                 </tr>
             @empty

@@ -61,7 +61,7 @@
         @foreach($withdrawals as $w)
         <div class="flex justify-between text-sm py-1.5 border-b last:border-0" style="border-color:var(--c-border)">
             <span>{{ $w->created_at->format('d/m/Y') }} · {{ $w->reference }}</span>
-            <span>{{ number_format($w->amount,0,',',' ') }} XOF · {{ ['pending'=>'En attente','paid'=>'Payé','rejected'=>'Refusé'][$w->status] ?? $w->status }}</span>
+            <span>{{ number_format($w->amount,0,',',' ') }} XOF · {{ ['pending'=>'En attente','processing'=>'Envoi en cours','paid'=>'Payé','rejected'=>'Refusé'][$w->status] ?? $w->status }}</span>
         </div>
         @endforeach
         @endif

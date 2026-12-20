@@ -38,17 +38,18 @@ class FinanceController extends Controller
             ->latest()
             ->paginate(30);
 
-        $pending_withdrawals = WithdrawalRequest::with('user', 'paymentMethod')->where('status', 'pending')->oldest()->get();
+        $pending_withdrawals = WithdrawalRequest::with('user', 'paymentMethod')->whereIn('status', ['pending', 'processing'])->oldest()->get();
+        $payout_auto = app(WithdrawalService::class)->autoEnabled();
         $processed_withdrawals = WithdrawalRequest::with('user', 'reviewer')->where('status', '!=', 'pending')->latest('reviewed_at')->limit(15)->get();
         $recent_payments = PaymentTransaction::with('user')->latest()->limit(15)->get();
 
         $stats['topups_total']    = (float) PaymentTransaction::where('status', 'succeeded')->sum('amount');
         $stats['withdrawn_total'] = (float) WithdrawalRequest::where('status', 'paid')->sum('net_amount');
-        $stats['pending_withdrawals_total'] = (float) WithdrawalRequest::where('status', 'pending')->sum('net_amount');
+        $stats['pending_withdrawals_total'] = (float) WithdrawalRequest::whereIn('status', ['pending', 'processing'])->sum('net_amount');
         $stats['marketplace_escrow'] = (float) \App\Models\MarketplaceOrder::whereIn('status', \App\Models\MarketplaceOrder::HELD)->sum('amount');
         $rates = \App\Services\FinanceRates::current();
 
-        return view('admin.finance.index', compact('rates', 'stats','commissions_by_source','recent_transactions','pending_withdrawals','processed_withdrawals','recent_payments'));
+        return view('admin.finance.index', compact('payout_auto', 'rates', 'stats','commissions_by_source','recent_transactions','pending_withdrawals','processed_withdrawals','recent_payments'));
     }
 
     /** Le retrait a été envoyé au membre (Mobile Money, virement...) : on le marque payé. */
@@ -59,6 +60,20 @@ class FinanceController extends Controller
         $paid->user->notify(new \App\Notifications\WithdrawalProcessed($paid));
         \App\Support\Audit::log('withdrawal_paid', $paid, ['amount' => $paid->amount, 'reference' => $data['payout_reference'] ?? null]);
         return $request->expectsJson() ? response()->json(['status' => $paid->status]) : back()->with('success', 'Retrait marqué comme payé.');
+    }
+
+    /** Relance l'envoi automatique d'un retrait resté « à traiter » (après réapprovisionnement du solde de transfert, par exemple). */
+    public function retryWithdrawal(Request $request, WithdrawalRequest $withdrawal, WithdrawalService $service)
+    {
+        abort_unless($withdrawal->status === 'pending', 409, 'Cette demande a déjà été traitée.');
+        abort_unless($service->autoEnabled(), 422, 'L\'envoi automatique n\'est pas configuré (mot de passe du service de transfert CinetPay manquant).');
+        abort_unless(app(\App\Services\Payments\CinetPayTransferGateway::class)->supports($withdrawal), 422, 'Ce retrait ne peut pas partir automatiquement : envoyez-le à la main.');
+        \App\Jobs\SendWithdrawalPayout::dispatchSync($withdrawal->id);
+        $withdrawal->refresh();
+        \App\Support\Audit::log('withdrawal_retry', $withdrawal, ['status' => $withdrawal->status]);
+
+        return back()->with($withdrawal->status === 'pending' ? 'error' : 'success',
+            $withdrawal->status === 'pending' ? 'Envoi automatique impossible : '.($withdrawal->payout_error ?: 'raison inconnue') : 'Retrait envoyé à l\'opérateur, suivi en cours.');
     }
 
     /** Refus motivé : le membre est remboursé intégralement. */

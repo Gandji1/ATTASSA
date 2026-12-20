@@ -29,11 +29,28 @@
 
 ## À faire par le propriétaire (le code est prêt)
 
-Clés CinetPay (`CINETPAY_API_KEY`, `CINETPAY_SITE_ID`, `CINETPAY_SECRET_KEY`), fournisseur SMTP, clés Google/Apple,
+Clés CinetPay (`CINETPAY_API_KEY`, `CINETPAY_SITE_ID`, `CINETPAY_SECRET_KEY`), **mot de passe API de transfert
+`CINETPAY_TRANSFER_PASSWORD` + service « Transfert » activé et approvisionné dans le back-office CinetPay (retraits Mobile Money
+automatiques ; sans cela les retraits restent payés à la main)**, fournisseur SMTP, clés Google/Apple,
 DNS `attasa.artbenshow.com`, release GitHub v1.0.0 + secrets de signature Android, décision d'arrêt de Neon,
 vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
+
+### 2026-12-25 — Retraits Mobile Money automatiques, icône Amis, cartes de stories (session Sonnet)
+- **Retraits** : un retrait « Mobile Money » (numéro BJ/CI/SN/ML/BF/NE/TG/GN/CM/GA/CG/CD) est envoyé automatiquement via
+  CinetPay Transfert (`CinetPayTransferGateway`, job `SendWithdrawalPayout`, 4 essais). Statuts : `pending` → `processing`
+  (envoi accepté) → `paid` (VAL) ou `rejected` + remboursement du portefeuille (REJ/échec). Le statut est **toujours relu chez
+  CinetPay** (webhook `/webhooks/cinetpay-transfer` + commande `withdrawals:sync` toutes les 10 min) : une notification
+  seule ne solde rien. Si l'envoi échoue (solde de transfert insuffisant, etc.) le retrait reste `pending` avec `payout_error`
+  visible dans Finance admin, bouton « Réessayer », et paiement/refus manuels toujours possibles. Montant multiple de 5 exigé.
+  Config : `CINETPAY_TRANSFER_PASSWORD`, `CINETPAY_TRANSFER_BASE_URL` (défaut `https://client.cinetpay.com/v1`), `WITHDRAWAL_AUTO`.
+  **Non vérifié contre l'API réelle** (hôte injoignable depuis le bac à sable ; formats écrits d'après la doc et testés avec
+  des réponses simulées) : au premier vrai retrait, surveiller les logs et `payout_error`. L'IP du serveur devra peut-être
+  être autorisée dans le back-office CinetPay.
+- **Menus** : « Amis » (avec pastille des demandes reçues) juste après Marketplace, en haut (ordinateur) et en bas (mobile).
+- **Stories** : bande de cartes photo/vidéo avec pastille ronde de l'auteur, carte « Créer une story » ; suggestions « Personnes à connaître » refaites.
+- Tests : 766 OK (`RetraitsAutomatiquesTest`, `MenusAmisEtStoriesTest`). Reste : voir « À faire par le propriétaire ».
 
 ### 2026-12-24 — Mentions de groupe, visiteurs sur lives/hashtags/pages, vérification de la rémunération live (session Sonnet)
 - **Rémunération des créateurs (cadeaux live) : fonctionnelle de bout en bout, vérifiée par test** (`RemunerationLiveBoutEnBoutTest`) :

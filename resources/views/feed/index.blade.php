@@ -13,52 +13,51 @@
         <button class="btn btn-primary btn-sm absolute right-1.5 top-1/2 -translate-y-1/2 rounded-full px-4">Chercher</button>
     </form>
 
-    {{-- Stories --}}
-    <div class="card mb-4 p-3 overflow-hidden">
-        <div class="flex gap-2 overflow-x-auto no-scroll pb-1 -mx-1 px-1">
-            {{-- Ajouter ma story --}}
-            <a href="{{ route('stories.create') }}" class="flex-shrink-0 w-24 group">
-                <div class="relative w-24 h-36 rounded-2xl overflow-hidden" style="background:linear-gradient(160deg,#fed7aa,#fdba74 55%,#93c5fd)">
-                    <img src="{{ auth()->user()->avatar_url }}" alt="" class="absolute inset-x-0 top-0 w-full h-[70%] object-cover">
-                    <div class="absolute inset-x-0 bottom-0 h-[38%] flex items-end justify-center pb-2" style="background:var(--c-card)">
-                        <span class="text-xs font-semibold">Créer</span>
-                    </div>
-                    <div class="absolute left-1/2 -translate-x-1/2 top-[58%] w-9 h-9 rounded-full bg-primary text-white flex items-center justify-center text-xl font-bold shadow-md border-[3px]" style="border-color:var(--c-card)">+</div>
-                </div>
+    {{-- Stories : cartes arrondies, photo ou vidéo en fond, avatar rond cerclé de dégradé --}}
+    <section class="story-strip mb-4" aria-label="Stories">
+        <div class="story-strip-track">
+            {{-- Créer ma story --}}
+            <a href="{{ route('stories.create') }}" class="story-card story-card-create" aria-label="Créer une story">
+                <span class="story-create-photo" style="background-image:url('{{ auth()->user()->avatar_url }}')"></span>
+                <span class="story-create-body">
+                    <span class="story-create-plus" aria-hidden="true">+</span>
+                    <span class="story-name">Créer une story</span>
+                </span>
             </a>
-
-            @if(empty($stories) || count($stories) === 0)
-            <div class="flex-1 min-w-[10rem] self-center px-2 text-sm text-muted">
-                <p class="font-semibold" style="color:var(--c-text)">Partagez un moment</p>
-                <p>Une story reste visible 24 h pour vos amis. Celles de vos amis apparaîtront ici.</p>
-            </div>
-            @endif
 
             {{-- Stories des amis --}}
             @foreach($stories as $group)
-            <div class="flex-shrink-0 w-24 cursor-pointer"
-                 @click="$dispatch('open-story',{group:{{ $loop->index }},story:0})">
-                <div class="relative">
-                    <div class="relative w-24 h-36 rounded-2xl overflow-hidden">
-                        <img src="{{ $group['latest_story']['media_url'] ?? $group['user']['avatar_url'] ?? asset('images/default-avatar.svg') }}"
-                             class="w-full h-full object-cover"
-                             loading="lazy">
-                        <div class="absolute inset-0 bg-gradient-to-b from-black/30 to-black/50"></div>
-                    </div>
-                    <div class="absolute top-2 left-2">
-                        <div class="{{ $group['has_unseen'] ? 'story-ring' : 'story-ring-seen' }}">
-                            <img src="{{ $group['user']['avatar_url'] ?? asset('images/default-avatar.svg') }}"
-                                 class="avatar avatar-sm" style="width:2rem;height:2rem">
-                        </div>
-                    </div>
-                    <p class="absolute bottom-2 left-0 right-0 text-white text-[11px] font-semibold text-center px-1 truncate">
-                        {{ !empty($group['is_me']) ? 'Ma story' : ($group['user']['first_name'] ?? '') }}
-                    </p>
-                </div>
-            </div>
+            @php
+                $st = $group['latest_story'];
+                $type = $st['type'] ?? 'photo';
+                $nom = !empty($group['is_me']) ? 'Ma story' : ($group['user']['first_name'] ?? '');
+            @endphp
+            <button type="button" class="story-card {{ $group['has_unseen'] ? '' : 'is-seen' }}" aria-label="Story de {{ $nom }}"
+                    @click="$dispatch('open-story',{group:{{ $loop->index }},story:0})">
+                @if($type === 'video' && ($st['media_url'] ?? null))
+                    <video class="story-media" src="{{ $st['media_url'] }}#t=0.1" muted playsinline preload="metadata" tabindex="-1" aria-hidden="true"></video>
+                    <span class="story-play" aria-hidden="true">▶</span>
+                @elseif($type === 'text')
+                    <span class="story-media story-text" style="background:{{ $st['background_color'] ?? 'var(--c-primary)' }};color:{{ $st['text_color'] ?? '#fff' }}">{{ \Illuminate\Support\Str::limit($st['text_content'] ?? '', 60) }}</span>
+                @else
+                    <img class="story-media" src="{{ $st['media_url'] ?? $group['user']['avatar_url'] ?? asset('images/default-avatar.svg') }}" alt="" loading="lazy">
+                @endif
+                <span class="story-shade" aria-hidden="true"></span>
+                <span class="story-avatar {{ $group['has_unseen'] ? 'story-ring' : 'story-ring-seen' }}">
+                    <img src="{{ $group['user']['avatar_url'] ?? asset('images/default-avatar.svg') }}" class="avatar" alt="" loading="lazy">
+                </span>
+                <span class="story-name">{{ $nom }}</span>
+            </button>
             @endforeach
+
+            @if(empty($stories) || count($stories) === 0)
+            <div class="story-card story-card-hint" role="note">
+                <span class="story-hint-emoji" aria-hidden="true">✨</span>
+                <span>Les stories de vos amis apparaîtront ici. Elles restent 24 h.</span>
+            </div>
+            @endif
         </div>
-    </div>
+    </section>
 
     {{-- Story viewer global --}}
     <x-stories-viewer :stories="$stories"/>
@@ -145,22 +144,17 @@
     </div>
     <div class="space-y-3">
         @foreach(array_slice($suggestions, 0, 5) as $s)
-        <div class="flex items-center gap-3">
-            <div class="avatar-online relative">
-                <img src="{{ $s['avatar_url'] ?? asset('images/default-avatar.svg') }}"
-                     class="avatar avatar-md" loading="lazy">
-                @if($s['is_online'] ?? false)<div class="online-dot"></div>@endif
+        <div class="suggest-row" data-suggest>
+            <a href="/{{ $s['username'] ?? $s['id'] }}" class="relative flex-shrink-0" tabindex="-1" aria-hidden="true">
+                <img src="{{ $s['avatar_url'] ?? asset('images/default-avatar.svg') }}" class="avatar avatar-lg" style="width:3rem;height:3rem" alt="" loading="lazy">
+                @if($s['is_online'] ?? false)<span class="online-dot"></span>@endif
+            </a>
+            <div class="min-w-0 flex-1">
+                <a href="/{{ $s['username'] ?? $s['id'] }}" class="font-semibold text-sm hover:underline block truncate">{{ $s['full_name'] ?? '' }}</a>
+                <p class="text-xs text-muted truncate">{{ ($s['mutual_count'] ?? 0) > 0 ? $s['mutual_count'].' '.__('app.mutual_friends') : 'Suggestion pour vous' }}</p>
             </div>
-            <div class="flex-1 min-w-0">
-                <a href="/{{ $s['username'] ?? $s['id'] }}" class="font-semibold text-sm hover:underline truncate-1">{{ $s['full_name'] ?? '' }}</a>
-                @if(($s['mutual_count'] ?? 0) > 0)
-                <p class="text-xs text-muted">{{ $s['mutual_count'] }} {{ __('app.mutual_friends') }}</p>
-                @endif
-            </div>
-            <button onclick="fetch('/friends/{{ $s['id'] }}/send',{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}'}}).then(()=>this.textContent='✓').then(()=>this.disabled=true)"
-                    class="btn btn-ghost btn-sm text-accent border border-accent/20 hover:bg-accent/10 flex-shrink-0">
-                + Ajouter
-            </button>
+            <button type="button" class="suggest-add" title="Ajouter en ami" aria-label="Ajouter {{ $s['full_name'] ?? '' }} en ami"
+                    onclick="const b=this; b.disabled=true; fetch('/friends/{{ $s['id'] }}/send',{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}','Accept':'application/json'}}).then(r=>{ if(!r.ok) throw 0; b.textContent='✓'; b.classList.add('is-done'); b.title='Demande envoyée'; }).catch(()=>{ b.disabled=false; })">＋</button>
         </div>
         @endforeach
     </div>

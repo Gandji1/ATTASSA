@@ -69,3 +69,6 @@ Schedule::call(fn () => \Illuminate\Support\Facades\Cache::put('scheduler:heartb
 
 // Ventes sécurisées Marketplace : libération automatique après délai, remboursement si rien n'est remis, rappels aux vendeurs
 Schedule::command('marketplace:settle-orders')->hourly()->name('ventes-securisees')->withoutOverlapping()->onOneServer();
+
+// Retraits Mobile Money : contrôle du statut chez CinetPay toutes les 10 minutes (filet de sécurité de la notification)
+Schedule::command('withdrawals:sync')->everyTenMinutes()->name('retraits-sync')->withoutOverlapping()->onOneServer();

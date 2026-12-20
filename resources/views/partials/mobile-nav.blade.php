@@ -8,6 +8,7 @@
         ['route'=>'reels.*',       'name'=>'reels.index',       'icon'=>'🎬', 'label'=>__('app.reels'),       'match'=>'reels.*'],
         ['route'=>'lives.*',       'name'=>'lives.index',       'icon'=>'🔴', 'label'=>__('app.live'),        'match'=>'lives.*'],
         ['route'=>'marketplace.*', 'name'=>'marketplace.index', 'icon'=>'🛒', 'label'=>__('app.marketplace'), 'match'=>'marketplace.*'],
+        ['route'=>'friends.*',     'name'=>'friends.index',     'icon'=>'👥', 'label'=>__('app.friends'),     'match'=>'friends.*', 'badge'=>$pendingFriends ?? 0],
     ];
     $account = [
         ['href'=>route('settings.index'),    'icon'=>'⚙️', 'label'=>__('app.settings')],
@@ -22,7 +23,7 @@
     @foreach($tabs as $tab)
     @continue(! \App\Http\Middleware\EnforceSiteSettings::routeEnabled($tab['route']))
     <a href="{{ route($tab['name']) }}" class="bottom-nav-item {{ request()->routeIs($tab['match']) ? 'active' : '' }}">
-        <span class="bottom-nav-icon" aria-hidden="true">{{ $tab['icon'] }}</span>
+        <span class="bottom-nav-icon relative" aria-hidden="true">{{ $tab['icon'] }}@if(($tab['badge'] ?? 0) > 0)<i class="bottom-nav-badge">{{ $tab['badge'] > 9 ? '9+' : $tab['badge'] }}</i>@endif</span>
         <span>{{ $tab['label'] }}</span>
     </a>
     @endforeach

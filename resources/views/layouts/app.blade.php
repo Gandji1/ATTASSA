@@ -47,6 +47,8 @@
 
 @auth
 @php
+// Demandes d'amis reçues et en attente : pastille sur l'icône Amis (une requête indexée par page)
+$pendingFriends = (int) \App\Models\Friendship::where('receiver_id', auth()->id())->where('status', 'pending')->count();
 $navLinks = [
     ['route'=>'friends.*',     'href'=>route('friends.index'),      'icon'=>'👥', 'label'=>__('app.friends')],
     ['route'=>'feed.saved',    'href'=>route('feed.saved'),         'icon'=>'⭐', 'label'=>'Favoris'],
@@ -159,6 +161,7 @@ $navLinks = [
             ['route'=>'feed.index',       'icon'=>'home',       'label'=>__('app.feed')],
             ['route'=>'reels.*',          'icon'=>'film',       'label'=>__('app.reels')],
             ['route'=>'marketplace.*',    'icon'=>'shop',       'label'=>__('app.marketplace')],
+            ['route'=>'friends.*',        'icon'=>'friends',    'label'=>__('app.friends')],
             ['route'=>'groups.*',         'icon'=>'users',      'label'=>__('app.groups')],
             ['route'=>'watch.*',          'icon'=>'play',       'label'=>__('app.watch')],
             ['route'=>'games.*',          'icon'=>'game',       'label'=>__('app.games')],
@@ -173,6 +176,9 @@ $navLinks = [
             <svg class="w-6 h-6" fill="{{ request()->routeIs($nav['route'])?'currentColor':'none' }}" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="20" height="20" rx="2.18" ry="2.18"/><line x1="7" y1="2" x2="7" y2="22"/><line x1="17" y1="2" x2="17" y2="22"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="2" y1="7" x2="7" y2="7"/><line x1="17" y1="7" x2="22" y2="7"/><line x1="17" y1="17" x2="22" y2="17"/><line x1="2" y1="17" x2="7" y2="17"/></svg>
             @elseif($nav['icon']==='shop')
             <svg class="w-6 h-6" fill="{{ request()->routeIs($nav['route'])?'currentColor':'none' }}" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2 9m5-9v9m4-9v9m5-9l2 9"/></svg>
+            @elseif($nav['icon']==='friends')
+            <svg class="w-6 h-6" fill="{{ request()->routeIs($nav['route'])?'currentColor':'none' }}" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path stroke-linecap="round" stroke-linejoin="round" d="M19 8v6M22 11h-6"/></svg>
+            @if($pendingFriends > 0)<span class="notif-badge" aria-label="{{ $pendingFriends }} demande(s) d'ami">{{ $pendingFriends > 9 ? '9+' : $pendingFriends }}</span>@endif
             @elseif($nav['icon']==='users')
             <svg class="w-6 h-6" fill="{{ request()->routeIs($nav['route'])?'currentColor':'none' }}" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
             @elseif($nav['icon']==='play')

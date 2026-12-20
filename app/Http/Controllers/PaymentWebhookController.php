@@ -33,4 +33,28 @@ class PaymentWebhookController extends Controller
 
         return response('OK', 200);
     }
+
+    /**
+     * Notification CinetPay d'un TRANSFERT (retrait Mobile Money) : champs client_transaction_id + treatment_status.
+     * On ne croit jamais la notification : le statut est relu chez CinetPay avant de verser ou de rembourser.
+     */
+    public function cinetpayTransfer(Request $request, \App\Services\Payments\CinetPayTransferGateway $gateway, \App\Services\WithdrawalService $withdrawals)
+    {
+        $ref = (string) ($request->input('client_transaction_id') ?: $request->query('client_transaction_id'));
+        $w = $ref !== '' ? \App\Models\WithdrawalRequest::where('reference', $ref)->first() : null;
+        if (! $w || ! $gateway->configured()) {
+            Log::warning('Notification de transfert CinetPay inconnue.', ['reference' => $ref]);
+            return response('OK', 200);
+        }
+
+        try {
+            $r = $gateway->check($w);
+            if ($r['status'] !== 'pending') $withdrawals->settleFromGateway($w, $r['status'], $r['transaction_id']);
+        } catch (\Throwable $e) {
+            report($e);
+            return response('Vérification impossible, réessayez.', 500);   // CinetPay renverra la notification
+        }
+
+        return response('OK', 200);
+    }
 }

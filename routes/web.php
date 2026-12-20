@@ -52,6 +52,8 @@ Route::view('/community-standards', 'legal.community-standards')->name('communit
 // ─── Notification du prestataire de paiement (sans session, sans CSRF) ───
 Route::post('/webhooks/livekit', \App\Http\Controllers\LiveKitWebhookController::class)
     ->middleware('throttle:webhooks')->name('webhooks.livekit');
+Route::match(['get', 'post'], '/webhooks/cinetpay-transfer', [\App\Http\Controllers\PaymentWebhookController::class, 'cinetpayTransfer'])
+    ->middleware('throttle:webhooks')->name('webhooks.cinetpay.transfer');
 Route::match(['get', 'post'], '/webhooks/cinetpay', [\App\Http\Controllers\PaymentWebhookController::class, 'cinetpay'])
     ->middleware('throttle:webhooks')->name('webhooks.cinetpay');
 
@@ -549,6 +551,7 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
             Route::post('/verification/{verification}/reject', [Admin\VerificationManagerController::class, 'reject'])->name('verification.reject');
             Route::get('/settings', [Admin\AdminSettingsController::class, 'index'])->name('settings.index');
             Route::put('/settings', [Admin\AdminSettingsController::class, 'update'])->name('settings.update');
+            Route::post('/finance/withdrawals/{withdrawal}/retry', [Admin\FinanceController::class, 'retryWithdrawal'])->name('finance.withdrawals.retry');
             Route::post('/finance/withdrawals/{withdrawal}/reject', [Admin\FinanceController::class, 'rejectWithdrawal'])->name('finance.withdrawals.reject');
         });
         Route::get('/appeals', [Admin\AppealManagerController::class, 'index'])->name('appeals.index');

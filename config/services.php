@@ -29,6 +29,11 @@ return [
         'secret_key' => env('CINETPAY_SECRET_KEY'),
         'base_url'   => env('CINETPAY_BASE_URL', 'https://api-checkout.cinetpay.com/v2'),
         'channels'   => env('CINETPAY_CHANNELS', 'ALL'),
+        // Service « Transfert » (envoi d'argent vers Mobile Money) : mot de passe propre au transfert, défini dans le back-office CinetPay.
+        'transfer'   => [
+            'base_url' => env('CINETPAY_TRANSFER_BASE_URL', 'https://client.cinetpay.com/v1'),
+            'password' => env('CINETPAY_TRANSFER_PASSWORD'),
+        ],
     ],
     'livekit' => [
         // URL WebSocket publique du serveur LiveKit (ex: wss://xxx.livekit.cloud) — utilisée par le navigateur
