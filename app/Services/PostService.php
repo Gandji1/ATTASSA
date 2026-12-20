@@ -57,7 +57,7 @@ class PostService
 
         // Médias
         foreach ($files as $i => $file) {
-            $this->mediaService->attachToPost($post, $file, $i);
+            $this->mediaService->attachToPost($post, $file, $i, $i === 0 ? ($data['audio_cover'] ?? null) : null);
         }
 
         $this->syncHashtags($post);
@@ -128,6 +128,7 @@ class PostService
     {
         if (!empty($files)) {
             $mime = $files[0]->getMimeType();
+            if (MediaService::isAudio($files[0])) return 'audio';
             if (str_starts_with($mime, 'video')) return 'video';
             if (str_starts_with($mime, 'image')) return count($files) > 1 ? 'photo' : 'photo';
         }

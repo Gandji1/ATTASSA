@@ -37,6 +37,20 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2026-12-29 — Icônes SVG, vidéo enregistrée à la caméra, publications audio (session Sonnet)
+- **Icônes** : composant `<x-icon name="…" />` (`resources/views/components/icon.blade.php`, jeu de tracés dans `resources/icons.php`, style Lucide/ISC). Remplace les emojis du
+  composeur, du menu latéral, du menu mobile, du menu du compte, des boutons d'appel (messagerie), de la salle d'appel et du bouton Statistiques. Ajouter une icône = une ligne dans `icons.php`.
+  Les émojis restent là où ils sont du contenu (humeurs, réactions) et dans les pages légales.
+- **Vidéo enregistrée** (composeur → Vidéo → « Enregistrer ») : `getUserMedia` + `MediaRecorder`, durée max 30 s / 1 / 3 / 5 / 10 min, compte à rebours, arrêt automatique, aperçu,
+  « Recommencer », bascule caméra avant/arrière, erreurs en français (refus, pas de caméra, caméra occupée). 1,2 Mbit/s vidéo + 64 kbit/s audio (10 min ≈ 90 Mo). WebM (Chrome/Firefox) ou MP4 (Safari),
+  republié comme vidéo normale puis converti par `ProcessPostVideoJob`. Ce n'est PAS un live. La caméra/le micro sont coupés dès qu'on quitte l'onglet ou ferme le composeur.
+- **Audio** (composeur → Audio) : tous formats (mp3, wav, m4a, aac, ogg/oga/opus, flac, weba, wma, amr, aiff, midi…) — reconnaissance par type MIME **ou extension** (`MediaService::isAudio`,
+  car m4a/wma sont souvent détectés « video/* »). Enregistrement de la voix au micro possible. **Pochette** facultative (`audio_cover`, image redimensionnée, stockée comme `thumbnail`).
+  Lecteur `<x-audio-player>` + Alpine `audioPlayer` (play/pause, progression, durée, un seul son à la fois, vue comptée à la première lecture). `posts.type` = `audio`.
+- Validation `CreatePostRequest` : limite portée de 100 à 300 Mo, liste de types remplacée par une règle `MediaService::isAccepted` (photo, vidéo, audio, PDF). nginx/PHP acceptent déjà 512 Mo.
+- Tests : `PublicationAudioVideoTest` (16). Suite complète : 830 OK. Vérifié dans Chromium (caméra simulée) : enregistrement → publication, audio + pochette → lecteur → lecture.
+- Non vérifié : enregistrement sur un vrai téléphone (iOS Safari/Android Chrome) ; il demande HTTPS (déjà le cas en production).
+
 ### 2026-12-28 — Revue de l'administration : tableau de bord statistique (session Sonnet)
 - Les 14 écrans admin s'ouvrent sans erreur (users, modération, finances, pubs, pages, groupes, ventes sécurisées, vérifications, recours, annonces, audit, paramètres).
 - `/admin` refait (`App\Services\AdminStats`, `Admin\DashboardController`) : période 7/30/90 j, file « à traiter » (signalements, recours, boosts, vérifications,

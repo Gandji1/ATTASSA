@@ -50,22 +50,22 @@
 // Demandes d'amis reçues et en attente : pastille sur l'icône Amis (une requête indexée par page)
 $pendingFriends = (int) \App\Models\Friendship::where('receiver_id', auth()->id())->where('status', 'pending')->count();
 $navLinks = [
-    ['route'=>'friends.*',     'href'=>route('friends.index'),      'icon'=>'👥', 'label'=>__('app.friends')],
-    ['route'=>'feed.saved',    'href'=>route('feed.saved'),         'icon'=>'⭐', 'label'=>'Favoris'],
-    ['route'=>'messages.*',    'href'=>route('messages.index'),     'icon'=>'💬', 'label'=>__('app.messages')],
-    ['route'=>'groups.*',      'href'=>route('groups.index'),       'icon'=>'🏘️', 'label'=>__('app.groups')],
-    ['route'=>'pages.*',       'href'=>route('pages.index'),        'icon'=>'📄', 'label'=>__('app.pages')],
-    ['route'=>'events.*',      'href'=>route('events.index'),       'icon'=>'📅', 'label'=>__('app.events')],
-    ['route'=>'lives.*',       'href'=>route('lives.index'),        'icon'=>'🔴', 'label'=>__('app.live')],
-    ['route'=>'stories.*',     'href'=>route('stories.index'),      'icon'=>'📸', 'label'=>__('app.stories')],
-    ['route'=>'reels.*',       'href'=>route('reels.index'),        'icon'=>'🎬', 'label'=>__('app.reels')],
-    ['route'=>'marketplace.*', 'href'=>route('marketplace.index'),  'icon'=>'🛒', 'label'=>__('app.marketplace')],
-    ['route'=>'jobs.*',        'href'=>route('jobs.index'),         'icon'=>'💼', 'label'=>__('app.jobs')],
-    ['route'=>'watch.*',       'href'=>route('watch.index'),        'icon'=>'▶️',  'label'=>__('app.watch')],
-    ['route'=>'birthdays.*',   'href'=>route('birthdays.index'),    'icon'=>'🎂', 'label'=>__('app.birthdays')],
-    ['route'=>'games.*',       'href'=>route('games.index'),        'icon'=>'🎮', 'label'=>__('app.games')],
-    ['route'=>'wallet.*',      'href'=>route('wallet.index'),       'icon'=>'💳', 'label'=>'Attasa Pay'],
-    ['route'=>'ads.*',         'href'=>route('ads.dashboard'),      'icon'=>'📣', 'label'=>__('app.ads')],
+    ['route'=>'friends.*',     'href'=>route('friends.index'),      'icon'=>'users', 'label'=>__('app.friends')],
+    ['route'=>'feed.saved',    'href'=>route('feed.saved'),         'icon'=>'star', 'label'=>'Favoris'],
+    ['route'=>'messages.*',    'href'=>route('messages.index'),     'icon'=>'message', 'label'=>__('app.messages')],
+    ['route'=>'groups.*',      'href'=>route('groups.index'),       'icon'=>'users', 'label'=>__('app.groups')],
+    ['route'=>'pages.*',       'href'=>route('pages.index'),        'icon'=>'file', 'label'=>__('app.pages')],
+    ['route'=>'events.*',      'href'=>route('events.index'),       'icon'=>'calendar', 'label'=>__('app.events')],
+    ['route'=>'lives.*',       'href'=>route('lives.index'),        'icon'=>'radio', 'label'=>__('app.live')],
+    ['route'=>'stories.*',     'href'=>route('stories.index'),      'icon'=>'camera', 'label'=>__('app.stories')],
+    ['route'=>'reels.*',       'href'=>route('reels.index'),        'icon'=>'clapper', 'label'=>__('app.reels')],
+    ['route'=>'marketplace.*', 'href'=>route('marketplace.index'),  'icon'=>'cart', 'label'=>__('app.marketplace')],
+    ['route'=>'jobs.*',        'href'=>route('jobs.index'),         'icon'=>'briefcase', 'label'=>__('app.jobs')],
+    ['route'=>'watch.*',       'href'=>route('watch.index'),        'icon'=>'play-circle',  'label'=>__('app.watch')],
+    ['route'=>'birthdays.*',   'href'=>route('birthdays.index'),    'icon'=>'cake', 'label'=>__('app.birthdays')],
+    ['route'=>'games.*',       'href'=>route('games.index'),        'icon'=>'gamepad', 'label'=>__('app.games')],
+    ['route'=>'wallet.*',      'href'=>route('wallet.index'),       'icon'=>'wallet', 'label'=>'Attasa Pay'],
+    ['route'=>'ads.*',         'href'=>route('ads.dashboard'),      'icon'=>'megaphone', 'label'=>__('app.ads')],
 ];
 @endphp
 @endauth
@@ -297,16 +297,16 @@ $navLinks = [
                 <div class="dropdown-divider"></div>
 
                 @foreach([
-                    ['href'=>route('settings.index'),    'icon'=>'⚙️', 'label'=>__('app.settings')],
-                    ['href'=>route('wallet.index'),      'icon'=>'💳', 'label'=>'Attasa Pay', 'route'=>'wallet.*'],
-                    ['href'=>route('creator.dashboard'), 'icon'=>'⭐', 'label'=>__('app.creator_studio'), 'route'=>'creator.*'],
-                    ['href'=>route('ads.dashboard'),     'icon'=>'📣', 'label'=>__('app.ads_manager'), 'route'=>'ads.*'],
-                    ['href'=>route('birthdays.index'),   'icon'=>'🎂', 'label'=>__('app.birthdays')],
-                    ['href'=>route('profile.activity'),  'icon'=>'📋', 'label'=>__('app.activity_log')],
+                    ['href'=>route('settings.index'),    'icon'=>'settings', 'label'=>__('app.settings')],
+                    ['href'=>route('wallet.index'),      'icon'=>'wallet', 'label'=>'Attasa Pay', 'route'=>'wallet.*'],
+                    ['href'=>route('creator.dashboard'), 'icon'=>'star', 'label'=>__('app.creator_studio'), 'route'=>'creator.*'],
+                    ['href'=>route('ads.dashboard'),     'icon'=>'megaphone', 'label'=>__('app.ads_manager'), 'route'=>'ads.*'],
+                    ['href'=>route('birthdays.index'),   'icon'=>'cake', 'label'=>__('app.birthdays')],
+                    ['href'=>route('profile.activity'),  'icon'=>'list', 'label'=>__('app.activity_log')],
                 ] as $item)
                 @continue(isset($item['route']) && ! \App\Http\Middleware\EnforceSiteSettings::routeEnabled($item['route']))
                 <a href="{{ $item['href'] }}" class="dropdown-item">
-                    <span>{{ $item['icon'] }}</span>{{ $item['label'] }}
+                    <x-icon :name="$item['icon']" class="w-5 h-5" />{{ $item['label'] }}
                 </a>
                 @endforeach
 
@@ -385,13 +385,13 @@ $navLinks = [
         @continue(! \App\Http\Middleware\EnforceSiteSettings::routeEnabled($link['route']))
         <a href="{{ $link['href'] }}"
            class="sidebar-link {{ request()->routeIs($link['route']) ? 'active' : '' }}">
-            <span class="text-xl w-6 text-center flex-shrink-0">{{ $link['icon'] }}</span>
+            <span class="w-6 flex items-center justify-center flex-shrink-0"><x-icon :name="$link['icon']" class="w-5 h-5" /></span>
             <span class="truncate-1">{{ $link['label'] }}</span>
         </a>
         @endforeach
 
         <div class="sidebar-divider"></div>
-        <a href="{{ route('installer') }}" class="sidebar-link" x-data x-show="!$store.pwa.standalone" x-cloak><span class="text-xl w-6 text-center flex-shrink-0">📲</span><span class="truncate-1">Installer l'application</span></a>
+        <a href="{{ route('installer') }}" class="sidebar-link" x-data x-show="!$store.pwa.standalone" x-cloak><span class="w-6 flex items-center justify-center flex-shrink-0"><x-icon name="download" class="w-5 h-5" /></span><span class="truncate-1">Installer l'application</span></a>
         <div class="px-3 py-2 text-xs text-muted">
             <a href="{{ route('community-standards') }}" class="hover:underline">{{ __('app.community_standards') }}</a> ·
             <a href="{{ route('terms') }}" class="hover:underline">CGU</a> ·

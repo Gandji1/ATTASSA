@@ -19,9 +19,9 @@ $other = $conversation->type === 'private' ? $conversation->participants->firstW
                 @else<p class="text-xs text-muted" x-show="!partnerTyping"><span x-text="(info.members||[]).length"></span> membres</p>@endif
             </div>
             {{-- Actions d'appel --}}
-            <a href="#" class="btn-ghost p-2" title="Appel audio" @click.prevent="$dispatch('start-call',{conversation_id:{{ $conversation->id }},type:'audio'})">📞</a>
-            <a href="#" class="btn-ghost p-2" title="Appel vidéo" @click.prevent="$dispatch('start-call',{conversation_id:{{ $conversation->id }},type:'video'})">📹</a>
-            <button type="button" class="btn-ghost p-2" title="Informations et réglages" @click="open=true">ℹ️</button>
+            <a href="#" class="btn-ghost p-2" title="Appel audio" @click.prevent="$dispatch('start-call',{conversation_id:{{ $conversation->id }},type:'audio'})" aria-label="Appel audio"><x-icon name="phone" class="w-5 h-5" /></a>
+            <a href="#" class="btn-ghost p-2" title="Appel vidéo" @click.prevent="$dispatch('start-call',{conversation_id:{{ $conversation->id }},type:'video'})" aria-label="Appel vidéo"><x-icon name="video" class="w-5 h-5" /></a>
+            <button type="button" class="btn-ghost p-2" title="Informations et réglages" @click="open=true" aria-label="Informations"><x-icon name="info" class="w-5 h-5" /></button>
         </div>
         {{-- Messages épinglés --}}
         <div x-show="(info.pinned||[]).length" x-cloak class="px-4 py-2 text-xs border-b flex items-center gap-2" style="border-color:var(--c-border);background:var(--c-card)">

@@ -36,7 +36,14 @@ class CreatePostRequest extends FormRequest
             'poll_multiple'    => 'nullable|boolean',
             'scheduled_at'     => 'nullable|date|after:now',
             'attachments'      => 'nullable|array|max:10',
-            'attachments.*'    => 'file|max:102400|mimes:jpg,jpeg,png,gif,webp,mp4,mov,webm,mp3,ogg,wav,pdf',
+            // Photos, vidéos (dont l'enregistrement caméra), tous formats audio, PDF. 300 Mo : 10 min de caméra ≈ 90 Mo.
+            'attachments.*'    => ['file', 'max:307200', function ($attr, $file, $fail) {
+                if (! $file instanceof \Illuminate\Http\UploadedFile || ! \App\Services\MediaService::isAccepted($file)) {
+                    $fail('Format de fichier non pris en charge (photo, vidéo, audio ou PDF).');
+                }
+            }],
+            // Pochette (miniature) d'une publication audio
+            'audio_cover'      => 'nullable|file|mimes:jpg,jpeg,png,webp|max:10240',
         ];
     }
 

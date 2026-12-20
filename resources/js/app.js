@@ -279,6 +279,28 @@ Alpine.store('push', {
     },
 });
 
+/* Lecteur audio des publications */
+Alpine.data('audioPlayer', () => ({
+    playing: false, current: 0, duration: 0,
+    get pct() { return this.duration ? (this.current / this.duration) * 100 : 0; },
+    init() {
+        const a = this.$refs.a;
+        a.addEventListener('loadedmetadata', () => { this.duration = isFinite(a.duration) ? a.duration : 0; });
+        a.addEventListener('durationchange', () => { this.duration = isFinite(a.duration) ? a.duration : 0; });
+        a.addEventListener('timeupdate', () => { this.current = a.currentTime; });
+        a.addEventListener('play', () => {
+            this.playing = true;
+            // un seul son à la fois dans le fil
+            document.querySelectorAll('audio,video').forEach(m => { if (m !== a && !m.paused) m.pause(); });
+        });
+        a.addEventListener('pause', () => { this.playing = false; });
+        a.addEventListener('ended', () => { this.playing = false; this.current = 0; });
+    },
+    toggle() { const a = this.$refs.a; a.paused ? a.play().catch(() => window.toast('Lecture impossible sur cet appareil.', 'error')) : a.pause(); },
+    seek(v) { const a = this.$refs.a; if (this.duration) a.currentTime = (v / 100) * this.duration; },
+    fmt(t) { t = Math.max(0, Math.floor(t || 0)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); },
+}));
+
 /* ─────────────────────────────────────────────────────────────
    COMPOSANT : CREATE POST MODAL
 ───────────────────────────────────────────────────────────── */
@@ -299,7 +321,25 @@ Alpine.data('createPost', () => ({
     pollMultiple: false,
     loading:      false,
     charLimit:    63206,
-    tab:          'text', // text|photo|video|feeling|checkin|poll
+    tab:          'text', // text|photo|video|audio|feeling|checkin|poll|gif
+    cover:        null,   // pochette (image) d'une publication audio
+    coverUrl:     '',
+    // Enregistrement direct (caméra ou micro)
+    rec: { mode: '', state: 'idle', max: 60, secs: 0, facing: 'user', error: '' },
+    _stream: null, _mr: null, _chunks: [], _timer: null, _mime: '',
+    durations: [{ s: 30, l: '30 s' }, { s: 60, l: '1 min' }, { s: 180, l: '3 min' }, { s: 300, l: '5 min' }, { s: 600, l: '10 min' }],
+
+    init() {
+        // On quitte l'onglet vidéo/audio : la caméra et le micro sont coupés (voyant éteint)
+        this.$watch('tab', t => {
+            if (t !== 'video' && t !== 'audio') this.stopMedia();
+            // Un fichier d'un autre genre que l'onglet choisi est retiré (pas de photo envoyée depuis l'onglet audio…)
+            if (['photo', 'video', 'audio'].includes(t) && this.files.length && this.type !== t) {
+                this.stopMedia(); this.removeAllFiles(); this.rec.state = 'idle'; this.rec.mode = ''; this.removeCover();
+            }
+        });
+        this.$watch('open', o => { if (!o) this.stopMedia(); });
+    },
 
     /* Autocomplétion des @mentions : mots de groupe (@amis, @abonnes, @public) + membres */
     mention: { open: false, items: [], start: 0, idx: 0, q: '' },
@@ -355,31 +395,171 @@ Alpine.data('createPost', () => ({
     get canSubmit() { return (this.content.trim() || this.files.length || this.tab==='poll') && !this.loading; },
 
     open_modal() { this.open = true; this.$nextTick(() => this.$refs.textarea?.focus()); },
-    close()      { this.open = false; this.reset(); },
+    close()      { this.stopMedia(); this.open = false; this.reset(); },
 
     reset() {
         this.content=''; this.type='text'; this.privacy=window.__defaultPrivacy || 'public';
         this.feeling=''; this.feelingEmoji=''; this.bgColor='';
-        this.files=[]; this.previews=[]; this.location='';
+        this.files=[]; this.previews=[]; this.location=''; this.cover=null; this.coverUrl='';
+        this.rec = { mode: '', state: 'idle', max: 60, secs: 0, facing: 'user', error: '' };
         this.pollOptions=['','']; this.pollEndsAt=''; this.pollMultiple=false; this.tab='text'; this.loading=false;
     },
 
+    isAudioFile(f) { return f.type.startsWith('audio/') || /\.(mp3|wav|wave|m4a|aac|ogg|oga|opus|flac|weba|wma|amr|aif|aiff|mid|midi|3gp|mka|ac3|caf)$/i.test(f.name); },
+
     onFileChange(e) {
-        const newFiles = Array.from(e.target.files);
+        let newFiles = Array.from(e.target.files || []);
+        if (!newFiles.length) return;
+        // Audio et vidéo : un seul fichier par publication
+        if (this.tab === 'audio' || this.tab === 'video') { this.stopMedia(); newFiles = newFiles.slice(0, 1); this.files = []; }
         this.files = [...this.files, ...newFiles].slice(0, 10);
-        this.previews = [];
-        this.files.forEach(f => {
+        this.previews = this.files.map(f => ({ url: '', type: this.isAudioFile(f) ? 'audio' : (f.type || 'image/jpeg'), name: f.name, size: f.size }));
+        this.files.forEach((f, i) => {
+            const audio = this.isAudioFile(f);
+            if (audio || f.type.startsWith('video')) {
+                this.previews[i] = { url: URL.createObjectURL(f), type: audio ? 'audio' : f.type, name: f.name, size: f.size };
+                return;
+            }
             const reader = new FileReader();
-            reader.onload = ev => this.previews.push({ url: ev.target.result, type: f.type });
+            reader.onload = ev => { this.previews[i] = { url: ev.target.result, type: f.type, name: f.name, size: f.size }; };
             reader.readAsDataURL(f);
         });
-        this.type = newFiles[0]?.type?.startsWith('video') ? 'video' : 'photo';
+        const first = this.files[0];
+        this.type = this.isAudioFile(first) ? 'audio' : (first.type.startsWith('video') ? 'video' : 'photo');
+        if (e.target.value !== undefined) { try { e.target.value = ''; } catch {} }
     },
 
     removeFile(i) {
         this.files.splice(i, 1);
         this.previews.splice(i, 1);
         if (!this.files.length) this.type = 'text';
+    },
+
+    onCoverChange(e) {
+        const f = e.target.files?.[0];
+        if (!f) return;
+        if (!f.type.startsWith('image/')) { window.toast('La pochette doit être une image (JPG, PNG, WebP).', 'error'); return; }
+        this.cover = f;
+        this.coverUrl = URL.createObjectURL(f);
+        try { e.target.value = ''; } catch {}
+    },
+    removeCover() { this.cover = null; this.coverUrl = ''; },
+
+    /* ── Enregistrement direct : caméra (vidéo) ou micro (audio), durée maximale au choix ── */
+    get recSupported() { return !!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder); },
+    get recClock() {
+        const f = t => Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
+        return f(this.rec.secs) + ' / ' + f(this.rec.max);
+    },
+
+    pickMime(video) {
+        const list = video
+            ? ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4']
+            : ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
+        return list.find(m => MediaRecorder.isTypeSupported(m)) || '';
+    },
+
+    async openRecorder(mode) {
+        this.rec.mode = mode;
+        this.rec.error = '';
+        this.removeAllFiles();
+        if (!this.recSupported) {
+            this.rec.state = 'error';
+            this.rec.error = "Cet appareil ou ce navigateur ne permet pas l'enregistrement. Utilisez « Choisir un fichier ».";
+            return;
+        }
+        await this.startStream();
+    },
+
+    async startStream() {
+        this.stopStream();
+        const video = this.rec.mode === 'video';
+        try {
+            this._stream = await navigator.mediaDevices.getUserMedia({
+                video: video ? { facingMode: this.rec.facing, width: { ideal: 1280 }, height: { ideal: 720 } } : false,
+                audio: { echoCancellation: true, noiseSuppression: true },
+            });
+            this.rec.state = 'ready';
+            this.$nextTick(() => { const v = this.$refs.recPreview; if (v && video) { v.srcObject = this._stream; v.play().catch(() => {}); } });
+        } catch (e) {
+            this.rec.state = 'error';
+            const n = e?.name || '';
+            this.rec.error = n === 'NotAllowedError' || n === 'SecurityError'
+                ? (video ? "L'accès à la caméra et au micro est refusé. Autorisez-le dans les réglages du navigateur (icône à gauche de l'adresse), puis réessayez."
+                         : "L'accès au micro est refusé. Autorisez-le dans les réglages du navigateur, puis réessayez.")
+                : n === 'NotFoundError' || n === 'OverconstrainedError'
+                    ? (video ? 'Aucune caméra ou aucun micro détecté sur cet appareil.' : 'Aucun micro détecté sur cet appareil.')
+                    : n === 'NotReadableError' ? 'La caméra ou le micro est déjà utilisé par une autre application.'
+                    : "Impossible de démarrer l'enregistrement (" + (e?.message || n || 'erreur inconnue') + ').';
+        }
+    },
+
+    async flipCamera() {
+        if (this.rec.state === 'recording') return;
+        this.rec.facing = this.rec.facing === 'user' ? 'environment' : 'user';
+        await this.startStream();
+    },
+
+    startRec() {
+        if (!this._stream || this.rec.state === 'recording') return;
+        const video = this.rec.mode === 'video';
+        this._chunks = [];
+        this._mime = this.pickMime(video);
+        try {
+            this._mr = new MediaRecorder(this._stream, {
+                ...(this._mime ? { mimeType: this._mime } : {}),
+                audioBitsPerSecond: 64000,
+                ...(video ? { videoBitsPerSecond: 1200000 } : {}),
+            });
+        } catch (e) {
+            this.rec.state = 'error'; this.rec.error = "Ce navigateur ne sait pas enregistrer dans ce format. Utilisez « Choisir un fichier »."; return;
+        }
+        this._mr.ondataavailable = ev => { if (ev.data && ev.data.size) this._chunks.push(ev.data); };
+        this._mr.onstop = () => this.finishRec();
+        this._mr.start(1000);
+        this.rec.secs = 0;
+        this.rec.state = 'recording';
+        clearInterval(this._timer);
+        this._timer = setInterval(() => {
+            this.rec.secs++;
+            if (this.rec.secs >= this.rec.max) this.stopRec();
+        }, 1000);
+    },
+
+    stopRec() {
+        clearInterval(this._timer);
+        if (this._mr && this._mr.state !== 'inactive') this._mr.stop();
+    },
+
+    finishRec() {
+        const video = this.rec.mode === 'video';
+        const mime = (this._mr?.mimeType || this._mime || (video ? 'video/webm' : 'audio/webm')).split(';')[0];
+        const ext = mime.includes('mp4') ? 'mp4' : mime.includes('ogg') ? 'ogg' : 'webm';
+        const blob = new Blob(this._chunks, { type: mime });
+        this._chunks = [];
+        this.stopStream();
+        if (!blob.size) { this.rec.state = 'error'; this.rec.error = "L'enregistrement est vide, recommencez."; return; }
+        const d = new Date();
+        const stamp = d.toISOString().slice(0, 19).replace(/[-:T]/g, '');
+        const file = new File([blob], (video ? 'video-' : 'vocal-') + stamp + '.' + ext, { type: mime });
+        this.files = [file];
+        this.previews = [{ url: URL.createObjectURL(file), type: video ? mime : 'audio', name: file.name, size: file.size }];
+        this.type = video ? 'video' : 'audio';
+        this.rec.state = 'done';
+    },
+
+    /** Recommencer : jette l'enregistrement et rouvre la caméra / le micro. */
+    async redoRec() { const m = this.rec.mode; this.removeAllFiles(); await this.openRecorder(m); },
+
+    removeAllFiles() { this.files = []; this.previews = []; this.type = 'text'; },
+
+    stopStream() { try { this._stream?.getTracks().forEach(t => t.stop()); } catch {} this._stream = null; },
+    stopMedia() {
+        clearInterval(this._timer);
+        if (this._mr && this._mr.state !== 'inactive') { this._mr.onstop = null; try { this._mr.stop(); } catch {} }
+        this._mr = null;
+        this.stopStream();
+        if (this.rec.state === 'recording' || this.rec.state === 'ready' || this.rec.state === 'error') this.rec.state = 'idle';
     },
 
     addPollOption() { if (this.pollOptions.length < 6) this.pollOptions.push(''); },
@@ -397,6 +577,7 @@ Alpine.data('createPost', () => ({
             if (this.bgColor)      fd.append('background_color', this.bgColor);
             if (this.location)     fd.append('location_name', this.location);
             this.files.forEach((f, i) => fd.append(`attachments[${i}]`, f));
+            if (this.cover && this.type === 'audio') fd.append('audio_cover', this.cover);
             if (this.tab === 'poll') {
                 this.pollOptions.filter(o => o.trim()).forEach((o,i) => fd.append(`poll_options[${i}]`, o));
                 if (this.pollEndsAt) fd.append('poll_ends_at', this.pollEndsAt);

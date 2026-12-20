@@ -7,15 +7,39 @@ use Illuminate\Support\Facades\Storage;
 
 class MediaService
 {
-    public function attachToPost(Post $post, UploadedFile $file, int $order = 0): PostMedia
+    /** Extensions audio acceptées (le type MIME détecté est parfois « video/* » pour un fichier audio : m4a, wma, webm…). */
+    public const AUDIO_EXT = ['mp3','wav','wave','m4a','aac','ogg','oga','opus','flac','weba','wma','amr','aif','aiff','mid','midi','3gp','mka','ac3','caf'];
+    private const OTHER_MIMES = ['image/jpeg','image/png','image/gif','image/webp','application/pdf'];
+
+    public static function isAudio(UploadedFile $file): bool
+    {
+        $mime = (string) $file->getMimeType();
+        $ext = strtolower($file->getClientOriginalExtension());
+        return str_starts_with($mime, 'audio/') || in_array($ext, self::AUDIO_EXT, true)
+            || ($mime === 'application/ogg' || $mime === 'application/x-flac');
+    }
+
+    /** Photo, vidéo, audio (tous formats) ou PDF. */
+    public static function isAccepted(UploadedFile $file): bool
+    {
+        $mime = (string) $file->getMimeType();
+        return self::isAudio($file) || str_starts_with($mime, 'video/') || in_array($mime, self::OTHER_MIMES, true);
+    }
+
+    public function attachToPost(Post $post, UploadedFile $file, int $order = 0, ?UploadedFile $cover = null): PostMedia
     {
         $mime = $file->getMimeType();
-        $type = $this->detectType($mime);
+        $type = self::isAudio($file) ? 'audio' : $this->detectType($mime);
         $dir = "posts/{$type}s/".date('Y/m');
         // Image : redressée, réduite, sans métadonnées, avec miniature. Autres fichiers : enregistrés tels quels.
         $saved = $type === 'image'
             ? app(ImageProcessor::class)->store($file, $dir, 'post', thumbnail: true)
             : ['path' => $file->store($dir, media_disk()), 'thumbnail' => null, 'width' => null, 'height' => null, 'size' => $file->getSize()];
+        // Audio : pochette facultative (image redimensionnée), servie comme « miniature » de la publication
+        if ($type === 'audio' && $cover) {
+            $c = app(ImageProcessor::class)->store($cover, 'posts/covers/'.date('Y/m'), 'post');
+            $saved['thumbnail'] = $c['path'];
+        }
         $media = $post->media()->create([
             'type'          => $type,
             'path'          => $saved['path'],

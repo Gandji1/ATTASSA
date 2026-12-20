@@ -3,7 +3,7 @@
     <div x-show="show" x-transition.opacity class="modal-backdrop" style="z-index:9990" role="dialog" aria-modal="true" aria-labelledby="post-stats-title" data-post-stats-modal @keydown.escape.window="show=false">
         <div class="modal" style="max-width:36rem;width:100%" @click.outside="show=false">
             <div class="modal-header flex items-center justify-between">
-                <h2 id="post-stats-title" class="font-bold text-lg">📊 Statistiques de la publication</h2>
+                <h2 id="post-stats-title" class="font-bold text-lg flex items-center gap-2"><x-icon name="chart" class="w-5 h-5" /> Statistiques de la publication</h2>
                 <button class="btn btn-icon btn-ghost" @click="show=false" aria-label="Fermer">✕</button>
             </div>
             <div class="modal-body space-y-4" style="max-height:75vh;overflow:auto">

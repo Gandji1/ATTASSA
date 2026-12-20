@@ -172,11 +172,14 @@ $isSaved = $me && $isModel
         @foreach(array_slice($mediaArr, 0, $mCount > 4 ? 4 : $mCount) as $i => $media)
         @php
             $isVideo  = ($media['type'] ?? $media->type ?? '') === 'video';
+            $isAudio  = ($media['type'] ?? $media->type ?? '') === 'audio';
             $url      = $media['url'] ?? $media->url ?? asset('images/placeholder.svg');
             $thumb    = $media['thumbnail_url'] ?? $media->thumbnail_url ?? $url;
         @endphp
-        <div class="{{ $mCount === 1 ? '' : 'aspect-1-1' }} overflow-hidden {{ $mCount > 1 ? 'rounded-lg' : '' }} relative">
-            @if($isVideo)
+        <div class="{{ $mCount === 1 || $isAudio ? '' : 'aspect-1-1' }} overflow-hidden {{ $mCount > 1 ? 'rounded-lg' : '' }} relative">
+            @if($isAudio)
+            <x-audio-player :src="$url" :cover="($media['thumbnail_url'] ?? $media->thumbnail_url ?? null)" :title="\Illuminate\Support\Str::limit(pathinfo((string) ($media['original_name'] ?? $media->original_name ?? 'Audio'), PATHINFO_FILENAME) ?: 'Audio', 60)" :post-id="$postId" />
+            @elseif($isVideo)
             {{-- Lecteur natif ; la vue n'est comptée qu'à la première lecture (une par membre et par jour, côté serveur) --}}
             <video src="{{ $url }}" poster="{{ $thumb !== $url ? $thumb : '' }}" class="w-full {{ $mCount === 1 ? 'bg-black' : 'h-full object-cover' }}" @if($mCount === 1) style="max-height:34rem" @endif controls playsinline preload="metadata"
                    x-on:play.once="fetch('/posts/{{ $postId }}/view',{method:'POST',headers:{'X-CSRF-TOKEN':window.csrfToken,'Accept':'application/json'}}).catch(()=>{})"></video>
@@ -364,7 +367,7 @@ $isSaved = $me && $isModel
             {{-- Statistiques : auteur, équipe de la page, administrateurs --}}
             @if($canStats)
             <button type="button" class="post-action-btn" data-post-stats-btn @click="$dispatch('open-post-stats', { id: {{ $postId }} })" title="Statistiques de la publication" aria-label="Statistiques">
-                <span class="text-lg leading-none">📊</span> <span class="hidden sm:inline">Statistiques</span>
+                <x-icon name="chart" class="w-5 h-5" /> <span class="hidden sm:inline">Statistiques</span>
             </button>
             @endif
             {{-- Favori --}}

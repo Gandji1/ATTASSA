@@ -12,9 +12,9 @@
             </button>
         </div>
         <div class="flex gap-1 mt-3 pt-3 border-t" style="border-color:var(--c-border)">
-            @foreach([['tab'=>'photo','icon'=>'🖼️','label'=>'Photo','color'=>'text-green-600'],['tab'=>'video','icon'=>'🎬','label'=>'Vidéo','color'=>'text-red-500'],['tab'=>'feeling','icon'=>'😊','label'=>'Humeur','color'=>'text-yellow-500'],['tab'=>'checkin','icon'=>'📍','label'=>'Lieu','color'=>'text-blue-500']] as $a)
+            @foreach([['tab'=>'photo','icon'=>'image','label'=>'Photo','color'=>'text-green-600'],['tab'=>'video','icon'=>'video','label'=>'Vidéo','color'=>'text-red-500'],['tab'=>'audio','icon'=>'music','label'=>'Audio','color'=>'text-purple-500'],['tab'=>'feeling','icon'=>'smile','label'=>'Humeur','color'=>'text-yellow-500'],['tab'=>'checkin','icon'=>'map-pin','label'=>'Lieu','color'=>'text-blue-500']] as $a)
             <button @click="open_modal();tab='{{ $a['tab'] }}'" class="flex items-center gap-1.5 flex-1 justify-center py-2 rounded-lg hover:bg-hover transition text-sm font-semibold {{ $a['color'] }}">
-                <span>{{ $a['icon'] }}</span>
+                <x-icon :name="$a['icon']" class="w-5 h-5" />
                 <span class="hidden sm:inline text-muted font-medium">{{ $a['label'] }}</span>
             </button>
             @endforeach
@@ -29,7 +29,7 @@
             <div class="modal-header">
                 <div class="w-8"></div>
                 <h2 class="modal-title">{{ __('feed.create_post') }}</h2>
-                <button @click="close()" class="btn-close" aria-label="Fermer">✕</button>
+                <button @click="close()" class="btn-close" aria-label="Fermer"><x-icon name="x" class="w-5 h-5" /></button>
             </div>
 
             {{-- Auteur + confidentialité --}}
@@ -38,20 +38,20 @@
                 <div>
                     <p class="font-bold">{{ auth()->user()->full_name }}</p>
                     <select x-model="privacy" class="select text-xs mt-1 w-auto py-1 px-2 h-auto" style="border-radius:.5rem">
-                        <option value="public">🌍 {{ __('app.public') }}</option>
-                        <option value="friends">👥 {{ __('app.friends') }}</option>
-                        <option value="only_me">🔒 {{ __('app.only_me') }}</option>
+                        <option value="public">{{ __('app.public') }}</option>
+                        <option value="friends">{{ __('app.friends') }}</option>
+                        <option value="only_me">{{ __('app.only_me') }}</option>
                     </select>
                 </div>
             </div>
 
             {{-- Onglets de type --}}
             <div class="flex gap-1 px-4 pt-3 border-b pb-3 overflow-x-auto no-scroll" style="border-color:var(--c-border)">
-                @foreach([['t'=>'text','icon'=>'📝','label'=>'Texte'],['t'=>'photo','icon'=>'🖼️','label'=>'Photo'],['t'=>'video','icon'=>'🎬','label'=>'Vidéo'],['t'=>'feeling','icon'=>'😊','label'=>'Humeur'],['t'=>'poll','icon'=>'📊','label'=>'Sondage'],['t'=>'checkin','icon'=>'📍','label'=>'Lieu'],['t'=>'gif','icon'=>'🎞️','label'=>'GIF']] as $t)
+                @foreach([['t'=>'text','icon'=>'text','label'=>'Texte'],['t'=>'photo','icon'=>'image','label'=>'Photo'],['t'=>'video','icon'=>'video','label'=>'Vidéo'],['t'=>'audio','icon'=>'music','label'=>'Audio'],['t'=>'feeling','icon'=>'smile','label'=>'Humeur'],['t'=>'poll','icon'=>'chart','label'=>'Sondage'],['t'=>'checkin','icon'=>'map-pin','label'=>'Lieu'],['t'=>'gif','icon'=>'gif','label'=>'GIF']] as $t)
                 <button @click="tab='{{ $t['t'] }}'"
                         :class="tab==='{{ $t['t'] }}' ? 'bg-primary text-white' : 'bg-hover text-muted hover:bg-border'"
                         class="flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition flex-shrink-0">
-                    <span>{{ $t['icon'] }}</span> {{ $t['label'] }}
+                    <x-icon :name="$t['icon']" class="w-4 h-4" /> {{ $t['label'] }}
                 </button>
                 @endforeach
             </div>
@@ -75,7 +75,11 @@
                             <button type="button" @mousedown.prevent="pickMention(it)" role="option"
                                     class="w-full flex items-center gap-2 px-3 py-2 text-left hover:bg-primary/10"
                                     :class="i === mention.idx ? 'bg-primary/10' : ''">
-                                <template x-if="it.group"><span class="w-8 h-8 rounded-full bg-primary/15 text-primary flex items-center justify-center shrink-0" x-text="it.word==='amis' ? '👥' : it.word==='public' ? '📢' : '🔔'"></span></template>
+                                <template x-if="it.group"><span class="w-8 h-8 rounded-full bg-primary/15 text-primary flex items-center justify-center shrink-0">
+                                    <template x-if="it.word==='amis'"><x-icon name="users" class="w-4 h-4" /></template>
+                                    <template x-if="it.word==='public'"><x-icon name="megaphone" class="w-4 h-4" /></template>
+                                    <template x-if="it.word!=='amis' && it.word!=='public'"><x-icon name="users" class="w-4 h-4" /></template>
+                                </span></template>
                                 <template x-if="!it.group"><img :src="it.avatar" alt="" class="w-8 h-8 rounded-full object-cover shrink-0"></template>
                                 <span class="min-w-0"><span class="block font-semibold truncate" x-text="it.label"></span><span class="block text-xs text-muted truncate" x-text="it.group ? '@' + it.word + ' · ' + it.hint : it.hint"></span></span>
                             </button>
@@ -111,39 +115,158 @@
                     @endforeach
                 </div>
 
-                {{-- Upload photos/vidéos --}}
-                <div x-show="tab==='photo'||tab==='video'" x-cloak>
+                {{-- Photos : sélection de fichiers --}}
+                <div x-show="tab==='photo'" x-cloak>
                     <div x-show="!files.length"
-                         @click="$refs.fileInput.click()"
+                         @click="$refs.photoInput.click()"
                          @dragover.prevent @dragenter.prevent="$el.classList.add('border-primary')"
                          @dragleave="$el.classList.remove('border-primary')"
                          @drop.prevent="onFileChange({target:{files:$event.dataTransfer.files}})"
                          class="border-2 border-dashed rounded-xl p-8 text-center cursor-pointer hover:border-primary hover:bg-primary/5 transition-all mt-2"
                          style="border-color:var(--c-border)">
-                        <span class="text-4xl block mb-2" x-text="tab==='video'?'🎬':'🖼️'"></span>
+                        <x-icon name="image" class="w-10 h-10 mx-auto mb-2 text-green-600" :stroke="1.5" />
                         <p class="font-semibold text-sm">Glissez ou cliquez pour ajouter</p>
-                        <p class="text-xs text-muted mt-1" x-text="tab==='video'?'MP4 · WebM · max 500 Mo':'JPG · PNG · GIF · max 10 Mo · jusqu\'à 10 fichiers'"></p>
+                        <p class="text-xs text-muted mt-1">JPG · PNG · GIF · WebP · jusqu'à 10 fichiers</p>
                     </div>
-                    <input x-ref="fileInput" type="file" :accept="tab==='video'?'video/*':'image/*'" :multiple="tab!=='video'" class="hidden" @change="onFileChange($event)">
-
-                    {{-- Prévisualisations --}}
-                    <div x-show="files.length" class="mt-3 grid gap-2" :class="previews.length===1?'grid-cols-1':previews.length===2?'grid-cols-2':'grid-cols-3'" x-cloak>
+                    <input x-ref="photoInput" type="file" accept="image/*" multiple class="hidden" @change="onFileChange($event)">
+                    <div x-show="files.length && type==='photo'" class="mt-3 grid gap-2" :class="previews.length===1?'grid-cols-1':previews.length===2?'grid-cols-2':'grid-cols-3'" x-cloak>
                         <template x-for="(p,i) in previews" :key="i">
                             <div class="relative rounded-xl overflow-hidden" :class="previews.length===1?'aspect-16-9':'aspect-1-1'">
-                                <template x-if="p.type.startsWith('video')">
-                                    <video :src="p.url" class="w-full h-full object-cover"></video>
-                                </template>
-                                <template x-if="!p.type.startsWith('video')">
-                                    <img :src="p.url" class="w-full h-full object-cover">
-                                </template>
-                                <button @click.stop="removeFile(i)"
-                                        class="absolute top-1 right-1 w-7 h-7 bg-black/60 text-white rounded-full text-xs font-bold hover:bg-black/80 transition">✕</button>
+                                <img :src="p.url" x-show="p.url" class="w-full h-full object-cover" alt="">
+                                <button @click.stop="removeFile(i)" class="absolute top-1 right-1 w-7 h-7 bg-black/60 text-white rounded-full flex items-center justify-center hover:bg-black/80 transition" aria-label="Retirer"><x-icon name="x" class="w-4 h-4" /></button>
                             </div>
                         </template>
-                        <button x-show="previews.length < 10 && tab==='photo'"
-                                @click="$refs.fileInput.click()"
+                        <button x-show="previews.length < 10" @click="$refs.photoInput.click()"
                                 class="aspect-1-1 border-2 border-dashed rounded-xl flex items-center justify-center text-3xl text-muted hover:border-primary hover:text-primary transition"
-                                style="border-color:var(--c-border)">+</button>
+                                style="border-color:var(--c-border)" aria-label="Ajouter une photo">+</button>
+                    </div>
+                </div>
+
+                {{-- Vidéo : enregistrer avec la caméra, ou choisir un fichier --}}
+                <div x-show="tab==='video'" x-cloak class="mt-2">
+                    <input x-ref="videoInput" type="file" accept="video/*" class="hidden" @change="onFileChange($event)">
+
+                    {{-- Choix : enregistrer / fichier --}}
+                    <div x-show="rec.state==='idle' && !files.length" class="grid grid-cols-2 gap-2">
+                        <button type="button" @click="openRecorder('video')" class="rounded-xl border-2 border-dashed p-5 text-center hover:border-primary hover:bg-primary/5 transition" style="border-color:var(--c-border)">
+                            <x-icon name="record" class="w-9 h-9 mx-auto mb-2 text-red-500" :stroke="1.5" />
+                            <p class="font-semibold text-sm">Enregistrer</p>
+                            <p class="text-xs text-muted mt-1">Avec la caméra de cet appareil</p>
+                        </button>
+                        <button type="button" @click="$refs.videoInput.click()" class="rounded-xl border-2 border-dashed p-5 text-center hover:border-primary hover:bg-primary/5 transition" style="border-color:var(--c-border)">
+                            <x-icon name="upload" class="w-9 h-9 mx-auto mb-2 text-muted" :stroke="1.5" />
+                            <p class="font-semibold text-sm">Choisir un fichier</p>
+                            <p class="text-xs text-muted mt-1">MP4 · MOV · WebM</p>
+                        </button>
+                    </div>
+
+                    {{-- Caméra --}}
+                    <div x-show="rec.mode==='video' && (rec.state==='ready' || rec.state==='recording')" x-cloak>
+                        <div class="relative rounded-xl overflow-hidden bg-black" style="aspect-ratio:16/10;max-height:55vh">
+                            <video x-ref="recPreview" class="w-full h-full object-cover" :class="rec.facing==='user' ? '-scale-x-100' : ''" muted playsinline autoplay></video>
+                            <div x-show="rec.state==='recording'" class="absolute top-3 left-3 flex items-center gap-2 px-2.5 py-1 rounded-full bg-black/60 text-white text-xs font-semibold tabular-nums">
+                                <span class="w-2 h-2 rounded-full bg-red-500 animate-pulse"></span><span x-text="recClock"></span>
+                            </div>
+                            <button type="button" x-show="rec.state==='ready'" @click="flipCamera()" class="absolute top-3 right-3 w-9 h-9 rounded-full bg-black/60 text-white flex items-center justify-center" aria-label="Changer de caméra"><x-icon name="flip" class="w-5 h-5" /></button>
+                            <div x-show="rec.state==='recording'" class="absolute bottom-0 left-0 h-1 bg-red-500" :style="`width:${(rec.secs/rec.max)*100}%`"></div>
+                        </div>
+                        <div x-show="rec.state==='ready'" class="mt-3">
+                            <p class="text-xs text-muted mb-1.5">Durée maximale</p>
+                            <div class="flex gap-1.5 flex-wrap">
+                                <template x-for="d in durations" :key="d.s">
+                                    <button type="button" @click="rec.max=d.s" :class="rec.max===d.s ? 'bg-primary text-white' : 'bg-hover text-muted'" class="px-3 py-1.5 rounded-full text-xs font-semibold transition" x-text="d.l"></button>
+                                </template>
+                            </div>
+                        </div>
+                        <div class="flex items-center justify-center gap-3 mt-3">
+                            <button type="button" x-show="rec.state==='ready'" @click="startRec()" class="btn btn-lg flex items-center gap-2 text-white" style="background:#EF4444"><x-icon name="record" class="w-5 h-5" /> Démarrer</button>
+                            <button type="button" x-show="rec.state==='recording'" @click="stopRec()" class="btn btn-lg flex items-center gap-2 text-white" style="background:#1C1E21"><x-icon name="stop" class="w-5 h-5" /> Terminer</button>
+                        </div>
+                    </div>
+
+                    {{-- Erreur --}}
+                    <div x-show="rec.state==='error' && rec.mode==='video'" x-cloak class="rounded-xl border p-4 text-sm" style="border-color:var(--c-danger);color:var(--c-danger)">
+                        <p x-text="rec.error"></p>
+                        <div class="flex gap-2 mt-3">
+                            <button type="button" class="btn btn-sm btn-secondary" @click="openRecorder('video')">Réessayer</button>
+                            <button type="button" class="btn btn-sm btn-secondary" @click="rec.state='idle'; $refs.videoInput.click()">Choisir un fichier</button>
+                        </div>
+                    </div>
+
+                    {{-- Aperçu de la vidéo prête --}}
+                    <div x-show="files.length && type==='video'" x-cloak>
+                        <template x-for="(p,i) in previews" :key="'v'+i">
+                            <div class="relative rounded-xl overflow-hidden bg-black">
+                                <video :src="p.url" class="w-full" style="max-height:55vh" controls playsinline></video>
+                            </div>
+                        </template>
+                        <div class="flex gap-2 mt-2">
+                            <button type="button" class="btn btn-sm btn-secondary flex items-center gap-1.5" x-show="rec.mode==='video'" @click="redoRec()"><x-icon name="flip" class="w-4 h-4" /> Recommencer</button>
+                            <button type="button" class="btn btn-sm btn-secondary" @click="removeAllFiles(); rec.state='idle'; rec.mode=''">Retirer</button>
+                        </div>
+                    </div>
+                </div>
+
+                {{-- Audio : fichier (tous formats) ou enregistrement micro, avec pochette --}}
+                <div x-show="tab==='audio'" x-cloak class="mt-2">
+                    <input x-ref="audioInput" type="file" accept="audio/*,.mp3,.wav,.wave,.m4a,.aac,.ogg,.oga,.opus,.flac,.weba,.wma,.amr,.aif,.aiff,.mid,.midi,.3gp,.mka,.ac3,.caf" class="hidden" @change="onFileChange($event)">
+                    <input x-ref="coverInput" type="file" accept="image/*" class="hidden" @change="onCoverChange($event)">
+
+                    <div x-show="rec.state==='idle' && !files.length" class="grid grid-cols-2 gap-2">
+                        <button type="button" @click="$refs.audioInput.click()" class="rounded-xl border-2 border-dashed p-5 text-center hover:border-primary hover:bg-primary/5 transition" style="border-color:var(--c-border)">
+                            <x-icon name="music" class="w-9 h-9 mx-auto mb-2 text-purple-500" :stroke="1.5" />
+                            <p class="font-semibold text-sm">Choisir un fichier audio</p>
+                            <p class="text-xs text-muted mt-1">MP3 · WAV · M4A · AAC · OGG · FLAC…</p>
+                        </button>
+                        <button type="button" @click="openRecorder('audio')" class="rounded-xl border-2 border-dashed p-5 text-center hover:border-primary hover:bg-primary/5 transition" style="border-color:var(--c-border)">
+                            <x-icon name="mic" class="w-9 h-9 mx-auto mb-2 text-red-500" :stroke="1.5" />
+                            <p class="font-semibold text-sm">Enregistrer ma voix</p>
+                            <p class="text-xs text-muted mt-1">Avec le micro de cet appareil</p>
+                        </button>
+                    </div>
+
+                    {{-- Micro --}}
+                    <div x-show="rec.mode==='audio' && (rec.state==='ready' || rec.state==='recording')" x-cloak class="rounded-xl border p-5 text-center" style="border-color:var(--c-border)">
+                        <div class="w-16 h-16 mx-auto rounded-full flex items-center justify-center text-white" :class="rec.state==='recording' ? 'animate-pulse' : ''" style="background:#EF4444"><x-icon name="mic" class="w-8 h-8" /></div>
+                        <p class="mt-2 text-sm font-semibold tabular-nums" x-text="rec.state==='recording' ? recClock : 'Prêt à enregistrer'"></p>
+                        <div x-show="rec.state==='ready'" class="flex gap-1.5 flex-wrap justify-center mt-3">
+                            <template x-for="d in durations" :key="'a'+d.s">
+                                <button type="button" @click="rec.max=d.s" :class="rec.max===d.s ? 'bg-primary text-white' : 'bg-hover text-muted'" class="px-3 py-1.5 rounded-full text-xs font-semibold transition" x-text="d.l"></button>
+                            </template>
+                        </div>
+                        <div class="mt-3">
+                            <button type="button" x-show="rec.state==='ready'" @click="startRec()" class="btn btn-lg inline-flex items-center gap-2 text-white" style="background:#EF4444"><x-icon name="record" class="w-5 h-5" /> Démarrer</button>
+                            <button type="button" x-show="rec.state==='recording'" @click="stopRec()" class="btn btn-lg inline-flex items-center gap-2 text-white" style="background:#1C1E21"><x-icon name="stop" class="w-5 h-5" /> Terminer</button>
+                        </div>
+                    </div>
+
+                    <div x-show="rec.state==='error' && rec.mode==='audio'" x-cloak class="rounded-xl border p-4 text-sm" style="border-color:var(--c-danger);color:var(--c-danger)">
+                        <p x-text="rec.error"></p>
+                        <div class="flex gap-2 mt-3">
+                            <button type="button" class="btn btn-sm btn-secondary" @click="openRecorder('audio')">Réessayer</button>
+                            <button type="button" class="btn btn-sm btn-secondary" @click="rec.state='idle'; $refs.audioInput.click()">Choisir un fichier</button>
+                        </div>
+                    </div>
+
+                    {{-- Fichier prêt + pochette --}}
+                    <div x-show="files.length && type==='audio'" x-cloak>
+                        <div class="flex items-center gap-3 p-3 rounded-xl border" style="border-color:var(--c-border)">
+                            <button type="button" @click="$refs.coverInput.click()" class="relative w-20 h-20 rounded-xl overflow-hidden flex-shrink-0 flex flex-col items-center justify-center text-white text-[11px] font-semibold gap-1" style="background:linear-gradient(135deg,var(--c-primary,#F97316),#8B5CF6)" aria-label="Choisir une pochette">
+                                <img x-show="coverUrl" :src="coverUrl" class="absolute inset-0 w-full h-full object-cover" alt="">
+                                <template x-if="!coverUrl"><span class="flex flex-col items-center gap-1"><x-icon name="image" class="w-6 h-6" />Pochette</span></template>
+                            </button>
+                            <div class="flex-1 min-w-0">
+                                <p class="text-sm font-semibold truncate" x-text="previews[0]?.name"></p>
+                                <p class="text-xs text-muted" x-text="previews[0] ? (previews[0].size>=1048576 ? (previews[0].size/1048576).toFixed(1)+' Mo' : Math.max(1,Math.round(previews[0].size/1024))+' Ko') : ''"></p>
+                                <audio :src="previews[0]?.url" controls class="w-full mt-1.5 h-9"></audio>
+                            </div>
+                        </div>
+                        <div class="flex gap-2 mt-2 flex-wrap">
+                            <button type="button" class="btn btn-sm btn-secondary" @click="$refs.coverInput.click()" x-text="coverUrl ? 'Changer la pochette' : 'Ajouter une pochette (miniature)'"></button>
+                            <button type="button" class="btn btn-sm btn-secondary" x-show="coverUrl" @click="removeCover()">Retirer la pochette</button>
+                            <button type="button" class="btn btn-sm btn-secondary" x-show="rec.mode==='audio'" @click="redoRec()">Recommencer</button>
+                            <button type="button" class="btn btn-sm btn-secondary" @click="removeAllFiles(); rec.state='idle'; rec.mode=''">Retirer</button>
+                        </div>
                     </div>
                 </div>
 
@@ -194,16 +317,16 @@
                 {{-- Taguer des amis, localisation rapide --}}
                 <div class="flex items-center gap-3 mt-4 pt-3 border-t flex-wrap" style="border-color:var(--c-border)">
                     <button class="flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-primary transition">
-                        <span class="text-lg">👥</span> Taguer
+                        <x-icon name="users" class="w-5 h-5" /> Taguer
                     </button>
                     <button @click="tab='checkin'" class="flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-primary transition">
-                        <span class="text-lg">📍</span> Lieu
+                        <x-icon name="map-pin" class="w-5 h-5" /> Lieu
                     </button>
                     <button @click="tab='feeling'" class="flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-primary transition">
-                        <span class="text-lg">😊</span> Humeur
+                        <x-icon name="smile" class="w-5 h-5" /> Humeur
                     </button>
                     <button @click="tab='gif'" class="flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-primary transition">
-                        <span class="text-lg">🎞️</span> GIF
+                        <x-icon name="gif" class="w-5 h-5" /> GIF
                     </button>
                 </div>
             </div>

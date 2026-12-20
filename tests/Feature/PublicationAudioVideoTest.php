@@ -1,0 +1,133 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Jobs\ProcessPostVideoJob;
+use App\Models\Post;
+use App\Models\User;
+use Database\Seeders\RolesSeeder;
+use Database\Seeders\SettingsSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Routing\Middleware\ThrottleRequests;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+/** Publications audio (tous formats, pochette), vidéo enregistrée à la caméra, icônes SVG. */
+class PublicationAudioVideoTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(RolesSeeder::class);
+        $this->seed(SettingsSeeder::class);
+        $this->withoutMiddleware(ThrottleRequests::class);
+        Storage::fake(media_disk());
+    }
+
+    private function membre(): User
+    {
+        return User::factory()->create();
+    }
+
+    /** @dataProvider formatsAudio */
+    public function test_tous_les_formats_audio_sont_acceptes(string $nom, string $mime): void
+    {
+        $u = $this->membre();
+        $this->actingAs($u)->post('/posts', [
+            'content' => 'Ma musique', 'privacy' => 'public',
+            'attachments' => [UploadedFile::fake()->create($nom, 400, $mime)],
+        ], ['Accept' => 'application/json'])->assertCreated();
+
+        $post = Post::latest('id')->first();
+        $this->assertSame('audio', $post->type);
+        $this->assertSame('audio', $post->media()->first()->type);
+    }
+
+    public static function formatsAudio(): array
+    {
+        return [
+            'mp3' => ['chanson.mp3', 'audio/mpeg'], 'wav' => ['voix.wav', 'audio/x-wav'], 'm4a' => ['memo.m4a', 'video/mp4'],
+            'ogg' => ['son.ogg', 'audio/ogg'], 'flac' => ['studio.flac', 'audio/flac'], 'aac' => ['clip.aac', 'audio/aac'],
+            'wma' => ['vieux.wma', 'video/x-ms-asf'], 'amr' => ['appel.amr', 'application/octet-stream'], 'opus' => ['tchat.opus', 'audio/opus'],
+            'webm' => ['vocal.weba', 'audio/webm'],
+        ];
+    }
+
+    public function test_pochette_audio_enregistree_comme_miniature(): void
+    {
+        $u = $this->membre();
+        $this->actingAs($u)->post('/posts', [
+            'content' => '', 'privacy' => 'public',
+            'attachments' => [UploadedFile::fake()->create('titre.mp3', 300, 'audio/mpeg')],
+            'audio_cover' => UploadedFile::fake()->image('pochette.jpg', 600, 600),
+        ], ['Accept' => 'application/json'])->assertCreated();
+
+        $media = Post::latest('id')->first()->media()->first();
+        $this->assertNotNull($media->thumbnail);
+        Storage::disk(media_disk())->assertExists($media->thumbnail);
+        $this->assertNotNull($media->thumbnail_url);
+    }
+
+    public function test_pochette_doit_etre_une_image(): void
+    {
+        $u = $this->membre();
+        $this->actingAs($u)->post('/posts', [
+            'content' => 'x', 'attachments' => [UploadedFile::fake()->create('titre.mp3', 300, 'audio/mpeg')],
+            'audio_cover' => UploadedFile::fake()->create('pas-une-image.pdf', 10, 'application/pdf'),
+        ], ['Accept' => 'application/json'])->assertStatus(422)->assertJsonValidationErrors('audio_cover');
+    }
+
+    public function test_fichier_dangereux_refuse(): void
+    {
+        $u = $this->membre();
+        $this->actingAs($u)->post('/posts', [
+            'content' => 'x', 'attachments' => [UploadedFile::fake()->create('virus.exe', 10, 'application/x-msdownload')],
+        ], ['Accept' => 'application/json'])->assertStatus(422)->assertJsonValidationErrors('attachments.0');
+    }
+
+    public function test_video_enregistree_a_la_camera_est_une_publication_video_traitee(): void
+    {
+        Queue::fake();
+        $u = $this->membre();
+        // MediaRecorder produit du WebM (Chrome/Firefox) ou du MP4 (Safari) ; 10 min ≈ 90 Mo : au-dessus de l'ancienne limite de 100 Mo non, mais testons 95 Mo
+        $this->actingAs($u)->post('/posts', [
+            'content' => 'Ma vidéo', 'privacy' => 'public',
+            'attachments' => [UploadedFile::fake()->create('video-20261220.webm', 95 * 1024, 'video/webm')],
+        ], ['Accept' => 'application/json'])->assertCreated();
+
+        $post = Post::latest('id')->first();
+        $this->assertSame('video', $post->type);
+        Queue::assertPushed(ProcessPostVideoJob::class);
+    }
+
+    public function test_publication_audio_affiche_un_lecteur(): void
+    {
+        $u = $this->membre();
+        $this->actingAs($u)->post('/posts', [
+            'content' => 'Écoutez', 'privacy' => 'public',
+            'attachments' => [UploadedFile::fake()->create('ma-chanson.mp3', 200, 'audio/mpeg')],
+        ], ['Accept' => 'application/json'])->assertCreated();
+        $post = Post::latest('id')->first();
+
+        $this->actingAs($u)->get("/posts/{$post->id}")->assertOk()
+            ->assertSee('audioPlayer()', false)->assertSee('ma-chanson');
+    }
+
+    public function test_composeur_propose_enregistrement_audio_et_icones_svg(): void
+    {
+        $u = $this->membre();
+        $this->actingAs($u)->get('/')->assertOk();
+        $html = view('components.create-post-modal')->render();
+        $this->assertStringContainsString('openRecorder(\'video\')', $html);
+        $this->assertStringContainsString('openRecorder(\'audio\')', $html);
+        $this->assertStringContainsString('tab===\'audio\'', $html);
+        // Plus d'emojis en guise d'icônes dans le composeur
+        foreach (['🖼️', '🎬', '📍', '🎞️', '📝', '📊'] as $emoji) {
+            $this->assertStringNotContainsString($emoji, $html, "emoji $emoji encore présent");
+        }
+    }
+}
