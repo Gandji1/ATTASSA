@@ -11,7 +11,7 @@
         <section class="card card-body space-y-2">
             <h2 class="font-bold">Personnes et pages</h2>
             @foreach($people as $u)
-                <a href="{{ route('auth.login', ['next' => '/'.($u->username ?: $u->id)]) }}" class="flex items-center gap-3 hover:bg-hover rounded-lg p-1.5">
+                <a href="{{ url('/'.($u->username ?: $u->id)) }}" class="flex items-center gap-3 hover:bg-hover rounded-lg p-1.5">
                     <img src="{{ $u->avatar_url }}" alt="" class="avatar avatar-sm"><span class="font-medium text-sm">{{ $u->full_name }}</span>
                     @if($u->is_verified)<span class="verified-icon text-[10px]">✓</span>@endif
                 </a>

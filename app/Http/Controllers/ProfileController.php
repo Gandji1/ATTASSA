@@ -19,6 +19,10 @@ class ProfileController extends Controller
     {
         $profile = $this->findProfile($identifier);
         $viewer  = Auth::user();
+        // Visiteur sans compte : page publique en lecture seule
+        if (! $viewer) {
+            return app(VisiteurController::class)->profile($profile);
+        }
         $this->guard($profile, $viewer);
         $data = $this->profileService->getProfileData($profile, $viewer);
         return view('profile.show', $data);

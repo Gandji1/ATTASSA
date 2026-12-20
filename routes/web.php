@@ -103,6 +103,7 @@ Route::get('/robots.txt', [\App\Http\Controllers\SitemapController::class, 'robo
 Route::middleware('throttle:global')->group(function () {
     Route::get('/', [FeedController::class, 'index'])->name('feed.index');
     Route::get('/decouvrir/plus', [\App\Http\Controllers\VisiteurController::class, 'more'])->name('visiteur.more');
+    Route::get('/videos', [\App\Http\Controllers\VisiteurController::class, 'videos'])->name('visiteur.videos');
     Route::get('/recherche', [\App\Http\Controllers\VisiteurController::class, 'search'])->name('visiteur.search');
     Route::get('/annonces', [\App\Http\Controllers\VisiteurController::class, 'marketplace'])->name('visiteur.marketplace');
 });
@@ -560,7 +561,9 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::get('/{identifier}/friends', [ProfileController::class, 'friends'])->name('profile.friends');
     Route::get('/{identifier}/photos', [ProfileController::class, 'photos'])->name('profile.photos');
     Route::get('/{identifier}/about', [ProfileController::class, 'about'])->name('profile.about');
-    Route::get('/{identifier}', [ProfileController::class, 'show'])
-        ->where('identifier', '[A-Za-z0-9._-]+')
-        ->name('profile.show');
 });
+
+// Profil : ouvert aux visiteurs (contenu public seulement, voir VisiteurController::profile) ; toujours tout à la fin.
+Route::middleware('throttle:global')->get('/{identifier}', [ProfileController::class, 'show'])
+    ->where('identifier', '[A-Za-z0-9._-]+')
+    ->name('profile.show');

@@ -34,7 +34,8 @@ class VisiteurController extends Controller
     /** Suite du défilement infini (HTML des cartes). */
     public function more(Request $request)
     {
-        $posts = $this->posts(max(1, $request->integer('page', 2)), trim((string) $request->input('q')));
+        $posts = $this->posts(max(1, $request->integer('page', 2)), trim((string) $request->input('q')),
+            $request->integer('user') ?: null, $request->boolean('videos'));
         $items = $posts->getCollection()->map(fn ($p) => ['id' => $p->id, 'html' => view('components.post-card', ['post' => $p])->render()])->values();
 
         return response()->json([
@@ -64,6 +65,30 @@ class VisiteurController extends Controller
         ]);
     }
 
+    /** Vidéos publiques (équivalent visiteur de Reels / Watch). */
+    public function videos(Request $request)
+    {
+        return view('visiteur.videos', ['posts' => $this->posts($request->integer('page', 1), '', null, true)]);
+    }
+
+    /**
+     * Profil vu par un visiteur : identité et publications « tout le monde » seulement.
+     * Si le profil est réservé aux amis ou privé, seule la carte de visite est montrée.
+     */
+    public function profile(User $profile)
+    {
+        abort_if(! $profile->is_active || $profile->is_banned, 404);
+        $ouvert = ($profile->privacy_profile ?? 'public') === 'public';
+
+        return view('visiteur.profile', [
+            'profile' => $profile,
+            'ouvert'  => $ouvert,
+            'posts'   => $ouvert ? $this->posts(1, '', $profile->id) : null,
+            'amis'    => $ouvert ? \App\Models\Friendship::where('status', 'accepted')
+                ->where(fn ($w) => $w->where('sender_id', $profile->id)->orWhere('receiver_id', $profile->id))->count() : null,
+        ]);
+    }
+
     /** Annonces Marketplace visibles sans compte. */
     public function marketplace(Request $request)
     {
@@ -80,16 +105,18 @@ class VisiteurController extends Controller
     }
 
     /** Publications publiques, classées par engagement (récentes d'abord à égalité). */
-    private function posts(int $page, string $q = '')
+    private function posts(int $page, string $q = '', ?int $userId = null, bool $videos = false)
     {
         $query = Post::publicToAll()
             ->select('posts.*')->withCount(['reactions', 'allComments'])
             ->with(['user', 'media', 'poll.options', 'postable', 'sharedPost.user', 'sharedPost.media'])
+            ->when($userId, fn ($w) => $w->where('posts.user_id', $userId)->where('posts.postable_type', User::class))
+            ->when($videos, fn ($w) => $w->whereHas('media', fn ($m) => $m->where('type', 'video')))
             ->when($q !== '', fn ($w) => $w->whereLike('posts.content', '%'.addcslashes($q, '%_\\').'%'))
-            ->when($q === '', fn ($w) => $w->where(fn ($t) => $t->where('posts.published_at', '>=', now()->subDays(30))
+            ->when($q === '' && ! $userId, fn ($w) => $w->where(fn ($t) => $t->where('posts.published_at', '>=', now()->subDays(30))
                 ->orWhere(fn ($u) => $u->whereNull('posts.published_at')->where('posts.created_at', '>=', now()->subDays(30)))));
 
-        $query = $q === ''
+        $query = ($q === '' && ! $userId)
             ? $query->orderByRaw(EngagementRanker::rankSql(0, []).' DESC')->orderByDesc('posts.id')
             : $query->orderByRaw('COALESCE(posts.published_at, posts.created_at) DESC')->orderByDesc('posts.id');
 

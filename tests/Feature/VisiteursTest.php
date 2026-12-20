@@ -162,4 +162,52 @@ class VisiteursTest extends TestCase
         $this->assertStringNotContainsString(route('share.post', $prive->id), $xml);
         $this->get('/robots.txt')->assertOk()->assertSee('Sitemap:', false)->assertSee('Disallow: /admin', false);
     }
+
+    public function test_un_visiteur_voit_un_profil_public_et_ses_publications_publiques(): void
+    {
+        $auteur = $this->membre(['username' => 'awa.dossou']);
+        $this->publication(['user_id' => $auteur->id, 'content' => 'Texte public d\'Awa']);
+        $this->publication(['user_id' => $auteur->id, 'content' => 'Texte réservé aux amis', 'privacy' => 'friends']);
+
+        $this->get('/awa.dossou')->assertOk()
+            ->assertSee('Texte public d&#039;Awa', false)
+            ->assertDontSee('Texte réservé aux amis', false)
+            ->assertSee("login.ask('ajouter", false);
+    }
+
+    public function test_un_profil_prive_ne_montre_que_la_carte_de_visite(): void
+    {
+        $auteur = $this->membre(['username' => 'prive.x', 'privacy_profile' => 'friends', 'bio' => 'Ma bio secrète']);
+        $this->publication(['user_id' => $auteur->id, 'content' => 'Publication publique mais profil fermé']);
+
+        $this->get('/prive.x')->assertOk()
+            ->assertSee('Ce profil n&#039;est pas public', false)
+            ->assertDontSee('Ma bio secrète', false)
+            ->assertDontSee('Publication publique mais profil fermé', false);
+    }
+
+    public function test_un_profil_banni_ou_inconnu_est_introuvable_pour_un_visiteur(): void
+    {
+        $this->membre(['username' => 'banni.x', 'is_banned' => true]);
+        $this->get('/banni.x')->assertNotFound();
+        $this->get('/personne.inconnue')->assertNotFound();
+    }
+
+    public function test_la_page_videos_ne_liste_que_des_videos_publiques(): void
+    {
+        $video = $this->publication(['content' => 'Ma vidéo ouverte', 'type' => 'video']);
+        \App\Models\PostMedia::create(['post_id' => $video->id, 'type' => 'video', 'path' => 'v.mp4', 'sort_order' => 0]);
+        $this->publication(['content' => 'Un simple texte']);
+        $privee = $this->publication(['content' => 'Vidéo entre amis', 'privacy' => 'friends', 'type' => 'video']);
+        \App\Models\PostMedia::create(['post_id' => $privee->id, 'type' => 'video', 'path' => 'w.mp4', 'sort_order' => 0]);
+
+        $this->get('/videos')->assertOk()->assertSee('Ma vidéo ouverte', false)
+            ->assertDontSee('Un simple texte', false)->assertDontSee('Vidéo entre amis', false);
+    }
+
+    public function test_un_membre_connecte_voit_toujours_son_profil_complet(): void
+    {
+        $moi = $this->membre(['username' => 'moi.meme']);
+        $this->actingAs($moi)->get('/moi.meme')->assertOk()->assertDontSee("login.ask('ajouter", false);
+    }
 }

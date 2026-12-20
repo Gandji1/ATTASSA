@@ -149,6 +149,7 @@ $navLinks = [
     <div class="navbar-nav hidden md:flex">
         <a href="{{ route('feed.index') }}" class="navbar-icon {{ request()->routeIs('feed.index') ? 'active' : '' }}" data-tooltip="{{ __('app.feed') }}" aria-label="{{ __('app.feed') }}">🏠</a>
         <a href="{{ route('visiteur.marketplace') }}" class="navbar-icon {{ request()->routeIs('visiteur.marketplace') ? 'active' : '' }}" data-tooltip="{{ __('app.marketplace') }}" aria-label="{{ __('app.marketplace') }}">🛒</a>
+        <a href="{{ route('visiteur.videos') }}" class="navbar-icon {{ request()->routeIs('visiteur.videos') ? 'active' : '' }}" data-tooltip="Vidéos" aria-label="Vidéos">🎬</a>
     </div>
     @endguest
     @auth
@@ -348,6 +349,7 @@ $navLinks = [
         @guest
         <a href="{{ route('feed.index') }}" class="sidebar-link"><span>🏠</span><span>{{ __('app.feed') }}</span></a>
         <a href="{{ route('visiteur.marketplace') }}" class="sidebar-link"><span>🛒</span><span>{{ __('app.marketplace') }}</span></a>
+        <a href="{{ route('visiteur.videos') }}" class="sidebar-link"><span>🎬</span><span>Vidéos</span></a>
         <a href="{{ route('visiteur.search') }}" class="sidebar-link"><span>🔎</span><span>{{ __('app.search') }}</span></a>
         <div class="sidebar-divider"></div>
         <div class="p-3 rounded-xl text-sm" style="background:var(--c-hover)">
