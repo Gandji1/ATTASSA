@@ -43,6 +43,9 @@ vérifier la première sauvegarde nocturne `db:backup`.
   retraits, litiges), membres (en ligne, actifs 24 h / 7 j / 30 j), courbes (inscriptions, publications, interactions, commissions), activité par module,
   argent (commissions réelles `platform_revenues`, volume, portefeuilles, séquestre, retraits à payer — réservé super-admin/admin), publications les plus vues.
   L'ancien « Revenus » additionnait tous les crédits de portefeuille (recharges comprises) : trompeur, remplacé par les commissions.
+- **Mot de passe admin perdu** : `php artisan admin:reset-password` (remet le compte `admin@attasabook.com` à la valeur de `ADMIN_PASSWORD`). Sans accès shell :
+  mettre la nouvelle valeur dans `ADMIN_PASSWORD` sur Coolify, ajouter `ADMIN_PASSWORD_RESET=true`, redéployer web, puis **supprimer `ADMIN_PASSWORD_RESET`**
+  (sinon chaque démarrage écrase le mot de passe). Fait le 2026-12-28 (commit 65130e7).
 - Restent à améliorer (non fait) : page Paramètres quasi vide (un seul réglage), liste des utilisateurs sans pagination visible ni attribution de rôles.
 
 ### 2026-12-27 — Jeux (course + football), annonces/emplois/avis/événements dans le fil, statistiques de publication, membres en ligne des groupes (session Sonnet)
