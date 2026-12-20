@@ -74,6 +74,10 @@ vérifier la première sauvegarde nocturne `db:backup`.
   actifs, dépensé, avance retenue), filtres par statut, pagination séparée campagnes/boosts, extrait de la publication boostée, résultats (dépensé, portée,
   affichages, clics, CTR). Approuver un boost à la main prévient maintenant l'annonceur (`BoostStatus: started`, comme l'approbation automatique).
   Rappel : toujours lancer `npm run build` avant de pousser (la CI `assets` échoue sinon).
+- **Admin → Vérifications** : fiche d'aide à la décision (lien vers le profil, ancienneté, abonnés, publications, e-mail confirmé, avertissements,
+  refus précédents, compte suspendu), compteurs par statut, recherche, motifs de refus rapides (datalist), confirmations, note interne à l'acceptation.
+  Chaque consultation d'une pièce d'identité est inscrite au journal d'audit (`admin_verification_document_view`) ; décision atomique (transaction +
+  verrou) pour que deux administrateurs ne tranchent pas la même demande.
 - Tests : `AdminParametresTest` (nouveau), `StatistiquesPublicationTest`, `LiveFavorisTest` étendus.
 
 ### 2026-12-29 — Icônes SVG, vidéo enregistrée à la caméra, publications audio (session Sonnet)

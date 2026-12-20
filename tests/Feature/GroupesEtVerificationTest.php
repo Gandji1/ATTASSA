@@ -291,4 +291,28 @@ class GroupesEtVerificationTest extends TestCase
         $admin = User::factory()->create(); $admin->assignRole('admin');
         $this->actingAs($admin)->get('/admin/verification')->assertOk()->assertSee('Pièce d');
     }
+
+    public function test_la_page_admin_aide_a_decider_et_journalise_la_consultation_des_pieces(): void
+    {
+        Storage::fake('local'); config(['filesystems.private' => 'local']);
+        $u = User::factory()->create(['first_name' => 'Aminata', 'email_verified_at' => now()]);
+        $fan = User::factory()->create();
+        \Illuminate\Support\Facades\DB::table('follows')->insert(['follower_id' => $fan->id, 'following_id' => $u->id, 'created_at' => now(), 'updated_at' => now()]);
+        $this->demande($u)->assertCreated();
+        $v = VerificationRequest::firstOrFail();
+        $admin = User::factory()->create(); $admin->assignRole('admin');
+
+        $this->actingAs($admin)->get('/admin/verification')->assertOk()
+            ->assertSee('Aminata')->assertSee('1 abonné(s)')->assertSee('e-mail confirmé')->assertSee('En attente')->assertSee('(1)')->assertSee('Créateur de contenu');
+        $this->actingAs($admin)->get('/admin/verification?status=pending&q=Zzzinconnu')->assertOk()->assertDontSee('Aminata');
+        $this->actingAs($admin)->get('/admin/verification?q=Aminata')->assertOk()->assertSee('Aminata');
+
+        $this->actingAs($admin)->get("/admin/verification/{$v->id}/document/id")->assertOk();
+        $this->assertDatabaseHas('activity_logs', ['action' => 'admin_verification_document_view', 'user_id' => $admin->id, 'loggable_id' => $v->id]);
+        $this->actingAs($admin)->get('/admin/audit')->assertOk()->assertSee('Pièce d\'identité consultée');
+        $this->actingAs($admin)->postJson("/admin/verification/{$v->id}/reject", ['note' => ''])->assertStatus(422);       // motif obligatoire
+        $this->actingAs($admin)->postJson("/admin/verification/{$v->id}/reject", ['note' => 'Pièce illisible'])->assertOk();
+        $this->assertFalse($u->fresh()->is_verified);
+        $this->actingAs($admin)->get('/admin/verification?status=rejected')->assertOk()->assertSee('Pièce illisible');
+    }
 }
