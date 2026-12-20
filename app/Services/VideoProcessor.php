@@ -78,6 +78,31 @@ class VideoProcessor
         if (! is_file($out) || filesize($out) === 0) throw new RuntimeException('La conversion de la vidéo a échoué.');
     }
 
+    /**
+     * Produit un MP4 limité aux $seconds premières secondes.
+     *
+     * Une annonce n'a pas besoin d'une vidéo longue : on garde le début, ce qui
+     * évite d'imposer un montage au vendeur et garde le fichier léger. La coupe
+     * et la conversion se font en une seule passe ffmpeg.
+     */
+    public function trim(string $in, string $out, array $info, int $seconds): void
+    {
+        $ff = config('media.video.ffmpeg');
+        $maxH = (int) config('media.video.max_height');
+
+        // « -t » placé après « -i » coupe à la durée voulue. On réencode toujours :
+        // une copie brute couperait au groupe d'images le plus proche, pas à la seconde.
+        $this->run([
+            $ff, '-y', '-v', 'error', '-i', $in, '-t', (string) $seconds,
+            '-map', '0:v:0', '-map', '0:a:0?', '-map_metadata', '-1',
+            '-vf', 'scale=-2:min('.$maxH.'\,ih)',
+            '-c:v', 'libx264', '-preset', 'veryfast', '-crf', (string) (int) config('media.video.crf'), '-pix_fmt', 'yuv420p',
+            '-c:a', 'aac', '-b:a', '96k', '-movflags', '+faststart', $out,
+        ], (int) config('media.video.timeout'));
+
+        if (! is_file($out) || filesize($out) === 0) throw new RuntimeException('La découpe de la vidéo a échoué.');
+    }
+
     /** Exécute une commande ; renvoie la sortie standard (null en cas d'échec si $throw est faux). */
     private function run(array $cmd, int $timeout, bool $throw = true): ?string
     {

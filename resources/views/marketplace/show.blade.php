@@ -12,7 +12,11 @@
         <div class="md:col-span-3" x-data="{i:0}">
             <div class="card card-flush overflow-hidden bg-hover aspect-4-3" style="position:relative">
                 @forelse($listing->images as $k=>$img)
+                @if($img->isVideo())
+                <video x-show="i==={{ $k }}" src="{{ $img->url }}" poster="{{ $img->thumbnail_url }}" controls playsinline preload="metadata" class="w-full h-full object-contain"></video>
+                @else
                 <img x-show="i==={{ $k }}" src="{{ $img->url }}" alt="" class="w-full h-full object-contain">
+                @endif
                 @empty
                 <img src="/images/placeholder.svg" alt="" class="w-full h-full object-contain">
                 @endforelse
@@ -21,7 +25,7 @@
             @if($listing->images->count() > 1)
             <div class="flex gap-2 mt-2 overflow-x-auto">
                 @foreach($listing->images as $k=>$img)
-                <button x-on:click="i={{ $k }}" class="w-16 h-16 flex-shrink-0 rounded overflow-hidden" :class="i==={{ $k }}?'ring-primary ring-2':''"><img src="{{ $img->url }}" class="w-full h-full object-cover"></button>
+                <button x-on:click="i={{ $k }}" class="w-16 h-16 flex-shrink-0 rounded overflow-hidden relative" :class="i==={{ $k }}?'ring-primary ring-2':''"><img src="{{ $img->thumbnail_url ?: '/images/placeholder.svg' }}" class="w-full h-full object-cover">@if($img->isVideo())<span class="absolute inset-0 flex items-center justify-center text-white" style="text-shadow:0 1px 3px #000">▶</span>@endif</button>
                 @endforeach
             </div>
             @endif

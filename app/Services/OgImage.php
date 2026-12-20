@@ -39,7 +39,9 @@ class OgImage
     public function forListing(MarketplaceListing $listing): string
     {
         return $this->remember('og:listing:'.$listing->id.':'.optional($listing->updated_at)->timestamp, function () use ($listing) {
-            $source = $this->bytesOf($listing->images->first()?->path);
+            $premier = $listing->images->first();
+            // Pour une vidéo, c'est son image d'aperçu qui part sur les réseaux.
+            $source = $this->bytesOf($premier?->isVideo() ? $premier->thumbnail : $premier?->path);
 
             return $source ? $this->cover($source) : $this->brandCanvas();
         });

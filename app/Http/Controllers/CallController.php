@@ -24,6 +24,43 @@ class CallController extends Controller
         return response()->json(['id' => $call->id, 'type' => $call->type, 'status' => $call->status, 'url' => route('calls.show', $call)], 201);
     }
 
+    /**
+     * Appel entrant en attente pour moi.
+     *
+     * Filet de sécurité : la sonnerie passe normalement par le temps réel
+     * (événement CallStarted sur le canal privé). Si Reverb n'est pas joignable,
+     * ou si le navigateur vient d'ouvrir la page, le téléphone ne sonnerait
+     * jamais. Le navigateur interroge donc aussi cette adresse régulièrement.
+     */
+    public function pending()
+    {
+        $me = Auth::user();
+
+        $call = Call::where('is_room', false)
+            ->where('status', 'ringing')
+            ->where('created_at', '>', now()->subSeconds(CallService::RING_SECONDS))
+            ->where('initiator_id', '!=', $me->id)
+            ->whereHas('participants', fn ($q) => $q->where('user_id', $me->id)->where('status', 'invited'))
+            ->with('initiator')
+            ->latest('id')
+            ->first();
+
+        if (! $call) {
+            return response()->json(['call' => null]);
+        }
+
+        return response()->json(['call' => [
+            'id'              => $call->id,
+            'type'            => $call->type,
+            'conversation_id' => $call->conversation_id,
+            'initiator'       => [
+                'id'     => $call->initiator->id,
+                'name'   => $call->initiator->full_name,
+                'avatar' => $call->initiator->avatar_url,
+            ],
+        ]]);
+    }
+
     /** Page d'appel (appelant ou appelé). */
     public function show(Call $call)
     {

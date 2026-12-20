@@ -13,7 +13,8 @@
             <div class="flex flex-wrap gap-2">
                 @foreach($listing->images as $img)
                 <label class="relative block w-20 h-20 rounded overflow-hidden border" style="border-color:var(--c-border)">
-                    <img src="{{ $img->url }}" alt="" class="w-full h-full object-cover">
+                    <img src="{{ $img->thumbnail_url ?: '/images/placeholder.svg' }}" alt="" class="w-full h-full object-cover">
+                    @if($img->isVideo())<span class="absolute bottom-0 right-0 text-xs px-1" style="background:rgba(0,0,0,.65);color:#fff">▶ {{ $img->duration }}s</span>@endif
                     <input type="checkbox" name="remove_images[]" value="{{ $img->id }}" class="absolute top-1 left-1" title="Retirer cette photo">
                 </label>
                 @endforeach
@@ -21,11 +22,11 @@
         </div>
         @endif
         <div>
-            <label class="input-label">{{ $editing ? 'Ajouter des photos' : 'Photos (1 à 10)' }}</label>
-            <label class="photo-drop" x-data="{files:[]}" @change="files=[...$event.target.files].slice(0,10).map(f=>URL.createObjectURL(f))">
-                <input type="file" name="images[]" accept="image/*" multiple {{ $editing ? '' : 'required' }} class="sr-only">
-                <template x-if="!files.length"><span class="flex flex-col items-center gap-1 text-muted"><span class="text-3xl">📷</span><span class="font-semibold text-sm" style="color:var(--c-text)">Ajouter des photos</span><span class="text-xs">Touchez pour choisir (jusqu'à 10)</span></span></template>
-                <div class="grid grid-cols-4 gap-2 w-full" x-show="files.length"><template x-for="u in files"><img :src="u" class="aspect-square w-full object-cover rounded-lg" alt=""></template></div>
+            <label class="input-label">{{ $editing ? 'Ajouter des photos ou une vidéo' : 'Photos (1 à 10) et vidéo courte' }}</label>
+            <label class="photo-drop" x-data="{files:[]}" @change="files=[...$event.target.files].slice(0,10).map(f=>({url:URL.createObjectURL(f), video:f.type.startsWith('video/')}))">
+                <input type="file" name="images[]" accept="image/*,video/mp4,video/quicktime,video/webm" multiple {{ $editing ? '' : 'required' }} class="sr-only">
+                <template x-if="!files.length"><span class="flex flex-col items-center gap-1 text-muted"><span class="text-3xl">📷</span><span class="font-semibold text-sm" style="color:var(--c-text)">Ajouter des photos</span><span class="text-xs">Touchez pour choisir (jusqu'à 10)</span><span class="text-xs">Une vidéo est acceptée : seules les 15 premières secondes sont gardées</span></span></template>
+                <div class="grid grid-cols-4 gap-2 w-full" x-show="files.length"><template x-for="f in files"><div class="relative"><template x-if="!f.video"><img :src="f.url" class="aspect-square w-full object-cover rounded-lg" alt=""></template><template x-if="f.video"><video :src="f.url" class="aspect-square w-full object-cover rounded-lg" muted playsinline></video></template><span x-show="f.video" class="absolute bottom-1 right-1 text-xs px-1 rounded" style="background:rgba(0,0,0,.65);color:#fff">▶ 15s max</span></div></template></div>
             </label>
         </div>
         <div><label class="input-label">Titre</label><input name="title" maxlength="100" required class="input w-full" value="{{ $listing?->title }}" placeholder="Ex. : iPhone 13, 128 Go"></div>

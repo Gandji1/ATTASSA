@@ -23,6 +23,13 @@ return [
     // décodée vaut ~4 octets par pixel).
     'max_pixels' => (int) env('MEDIA_MAX_PIXELS', 40_000_000),
 
+    // Vidéo courte autorisée sur une annonce Marketplace : au-delà, seules les
+    // premières secondes sont gardées. Le vendeur n'a aucun montage à faire.
+    'listing_video' => [
+        'max_seconds' => (int) env('LISTING_VIDEO_SECONDS', 15),
+        'max_upload'  => (int) env('LISTING_VIDEO_MAX_MB', 60),   // mégaoctets acceptés à l'envoi
+    ],
+
     'video' => [
         // Transcodage H.264/AAC + démarrage rapide en tâche de fond, et image d'aperçu. Nécessite ffmpeg (présent dans l'image Docker).
         'transcode'   => filter_var(env('VIDEO_TRANSCODE', true), FILTER_VALIDATE_BOOL),

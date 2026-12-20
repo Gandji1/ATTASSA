@@ -4,7 +4,7 @@
     $texte = $share->description($listing);
     $image = $share->imageUrl($listing);
     $lien  = $share->url($listing);
-    $photo = $listing->images->first()?->url;
+    $photo = $listing->images->first()?->thumbnail_url;
 @endphp
 @extends('layouts.public')
 @section('title', $titre.' – '.config('app.name'))

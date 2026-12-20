@@ -176,7 +176,9 @@ class MarketplaceController extends Controller
             'location_name'    => 'nullable|string|max:100',
             'group_id'         => 'nullable|integer|exists:groups,id',
             'images'           => [$creating ? 'required' : 'nullable', 'array', 'max:10'],
-            'images.*'         => 'image|mimes:jpg,jpeg,png,webp,gif|max:10240',
+            // Photos, et une vidéo courte : seules ses premières secondes sont gardées
+            // (voir config('media.listing_video')), le vendeur n'a aucun montage à faire.
+            'images.*'         => 'file|mimes:jpg,jpeg,png,webp,gif,mp4,mov,webm|max:'.(int) (config('media.listing_video.max_upload') * 1024),
         ];
     }
 
@@ -189,8 +191,80 @@ class MarketplaceController extends Controller
 
     private function storeImages(MarketplaceListing $listing, array $files, int $startOrder = 0): void
     {
-        foreach (array_values($files) as $i => $img) {
-            $listing->images()->create(['path' => app(\App\Services\ImageProcessor::class)->storePath($img, 'marketplace/'.date('Y/m'), 'listing'), 'sort_order' => $startOrder + $i]);
+        $dossier = 'marketplace/'.date('Y/m');
+        $videoDejaPresente = $listing->images()->where('type', 'video')->exists();
+
+        foreach (array_values($files) as $i => $fichier) {
+            if (str_starts_with((string) $fichier->getMimeType(), 'video/')) {
+                // Une seule vidéo par annonce : au-delà, le fichier est simplement ignoré.
+                if ($videoDejaPresente) continue;
+                $media = $this->storeListingVideo($listing, $fichier, $dossier, $startOrder + $i);
+                $videoDejaPresente = $media !== null;
+                continue;
+            }
+
+            $listing->images()->create([
+                'type'       => 'image',
+                'path'       => app(\App\Services\ImageProcessor::class)->storePath($fichier, $dossier, 'listing'),
+                'sort_order' => $startOrder + $i,
+            ]);
+        }
+    }
+
+    /**
+     * Enregistre une vidéo d'annonce, coupée aux premières secondes autorisées.
+     *
+     * C'est l'application qui simplifie : quelle que soit la vidéo envoyée, seul le
+     * début est conservé, converti en MP4 lisible partout, avec une image d'aperçu.
+     * Sans ffmpeg, la vidéo est refusée plutôt qu'enregistrée telle quelle.
+     */
+    private function storeListingVideo(MarketplaceListing $listing, $fichier, string $dossier, int $ordre): ?\App\Models\MarketplaceImage
+    {
+        $video = app(\App\Services\VideoProcessor::class);
+        if (! $video->available()) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'images' => "Les vidéos ne sont pas acceptées pour l'instant. Envoyez des photos.",
+            ]);
+        }
+
+        $secondes = (int) config('media.listing_video.max_seconds', 15);
+        $source   = $fichier->getRealPath();
+        $infos    = $video->probe($source);
+
+        $sortie = tempnam(sys_get_temp_dir(), 'annonce_').'.mp4';
+        $apercu = tempnam(sys_get_temp_dir(), 'apercu_').'.jpg';
+
+        try {
+            $video->trim($source, $sortie, $infos, $secondes);
+            $duree = min($secondes, $infos['duration'] ?? $secondes);
+            $video->poster($sortie, $apercu, $duree);
+
+            $disque  = \Illuminate\Support\Facades\Storage::disk(media_disk());
+            $base    = $dossier.'/'.\Illuminate\Support\Str::random(32);
+            $cheminV = $base.'.mp4';
+            $cheminA = $base.'.jpg';
+
+            $disque->put($cheminV, file_get_contents($sortie));
+            if (is_file($apercu) && filesize($apercu) > 0) $disque->put($cheminA, file_get_contents($apercu));
+            else $cheminA = null;
+
+            return $listing->images()->create([
+                'type'       => 'video',
+                'path'       => $cheminV,
+                'thumbnail'  => $cheminA,
+                'duration'   => $duree,
+                'sort_order' => $ordre,
+            ]);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+            report($e);
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'images' => "Cette vidéo n'a pas pu être préparée. Essayez un autre fichier.",
+            ]);
+        } finally {
+            @unlink($sortie);
+            @unlink($apercu);
         }
     }
 

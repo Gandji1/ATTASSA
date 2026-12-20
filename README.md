@@ -343,6 +343,38 @@ Voir `.env.example`, commenté. Les points qui bloquent la mise en ligne s'ils s
 - **Échecs** : défis ouverts Lichess, sans clé ni compte.
 - **Tâches planifiées ajoutées** : `ads:settle` (toutes les heures), `creator:accrue` (03 h 30), `calls:expire` (chaque minute).
 
+### Appels audio et vidéo
+
+Les boutons d'appel sont dans l'en-tête de chaque conversation : messagerie entre amis
+comme discussion avec un vendeur Marketplace, le chemin est le même.
+
+La sonnerie passe par Reverb (événement `CallStarted` sur le canal privé de l'appelé).
+Sans Reverb joignable, personne ne recevait l'appel : le navigateur interroge désormais
+aussi `GET /calls/pending`, toutes les 4 secondes sans temps réel, toutes les 15 avec.
+Mesuré : **22 ms avec Reverb, 1,3 s sans**.
+
+Chez la personne appelée : fenêtre d'appel, sonnerie (préparée au premier clic de la
+page, sinon le navigateur bloque le son), vibration, et notification du système quand
+l'onglet est en arrière-plan.
+
+Qualité audio : suppression d'écho, réduction de bruit et contrôle de gain sont demandés
+au micro lui-même ; la voix est émise en DTX (rien pendant les silences) et en RED
+(paquets doublés, pour résister aux pertes). La vidéo est capturée en 540p, qui se
+négocie plus vite que du 720p sur un réseau mobile.
+
+Les médias transitent par LiveKit : sans `LIVEKIT_URL`, `LIVEKIT_API_KEY` et
+`LIVEKIT_API_SECRET`, lancer un appel répond « Les appels ne sont pas encore disponibles ».
+La latence réelle dépend de la distance au serveur LiveKit : choisir la région la plus
+proche des utilisateurs est ce qui pèse le plus.
+
+### Vidéo courte sur une annonce Marketplace
+
+Une annonce accepte jusqu'à 10 médias : des photos et **une vidéo**. Quelle que soit la
+vidéo envoyée, seules ses **15 premières secondes** sont conservées (réglable par
+`LISTING_VIDEO_SECONDS`), converties en MP4 H.264 lisible partout, avec une image
+d'aperçu. Le vendeur n'a aucun montage à faire. Taille acceptée à l'envoi :
+`LISTING_VIDEO_MAX_MB`, 60 Mo par défaut. Nécessite ffmpeg.
+
 ### Partage vers les réseaux sociaux (Facebook, WhatsApp, X, Telegram)
 
 Chaque annonce Marketplace et chaque publication publique dispose de boutons de partage.

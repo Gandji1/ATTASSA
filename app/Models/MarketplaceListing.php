@@ -20,7 +20,8 @@ class MarketplaceListing extends Model {
     public function orders()  { return $this->hasMany(MarketplaceOrder::class, 'listing_id'); }
     /** Vente sécurisée en cours (argent en séquestre) : l'annonce ne peut plus être modifiée dans son statut. */
     public function openOrder(): ?MarketplaceOrder { return $this->orders()->whereIn('status', MarketplaceOrder::HELD)->latest('id')->first(); }
-    public function getFirstImageUrlAttribute(): ?string { return $this->images->first()?->url; }
+    /** Vignette de l'annonce : la première photo, ou l'aperçu de la vidéo. */
+    public function getFirstImageUrlAttribute(): ?string { return $this->images->first()?->thumbnail_url; }
 
     /**
      * Annonces que $viewer a le droit de consulter.

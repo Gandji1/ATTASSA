@@ -204,6 +204,8 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::post('/calls', [CallController::class, 'initiate'])->name('calls.initiate');
     Route::get('/calls/{call}', [CallController::class, 'show'])->whereNumber('call')->name('calls.show');
     Route::post('/calls/{call}/token', [CallController::class, 'token'])->middleware('throttle:calls')->name('calls.token');
+    // Sonnerie : filet de sécurité quand le temps réel n'est pas joignable
+    Route::get('/calls/pending', [CallController::class, 'pending'])->name('calls.pending');
     Route::post('/calls/{call}/decline', [CallController::class, 'decline'])->name('calls.decline');
     Route::post('/calls/{call}/join', [CallController::class, 'join'])->name('calls.join');
     Route::post('/calls/{call}/end', [CallController::class, 'end'])->name('calls.end');

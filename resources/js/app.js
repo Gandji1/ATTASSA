@@ -865,8 +865,29 @@ window.noReactive = noReactive;
 
 /** Connexion à une salle LiveKit + gestion des tuiles vidéo/audio dans `stage`. */
 async function lkOpen({ url, token, stage, audioHost, onState, onRemote, hostIdentity }) {
-    const { Room, RoomEvent, Track } = await import('livekit-client');
-    const room = new Room({ adaptiveStream: true, dynacast: true });
+    const { Room, RoomEvent, Track, AudioPresets, VideoPresets } = await import('livekit-client');
+    const room = new Room({
+        adaptiveStream: true,
+        dynacast: true,
+        // Sans suppression d'écho, chacun s'entend revenir par le haut-parleur de l'autre.
+        // Ces réglages sont demandés au micro lui-même : c'est le matériel ou le système
+        // qui traite le signal, bien mieux qu'un filtre logiciel ajouté après coup.
+        audioCaptureDefaults: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+            channelCount: 1,
+        },
+        // 540p suffit pour un appel et se négocie plus vite que du 720p sur un réseau mobile.
+        videoCaptureDefaults: { resolution: VideoPresets.h540.resolution },
+        publishDefaults: {
+            // dtx : rien n'est émis pendant les silences ; red : les paquets de voix sont
+            // envoyés en double, ce qui évite les coupures quand le réseau en perd.
+            dtx: true,
+            red: true,
+            audioPreset: AudioPresets.speech,
+        },
+    });
     const tiles = new Map();
 
     const tileFor = (participant) => {
@@ -1021,46 +1042,124 @@ Alpine.data('callRoom', (cfg) => ({
    COMPOSANT : GESTIONNAIRE D'APPELS (global) — appel entrant + lancement
 ───────────────────────────────────────────────────────────── */
 Alpine.data('callManager', () => ({
-    incoming: null, _ringTimer: null, _audio: null, _dismiss: null,
+    incoming: null, _ring: null, _dismiss: null, _poll: null, _ctx: null, _busy: false,
 
     init() {
-        if (!window.Echo || !window.authUserId) return;
-        window.Echo.private(`user.${window.authUserId}`)
-            .listen('.CallStarted', (e) => this.ring(e.call))
-            .listen('.CallStatusChanged', (e) => { if (this.incoming && this.incoming.id === e.call_id && e.status !== 'ringing') this.stop(); });
+        // 1) Temps réel : l'appel arrive immédiatement quand Reverb est joignable.
+        if (window.Echo && window.authUserId) {
+            window.Echo.private(`user.${window.authUserId}`)
+                .listen('.CallStarted', (e) => this.ring(e.call))
+                .listen('.CallStatusChanged', (e) => {
+                    if (this.incoming && this.incoming.id === e.call_id && e.status !== 'ringing') this.stop();
+                });
+        }
+
+        // 2) Filet de sécurité : sans Reverb, ou si l'onglet vient de s'ouvrir pendant
+        //    qu'on nous appelait, rien ne sonnerait. On interroge donc le serveur.
+        //    Plus souvent quand le temps réel est absent, rarement quand il est là.
+        const periode = (window.Echo ? 15000 : 4000);
+        this.check();
+        this._poll = setInterval(() => { if (!document.hidden) this.check(); }, periode);
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) this.check(); });
+
+        // 3) Le son est bloqué tant que la personne n'a pas interagi avec la page :
+        //    on prépare le contexte audio au premier clic, pour que la sonnerie
+        //    suivante soit réellement audible.
+        const debloquer = () => {
+            try {
+                this._ctx = this._ctx || new (window.AudioContext || window.webkitAudioContext)();
+                if (this._ctx.state === 'suspended') this._ctx.resume();
+            } catch { /* pas de son disponible : la fenêtre et la vibration restent */ }
+        };
+        ['pointerdown', 'keydown'].forEach(ev => window.addEventListener(ev, debloquer, { once: true, passive: true }));
+    },
+
+    destroy() { clearInterval(this._poll); this.stop(); },
+
+    async check() {
+        if (this.incoming || this._busy) return;
+        this._busy = true;
+        try {
+            const r = await fetch('/calls/pending', { headers: { Accept: 'application/json' } });
+            if (!r.ok) return;
+            const d = await r.json();
+            if (d.call) this.ring(d.call);
+        } catch { /* hors ligne : on réessaiera au prochain passage */ }
+        finally { this._busy = false; }
     },
 
     ring(call) {
+        if (this.incoming) return;
         this.incoming = call;
-        this.beep();
-        this._ringTimer = setInterval(() => this.beep(), 2000);
+        this.sonnerie();
+        this._ring = setInterval(() => this.sonnerie(), 3000);
         this._dismiss = setTimeout(() => this.stop(), 45000);
+        this.alerter(call);
     },
+
     stop() {
         this.incoming = null;
-        clearInterval(this._ringTimer); clearTimeout(this._dismiss);
-        try { this._audio?.close(); } catch {} this._audio = null;
+        clearInterval(this._ring); clearTimeout(this._dismiss);
+        this._ring = this._dismiss = null;
+        try { navigator.vibrate?.(0); } catch {}
+        this._notif?.close?.(); this._notif = null;
     },
-    beep() {
+
+    /** Deux brèves bouffées de son, comme une sonnerie de téléphone. */
+    sonnerie() {
         try {
-            this._audio = this._audio || new (window.AudioContext || window.webkitAudioContext)();
-            const o = this._audio.createOscillator(), g = this._audio.createGain();
-            o.frequency.value = 440; g.gain.value = 0.08;
-            o.connect(g); g.connect(this._audio.destination);
-            o.start(); o.stop(this._audio.currentTime + 0.6);
-        } catch { /* le navigateur bloque le son avant tout geste : la fenêtre reste visible */ }
+            this._ctx = this._ctx || new (window.AudioContext || window.webkitAudioContext)();
+            if (this._ctx.state === 'suspended') this._ctx.resume();
+            const t0 = this._ctx.currentTime;
+            [0, 0.5].forEach((retard) => {
+                const o = this._ctx.createOscillator(), g = this._ctx.createGain();
+                o.type = 'sine'; o.frequency.value = 480;
+                // enveloppe douce : sans elle, le démarrage brutal « claque »
+                g.gain.setValueAtTime(0.0001, t0 + retard);
+                g.gain.exponentialRampToValueAtTime(0.18, t0 + retard + 0.05);
+                g.gain.exponentialRampToValueAtTime(0.0001, t0 + retard + 0.4);
+                o.connect(g); g.connect(this._ctx.destination);
+                o.start(t0 + retard); o.stop(t0 + retard + 0.45);
+            });
+        } catch { /* son indisponible : la fenêtre, la notification et la vibration restent */ }
+        try { navigator.vibrate?.([400, 200, 400, 1000]); } catch {}
     },
+
+    /** Notification du système : indispensable quand l'onglet est en arrière-plan. */
+    alerter(call) {
+        try {
+            if (!('Notification' in window) || Notification.permission !== 'granted' || !document.hidden) return;
+            this._notif = new Notification(`${call.initiator.name} vous appelle`, {
+                body: call.type === 'video' ? 'Appel vidéo' : 'Appel audio',
+                icon: call.initiator.avatar || '/icons/icon-192.png',
+                tag: 'appel-' + call.id,
+                requireInteraction: true,
+            });
+            this._notif.onclick = () => { window.focus(); this._notif?.close?.(); };
+        } catch { /* notifications refusées */ }
+    },
+
+    /** Demandée au moment où la personne lance un appel : c'est là qu'elle en comprend l'intérêt. */
+    async demanderNotifications() {
+        try {
+            if ('Notification' in window && Notification.permission === 'default') await Notification.requestPermission();
+        } catch {}
+    },
+
     async accept() {
         const id = this.incoming.id;
         const { ok, data } = await postJson(`/calls/${id}/join`);
         this.stop();
         if (ok) window.location.href = data.url; else window.toast?.(data.message || 'Appel terminé', 'error');
     },
+
     async decline() {
         const id = this.incoming.id; this.stop();
         await postJson(`/calls/${id}/decline`);
     },
+
     async start(detail) {
+        await this.demanderNotifications();
         const { ok, data } = await postJson('/calls', { conversation_id: detail.conversation_id, type: detail.type });
         if (ok) window.location.href = data.url; else window.toast?.(data.message || 'Appel impossible', 'error');
     },
