@@ -92,6 +92,15 @@ class Live extends Model {
     }
 
     /** Lives en cours que cet utilisateur peut voir, classés : amis d'abord, puis par audience. */
+    /** Lives que peut voir un visiteur sans compte : publics, en cours, hôte non banni. */
+    public static function discoverPublic()
+    {
+        return static::where('status', 'live')->where('privacy', 'public')->with('user')
+            ->withCount(['viewers as watching_count' => fn ($q) => $q->whereNull('left_at')])
+            ->whereIn('user_id', User::query()->where('is_banned', false)->where('is_active', true)->select('id'))
+            ->orderByDesc('total_viewers')->orderByDesc('id')->get();
+    }
+
     public static function discoverFor(User $me)
     {
         // Un seul aller-retour par critère (la base est distante) : blocages et expulsions en sous-requêtes, amis lus une fois par requête HTTP

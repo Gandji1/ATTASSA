@@ -65,7 +65,22 @@
                               :placeholder="tab==='poll' ? 'Question du sondage…' : '{{ __('feed.post_placeholder') }}'"
                               :class="bgColor ? 'bg-transparent text-white placeholder-white/70 text-center' : ''"
                               class="w-full resize-none outline-none bg-transparent text-base min-h-[5rem] leading-relaxed"
-                              @input="$el.style.height='auto';$el.style.height=$el.scrollHeight+'px'"></textarea>
+                              @input="$el.style.height='auto';$el.style.height=$el.scrollHeight+'px'; detectMention($el)"
+                              @keydown="mentionKey($event)" @click="detectMention($el)" @blur="setTimeout(() => mention.open = false, 150)"></textarea>
+
+                    {{-- Suggestions @ : amis, abonnés, tout le monde, puis membres --}}
+                    <div x-show="mention.open" x-cloak class="mt-1 rounded-xl border shadow-lg overflow-hidden text-left text-sm"
+                         style="background:var(--c-card);border-color:var(--c-border);color:var(--c-text)" role="listbox">
+                        <template x-for="(it, i) in mention.items" :key="it.word + i">
+                            <button type="button" @mousedown.prevent="pickMention(it)" role="option"
+                                    class="w-full flex items-center gap-2 px-3 py-2 text-left hover:bg-primary/10"
+                                    :class="i === mention.idx ? 'bg-primary/10' : ''">
+                                <template x-if="it.group"><span class="w-8 h-8 rounded-full bg-primary/15 text-primary flex items-center justify-center shrink-0" x-text="it.word==='amis' ? '👥' : it.word==='public' ? '📢' : '🔔'"></span></template>
+                                <template x-if="!it.group"><img :src="it.avatar" alt="" class="w-8 h-8 rounded-full object-cover shrink-0"></template>
+                                <span class="min-w-0"><span class="block font-semibold truncate" x-text="it.label"></span><span class="block text-xs text-muted truncate" x-text="it.group ? '@' + it.word + ' · ' + it.hint : it.hint"></span></span>
+                            </button>
+                        </template>
+                    </div>
 
                     {{-- Compteur caractères --}}
                     <div x-show="content.length > 100" class="flex justify-end mt-1" x-cloak>

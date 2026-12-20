@@ -21,7 +21,7 @@
   ne pas relancer un déploiement `in_progress`.
 - **Assets** : `public/build` est commité exprès. Après tout changement de JS/CSS/classes Blade : `npm run build`
   puis commiter `public/build` (la CI vérifie).
-- **Tests** : PHPUnit sur PostgreSQL (`php vendor/bin/phpunit`), ~715 tests ; `RoutesProtegeesTest` liste les seules routes
+- **Tests** : PHPUnit sur PostgreSQL (`php vendor/bin/phpunit`), ~753 tests ; `RoutesProtegeesTest` liste les seules routes
   publiques autorisées (ajouter ici toute nouvelle route ouverte aux visiteurs) ; `SmokeTest` ; `VisiteursTest`.
 - **Pièges** : Alpine + objets LiveKit → `window.noReactive` ; `{{ '@'.$x }}` dans Blade ; pas de Redis dans les migrations ;
   `assertSee(..., false)` pour les apostrophes ; GitHub GraphQL bloqué (utiliser `gh api repos/Gandji1/ATTASSA/...`).
@@ -34,6 +34,34 @@ DNS `attasa.artbenshow.com`, release GitHub v1.0.0 + secrets de signature Androi
 vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
+
+### 2026-12-24 — Mentions de groupe, visiteurs sur lives/hashtags/pages, vérification de la rémunération live (session Sonnet)
+- **Rémunération des créateurs (cadeaux live) : fonctionnelle de bout en bout, vérifiée par test** (`RemunerationLiveBoutEnBoutTest`) :
+  le fan envoie des cadeaux (`POST /live/{id}/badges`) → portefeuille du créateur crédité de 80 % (`monetization.badge_creator_share`),
+  20 % au registre `PlatformRevenue` → résumé de fin de live (`summary.earned`, `commission`) → retrait (`POST /wallet/withdraw`, PIN
+  + moyen de paiement) → l'admin le marque payé ou le refuse (créateur remboursé). Solde insuffisant = refus (400), rien d'enregistré.
+  **Dépend encore du propriétaire** : clés CinetPay pour que les fans rechargent seuls (sinon crédit manuel par un admin) ; les
+  paiements de retrait sont **manuels** (l'admin envoie l'argent puis clique « payé » dans `/admin/finance`).
+- **Mentions de groupe** (`App\Support\MentionGroups`, `MentionService::notifyGroups`, job `NotifyGroupMention`) : `@amis` (amis
+  acceptés), `@abonnes`/`@followers`, `@public`/`@tous`/`@everyone`/`@alaune` (« à la une » : amis + abonnés prévenus **et**
+  publication mise en avant `posts.featured_until` pendant 24 h : ×5 au classement + éligible à la découverte). Garde-fous :
+  `@public`/`@abonnes` seulement si la publication est publique, `@amis` aussi pour « amis » ; bloqués exclus ; une alerte par
+  publication et audience ; quota 5 publications/jour/auteur ; 2000 destinataires max (`config/feed.php` → `group_mentions`).
+  Seulement dans les **publications** (pas les commentaires, où le mot s'affiche en pastille sans prévenir personne). Mots réservés :
+  impossibles comme pseudo (profil + génération d'inscription) ; la migration renomme les éventuels pseudos existants.
+  Autocomplétion `@` dans le composer (amis / abonnés / tout le monde + membres via `/search/suggest`).
+- **Visiteurs sans compte** : `/live` (grille des lives publics), `/live/{id}` (regarde et écoute via jeton LiveKit « spectateur seul »
+  `POST /live/{id}/visiteur`, compteurs + 25 derniers messages par `GET /live/{id}/apercu` toutes les 10 s, chat/cœur/cadeau →
+  invitation à se connecter), `/hashtag/{nom}`, `/pages` (liste + recherche), `/pages/{slug}` (publications publiques, avis, « suivre »
+  → connexion). Contenu privé/non publié/banni = 404. Sitemap et robots complétés. `RoutesProtegeesTest::PUBLIQUES` mis à jour.
+  Le hashtag d'un membre utilise désormais la vraie visibilité (blocages) au lieu de `privacy = public` brut.
+- **Bug trouvé et corrigé** : le lecteur de stories interceptait la touche **espace sur toute la page** (même fermé) → impossible de
+  taper des espaces dans une publication ou un commentaire. Maintenant seulement quand le lecteur est ouvert et hors champ de saisie.
+- Vérifié : 753 tests OK ; navigateur (Playwright) : autocomplétion, pages visiteur, modale de connexion depuis le live.
+  **Non vérifiable ici** : lecture vidéo côté visiteur — dans ce bac à sable le WebRTC échoue aussi pour un membre ; le jeton est
+  testé (lecture seule, identité `g…`).
+- **Reste / par où commencer** : détail d'annonce `/marketplace/{id}` pour visiteurs ; mentions de groupe dans les commentaires (si
+  voulu) ; compteur de visiteurs anonymes dans l'audience d'un live ; retrait automatique via transfert CinetPay (aujourd'hui manuel).
 
 ### 2026-12-21 — Son des stories + hors ligne renforcé (session Sonnet)
 - Bug corrigé : le lecteur de stories (`components/stories-viewer.blade.php`) créait la `<video autoplay>` dès le chargement du

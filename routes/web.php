@@ -106,6 +106,14 @@ Route::middleware('throttle:global')->group(function () {
     Route::get('/videos', [\App\Http\Controllers\VisiteurController::class, 'videos'])->name('visiteur.videos');
     Route::get('/recherche', [\App\Http\Controllers\VisiteurController::class, 'search'])->name('visiteur.search');
     Route::get('/annonces', [\App\Http\Controllers\VisiteurController::class, 'marketplace'])->name('visiteur.marketplace');
+    // Lives, hashtags et pages : lecture seule pour un visiteur (les actions demandent la connexion)
+    Route::get('/live', [LiveController::class, 'index'])->name('lives.index');
+    Route::get('/live/{live}', [LiveController::class, 'show'])->whereNumber('live')->name('lives.show');
+    Route::post('/live/{live}/visiteur', [LiveController::class, 'visitorToken'])->whereNumber('live')->middleware('throttle:calls')->name('lives.visitor.token');
+    Route::get('/live/{live}/apercu', [LiveController::class, 'visitorPeek'])->whereNumber('live')->middleware('throttle:live-snapshot')->name('lives.visitor.peek');
+    Route::get('/hashtag/{name}', [HashtagController::class, 'show'])->name('hashtags.show');
+    Route::get('/pages', [PageController::class, 'index'])->name('pages.index');
+    Route::get('/pages/{page}', [PageController::class, 'show'])->where('page', '^(?!create$)[^/]+$')->name('pages.show');
 });
 
 Route::middleware(['auth', 'throttle:global'])->group(function () {
@@ -224,10 +232,8 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::get('/rooms/{token}', [CallController::class, 'joinRoom'])->name('rooms.join');
 
     // ─── Pages ────────────────────────────────────────────────────────────
-    Route::get('/pages', [PageController::class, 'index'])->name('pages.index');
     Route::get('/pages/create', [PageController::class, 'create'])->name('pages.create');
     Route::post('/pages', [PageController::class, 'store'])->name('pages.store');
-    Route::get('/pages/{page}', [PageController::class, 'show'])->name('pages.show');
     Route::put('/pages/{page}', [PageController::class, 'update'])->name('pages.update');
     Route::get('/pages/{page}/edit', [PageController::class, 'edit'])->name('pages.edit');
     Route::delete('/pages/{page}', [PageController::class, 'destroy'])->name('pages.destroy');
@@ -288,13 +294,11 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::delete('/events/{event}', [EventController::class, 'destroy'])->name('events.destroy');
 
     // ─── Lives ────────────────────────────────────────────────────────────
-    Route::get('/live', [LiveController::class, 'index'])->name('lives.index');
     Route::get('/live/create', [LiveController::class, 'create'])->name('lives.create');
     Route::post('/live', [LiveController::class, 'store'])->name('lives.store');
     Route::get('/live/badges', [LiveBadgeController::class, 'catalog'])->name('lives.badges');
     Route::get('/live/stats', [LiveController::class, 'stats'])->name('lives.stats');
     Route::get('/live/next', [LiveController::class, 'next'])->name('lives.next');
-    Route::get('/live/{live}', [LiveController::class, 'show'])->name('lives.show');
     Route::post('/live/{live}/start', [LiveController::class, 'start'])->name('lives.start');
     Route::post('/live/{live}/token', [LiveController::class, 'token'])->middleware('throttle:calls')->name('lives.token');
     Route::post('/live/{live}/leave', [LiveController::class, 'leave'])->name('lives.leave');
@@ -380,7 +384,6 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::delete('/search/history/{entry}', [SearchHistoryController::class, 'remove'])->name('search.history.remove');
     Route::get('/hashtags/trending', [HashtagController::class, 'trending'])->name('hashtags.trending');
     Route::get('/hashtags/search', [HashtagController::class, 'search'])->name('hashtags.search');
-    Route::get('/hashtag/{name}', [HashtagController::class, 'show'])->name('hashtags.show');
 
     // ─── Marketplace ──────────────────────────────────────────────────────
     Route::get('/marketplace', [MarketplaceController::class, 'index'])->name('marketplace.index');

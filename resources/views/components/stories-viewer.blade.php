@@ -8,10 +8,10 @@
 
     <div x-show="isOpen && group"
          class="story-viewer-backdrop"
-         @keydown.arrowleft.window="prev()"
-         @keydown.arrowright.window="next()"
-         @keydown.space.window.prevent="togglePause()"
-         @keydown.escape.window="close()">
+         @keydown.arrowleft.window="if(isOpen && !$event.target.closest('input,textarea,select,[contenteditable]')) prev()"
+         @keydown.arrowright.window="if(isOpen && !$event.target.closest('input,textarea,select,[contenteditable]')) next()"
+         @keydown.space.window="if(isOpen && !$event.target.closest('input,textarea,select,button,a,[contenteditable]')) { $event.preventDefault(); togglePause() }"
+         @keydown.escape.window="if(isOpen) close()">
 
         {{-- Fond cliquable pour fermer --}}
         <div class="absolute inset-0" @click.self="close()"></div>

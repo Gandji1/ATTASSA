@@ -28,6 +28,9 @@ class RichText
             $part = preg_replace_callback('/(?<![\w@])@([A-Za-z0-9._]{3,50})/u', function ($m) {
                 $name = rtrim($m[1], '.');
                 $dots = substr($m[1], strlen($name));
+                if (MentionGroups::audience($name)) {
+                    return '<span class="mention-group" title="Mention de groupe">@'.$name.'</span>'.$dots;
+                }
                 return '<a href="'.url('/'.$name).'" class="text-primary font-medium hover:underline">@'.$name.'</a>'.$dots;
             }, $part);
             $parts[$i] = $part;

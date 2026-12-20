@@ -414,7 +414,7 @@ class AuthController extends Controller
         $base = Str::slug($first . '.' . $last, '.') ?: 'membre';
         $username = $base;
         $i = 1;
-        while (User::where('username', $username)->exists()) {
+        while (\App\Support\MentionGroups::isReserved($username) || User::where('username', $username)->exists()) {
             $username = $base . $i++;
         }
         return $username;

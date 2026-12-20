@@ -108,6 +108,8 @@ class EngagementRanker
         $g = self::GRAVITY; $b = self::CIRCLE_BOOST; $me = (int) $meId;
         return "((posts.hot_score + 1) / POWER($age + 2, $g))"
             ." * (CASE WHEN posts.user_id = $me OR posts.user_id IN ($circle) OR posts.postable_type <> 'App\\Models\\User' THEN $b ELSE 1 END)"
-            ." * (CASE WHEN posts.user_id = $me AND $age < 1 THEN 100 ELSE 1 END)";
+            ." * (CASE WHEN posts.user_id = $me AND $age < 1 THEN 100 ELSE 1 END)"
+            // Mise à la une (mention @public / @tous) : coup de projecteur tant que featured_until n'est pas dépassé
+            ." * (CASE WHEN posts.featured_until IS NOT NULL AND posts.featured_until > '".now()->toDateTimeString()."' THEN ".(float) config('feed.group_mentions.featured_boost', 5)." ELSE 1 END)";
     }
 }

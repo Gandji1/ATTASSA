@@ -46,7 +46,7 @@ class ProfileController extends Controller
             'website'             => 'nullable|url|max:200',
             'current_city'        => 'nullable|string|max:100',
             'hometown'            => 'nullable|string|max:100',
-            'username'            => 'nullable|string|max:50|regex:/^[a-zA-Z0-9._]+$/|unique:users,username,'.$user->id,
+            'username'            => ['nullable', 'string', 'max:50', 'regex:/^[a-zA-Z0-9._]+$/', 'unique:users,username,'.$user->id, \Illuminate\Validation\Rule::notIn(\App\Support\MentionGroups::RESERVED)],
         ]);
         $validated['bio'] = app(\App\Services\WordFilterService::class)->apply($validated['bio'] ?? null, 'bio');
         $user->update($validated);

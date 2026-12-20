@@ -80,6 +80,27 @@ class LiveKitService
     }
 
     /**
+     * Jeton d'un VISITEUR sans compte : il regarde et écoute, c'est tout (ni caméra, ni micro, ni canal de données).
+     * Identité « g… » aléatoire : elle n'est jamais confondue avec un membre (« u42 »).
+     */
+    public function guestToken(string $room, ?int $ttl = null): string
+    {
+        $this->assertConfigured();
+        $now = time();
+        $identity = 'g'.bin2hex(random_bytes(8));
+
+        return JWT::encode([
+            'iss'   => config('services.livekit.api_key'),
+            'sub'   => $identity,
+            'name'  => 'Visiteur',
+            'nbf'   => $now,
+            'exp'   => $now + ($ttl ?? 3600),
+            'jti'   => $identity,
+            'video' => ['room' => $room, 'roomJoin' => true, 'canSubscribe' => true, 'canPublish' => false, 'canPublishData' => false, 'canPublishSources' => []],
+        ], (string) config('services.livekit.api_secret'), 'HS256');
+    }
+
+    /**
      * Vérifie un webhook LiveKit : l'en-tête Authorization contient un JWT signé avec le secret
      * d'API dont le claim "sha256" est le hash base64 du corps brut.
      */

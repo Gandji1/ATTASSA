@@ -189,6 +189,55 @@ Alpine.data('createPost', () => ({
     charLimit:    63206,
     tab:          'text', // text|photo|video|feeling|checkin|poll
 
+    /* Autocomplétion des @mentions : mots de groupe (@amis, @abonnes, @public) + membres */
+    mention: { open: false, items: [], start: 0, idx: 0, q: '' },
+    _mentionTimer: null,
+
+    detectMention(el) {
+        const pos = el.selectionStart ?? this.content.length;
+        const m = this.content.slice(0, pos).match(/(?:^|[^\w@])@([A-Za-z0-9._]{0,30})$/);
+        if (!m) { this.mention.open = false; return; }
+        const q = m[1].toLowerCase();
+        Object.assign(this.mention, { q, start: pos - q.length - 1, idx: 0 });
+        const pub = this.privacy === 'public';
+        const groupes = [
+            { word: 'amis', label: 'Vos amis', hint: 'Prévient tous vos amis', group: true },
+            ...(pub ? [{ word: 'abonnes', label: 'Vos abonnés', hint: 'Prévient les personnes qui vous suivent', group: true },
+                      { word: 'public', label: 'Tout le monde · à la une', hint: 'Met la publication à la une et prévient amis et abonnés', group: true }] : []),
+        ].filter(g => g.word.startsWith(q));
+        this.mention.items = groupes;
+        this.mention.open = groupes.length > 0;
+        clearTimeout(this._mentionTimer);
+        if (q.length >= 2) {
+            this._mentionTimer = setTimeout(async () => {
+                try {
+                    const r = await fetch('/search/suggest?q=' + encodeURIComponent(q), { headers: { 'Accept': 'application/json' } });
+                    if (!r.ok || this.mention.q !== q) return;
+                    const d = await r.json();
+                    const membres = (d.users || []).filter(u => u.username).map(u => ({ word: u.username, label: `${u.first_name} ${u.last_name}`.trim(), hint: '@' + u.username, avatar: u.avatar_url }));
+                    this.mention.items = [...groupes, ...membres];
+                    this.mention.open = this.mention.items.length > 0;
+                } catch {}
+            }, 200);
+        }
+    },
+    mentionKey(e) {
+        if (!this.mention.open) return;
+        const n = this.mention.items.length;
+        if (e.key === 'ArrowDown') { e.preventDefault(); this.mention.idx = (this.mention.idx + 1) % n; }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); this.mention.idx = (this.mention.idx - 1 + n) % n; }
+        else if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); this.pickMention(this.mention.items[this.mention.idx]); }
+        else if (e.key === 'Escape') { e.preventDefault(); this.mention.open = false; }
+    },
+    pickMention(item) {
+        if (!item) return;
+        const el = this.$refs.textarea;
+        const fin = el.selectionStart ?? this.content.length;
+        this.content = this.content.slice(0, this.mention.start) + '@' + item.word + ' ' + this.content.slice(fin);
+        this.mention.open = false;
+        this.$nextTick(() => { const p = this.mention.start + item.word.length + 2; el.focus(); el.setSelectionRange(p, p); });
+    },
+
     get charCount() { return this.content.length; },
     get charPct()   { return Math.min(100, (this.charCount / 280) * 100); },
     get canSubmit() { return (this.content.trim() || this.files.length || this.tab==='poll') && !this.loading; },
@@ -336,6 +385,9 @@ Alpine.data('reactions', (postId, initialType, initialCount) => ({
     },
 }));
 
+/* Mots réservés des mentions de groupe (miroir de App\Support\MentionGroups::TOKENS) */
+window.MENTION_GROUPS = ['amis','friends','abonnes','followers','public','tous','everyone','alaune'];
+
 /* Texte → HTML sûr (échappé, puis #hashtags, @mentions et liens) — miroir de App\Support\RichText */
 window.richText = function(text) {
     const esc = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
@@ -343,7 +395,11 @@ window.richText = function(text) {
     html = html.replace(/(^|[^\w"=/])(https?:\/\/[^\s<]+[^\s<.,;:!?)\]'"])/giu, (m, pre, url) => `${pre}<a href="${url}" target="_blank" rel="nofollow noopener noreferrer ugc" class="text-primary hover:underline break-all">${url}</a>`);
     return html.split(/(<a\b.*?<\/a>)/gis).map((part, i) => i % 2 ? part : part
         .replace(/(^|[^\w&])#([\p{L}\p{N}_]{1,60})/gu, (m, pre, t) => `${pre}<a href="/hashtag/${t.toLowerCase()}" class="text-primary hover:underline">#${t}</a>`)
-        .replace(/(^|[^\w@])@([A-Za-z0-9._]{3,50})/g, (m, pre, n) => `${pre}<a href="/${n.replace(/\.+$/, '')}" class="text-primary font-medium hover:underline">@${n}</a>`)
+        .replace(/(^|[^\w@])@([A-Za-z0-9._]{3,50})/g, (m, pre, n) => {
+            const nom = n.replace(/\.+$/, '');
+            if (window.MENTION_GROUPS.includes(nom.toLowerCase())) return `${pre}<span class="mention-group" title="Mention de groupe">@${nom}</span>${n.slice(nom.length)}`;
+            return `${pre}<a href="/${nom}" class="text-primary font-medium hover:underline">@${n}</a>`;
+        })
     ).join('').replace(/\n/g, '<br>');
 };
 

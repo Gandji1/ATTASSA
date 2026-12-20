@@ -18,9 +18,16 @@ class PageController extends Controller
 {
     private const MAX_PAGES_PER_USER = 20;
 
-    public function index()
+    public function index(Request $request)
     {
         $user = Auth::user();
+        if (! $user) {
+            $q = mb_substr(trim((string) $request->input('q')), 0, 80);
+            $pages = Page::where('is_published', true)->where('is_banned', false)
+                ->when($q !== '', fn ($w) => $w->whereLike('name', '%'.addcslashes($q, '%_\\').'%'))
+                ->orderByDesc('followers_count')->orderBy('name')->paginate(24)->withQueryString();
+            return view('visiteur.pages', ['pages' => $pages, 'q' => $q]);
+        }
         $followed = $user->followedPages()->where('is_published', true)->where('is_banned', false)->latest('page_followers.created_at')->get();
         $mine = Page::where('user_id', $user->id)->orWhereIn('id', PageAdmin::where('user_id', $user->id)->select('page_id'))->latest()->get();
         $discover = Page::where('is_published', true)->where('is_banned', false)
@@ -35,6 +42,20 @@ class PageController extends Controller
     public function show(Page $page, FeedService $feed)
     {
         $viewer = Auth::user();
+        if (! $viewer) {
+            // Visiteur : fiche publique de la page, publications « tout le monde » (hors contenus réservés aux abonnés payants)
+            abort_unless($page->is_published && ! $page->is_banned, 404);
+            abort_if(! $page->owner || $page->owner->is_banned, 404);
+            $posts = Post::publicToAll()->where('posts.postable_type', Page::class)->where('posts.postable_id', $page->id)
+                ->select('posts.*')->withCount(['reactions', 'allComments'])
+                ->with(['user', 'media', 'poll.options', 'postable', 'sharedPost.user', 'sharedPost.media'])
+                ->orderByDesc('posts.is_pinned')->orderByRaw('COALESCE(posts.published_at, posts.created_at) DESC')->simplePaginate(10);
+            $posts->getCollection()->each(fn ($p) => $p->comments_count = $p->all_comments_count ?? $p->comments_count);
+            return view('visiteur.page', [
+                'page' => $page, 'posts' => $posts,
+                'reviews' => $page->reviews()->with('user:id,first_name,last_name,username,avatar')->latest()->limit(10)->get(),
+            ]);
+        }
         $this->authorize('view', $page);
         abort_if($page->owner && $viewer->isBlockedWith($page->owner), 404);
 

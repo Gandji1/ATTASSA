@@ -1,5 +1,9 @@
 @extends('layouts.app')
 @section('title', '#'.$hashtag->name)
+@section('description', 'Les publications avec #'.$hashtag->name.' sur '.config('app.name').'.')
+@push('head')
+    <link rel="canonical" href="{{ route('hashtags.show', $hashtag->name) }}">
+@endpush
 @section('content')
 <div class="max-w-2xl mx-auto px-4 py-6">
     <div class="card mb-6 text-center py-8">

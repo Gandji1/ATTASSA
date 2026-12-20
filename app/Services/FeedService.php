@@ -69,6 +69,7 @@ class FeedService
                   ->orWhere(fn ($d) => $d->where('posts.privacy', 'public')
                         ->where(fn ($t) => $t->where('posts.published_at', '>=', $discoverySince)->orWhere(fn ($u) => $u->whereNull('posts.published_at')->where('posts.created_at', '>=', $discoverySince)))
                         ->where(fn ($o) => $o->where('posts.hot_score', '>=', EngagementRanker::DISCOVERY_MIN)
+                            ->orWhere('posts.featured_until', '>', now())
                             ->orWhere(fn ($f) => $f->where(fn ($t) => $t->where('posts.published_at', '>=', $freshSince)->orWhere(fn ($u) => $u->whereNull('posts.published_at')->where('posts.created_at', '>=', $freshSince))))));
             });
     }

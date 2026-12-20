@@ -541,6 +541,53 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
     }));
 
     /** Studio de préparation : aperçu caméra avec filtres, titre, confidentialité, objectif, compte à rebours 3-2-1. */
+    /** Visiteur sans compte : regarde et écoute (jeton « spectateur seul »), compteurs et chat en lecture seule, toute action demande la connexion. */
+    Alpine.data('liveGuest', (cfg) => ({
+        id: cfg.id, hostId: cfg.hostId, status: cfg.status, ready: cfg.ready,
+        room: null, connection: 'idle', tiles: 0, audioBlocked: false, error: '',
+        viewers: cfg.snapshot?.viewers || 0, likes: cfg.snapshot?.likes || 0,
+        messages: (cfg.recent || []).map(m => ({ ...m, key: 'm' + m.id })),
+
+        async init() {
+            this._poll = setInterval(() => { if (!document.hidden) this.refresh(); }, 10000);
+            this.$nextTick(() => this.scrollChat());
+            if (this.status === 'live' && this.ready) await this.connect();
+        },
+        destroy() { clearInterval(this._poll); this.disconnect(); },
+        fmt(n) { n = Number(n) || 0; if (n >= 1e6) return (n / 1e6).toFixed(1).replace('.0', '') + ' M'; if (n >= 1e4) return (n / 1e3).toFixed(1).replace('.0', '') + ' k'; return n.toLocaleString('fr-FR'); },
+        scrollChat() { const c = this.$refs.chat; if (c) c.scrollTop = c.scrollHeight; },
+
+        async connect() {
+            if (this.room || !this.ready) return;
+            this.error = ''; this.connection = 'connecting';
+            const { ok, data } = await postJson(`/live/${this.id}/visiteur`);
+            if (!ok) { this.connection = 'idle'; this.error = data.message || 'Impossible de rejoindre le live.'; if (data.message && /termin/i.test(data.message)) this.status = 'ended'; return; }
+            try {
+                this.room = await lkOpen({
+                    url: data.url, token: data.token, stage: this.$refs.stage, audioHost: this.$refs.audio, hostIdentity: 'u' + this.hostId,
+                    onState: (k, v) => { if (k === 'tiles') this.tiles = v; if (k === 'connection') this.connection = v; if (k === 'audio') this.audioBlocked = !v; },
+                });
+            } catch (e) { this.error = lkErrorMessage(e); await this.disconnect(); }
+        },
+        async disconnect() {
+            const r = this.room; this.room = null;
+            if (r) { try { await r.disconnect(); } catch {} }
+            if (this.$refs.stage) this.$refs.stage.querySelectorAll('.lk-tile').forEach(t => t.remove());
+            this.tiles = 0; this.connection = 'idle';
+        },
+        enableAudio() { this.room?.startAudio(); this.audioBlocked = false; },
+
+        async refresh() {
+            const { ok, data } = await api(`/live/${this.id}/apercu`);
+            if (!ok) return;
+            const s = data.snapshot || {};
+            this.viewers = s.viewers ?? this.viewers; this.likes = Math.max(this.likes, s.likes || 0);
+            this.messages = (data.recent || []).map(m => ({ ...m, key: 'm' + m.id }));
+            this.$nextTick(() => this.scrollChat());
+            if (s.status === 'ended' && this.status !== 'ended') { this.status = 'ended'; await this.disconnect(); }
+        },
+    })),
+
     Alpine.data('liveStudio', () => ({
         form: { title: '', description: '', privacy: 'public', scheduled_at: '', goal_label: '', goal_amount: '', slow_mode_seconds: 0, allow_comments: true, allow_reactions: true },
         cam: null, camState: 'loading', camError: '', filters: FILTERS, filtersOk: filtersSupported(), filterKey: sessionStorage.getItem('lv_filter') || 'none',

@@ -27,6 +27,7 @@ class LiveController extends Controller
     public function __construct(private LiveKitService $livekit, private LiveStateService $state) {}
 
     public function index() {
+        if (! Auth::check()) return view('lives.visiteur-index', ['lives' => Live::discoverPublic()]);
         $lives = Live::discoverFor(Auth::user());
         $amis = Auth::user()->friends()->pluck('users.id');
         $scheduled = Auth::user()->lives()->where('status', 'scheduled')->orderBy('scheduled_at')->get();
@@ -82,7 +83,36 @@ class LiveController extends Controller
         return view('lives.stats', compact('lives', 'totaux'));
     }
 
+    /** Visiteur sans compte : il regarde un live PUBLIC ; tout le reste (écrire, aimer, offrir) demande de se connecter. */
+    private function visitorLive(Live $live): Live {
+        abort_unless($live->privacy === 'public' && ! in_array($live->status, ['cancelled', 'scheduled'], true), 404);
+        abort_if(! $live->user || $live->user->is_banned || ! $live->user->is_active, 404);
+        return $live;
+    }
+
+    private function visitorShow(Live $live) {
+        $this->visitorLive($live);
+        $recent = LiveMessageEvent::payloads($live, $live->messages()->reorder()->with('user')->latest('id')->limit(25)->get()->reverse()->values());
+        return view('lives.visiteur', ['live' => $live->load('user'), 'ready' => $this->livekit->isConfigured(), 'snapshot' => $this->state->snapshot($live), 'recent' => $recent]);
+    }
+
+    /** Jeton « spectateur seul » pour un visiteur. */
+    public function visitorToken(Live $live) {
+        abort_unless($this->livekit->isConfigured(), 503, 'Les lives ne sont pas encore disponibles.');
+        $this->visitorLive($live);
+        abort_unless($live->status === 'live', 409, 'Ce live est terminé.');
+        return response()->json(['url' => $this->livekit->url(), 'token' => $this->livekit->guestToken($this->livekit->liveRoom($live->id)), 'role' => 'viewer']);
+    }
+
+    /** Compteurs + derniers messages d'un live public (interrogé toutes les 10 s par la page visiteur). */
+    public function visitorPeek(Live $live) {
+        $this->visitorLive($live);
+        $recent = LiveMessageEvent::payloads($live, $live->messages()->reorder()->with('user')->latest('id')->limit(25)->get()->reverse()->values());
+        return response()->json(['snapshot' => $this->state->snapshot($live), 'recent' => $recent])->header('Cache-Control', 'no-store');
+    }
+
     public function show(Live $live) {
+        if (! Auth::check()) return $this->visitorShow($live);
         abort_unless($live->canBeWatchedBy(Auth::user()), 403, 'Ce live n\'est pas accessible.');
         $me = Auth::user();
         $isHost  = $live->user_id === $me->id;

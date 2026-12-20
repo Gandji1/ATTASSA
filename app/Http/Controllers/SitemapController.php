@@ -16,7 +16,12 @@ class SitemapController extends Controller
     public function sitemap()
     {
         $xml = Cache::remember('sitemap.xml', 1800, function () {
-            $urls = [[url('/'), now(), 'hourly'], [route('visiteur.marketplace'), now(), 'hourly']];
+            $urls = [[url('/'), now(), 'hourly'], [route('visiteur.marketplace'), now(), 'hourly'], [route('lives.index'), now(), 'always'], [route('pages.index'), now(), 'daily']];
+
+            \App\Models\Page::where('is_published', true)->where('is_banned', false)->orderByDesc('followers_count')->limit(1000)->get(['slug', 'updated_at'])
+                ->each(function ($pg) use (&$urls) { $urls[] = [route('pages.show', $pg->slug), $pg->updated_at, 'weekly']; });
+            \App\Models\Hashtag::orderByDesc('posts_count')->limit(500)->get(['name', 'updated_at'])
+                ->each(function ($h) use (&$urls) { $urls[] = [route('hashtags.show', $h->name), $h->updated_at, 'daily']; });
 
             Post::publicToAll()->where('posts.postable_type', User::class)->whereNotNull('posts.content')
                 ->orderByDesc('posts.id')->limit(2000)->get(['posts.id', 'posts.updated_at'])
@@ -45,6 +50,9 @@ class SitemapController extends Controller
             'Allow: /$',
             'Allow: /s/',
             'Allow: /annonces',
+            'Allow: /live',
+            'Allow: /hashtag/',
+            'Allow: /pages',
             'Allow: /recherche',
             'Disallow: /admin',
             'Disallow: /wallet',

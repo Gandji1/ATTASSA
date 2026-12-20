@@ -1091,6 +1091,8 @@
 
 /* ── MENTION & HASHTAG ── */
 .mention  { color: var(--c-accent); font-weight: 600; cursor: pointer; }
+/* Mention de groupe (@amis, @abonnes, @public) : pastille, pas un lien */
+.mention-group { display: inline-block; padding: 0 .35em; border-radius: .5em; font-weight: 600; color: var(--c-primary); background: color-mix(in srgb, var(--c-primary) 12%, transparent); }
 .mention:hover  { text-decoration: underline; }
 .hashtag  { color: var(--c-primary); font-weight: 600; cursor: pointer; }
 .hashtag:hover  { text-decoration: underline; }
