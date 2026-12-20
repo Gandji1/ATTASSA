@@ -83,6 +83,11 @@ case "$ROLE" in
                 DB_HOST="${DB_MIGRATION_HOST:-${DB_HOST:-127.0.0.1}}" artisan db:seed --class=SettingsSeeder --force --no-interaction
                 if [ -n "${ADMIN_PASSWORD:-}" ]; then
                     DB_HOST="${DB_MIGRATION_HOST:-${DB_HOST:-127.0.0.1}}" artisan db:seed --class=AdminUserSeeder --force --no-interaction
+                    # Réinitialisation demandée (ADMIN_PASSWORD_RESET=true) : remet le mot de passe admin à ADMIN_PASSWORD.
+                    # À retirer de l'environnement une fois la connexion rétablie, sinon chaque démarrage l'écrase.
+                    if [ "${ADMIN_PASSWORD_RESET:-false}" = "true" ]; then
+                        DB_HOST="${DB_MIGRATION_HOST:-${DB_HOST:-127.0.0.1}}" artisan admin:reset-password --no-interaction || log "réinitialisation du mot de passe admin impossible"
+                    fi
                 else
                     log "ADMIN_PASSWORD absent : compte administrateur non créé."
                 fi
