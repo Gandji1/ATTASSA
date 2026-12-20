@@ -266,7 +266,9 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::get('/groups/create', [GroupController::class, 'create'])->name('groups.create');
     Route::post('/groups', [GroupController::class, 'store'])->name('groups.store');
     Route::get('/groups/{group}', [GroupController::class, 'show'])->name('groups.show');
+    Route::get('/groups/{group}/settings', [GroupController::class, 'settings'])->name('groups.settings');
     Route::put('/groups/{group}', [GroupController::class, 'update'])->name('groups.update');
+    Route::delete('/groups/{group}', [GroupController::class, 'destroy'])->name('groups.destroy');
     Route::post('/groups/{group}/join', [GroupController::class, 'join'])->name('groups.join');
     Route::post('/groups/{group}/leave', [GroupController::class, 'leave'])->name('groups.leave');
     Route::post('/groups/{group}/members/{member}/approve', [GroupController::class, 'approveRequest'])->name('groups.approve');
@@ -552,10 +554,11 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
         Route::post('/groups/{group}/restore', [Admin\GroupManagerController::class, 'restore'])->name('groups.restore');
         Route::delete('/groups/{group}', [Admin\GroupManagerController::class, 'destroy'])->middleware('role:super-admin|admin')->name('groups.destroy');
         Route::get('/pages', [Admin\PageManagerController::class, 'index'])->name('pages.index');
-        Route::post('/pages/{page}/verify', [Admin\PageManagerController::class, 'verify'])->name('pages.verify');
         Route::post('/pages/{page}/suspend', [Admin\PageManagerController::class, 'suspend'])->name('pages.suspend');
         Route::post('/pages/{page}/restore', [Admin\PageManagerController::class, 'restore'])->name('pages.restore');
         Route::delete('/pages/{page}', [Admin\PageManagerController::class, 'destroy'])->middleware('role:super-admin|admin')->name('pages.destroy');
+        Route::post('/pages/{page}/verify', [Admin\PageManagerController::class, 'verify'])->middleware('role:super-admin|admin')->name('pages.verify');
+        Route::post('/pages/{page}/unverify', [Admin\PageManagerController::class, 'unverify'])->middleware('role:super-admin|admin')->name('pages.unverify');
         // L'argent n'est géré que par les administrateurs, pas par les modérateurs.
         Route::middleware('role:super-admin|admin')->group(function () {
             Route::get('/finance', [Admin\FinanceController::class, 'index'])->name('finance.index');

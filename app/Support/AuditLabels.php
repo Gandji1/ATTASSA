@@ -13,7 +13,7 @@ class AuditLabels
         'settings_update' => 'Paramètres modifiés', 'finance_rates_updated' => 'Taux et tarifs modifiés', 'role_change' => 'Rôle modifié',
         'warn' => 'Avertissement', 'ban' => 'Suspension / bannissement', 'auto_suspend' => 'Suspension automatique', 'verify_user' => 'Compte vérifié',
         'delete_user' => 'Compte supprimé', 'impersonate' => 'Connexion en tant que', 'remove_content' => 'Contenu retiré', 'report_resolved' => 'Signalement traité',
-        'appeal_decided' => 'Recours traité', 'verify_page' => 'Page vérifiée', 'suspend_page' => 'Page suspendue', 'restore_page' => 'Page rétablie', 'delete_page' => 'Page supprimée',
+        'appeal_decided' => 'Recours traité', 'verify_page' => 'Page vérifiée', 'unverify_page' => 'Badge de page retiré', 'suspend_page' => 'Page suspendue', 'restore_page' => 'Page rétablie', 'delete_page' => 'Page supprimée',
         'suspend_group' => 'Groupe suspendu', 'restore_group' => 'Groupe rétabli', 'delete_group' => 'Groupe supprimé',
         'withdrawal_paid' => 'Retrait payé', 'withdrawal_rejected' => 'Retrait refusé', 'withdrawal_retry' => 'Retrait relancé', 'wallet_grant' => 'Crédit accordé', 'verification_approved' => 'Badge vérifié accordé', 'verification_rejected' => 'Demande de badge refusée', 'verification_document_view' => 'Pièce d\'identité consultée', 'finance_export' => 'Export des transactions', 'audit_export' => 'Export du journal',
         'campaign_approved' => 'Campagne pub approuvée', 'campaign_rejected' => 'Campagne pub refusée', 'boost_approved' => 'Boost approuvé', 'boost_rejected' => 'Boost refusé', 'boost_stopped' => 'Boost arrêté',

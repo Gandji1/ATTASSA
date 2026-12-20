@@ -240,9 +240,23 @@ class GroupController extends Controller
     }
 
     public function update(Request $request, Group $group) {
-        abort_unless($group->userRole(Auth::id()) === 'admin', 403);
+        abort_unless($group->userRole(Auth::id()) === 'admin' || $group->user_id === Auth::id(), 403);
         $group->update($request->validate(['name'=>'string|max:100','description'=>'nullable|string|max:3000','rules'=>'nullable|array']));
         return response()->json(['success'=>true]);
+    }
+
+    /** Paramètres du groupe : administrateurs du groupe seulement (nom, description, règles, suppression par le créateur). */
+    public function settings(Group $group) {
+        abort_unless($group->userRole(Auth::id()) === 'admin' || $group->user_id === Auth::id(), 403);
+        return view('groups.settings', compact('group'));
+    }
+
+    /** Suppression du groupe par son créateur (ou un administrateur de la plateforme). */
+    public function destroy(Group $group) {
+        abort_unless($group->user_id === Auth::id() || Auth::user()->hasRole(['super-admin', 'admin']), 403);
+        \App\Support\Audit::log('delete_group', $group, ['name' => $group->name, 'by' => 'owner']);
+        $group->delete();
+        return response()->json(['deleted' => true]);
     }
 
     private function uniqueSlug(string $name): string {

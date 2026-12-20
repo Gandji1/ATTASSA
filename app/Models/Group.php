@@ -4,8 +4,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 class Group extends Model {
     use SoftDeletes;
-    protected $fillable = ['user_id','name','slug','privacy','description','avatar','cover_photo','category','location','rules','questions','approval','is_active','is_banned','members_count','posts_count','linked_page_id'];
-    protected $casts = ['rules'=>'array','questions'=>'array','is_active'=>'boolean','is_banned'=>'boolean'];
+    protected $fillable = ['user_id','name','slug','privacy','description','avatar','cover_photo','category','location','rules','questions','approval','is_active','is_banned','members_count','posts_count','linked_page_id','suspension_reason','suspended_at'];
+    protected $casts = ['suspended_at'=>'datetime','rules'=>'array','questions'=>'array','is_active'=>'boolean','is_banned'=>'boolean'];
     public function owner()        { return $this->belongsTo(User::class,'user_id'); }
     public function members()      { return $this->hasMany(GroupMember::class); }
     public function approvedMembers(){ return $this->hasMany(GroupMember::class)->where('status','approved'); }

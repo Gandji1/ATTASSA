@@ -412,7 +412,7 @@ class ModerationTest extends TestCase
         $group = Group::create(['user_id' => $owner->id, 'name' => 'Public', 'slug' => 'public-'.uniqid(), 'privacy' => 'public']);
         $post = Post::factory()->create(['user_id' => $owner->id, 'content' => 'Dans le groupe', 'privacy' => 'public', 'postable_type' => Group::class, 'postable_id' => $group->id]);
         $this->assertTrue(Post::visibleTo($lecteur)->whereKey($post->id)->exists());
-        $this->actingAs($admin)->postJson("/admin/groups/{$group->slug}/suspend")->assertOk();
+        $this->actingAs($admin)->postJson("/admin/groups/{$group->slug}/suspend", ["reason" => "Contenu illégal"])->assertOk();
         $this->assertFalse(Post::visibleTo($lecteur)->whereKey($post->id)->exists());
         $this->actingAs($admin)->postJson("/admin/groups/{$group->slug}/restore")->assertOk();
         $this->assertTrue(Post::visibleTo($lecteur)->whereKey($post->id)->exists());

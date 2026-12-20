@@ -1,16 +1,27 @@
-{{-- Vue réécrite (l'original était corrompu) --}}
 @extends('layouts.app')
 @section('title','Gestion des groupes')
 @section('content')
 @php $privacites = ['public'=>'Public','private'=>'Privé','secret'=>'Secret']; @endphp
 <div class="max-w-6xl mx-auto px-4 py-6">
-    <h1 class="text-2xl font-bold mb-6"><x-icon name="users" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Gestion des groupes</h1>
+    <h1 class="text-2xl font-bold mb-4"><x-icon name="users" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Gestion des groupes</h1>
+
+    <div class="flex gap-2 flex-wrap mb-4">
+        @foreach(\App\Http\Controllers\Admin\GroupManagerController::STATUTS as $k => $l)
+        <a href="{{ request()->fullUrlWithQuery(['status' => $k, 'page' => null]) }}" class="badge {{ $statut === $k ? 'badge-success' : 'badge-muted' }}" style="padding:.4rem .8rem;font-size:.8rem">{{ $l }} · {{ number_format($compteurs[$k]) }}</a>
+        @endforeach
+    </div>
 
     <form method="GET" class="card card-body mb-4 flex flex-wrap gap-3">
-        <input type="text" name="q" value="{{ request('q') }}" placeholder="Nom du groupe…" class="input-field flex-1">
+        <input type="hidden" name="status" value="{{ $statut }}">
+        <input type="text" name="q" value="{{ request('q') }}" placeholder="Nom du groupe, nom, e-mail ou téléphone du créateur…" class="input-field flex-1" style="min-width:14rem">
         <select name="privacy" class="input-field w-40">
-            <option value="">Toutes</option>
+            <option value="">Toutes visibilités</option>
             @foreach($privacites as $k=>$l)<option value="{{ $k }}" @selected(request('privacy')===$k)>{{ $l }}</option>@endforeach
+        </select>
+        <select name="sort" class="input-field w-44">
+            <option value="">Plus récents</option>
+            <option value="members" @selected(request('sort') === 'members')>Plus de membres</option>
+            <option value="reported" @selected(request('sort') === 'reported')>Plus signalés</option>
         </select>
         <button type="submit" class="btn-primary">Filtrer</button>
     </form>
@@ -21,41 +32,52 @@
                 <th class="text-left p-3">Groupe</th>
                 <th class="text-left p-3">Créateur</th>
                 <th class="text-right p-3">Membres</th>
+                <th class="text-right p-3">Publications</th>
                 <th class="text-left p-3">Visibilité</th>
                 <th class="text-left p-3">Statut</th>
                 <th class="text-left p-3">Actions</th>
             </tr></thead>
             <tbody class="divide-y" style="--tw-divide-color:var(--c-border)">
             @forelse($groups as $g)
+                @php $nb = (int) ($signalements[$g->id] ?? 0); $info = $posts[$g->id] ?? null; $suspendu = $g->is_banned || ! $g->is_active; @endphp
                 <tr class="hover:bg-surface transition">
-                    <td class="p-3"><a href="{{ route('groups.show', $g) }}" class="font-semibold">{{ $g->name }}</a>
+                    <td class="p-3"><a href="{{ route('groups.show', $g) }}" target="_blank" rel="noopener" class="font-semibold">{{ $g->name }}</a>
                         <p class="text-xs text-muted">créé le {{ $g->created_at->format('d/m/Y') }}</p></td>
-                    <td class="p-3">{{ $g->owner?->full_name }}</td>
-                    <td class="p-3 text-right">{{ number_format($g->members_count) }}</td>
+                    <td class="p-3">
+                        @if($g->owner)<a href="{{ route('profile.show', $g->owner->username ?? $g->owner->id) }}" target="_blank" rel="noopener" class="underline">{{ $g->owner->full_name }}</a>
+                            @if($g->owner->is_banned)<span class="badge badge-danger ml-1">compte suspendu</span>@endif
+                        @else —@endif
+                    </td>
+                    <td class="p-3 text-right">{{ number_format($g->membres_n) }}</td>
+                    <td class="p-3 text-right">{{ number_format($info->n ?? 0) }}@if($info?->last_at)<p class="text-[11px] text-muted">dernière {{ \Illuminate\Support\Carbon::parse($info->last_at)->diffForHumans() }}</p>@endif</td>
                     <td class="p-3 text-muted">{{ $privacites[$g->privacy] ?? $g->privacy }}</td>
                     <td class="p-3">
-                        <span class="badge {{ $g->is_active ? 'badge-success' : 'badge-danger' }}">{{ $g->is_active ? 'Actif' : 'Suspendu' }}</span>
+                        <span class="badge {{ $suspendu ? 'badge-danger' : 'badge-success' }}">{{ $suspendu ? 'Suspendu' : 'Actif' }}</span>
+                        @if($suspendu && $g->suspension_reason)<p class="text-[11px] text-muted mt-1" style="max-width:14rem">{{ $g->suspension_reason }}@if($g->suspended_at) · {{ $g->suspended_at->format('d/m/Y') }}@endif</p>@endif
+                        @if($nb)<a href="{{ route('admin.moderation.index') }}" class="badge badge-warning ml-1" title="Signalements en attente">{{ $nb }} signalement{{ $nb > 1 ? 's' : '' }}</a>@endif
                     </td>
                     <td class="p-3">
-                        <div class="flex gap-1">
-                            @if($g->is_active)
+                        <div class="flex gap-1 flex-wrap">
+                            @if(! $suspendu)
                             <button class="text-xs btn-ghost" style="color:#b45309"
-                                onclick="if(confirm('Suspendre ce groupe ?'))act('{{ route('admin.groups.suspend', $g) }}','POST').then(()=>location.reload()).catch(()=>{})">Suspendre</button>
+                                onclick="const r=prompt('Motif de la suspension (obligatoire, communiqué au créateur) :','');if(r&&r.trim().length>=3)act('{{ route('admin.groups.suspend', $g) }}','POST',{reason:r.trim()}).then(()=>location.reload()).catch(()=>{})">Suspendre</button>
                             @else
                             <button class="text-xs btn-ghost" style="color:#16a34a"
                                 onclick="act('{{ route('admin.groups.restore', $g) }}','POST').then(()=>location.reload()).catch(()=>{})">Réactiver</button>
                             @endif
+                            @role('super-admin|admin')
                             <button class="text-xs btn-ghost" style="color:#dc2626"
-                                onclick="if(confirm('Supprimer définitivement ce groupe ?'))act('{{ route('admin.groups.destroy', $g) }}','DELETE').then(()=>location.reload()).catch(()=>{})">Supprimer</button>
+                                onclick="if(prompt('Suppression définitive de « {{ e(addslashes($g->name)) }} » ({{ (int) $g->membres_n }} membre(s)). Tapez SUPPRIMER pour confirmer.')==='SUPPRIMER')act('{{ route('admin.groups.destroy', $g) }}','DELETE').then(()=>location.reload()).catch(()=>{})">Supprimer</button>
+                            @endrole
                         </div>
                     </td>
                 </tr>
             @empty
-                <tr><td colspan="6" class="p-12 text-center text-muted">Aucun groupe.</td></tr>
+                <tr><td colspan="7" class="p-12 text-center text-muted">Aucun groupe ne correspond.</td></tr>
             @endforelse
             </tbody>
         </table>
     </div>
-    <div class="mt-4">{{ $groups->withQueryString()->links() }}</div>
+    <div class="mt-4">{{ $groups->links() }}</div>
 </div>
 @endsection

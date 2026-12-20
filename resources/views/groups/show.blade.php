@@ -43,6 +43,7 @@
         <div class="tab-nav mt-4">
             <span class="tab-item active">Publications</span>
             <a href="{{ route('groups.members', $group) }}" class="tab-item">Membres</a>
+            @if($group->userRole(auth()->id()) === 'admin' || $group->user_id === auth()->id())<a href="{{ route('groups.settings', $group) }}" class="tab-item">Paramètres</a>@endif
         </div>
         @if($sections->count() || $isStaff)
         <div class="flex flex-wrap items-center gap-2 mt-3" x-data="{adding:false,name:'',err:''}" id="group-sections">

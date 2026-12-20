@@ -223,8 +223,8 @@ class ModerationService
     /** Retire le contenu (suppression logique, restaurable en cas de recours). Renvoie un libellé pour le message à l'auteur. */
     private function removeContent($target): string
     {
-        if ($target instanceof Page) { $target->update(['is_published' => false, 'is_banned' => true]); return "Votre page « {$target->name} »"; }
-        if ($target instanceof Group) { $target->update(['is_active' => false, 'is_banned' => true]); return "Votre groupe « {$target->name} »"; }
+        if ($target instanceof Page) { $target->update(['is_published' => false, 'is_banned' => true, 'suspension_reason' => 'Retirée après signalement', 'suspended_at' => now()]); return "Votre page « {$target->name} »"; }
+        if ($target instanceof Group) { $target->update(['is_active' => false, 'is_banned' => true, 'suspension_reason' => 'Retiré après signalement', 'suspended_at' => now()]); return "Votre groupe « {$target->name} »"; }
         if ($target instanceof \App\Models\Live) {
             // Un live signalé est coupé immédiatement (salle fermée, spectateurs déconnectés), puis marqué « annulé »
             $wasLive = $target->status === 'live';
@@ -252,8 +252,8 @@ class ModerationService
     /** Rétablit un contenu retiré (recours accepté). */
     private function restoreContent($target): void
     {
-        if ($target instanceof Page) { $target->update(['is_published' => true, 'is_banned' => false]); return; }
-        if ($target instanceof Group) { $target->update(['is_active' => true, 'is_banned' => false]); return; }
+        if ($target instanceof Page) { $target->update(['is_published' => true, 'is_banned' => false, 'suspension_reason' => null, 'suspended_at' => null]); return; }
+        if ($target instanceof Group) { $target->update(['is_active' => true, 'is_banned' => false, 'suspension_reason' => null, 'suspended_at' => null]); return; }
         if ($target instanceof \App\Models\Live) { if ($target->status === 'cancelled') $target->update(['status' => 'ended']); return; }
         if ($target && method_exists($target, 'trashed') && $target->trashed()) $target->restore();
     }
