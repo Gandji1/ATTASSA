@@ -36,7 +36,7 @@ Schedule::command('cache:prune-stale-tags')->weekly()->onOneServer()
     ->when(fn () => config('cache.default') === 'redis');
 
 // Publicité : clôture et remboursement des budgets non dépensés (chaque heure)
-Schedule::command('ads:settle')->hourly()->name('pub-cloture')->withoutOverlapping()->onOneServer();
+Schedule::command('ads:settle')->everyFiveMinutes()->name('pub-cloture')->withoutOverlapping()->onOneServer();
 
 // Gains créateurs : versement quotidien des vues valides
 Schedule::command('creator:accrue')->dailyAt('03:30')->name('gains-createurs')->withoutOverlapping()->onOneServer();

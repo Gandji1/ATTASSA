@@ -48,25 +48,26 @@ class AdService
     }
 
     /**
-     * Crée un boost en libre-service. Le budget (minimum `boost_min_budget`, 200 XOF) est retenu sur le portefeuille ;
+     * Crée un boost en libre-service. Le budget (minimum `boost_min_budget`, 25 XOF par défaut ; durée dès 30 minutes) est retenu sur le portefeuille ;
      * le boost démarre AUSSITÔT si les contrôles automatiques passent (publication publique, publiée, non signalée,
      * texte sans mot interdit, auteur non suspendu, pas déjà boostée) — sinon il attend l'examen d'un administrateur.
      * Ce qui n'est pas dépensé est remboursé à la fin, à l'arrêt ou au refus.
      */
-    public function createBoost(User $user, Post $post, float $budget, int $days, ?array $audience, ?string $whatsappNumber = null, ?string $whatsappMessage = null): PostBoost
+    public function createBoost(User $user, Post $post, float $budget, int $minutes, ?array $audience, ?string $whatsappNumber = null, ?string $whatsappMessage = null): PostBoost
     {
         $min = (float) config('monetization.ads.boost_min_budget');
         abort_if($budget < $min, 422, 'Budget minimum : '.number_format($min, 0, ',', ' ').' XOF.');
         abort_if($post->privacy !== 'public', 422, 'Seule une publication publique peut être boostée.');
         abort_if($post->published_at && $post->published_at->isFuture(), 422, 'Cette publication n\'est pas encore parue.');
         abort_if(PostBoost::where('post_id', $post->id)->whereIn('status', ['active', 'paused', 'pending_review'])->exists(), 409, 'Cette publication est déjà boostée : arrêtez le boost en cours pour en créer un autre.');
-        $days = max(1, min($days, (int) config('monetization.ads.boost_max_days', 30)));
+        $minutes = max((int) config('monetization.ads.boost_min_minutes', 30), min($minutes, (int) config('monetization.ads.boost_max_days', 30) * 1440));
+        $days = max(1, (int) ceil($minutes / 1440));
         $audience = $this->cleanAudience($audience);
 
-        $boost = DB::transaction(function () use ($user, $post, $budget, $days, $audience, $whatsappNumber, $whatsappMessage) {
+        $boost = DB::transaction(function () use ($user, $post, $budget, $days, $minutes, $audience, $whatsappNumber, $whatsappMessage) {
             $boost = PostBoost::create([
                 'post_id' => $post->id, 'user_id' => $user->id, 'budget' => $budget, 'budget_held' => $budget,
-                'duration_days' => $days, 'audience' => $audience, 'whatsapp_number' => $whatsappNumber, 'whatsapp_message' => $whatsappMessage, 'currency' => config('monetization.currency'), 'status' => 'pending_review',
+                'duration_days' => $days, 'duration_minutes' => $minutes, 'audience' => $audience, 'whatsapp_number' => $whatsappNumber, 'whatsapp_message' => $whatsappMessage, 'currency' => config('monetization.currency'), 'status' => 'pending_review',
             ]);
             Wallet::forUser($user)->debit($budget, 'Boost de publication #'.$post->id, 'ADHOLD-B'.$boost->id);
             return $boost;
@@ -116,7 +117,7 @@ class AdService
     public function approveBoost(PostBoost $boost, bool $auto = false): PostBoost
     {
         abort_unless($boost->status === 'pending_review', 409, 'Ce boost n\'est plus en attente.');
-        $boost->update(['status' => 'active', 'starts_at' => now(), 'ends_at' => now()->addDays($boost->duration_days), 'auto_approved' => $auto]);
+        $boost->update(['status' => 'active', 'starts_at' => now(), 'ends_at' => now()->addMinutes($boost->durationMinutes()), 'auto_approved' => $auto]);
         return $boost;
     }
 
@@ -280,7 +281,7 @@ class AdService
             if (!$boost->post || $boost->post->privacy !== 'public') continue;
             if (!$this->matchesAudience($boost->audience, $viewer)) continue;
             if ($this->blocked($viewer, $boost->post->user_id)) continue;
-            $dailyCap = (float) $boost->budget / max($boost->duration_days, 1) * 1.5;   // étale la dépense sur la durée
+            $dailyCap = (float) $boost->budget / max($boost->durationMinutes() / 1440, 1) * 1.5;   // étale la dépense sur la durée
             if ($this->dailyCapReached($dailyCap, 'boost_id', $boost->id)) continue;
             $candidats[] = ['kind' => 'boost', 'subject' => 'boost:'.$boost->id, 'boost' => $boost, 'post' => $boost->post, 'weight' => (float) config('monetization.ads.cpm')];
         }
@@ -410,7 +411,7 @@ class AdService
                 if (!$boost || $boost->status !== 'active' || $boost->user_id === $viewer->id) return false;
                 $remaining = (float) $boost->budget_held - (float) $boost->spent;
                 $cost = $type === 'impression' ? (float) config('monetization.ads.cpm') / 1000 : 0.0;
-                $dailyCap = (float) $boost->budget / max($boost->duration_days, 1) * 1.5;
+                $dailyCap = (float) $boost->budget / max($boost->durationMinutes() / 1440, 1) * 1.5;
                 $statFk = ['boost_id' => $boost->id];
             }
 

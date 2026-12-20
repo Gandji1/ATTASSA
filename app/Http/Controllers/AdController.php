@@ -186,7 +186,8 @@ class AdController extends Controller
         abort_unless($post->user_id === Auth::id(), 403);
         $validated = $request->validate([
             'budget'       =>'required|numeric|min:'.config('monetization.ads.boost_min_budget').'|max:2000000',
-            'duration_days'=>'required|integer|min:1|max:'.config('monetization.ads.boost_max_days', 30),
+            'duration_days'=>'required_without:duration_minutes|nullable|integer|min:1|max:'.config('monetization.ads.boost_max_days', 30),
+            'duration_minutes'=>'required_without:duration_days|nullable|integer|min:'.config('monetization.ads.boost_min_minutes', 30).'|max:'.(config('monetization.ads.boost_max_days', 30) * 1440),
             'audience'     =>'nullable|array',
             'audience.gender' => 'nullable|in:all,male,female',
             'audience.age_min' => 'nullable|integer|min:13|max:90',
@@ -197,8 +198,8 @@ class AdController extends Controller
             'whatsapp_message' => 'nullable|string|max:160',
         ]);
         $wa = $this->cleanWhatsapp($validated['whatsapp_number'] ?? null);
-        $boost = $ads->createBoost(Auth::user(), $post, (float) $validated['budget'], (int) $validated['duration_days'], $validated['audience'] ?? null, $wa, $wa ? $this->cleanMessage($validated['whatsapp_message'] ?? null) : null);
-        return response()->json($boost->only(['id','status','budget','duration_days','starts_at','ends_at']), 201);
+        $boost = $ads->createBoost(Auth::user(), $post, (float) $validated['budget'], (int) ($validated['duration_minutes'] ?? ($validated['duration_days'] * 1440)), $validated['audience'] ?? null, $wa, $wa ? $this->cleanMessage($validated['whatsapp_message'] ?? null) : null);
+        return response()->json($boost->only(['id','status','budget','duration_days','duration_minutes','starts_at','ends_at']), 201);
     }
 
     /** Numéro WhatsApp saisi → forme « +indicatif… » ; 422 si ce n'est pas un numéro. */

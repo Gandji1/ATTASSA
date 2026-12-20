@@ -24,7 +24,7 @@
         <div class="flex items-start justify-between gap-3">
             <div class="min-w-0">
                 <a href="{{ route('posts.show', $b->post_id) }}" class="font-semibold underline truncate block">{{ \Illuminate\Support\Str::limit(strip_tags($b->post?->content ?: 'Publication #'.$b->post_id), 70) }}</a>
-                <p class="text-xs text-muted mt-0.5">{{ number_format($b->budget,0,',',' ') }} XOF · {{ $b->duration_days }} j
+                <p class="text-xs text-muted mt-0.5">{{ number_format($b->budget,0,',',' ') }} XOF · {{ $b->durationLabel() }}
                     @if($b->status==='active' && $b->ends_at) · fin {{ $b->ends_at->diffForHumans() }} @endif
                     @if($b->status==='pending_review') · examiné par l'équipe sous peu @endif
                     @if($b->rejection_reason) · {{ $b->rejection_reason }} @endif</p>
@@ -67,7 +67,7 @@
         </div>
     </div>
     @empty
-    <div class="card card-body text-center text-muted py-10">Aucun boost pour l'instant. Faites connaître une publication à plus de monde dès {{ number_format(config('monetization.ads.boost_min_budget'),0,',',' ') }} XOF.</div>
+    <div class="card card-body text-center text-muted py-10">Aucun boost pour l'instant. Faites connaître une publication à plus de monde dès {{ number_format(config('monetization.ads.boost_min_budget'),0,',',' ') }} XOF, pour 30 minutes ou plus.</div>
     @endforelse
 </div>
 <script>

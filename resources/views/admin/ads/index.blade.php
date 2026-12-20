@@ -107,7 +107,7 @@
                     @if($post)<blockquote class="text-sm my-2 p-2 rounded bg-surface whitespace-pre-line">{{ $post->content ? \Illuminate\Support\Str::limit($post->content, 280) : '(publication sans texte : '.($post->type ?? 'média').')' }}</blockquote>
                     @else<p class="text-sm text-muted my-2">Publication supprimée.</p>@endif
                     <div class="grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-1 text-xs">
-                        <div><span class="text-muted">Budget</span> <b>{{ $xof($b->budget) }}</b> · {{ $b->duration_days }} j</div>
+                        <div><span class="text-muted">Budget</span> <b>{{ $xof($b->budget) }}</b> · {{ $b->durationLabel() }}</div>
                         <div><span class="text-muted">Public</span> <b>{{ $aud($b->audience) }}</b></div>
                         @if($b->starts_at)<div><span class="text-muted">Période</span> <b>{{ $b->starts_at->format('d/m') }} → {{ $b->ends_at?->format('d/m/Y') }}</b></div>@endif
                         @if(in_array($b->status, ['active','paused','completed']))

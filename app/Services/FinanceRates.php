@@ -93,7 +93,7 @@ class FinanceRates
         $rules = ['withdrawal_fee' => 'required|numeric|min:0|max:20', 'withdrawal_min' => 'required|integer|min:100|max:1000000', 'tip' => 'required|numeric|min:0|max:'.self::MAX_COMMISSION];
         // Publicité et boost (facultatifs dans le formulaire : une valeur absente garde le réglage en vigueur)
         $rules += ['ads_cpm' => 'sometimes|numeric|min:50|max:50000', 'ads_cpc' => 'sometimes|numeric|min:1|max:5000', 'ads_min_budget' => 'sometimes|integer|min:100|max:100000',
-                   'boost_min' => 'sometimes|integer|min:50|max:100000', 'boost_auto' => 'sometimes|in:0,1',
+                   'boost_min' => 'sometimes|integer|min:10|max:100000', 'boost_auto' => 'sometimes|in:0,1',
                    'marketplace_fee' => 'sometimes|numeric|min:0|max:'.self::MAX_COMMISSION, 'marketplace_min_fee' => 'sometimes|integer|min:0|max:10000', 'marketplace_release_hours' => 'sometimes|integer|min:24|max:720'];
         foreach (array_keys(self::COMMISSIONS) as $k) $rules[$k] = 'required|numeric|min:0|max:'.self::MAX_COMMISSION;
         return $rules;

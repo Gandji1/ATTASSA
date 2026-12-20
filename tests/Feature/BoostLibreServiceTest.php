@@ -13,7 +13,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Tests\TestCase;
 
-/** Boost en libre-service dès 200 XOF : démarrage automatique, pause/reprise, arrêt remboursé, résultats, contrôle admin. */
+/** Boost en libre-service dès 25 XOF, dès 30 minutes : démarrage automatique, pause/reprise, arrêt remboursé, résultats, contrôle admin. */
 class BoostLibreServiceTest extends TestCase
 {
     use RefreshDatabase;
@@ -33,14 +33,44 @@ class BoostLibreServiceTest extends TestCase
         return $this->actingAs($u)->postJson("/posts/{$p->id}/boost", $o + ['budget' => 200, 'duration_days' => 3]);
     }
 
-    public function test_le_minimum_est_200_francs(): void
+    public function test_le_minimum_est_25_francs(): void
     {
         $a = $this->membre(5000); $p = $this->publi($a);
-        $this->booster($a, $p, ['budget' => 199])->assertStatus(422);
+        $this->booster($a, $p, ['budget' => 24])->assertStatus(422);
         $this->assertEquals(5000, $this->solde($a));
-        $r = $this->booster($a, $p, ['budget' => 200])->assertCreated();
+        $r = $this->booster($a, $p, ['budget' => 25])->assertCreated();
         $this->assertSame('active', $r->json('status'));
-        $this->assertEquals(4800, $this->solde($a));
+        $this->assertEquals(4975, $this->solde($a));
+    }
+
+    public function test_un_boost_peut_durer_30_minutes_et_se_termine_a_l_heure(): void
+    {
+        $a = $this->membre(1000); $p = $this->publi($a);
+        $this->booster($a, $p, ['budget' => 50, 'duration_days' => null, 'duration_minutes' => 29])->assertStatus(422);
+        $r = $this->booster($a, $p, ['budget' => 50, 'duration_days' => null, 'duration_minutes' => 30])->assertCreated();
+        $b = PostBoost::findOrFail($r->json('id'));
+        $this->assertSame(30, $b->durationMinutes());
+        $this->assertSame('30 min', $b->durationLabel());
+        $this->assertSame(1, (int) $b->duration_days);
+        $this->assertEqualsWithDelta(1800, $b->starts_at->diffInSeconds($b->ends_at), 5);
+        $this->assertEquals(950, $this->solde($a));
+        $this->assertTrue($a->notifications()->where('data->type', 'boost_started')->get()->contains(fn ($n) => str_contains($n->data['message'], '30 min')));
+        // La durée écoulée : le boost est clôturé et le non-dépensé remboursé
+        PostBoost::whereKey($b->id)->update(['ends_at' => now()->subMinute()]);
+        app(AdService::class)->settleFinished();
+        $this->assertSame('completed', $b->fresh()->status);
+        $this->assertEquals(1000, $this->solde($a));
+    }
+
+    public function test_les_durees_en_jours_restent_acceptees_et_libelles(): void
+    {
+        $a = $this->membre(5000); $p = $this->publi($a);
+        $b = PostBoost::findOrFail($this->booster($a, $p, ['budget' => 100, 'duration_days' => 3])->json('id'));
+        $this->assertSame(4320, $b->durationMinutes());
+        $this->assertSame('3 jours', $b->durationLabel());
+        $this->assertSame('3 h', (new PostBoost(['duration_minutes' => 180]))->durationLabel());
+        $this->assertSame('1,5 h', (new PostBoost(['duration_minutes' => 90]))->durationLabel());
+        $this->assertSame('2 jours', (new PostBoost(['duration_days' => 2]))->durationLabel());
     }
 
     public function test_le_boost_demarre_tout_de_suite_et_previent_l_annonceur(): void
