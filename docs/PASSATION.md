@@ -57,6 +57,10 @@ vérifier la première sauvegarde nocturne `db:backup`.
   par jour (7/14/30 j, portée/impressions/interactions) et **heure par heure sur 48 h** (nouvelle colonne `post_impressions.first_seen_at`, migration
   `2026_12_29_110000`) avec vue cumulée. Les heures n'existent que pour les impressions enregistrées après ce déploiement. Corrigé : les barres
   `:style` string effaçaient leur couleur (passage à la syntaxe objet).
+- **Admin → Utilisateurs : rôles** : menu « Rôle » (Membre / Modérateur / Administrateur) par ligne + filtre par rôle (`UserManagerController::role`,
+  route `admin.users.role`, journal `admin_role_change` avec avant/après). Garde-fous : jamais soi-même ni un super-administrateur ; seul un
+  super-administrateur nomme ou rétrograde un administrateur ; un administrateur gère membres et modérateurs ; « super-admin » n'est pas attribuable
+  ici (commande artisan seulement). `AdminRolesTest`.
 - Tests : `AdminParametresTest` (nouveau), `StatistiquesPublicationTest`, `LiveFavorisTest` étendus.
 
 ### 2026-12-29 — Icônes SVG, vidéo enregistrée à la caméra, publications audio (session Sonnet)

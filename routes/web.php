@@ -529,6 +529,7 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
         Route::get('/users', [Admin\UserManagerController::class, 'index'])->name('users.index');
         Route::post('/users/{user}/ban', [Admin\UserManagerController::class, 'ban'])->name('users.ban');
         Route::post('/users/{user}/unban', [Admin\UserManagerController::class, 'unban'])->name('users.unban');
+        Route::post('/users/{user}/role', [Admin\UserManagerController::class, 'role'])->middleware('role:super-admin|admin')->name('users.role');
         Route::post('/users/{user}/verify', [Admin\UserManagerController::class, 'verify'])->name('users.verify');
         Route::post('/users/{user}/warn', [Admin\UserManagerController::class, 'warn'])->name('users.warn');
         Route::post('/users/{user}/impersonate', [Admin\UserManagerController::class, 'impersonate'])->middleware('role:super-admin')->name('users.impersonate');

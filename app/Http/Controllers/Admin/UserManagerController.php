@@ -9,6 +9,23 @@ use Illuminate\Http\Request;
 
 class UserManagerController extends Controller
 {
+    /** Rôles attribuables depuis l'administration. « super-admin » ne s'attribue jamais ici (commande artisan seulement). */
+    public const ROLES = ['user', 'moderator', 'admin'];
+
+    /** Rôles qu'un acteur peut attribuer : un super-administrateur : tous ; un administrateur : membre et modérateur. */
+    public static function assignableBy(User $actor): array
+    {
+        return $actor->hasRole('super-admin') ? self::ROLES : ($actor->hasRole('admin') ? ['user', 'moderator'] : []);
+    }
+
+    /** L'acteur peut-il changer le rôle de cette cible ? (jamais soi-même ni un super-administrateur ; un administrateur seulement par un super-administrateur) */
+    public static function canChangeRole(User $actor, User $target): bool
+    {
+        if ($actor->id === $target->id || $target->hasRole('super-admin')) return false;
+        if (! self::assignableBy($actor)) return false;
+        return ! $target->hasRole('admin') || $actor->hasRole('super-admin');
+    }
+
     public function index(Request $request) {
         $query = User::query()->withCount('warnings')->with('roles');
         if ($request->filled('q')) $query->where(fn($qb)=>$qb->whereLike('first_name', "%{$request->q}%")->orWhereLike('last_name', "%{$request->q}%")->orWhereLike('email', "%{$request->q}%")->orWhereLike('username', "%{$request->q}%"));
@@ -22,6 +39,7 @@ class UserManagerController extends Controller
                 default    => null,
             };
         }
+        if ($request->filled('role') && in_array($request->role, self::ROLES, true)) $query->role($request->role);
         $users = $query->latest()->paginate(30)->withQueryString();
         return view('admin.users.index', compact('users'));
     }
@@ -52,6 +70,19 @@ class UserManagerController extends Controller
         $data = $request->validate(['reason'=>'required|string|max:500']);
         $w = $moderation->warn($request->user(), $user, $data['reason']);
         return response()->json(['warned'=>true, 'warnings'=>$user->warnings()->count(), 'banned'=>$user->fresh()->is_banned]);
+    }
+
+    /** Change le rôle d'un compte : membre, modérateur ou administrateur. Journalisé ; garde-fous dans canChangeRole/assignableBy. */
+    public function role(Request $request, User $user) {
+        $actor = $request->user();
+        $data = $request->validate(['role' => 'required|string|in:'.implode(',', self::ROLES)]);
+        abort_unless(self::canChangeRole($actor, $user), 403, 'Vous ne pouvez pas modifier le rôle de ce compte.');
+        abort_unless(in_array($data['role'], self::assignableBy($actor), true), 403, 'Seul un super-administrateur peut nommer un administrateur.');
+        $from = $user->roles->pluck('name')->all();
+        if ($from === [$data['role']]) return response()->json(['role' => $data['role'], 'changed' => false]);
+        $user->syncRoles([$data['role']]);
+        Audit::log('role_change', $user, ['from' => $from, 'to' => $data['role']]);
+        return response()->json(['role' => $data['role'], 'changed' => true]);
     }
 
     public function destroy(Request $request, User $user, ModerationService $moderation) {
