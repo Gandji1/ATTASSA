@@ -37,6 +37,14 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2026-12-28 — Revue de l'administration : tableau de bord statistique (session Sonnet)
+- Les 14 écrans admin s'ouvrent sans erreur (users, modération, finances, pubs, pages, groupes, ventes sécurisées, vérifications, recours, annonces, audit, paramètres).
+- `/admin` refait (`App\Services\AdminStats`, `Admin\DashboardController`) : période 7/30/90 j, file « à traiter » (signalements, recours, boosts, vérifications,
+  retraits, litiges), membres (en ligne, actifs 24 h / 7 j / 30 j), courbes (inscriptions, publications, interactions, commissions), activité par module,
+  argent (commissions réelles `platform_revenues`, volume, portefeuilles, séquestre, retraits à payer — réservé super-admin/admin), publications les plus vues.
+  L'ancien « Revenus » additionnait tous les crédits de portefeuille (recharges comprises) : trompeur, remplacé par les commissions.
+- Restent à améliorer (non fait) : page Paramètres quasi vide (un seul réglage), liste des utilisateurs sans pagination visible ni attribution de rôles.
+
 ### 2026-12-27 — Jeux (course + football), annonces/emplois/avis/événements dans le fil, statistiques de publication, membres en ligne des groupes (session Sonnet)
 - **Compteur de notifications (K2)** : le chiffre disparaît à l'ouverture de la cloche, de la page notifications et d'une conversation (commit e642d56, déployé).
 - **Jeux (commit 7d39f74)** : `/games` = Course, Football, Échecs. Moteurs canvas dans `resources/js/games/` (`gamekit`, `race`, `football`, `arcade`),
