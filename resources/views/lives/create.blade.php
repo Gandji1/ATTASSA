@@ -24,6 +24,8 @@
     {{-- Outils caméra --}}
     <div class="lv-rail lv-rail-studio" data-no-swipe>
         <button type="button" class="lv-rb" @click="flip()" aria-label="Retourner la caméra"><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-flip-cam"/></svg></span><em>Retourner</em></button>
+        <button type="button" class="lv-rb" :class="{ on: dual }" x-show="canDual" @click="toggleDual()" aria-label="Utiliser les deux caméras"><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-dual-cam"/></svg></span><em x-text="dual ? 'Solo' : '2 caméras'"></em></button>
+        <button type="button" class="lv-rb" x-show="dual" x-cloak @click="swapCams()" aria-label="Échanger les deux caméras"><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-flip-cam"/></svg></span><em>Échanger</em></button>
         <button type="button" class="lv-rb" :class="{ on: mirror }" @click="toggleMirror()" aria-label="Miroir"><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-mirror"/></svg></span><em>Miroir</em></button>
         <button type="button" class="lv-rb" :class="{ on: zoomOpen || zoom>1.01 }" @click="zoomOpen=!zoomOpen" aria-label="Zoom"><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-zoom"/></svg></span><em x-text="zoom>1.01 ? zoom.toFixed(1)+'×' : 'Zoom'"></em></button>
     </div>

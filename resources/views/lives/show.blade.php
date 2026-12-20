@@ -136,6 +136,8 @@
     <div class="lv-rail" data-no-tap data-no-swipe x-show="status==='live'" x-cloak>
         @if($isHost)
         <button class="lv-rb" x-show="room" @click.stop="flipCamera()" aria-label="Retourner la caméra"><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-flip-cam"/></svg></span><em>Retourner</em></button>
+        <button type="button" class="lv-rb" :class="{ on: dual }" x-show="canDual && cam" @click.stop="toggleDual()" aria-label="Utiliser les deux caméras"><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-dual-cam"/></svg></span><em x-text="dual ? 'Solo' : '2 caméras'"></em></button>
+        <button type="button" class="lv-rb" x-show="dual && cam" x-cloak @click.stop="swapCams()" aria-label="Échanger les deux caméras"><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-flip-cam"/></svg></span><em>Échanger</em></button>
         <button class="lv-rb" :class="{ on: mirror }" x-show="cam" @click.stop="toggleMirror()" aria-label="Miroir"><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-mirror"/></svg></span><em>Miroir</em></button>
         <button class="lv-rb" :class="{ on: zoomOpen || zoom>1.01 }" x-show="cam" @click.stop="zoomOpen=!zoomOpen" aria-label="Zoom"><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-zoom"/></svg></span><em x-text="zoom>1.01 ? zoom.toFixed(1)+'×' : 'Zoom'"></em></button>
         <button class="lv-rb" x-show="room" @click.stop="panel='filters'" aria-label="Filtres"><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-sparkles"/></svg></span><em>Filtres</em></button>

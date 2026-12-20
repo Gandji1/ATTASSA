@@ -36,7 +36,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
         pendingLikes: 0, _likeTimer: null, _lastTap: 0, _hold: null, _burstTimer: null, _holdTimer: null, _suppressClick: false,
         // ── hôte ─────────────────────────────────────────────────────
         summary: null, ended: false, filterKey: 'none', filters: FILTERS, filtersOk: filtersSupported(), facing: 'user', camPipeline: cameraPipelineSupported(),
-        mirror: true, zoom: 1, zoomOpen: false, zoomFlash: false, flipping: false, _pinch: null,
+        mirror: true, zoom: 1, zoomOpen: false, zoomFlash: false, flipping: false, _pinch: null, dual: false, dualBusy: false, canDual: false,
         cam: null, camTrack: null, countdown: 0, settingsForm: { goal_label: '', goal_amount: '', slow: 0 }, battleForm: { opponent: '', duration: 180 },
         // ── navigation ───────────────────────────────────────────────
         navLock: false, touch: null,
@@ -427,6 +427,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             this.cam = window.noReactive(new FilteredCamera({ facing: this.facing, filter: this.filterKey, mirror: m === null ? null : m === '1', zoom: Number(sessionStorage.getItem('lv_zoom')) || 1 }));
             await this.cam.start();
             this.mirror = this.cam.mirror; this.zoom = this.cam.zoom;
+            this.detectCams().then(() => { if (this.canDual && sessionStorage.getItem('lv_dual') === '1') this.toggleDual(); });
             this.camTrack = window.noReactive(new LocalVideoTrack(this.cam.track));
             await this.room.localParticipant.publishTrack(this.camTrack, {
                 source: 'camera', name: 'camera', simulcast: true,
@@ -466,6 +467,20 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             } catch (e) { window.toast?.('Impossible de changer de caméra (cet appareil n\'en a peut-être qu\'une).', 'error'); }
             finally { this.flipping = false; }
         },
+        async toggleDual() {
+            if (!this.cam || this.dualBusy) return;
+            this.dualBusy = true;
+            try {
+                const on = await this.cam.setDual(!this.dual);
+                this.dual = on; sessionStorage.setItem('lv_dual', on ? '1' : '0');
+                if (on) window.toast?.('Deux caméras actives : touchez « Échanger » pour inverser.', 'success');
+            } catch (e) {
+                this.dual = false; sessionStorage.setItem('lv_dual', '0');
+                window.toast?.(e?.name === 'NotAllowedError' ? 'Autorisez l\'accès à la caméra pour utiliser les deux caméras.' : 'Cet appareil ne permet pas d\'utiliser les deux caméras en même temps. Utilisez « Retourner » pour passer de l\'une à l\'autre.', 'warning');
+            } finally { this.dualBusy = false; }
+        },
+        swapCams() { if (this.cam?.dual) this.cam.swap(); },
+        async detectCams() { this.canDual = (await FilteredCamera.cameraCount()) > 1; },
         toggleMirror() {
             if (!this.cam) return;
             this.mirror = !this.mirror; this.cam.setMirror(this.mirror); sessionStorage.setItem('lv_mirror', this.mirror ? '1' : '0');
@@ -592,7 +607,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
         form: { title: '', description: '', privacy: 'public', scheduled_at: '', goal_label: '', goal_amount: '', slow_mode_seconds: 0, allow_comments: true, allow_reactions: true },
         cam: null, camState: 'loading', camError: '', filters: FILTERS, filtersOk: filtersSupported(), filterKey: sessionStorage.getItem('lv_filter') || 'none',
         facing: sessionStorage.getItem('lv_facing') || 'user', more: false, countdown: 0, starting: false, err: '',
-        mirror: true, zoom: 1, zoomOpen: false, zoomFlash: false, _pinch: null,
+        mirror: true, zoom: 1, zoomOpen: false, zoomFlash: false, _pinch: null, dual: false, dualBusy: false, canDual: false,
 
         async init() {
             if (!this.filtersOk) this.filterKey = 'none';
@@ -611,6 +626,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
                 this.mirror = this.cam.mirror; this.zoom = this.cam.zoom;
                 this.$refs.preview.replaceChildren(this.cam.canvas);
                 this.camState = 'ready';
+                this.detectCams();
             } catch (e) { this.camState = 'error'; this.camError = lkErrorMessage(e); }
         },
         async flip() {
@@ -621,6 +637,20 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
                 sessionStorage.setItem('lv_facing', this.facing); sessionStorage.removeItem('lv_mirror'); sessionStorage.removeItem('lv_zoom');
             } catch { window.toast?.('Impossible de changer de caméra (cet appareil n\'en a peut-être qu\'une).', 'error'); }
         },
+        async toggleDual() {
+            if (!this.cam || this.dualBusy) return;
+            this.dualBusy = true;
+            try {
+                const on = await this.cam.setDual(!this.dual);
+                this.dual = on; sessionStorage.setItem('lv_dual', on ? '1' : '0');
+                if (on) window.toast?.('Deux caméras actives : touchez « Échanger » pour inverser.', 'success');
+            } catch (e) {
+                this.dual = false; sessionStorage.setItem('lv_dual', '0');
+                window.toast?.(e?.name === 'NotAllowedError' ? 'Autorisez l\'accès à la caméra pour utiliser les deux caméras.' : 'Cet appareil ne permet pas d\'utiliser les deux caméras en même temps. Utilisez « Retourner » pour passer de l\'une à l\'autre.', 'warning');
+            } finally { this.dualBusy = false; }
+        },
+        swapCams() { if (this.cam?.dual) this.cam.swap(); },
+        async detectCams() { this.canDual = (await FilteredCamera.cameraCount()) > 1; },
         toggleMirror() { if (!this.cam) return; this.mirror = !this.mirror; this.cam.setMirror(this.mirror); sessionStorage.setItem('lv_mirror', this.mirror ? '1' : '0'); },
         setZoom(z) {
             if (!this.cam) return;

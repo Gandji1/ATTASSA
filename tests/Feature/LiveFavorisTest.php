@@ -133,4 +133,13 @@ class LiveFavorisTest extends TestCase
         $this->assertSame(900, (int) $live->fresh()->reactions_count);
         $this->actingAs($fan)->postJson("/live/{$live->id}/react", ['type' => 'love', 'count' => 31])->assertStatus(422);
     }
+
+    public function test_studio_propose_deux_cameras_et_echange(): void
+    {
+        $u = \App\Models\User::factory()->create();
+        $html = $this->actingAs($u)->get('/live/create')->assertOk()->getContent();
+        $this->assertStringContainsString('Utiliser les deux caméras', $html);
+        $this->assertStringContainsString('Échanger les deux caméras', $html);
+        $this->assertStringContainsString('id="i-dual-cam"', $html);
+    }
 }

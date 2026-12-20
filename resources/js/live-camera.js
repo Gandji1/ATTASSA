@@ -47,6 +47,10 @@ export class FilteredCamera {
         this.zoom = 1; this.wantedZoom = Math.max(1, zoom);
         this.hwZoom = null;            // { min, max, step } si le zoom matériel est disponible
         this.source = source;          // flux déjà ouvert (tests : canvas.captureStream())
+        this.dual = false; this.swapped = false;      // mode « deux caméras » : la seconde en incrustation, touche pour échanger
+        this.stream2 = null; this.facing2 = null;
+        this.video2 = document.createElement('video');
+        this.video2.muted = true; this.video2.playsInline = true; this.video2.autoplay = true;
         this.stream = null; this.out = null; this._watch = null; this._vfc = null; this._stopped = false; this._lastDraw = 0;
         this.canvas = document.createElement('canvas');
         this.canvas.width = width; this.canvas.height = height;
@@ -55,16 +59,53 @@ export class FilteredCamera {
         this.video.muted = true; this.video.playsInline = true; this.video.autoplay = true;
     }
 
-    async openStream() {
+    /**
+     * Ouvre la caméra demandée. `strict` (retournement, seconde caméra) : on ne retombe JAMAIS sur « n'importe quelle caméra »,
+     * sinon le navigateur rouvre la caméra avant et le bouton « Retourner » semble ne rien faire.
+     */
+    async openStream(facing = this.facing, strict = false) {
         if (this.source) return this.source;
         // 960×540 suffit pour recadrer en 540×960 : une capture plus lourde fait ramer les téléphones d'entrée de gamme
         const base = { width: { ideal: 960 }, height: { ideal: 540 }, frameRate: { ideal: this.fps, max: 30 } };
-        try {
-            return await navigator.mediaDevices.getUserMedia({ video: { ...base, facingMode: { ideal: this.facing } }, audio: false });
-        } catch (e) {
-            if (e?.name === 'NotAllowedError' || e?.name === 'SecurityError') throw e;
-            return await navigator.mediaDevices.getUserMedia({ video: true, audio: false });   // repli : n'importe quelle caméra
+        const md = navigator.mediaDevices;
+        const tries = [{ ...base, facingMode: { exact: facing } }];
+        const id = await this.deviceFor(facing);
+        if (id) tries.push({ ...base, deviceId: { exact: id } });
+        tries.push({ ...base, facingMode: { ideal: facing } });
+        let last = null;
+        for (const video of tries) {
+            try {
+                const s = await md.getUserMedia({ video, audio: false });
+                if (strict && !this.matchesFacing(s, facing)) { s.getTracks().forEach(t => t.stop()); last = Object.assign(new Error('Caméra introuvable'), { name: 'NotFoundError' }); continue; }
+                return s;
+            } catch (e) {
+                if (e?.name === 'NotAllowedError' || e?.name === 'SecurityError') throw e;
+                last = e;
+            }
         }
+        if (strict) throw last || Object.assign(new Error('Caméra introuvable'), { name: 'NotFoundError' });
+        return await md.getUserMedia({ video: true, audio: false });   // repli (ouverture initiale seulement) : n'importe quelle caméra
+    }
+
+    /** Le flux correspond-il bien à la caméra demandée ? (quand le navigateur l'indique ; sinon on fait confiance) */
+    matchesFacing(stream, facing) {
+        const f = stream.getVideoTracks()[0]?.getSettings?.().facingMode;
+        return !f || f === facing;
+    }
+
+    /** Identifiant de la caméra avant/arrière d'après son nom (les libellés ne sont lisibles qu'après autorisation). */
+    async deviceFor(facing) {
+        try {
+            const list = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput' && d.deviceId);
+            const back = /back|rear|arri[eè]re|environment|world/i, front = /front|user|avant|selfie|facetime/i;
+            return list.find(d => (facing === 'environment' ? back : front).test(d.label))?.deviceId
+                || (facing === 'environment' && list.length > 1 ? list[list.length - 1].deviceId : null);
+        } catch { return null; }
+    }
+
+    /** Cette machine a-t-elle au moins deux caméras ? */
+    static async cameraCount() {
+        try { return (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput').length; } catch { return 0; }
     }
 
     async start() {
@@ -127,17 +168,61 @@ export class FilteredCamera {
         if (now - this._lastDraw < 1000 / (this.fps + 4)) return;   // pas plus d'images que nécessaire
         this._lastDraw = now;
         const { ctx, w, h } = this;
-        // recadrage « cover » vers le portrait ; zoom numérique = fenêtre source plus petite (si le matériel ne zoome pas)
-        const digital = this.hwZoom ? 1 : this.zoom;
-        const scale = Math.max(w / v.videoWidth, h / v.videoHeight) * digital;
-        const dw = v.videoWidth * scale, dh = v.videoHeight * scale;
         const css = FILTERS[this.filter]?.css || '';
+        const two = this.dual && this.video2.videoWidth;
+        // Caméra principale (plein cadre) et, en mode deux caméras, l'autre en incrustation
+        const mainIsPrimary = !(two && this.swapped);
+        const main = mainIsPrimary ? v : this.video2;
+        const mainMirror = mainIsPrimary ? this.mirror : this.facing2 === 'user';
+        // zoom numérique = fenêtre source plus petite (si le matériel ne zoome pas) ; le zoom ne concerne que la caméra principale d'origine
+        const digital = mainIsPrimary && !this.hwZoom ? this.zoom : 1;
         ctx.filter = css || 'none';
-        if (this.mirror) { ctx.save(); ctx.translate(w, 0); ctx.scale(-1, 1); }
-        ctx.drawImage(v, (w - dw) / 2, (h - dh) / 2, dw, dh);
-        if (this.mirror) ctx.restore();
+        this.cover(main, 0, 0, w, h, digital, mainMirror);
         if (css) ctx.filter = 'none';
+        if (two) {
+            const iw = Math.round(w * 0.34), ih = Math.round(iw * 16 / 9), x = 18, y = Math.round(h * 0.14);
+            const small = mainIsPrimary ? this.video2 : v;
+            const smallMirror = mainIsPrimary ? this.facing2 === 'user' : this.mirror;
+            ctx.save();
+            ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, iw, ih, 18) : ctx.rect(x, y, iw, ih); ctx.clip();
+            this.cover(small, x, y, iw, ih, 1, smallMirror);
+            ctx.restore();
+            ctx.save(); ctx.lineWidth = 4; ctx.strokeStyle = '#fff';
+            ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, iw, ih, 18) : ctx.rect(x, y, iw, ih); ctx.stroke(); ctx.restore();
+            this.inset = { x: x / w, y: y / h, w: iw / w, h: ih / h };
+        } else this.inset = null;
     }
+
+    /** Dessine une vidéo recadrée « cover » dans le rectangle (x, y, rw, rh), éventuellement en miroir. */
+    cover(vid, x, y, rw, rh, zoom = 1, mirror = false) {
+        if (!vid.videoWidth) return;
+        const ctx = this.ctx;
+        const scale = Math.max(rw / vid.videoWidth, rh / vid.videoHeight) * zoom;
+        const dw = vid.videoWidth * scale, dh = vid.videoHeight * scale;
+        if (mirror) { ctx.save(); ctx.translate(x * 2 + rw, 0); ctx.scale(-1, 1); }
+        ctx.drawImage(vid, x + (rw - dw) / 2, y + (rh - dh) / 2, dw, dh);
+        if (mirror) ctx.restore();
+    }
+
+    /** Active/désactive la seconde caméra (incrustation). Lève une erreur si l'appareil ne peut pas ouvrir les deux en même temps. */
+    async setDual(on) {
+        if (this.source) { this.dual = false; return false; }
+        if (!on) {
+            this.stream2?.getTracks().forEach(t => t.stop());
+            this.stream2 = null; this.video2.srcObject = null; this.dual = false; this.swapped = false; this.inset = null;
+            return false;
+        }
+        const other = this.facing === 'user' ? 'environment' : 'user';
+        const s = await this.openStream(other, true);     // échec = l'appareil n'autorise qu'une caméra à la fois
+        this.stream2 = s; this.facing2 = other;
+        this.video2.srcObject = s;
+        await this.video2.play().catch(() => {});
+        this.dual = true; this.swapped = false;
+        return true;
+    }
+
+    /** En mode deux caméras : échange la caméra plein cadre et l'incrustation. */
+    swap() { if (this.dual) this.swapped = !this.swapped; return this.swapped; }
 
     /** Piste vidéo à publier (flux du canvas). */
     get track() {
@@ -147,22 +232,24 @@ export class FilteredCamera {
         return t;
     }
 
-    /** Avant ⇄ arrière sans toucher à la piste publiée : seul le flux dessiné change. */
+    /** Avant ⇄ arrière sans toucher à la piste publiée : seul le flux dessiné change. En mode deux caméras : échange simplement les deux. */
     async flip() {
         if (this.source) return this.facing;
+        if (this.dual) { this.swap(); return this.swapped ? this.facing2 : this.facing; }
         const next = this.facing === 'user' ? 'environment' : 'user';
-        const old = this.stream;
-        const wanted = this.facing;
+        const old = this.stream, wanted = this.facing;
+        // La plupart des téléphones n'ouvrent pas une seconde caméra tant que la première est active : on libère d'abord l'ancienne
+        old?.getTracks().forEach(t => t.stop());
         this.facing = next;
         try {
-            const s = await this.openStream();
-            old?.getTracks().forEach(t => t.stop());
+            const s = await this.openStream(next, true);
             this.stream = s;
             this.mirror = next === 'user';     // l'arrière n'est jamais en miroir par défaut (le texte reste lisible)
             this.wantedZoom = 1;
             await this.attach();
         } catch (e) {
-            this.facing = wanted;              // échec (un seul objectif, refus…) : on garde la caméra actuelle
+            this.facing = wanted;              // échec (un seul objectif, refus…) : on rouvre la caméra précédente
+            try { this.stream = await this.openStream(wanted, false); await this.attach(); } catch { /* l'appelant affichera l'erreur */ }
             throw e;
         }
         return this.facing;
@@ -180,7 +267,8 @@ export class FilteredCamera {
         if (this._vfc && this.video.cancelVideoFrameCallback) this.video.cancelVideoFrameCallback(this._vfc);
         if (!this.source) this.stream?.getTracks().forEach(t => t.stop());
         this.out?.getTracks().forEach(t => t.stop());
-        this.video.srcObject = null;
+        this.stream2?.getTracks().forEach(t => t.stop());
+        this.video.srcObject = null; this.video2.srcObject = null; this.stream2 = null; this.dual = false;
         this.out = null; this.stream = null;
     }
 }
