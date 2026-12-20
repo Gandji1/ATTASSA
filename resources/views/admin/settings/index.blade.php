@@ -1,68 +1,183 @@
-{{-- Vue réécrite (l'original était corrompu) --}}
 @extends('layouts.app')
 @section('title','Paramètres du site')
 @section('content')
-@php $titres = ['general'=>'Général','security'=>'Sécurité','media'=>'Médias','monetization'=>'Monétisation','moderation'=>'Modération','email'=>'E-mail']; @endphp
-<div class="max-w-4xl mx-auto px-4 py-6" x-data="{msg:'', err:''}">
-    <h1 class="text-2xl font-bold mb-6"><x-icon name="settings" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Paramètres du site</h1>
+@php
+    $v = fn ($k, $d = '') => $values[$k] ?? $d;
+    $on = fn ($k, $d = '1') => (string) ($values[$k] ?? $d) === '1';
+    $modules = [
+        'lives_enabled' => ['radio', 'Lives', 'Diffusions en direct'],
+        'stories_enabled' => ['clapper', 'Stories & à la une', 'Stories de 24 h et stories à la une'],
+        'reels_enabled' => ['video', 'Reels', 'Vidéos courtes verticales'],
+        'watch_enabled' => ['play-circle', 'Watch', 'Vidéos à regarder'],
+        'rooms_enabled' => ['mic', 'Rooms audio', 'Salons vocaux'],
+        'games_enabled' => ['gamepad', 'Jeux', 'Défis entre amis'],
+        'marketplace_enabled' => ['cart', 'Marketplace', 'Petites annonces et paiement sécurisé'],
+        'jobs_enabled' => ['briefcase', 'Emplois', 'Offres d\'emploi'],
+        'ads_enabled' => ['megaphone', 'Publicités', 'Régie et boost de publications'],
+        'wallet_enabled' => ['wallet', 'Portefeuille', 'Recharges, envois, étoiles, retraits'],
+        'creator_program_enabled' => ['sparkles', 'Programme créateur', 'Rémunération des vues'],
+    ];
+    $nav = ['general' => ['settings', 'Général'], 'modules' => ['sliders', 'Modules'], 'media' => ['image', 'Médias'], 'moderation' => ['shield', 'Modération']];
+    foreach (\App\Services\SiteConfig::SECTIONS as $k => $lib) $nav['cfg-'.$k] = ['wallet', $lib];
+    $units = fn ($u) => $u ? ' <span class="text-muted">'.e($u).'</span>' : '';
+@endphp
+<div class="max-w-5xl mx-auto px-4 py-6" x-data="settingsPage()">
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+        <div>
+            <h1 class="text-2xl font-bold"><x-icon name="settings" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Paramètres du site</h1>
+            <p class="text-sm text-muted">Chaque réglage ci-dessous s'applique immédiatement, sans redéploiement. Toute modification est inscrite dans le <a class="underline" href="{{ route('admin.audit.index') }}">journal d'audit</a>.</p>
+        </div>
+        <div class="flex gap-2">
+            <a href="{{ route('admin.finance.index') }}" class="btn-ghost text-sm"><x-icon name="wallet" class="inline-block w-[1em] h-[1em] align-[-0.15em]" /> Commissions &amp; tarifs</a>
+            <a href="{{ route('admin.announcements.index') }}" class="btn-ghost text-sm"><x-icon name="megaphone" class="inline-block w-[1em] h-[1em] align-[-0.15em]" /> Annonces</a>
+        </div>
+    </div>
 
-    <form id="settings-form" class="space-y-5" @submit.prevent="
-        msg=''; err='';
-        fetch('{{ route('admin.settings.update') }}',{method:'POST',headers:{'X-CSRF-TOKEN':window.csrfToken,'Accept':'application/json','X-HTTP-Method-Override':'PUT'},body:new FormData($el)})
-        .then(r=>r.json().then(d=>{ if(!r.ok) throw new Error(d.message||'Erreur'); msg='Paramètres enregistrés.'; }))
-        .catch(e=>err=e.message)">
+    @if($on('maintenance_mode', '0'))
+    <div class="card card-body mb-5" style="border-left:4px solid #dc2626"><strong><x-icon name="alert" class="inline-block w-[1em] h-[1em] align-[-0.15em]" /> Le site est en maintenance.</strong> Les visiteurs et les membres voient le message de maintenance ; l'équipe (administrateurs, modérateurs) passe toujours.</div>
+    @endif
 
-        @forelse($settings as $groupe => $lignes)
-        <div class="card card-body">
-            <h2 class="font-bold mb-3">{{ $titres[$groupe] ?? ucfirst($groupe) }}</h2>
-            <div class="space-y-3">
-                @foreach($lignes as $s)
-                <div class="grid sm:grid-cols-2 gap-2 items-center">
-                    <label class="text-sm" for="set-{{ $s->key }}">
-                        {{ $s->label ?: $s->key }}
-                        <span class="block text-xs text-muted">{{ $s->key }}</span>
-                    </label>
-                    @if($s->type === 'boolean')
-                        <select id="set-{{ $s->key }}" name="settings[{{ $s->key }}]" class="input-field">
-                            <option value="1" @selected((string) $s->value === '1')>Activé</option>
-                            <option value="0" @selected((string) $s->value !== '1')>Désactivé</option>
-                        </select>
-                    @elseif($s->type === 'integer')
-                        <input id="set-{{ $s->key }}" type="number" name="settings[{{ $s->key }}]" value="{{ $s->value }}" class="input-field">
-                    @elseif($s->key === 'banned_words')
-                        <div>
-                            <textarea id="set-{{ $s->key }}" name="settings[{{ $s->key }}]" rows="5" class="input-field" placeholder="Un mot ou une expression par ligne">{{ implode("\n", (array) json_decode((string) $s->value, true)) }}</textarea>
-                            <p class="text-xs text-muted mt-1">Mots entiers, sans tenir compte de la casse (500 maximum).</p>
-                        </div>
-                    @elseif($s->key === 'word_filter_mode')
-                        <select id="set-{{ $s->key }}" name="settings[{{ $s->key }}]" class="input-field">
-                            <option value="mask" @selected($s->value === 'mask')>Masquer les mots (***) et publier</option>
-                            <option value="reject" @selected($s->value === 'reject')>Refuser le texte</option>
-                            <option value="off" @selected($s->value === 'off')>Désactivé</option>
-                        </select>
-                    @elseif($s->type === 'text')
-                        <textarea id="set-{{ $s->key }}" name="settings[{{ $s->key }}]" rows="3" class="input-field">{{ $s->value }}</textarea>
-                    @else
-                        <input id="set-{{ $s->key }}" type="text" name="settings[{{ $s->key }}]" value="{{ $s->value }}" class="input-field">
-                    @endif
+    <div class="grid md:grid-cols-[13rem_1fr] gap-6 items-start">
+        <nav class="hidden md:block sticky top-20 card card-body text-sm space-y-1" aria-label="Sections">
+            @foreach($nav as $id => [$ic, $lib])
+                <a href="#{{ $id }}" class="flex items-center gap-2 py-1 hover:underline"><x-icon :name="$ic" class="w-4 h-4" /> {{ $lib }}</a>
+            @endforeach
+        </nav>
+
+        <form id="settings-form" class="space-y-5" @submit.prevent="save($el)">
+            <div class="card card-body" id="general">
+                <h2 class="font-bold mb-3">Général</h2>
+                <div class="space-y-4">
+                    <div>
+                        <label class="text-sm font-medium" for="set-site_name">Nom du site</label>
+                        <input id="set-site_name" name="settings[site_name]" value="{{ $v('site_name', config('app.name')) }}" maxlength="60" class="input-field mt-1">
+                        <p class="text-xs text-muted mt-1">Affiché dans le titre des pages, les e-mails et l'application.</p>
+                    </div>
+                    @foreach(['allow_register' => ['Inscriptions ouvertes', 'Désactivez pour fermer la création de comptes (les membres existants se connectent normalement).', '1'], 'require_email_verification' => ['Exiger la confirmation de l\'e-mail', 'Les membres avec un e-mail doivent le confirmer avant d\'utiliser le site.', '0'], 'maintenance_mode' => ['Mode maintenance', 'Ferme le site au public ; l\'équipe garde l\'accès.', '0']] as $k => [$lib, $aide, $def])
+                    <div class="flex items-start justify-between gap-4">
+                        <div><div class="text-sm font-medium">{{ $lib }}</div><p class="text-xs text-muted">{{ $aide }}</p></div>
+                        <label class="toggle w-12 flex-shrink-0"><input type="hidden" name="settings[{{ $k }}]" value="0"><input type="checkbox" name="settings[{{ $k }}]" value="1" @checked($on($k, $def)) aria-label="{{ $lib }}"><div class="toggle-track"></div><div class="toggle-thumb"></div></label>
+                    </div>
+                    @endforeach
+                    <div>
+                        <label class="text-sm font-medium" for="set-maintenance_message">Message de maintenance</label>
+                        <textarea id="set-maintenance_message" name="settings[maintenance_message]" rows="2" maxlength="500" class="input-field mt-1">{{ $v('maintenance_message') }}</textarea>
+                    </div>
                 </div>
-                @endforeach
             </div>
-        </div>
+
+            <div class="card card-body" id="modules">
+                <h2 class="font-bold mb-1">Modules</h2>
+                <p class="text-xs text-muted mb-3">Un module désactivé disparaît de la navigation et son accès est refusé.</p>
+                <div class="grid sm:grid-cols-2 gap-3">
+                    @foreach($modules as $k => [$ic, $lib, $aide])
+                    <div class="flex items-center justify-between gap-3 p-3 rounded-lg" style="background:var(--c-surface-2,rgba(0,0,0,.04))">
+                        <div class="flex items-center gap-3 min-w-0"><x-icon :name="$ic" class="w-5 h-5 flex-shrink-0" /><div class="min-w-0"><div class="text-sm font-medium">{{ $lib }}</div><div class="text-xs text-muted truncate">{{ $aide }}</div></div></div>
+                        <label class="toggle w-12 flex-shrink-0"><input type="hidden" name="settings[{{ $k }}]" value="0"><input type="checkbox" name="settings[{{ $k }}]" value="1" @checked($on($k)) aria-label="{{ $lib }}"><div class="toggle-track"></div><div class="toggle-thumb"></div></label>
+                    </div>
+                    @endforeach
+                </div>
+            </div>
+
+            <div class="card card-body" id="media">
+                <h2 class="font-bold mb-1">Médias</h2>
+                <p class="text-xs text-muted mb-3">Appliqué à chaque publication, côté application et côté serveur.</p>
+                <div class="grid sm:grid-cols-3 gap-4">
+                    <div><label class="text-sm font-medium" for="set-max_image_size_mb">Image : taille max</label><input id="set-max_image_size_mb" type="number" min="1" max="50" name="settings[max_image_size_mb]" value="{{ $v('max_image_size_mb', 10) }}" class="input-field mt-1"><p class="text-xs text-muted mt-1">Mo (1 à 50)</p></div>
+                    <div><label class="text-sm font-medium" for="set-max_video_size_mb">Vidéo, audio, PDF : taille max</label><input id="set-max_video_size_mb" type="number" min="5" max="300" name="settings[max_video_size_mb]" value="{{ $v('max_video_size_mb', 300) }}" class="input-field mt-1"><p class="text-xs text-muted mt-1">Mo (5 à 300, limite du serveur)</p></div>
+                    <div><label class="text-sm font-medium" for="set-max_files_per_post">Fichiers par publication</label><input id="set-max_files_per_post" type="number" min="1" max="20" name="settings[max_files_per_post]" value="{{ $v('max_files_per_post', 10) }}" class="input-field mt-1"><p class="text-xs text-muted mt-1">1 à 20</p></div>
+                </div>
+            </div>
+
+            <div class="card card-body" id="moderation">
+                <h2 class="font-bold mb-3">Modération</h2>
+                <div class="space-y-3">
+                    <div>
+                        <label class="text-sm font-medium" for="set-word_filter_mode">Filtre de mots interdits</label>
+                        <select id="set-word_filter_mode" name="settings[word_filter_mode]" class="input-field mt-1">
+                            <option value="mask" @selected($v('word_filter_mode','mask') === 'mask')>Masquer les mots (***) et publier</option>
+                            <option value="reject" @selected($v('word_filter_mode') === 'reject')>Refuser le texte</option>
+                            <option value="off" @selected($v('word_filter_mode') === 'off')>Désactivé</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-sm font-medium" for="set-banned_words">Mots interdits</label>
+                        <textarea id="set-banned_words" name="settings[banned_words]" rows="5" class="input-field mt-1" placeholder="Un mot ou une expression par ligne">{{ implode("\n", (array) json_decode((string) $v('banned_words', '[]'), true)) }}</textarea>
+                        <p class="text-xs text-muted mt-1">Mots entiers, sans tenir compte de la casse (500 maximum).</p>
+                    </div>
+                </div>
+            </div>
+
+            @foreach(\App\Services\SiteConfig::SECTIONS as $sec => $titre)
+            <div class="card card-body" id="cfg-{{ $sec }}">
+                <div class="flex items-center justify-between mb-3 gap-2">
+                    <h2 class="font-bold">{{ $titre }}</h2>
+                    <button type="button" class="text-xs underline text-muted" @click="reset('{{ $sec }}')">Remettre les valeurs par défaut</button>
+                </div>
+                <div class="space-y-3">
+                    @foreach(\App\Services\SiteConfig::CATALOG as $k => [$s2, $lib, $aide, $type, $path, $min, $max, $unit, $step])
+                        @continue($s2 !== $sec)
+                        <div class="grid sm:grid-cols-[1fr_11rem] gap-2 items-center">
+                            <label class="text-sm" for="cfg-{{ $k }}">{{ $lib }}<span class="block text-xs text-muted">{{ $aide }}</span></label>
+                            @if($type === 'bool')
+                                <label class="toggle w-12 justify-self-start sm:justify-self-end"><input type="hidden" name="config[{{ $k }}]" value="0"><input id="cfg-{{ $k }}" type="checkbox" name="config[{{ $k }}]" value="1" @checked($config[$k]) aria-label="{{ $lib }}"><div class="toggle-track"></div><div class="toggle-thumb"></div></label>
+                            @else
+                                <div>
+                                    <input id="cfg-{{ $k }}" type="number" name="config[{{ $k }}]" value="{{ $config[$k] }}" min="{{ $min }}" max="{{ $max }}" step="{{ $type === 'float' ? 'any' : 1 }}" class="input-field">
+                                    <div class="text-xs mt-1">{!! $units($unit) !!} <span class="text-muted">· défaut : {{ $defaults[$k] }}</span></div>
+                                </div>
+                            @endif
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+            @endforeach
+
+            <div class="flex items-center gap-3 sticky bottom-20 md:bottom-4 card card-body py-3" style="flex-direction:row">
+                <button class="btn-primary" :disabled="busy"><span x-show="!busy">Enregistrer les paramètres</span><span x-show="busy">Enregistrement…</span></button>
+                <span x-show="msg" x-text="msg" class="text-sm" style="color:#16a34a"></span>
+                <span x-show="err" x-text="err" class="text-sm" style="color:#dc2626"></span>
+            </div>
+        </form>
+    </div>
+
+    <div class="card card-body mt-8">
+        <h2 class="font-bold mb-2">Dernières modifications</h2>
+        @forelse($recent as $log)
+            <div class="text-sm py-1 border-b last:border-0">
+                <span class="text-muted">{{ $log->created_at->format('d/m/Y H:i') }}</span> · {{ $log->user?->full_name ?? $log->user?->username ?? 'Système' }} :
+                {{ collect(array_keys((array) data_get($log->metadata, 'changes', [])))->take(6)->implode(', ') ?: '—' }}
+            </div>
         @empty
-        <div class="card text-center text-muted py-10">Aucun paramètre enregistré.</div>
+            <p class="text-sm text-muted">Aucune modification enregistrée.</p>
         @endforelse
-
-        <div class="flex items-center gap-3">
-            <button class="btn-primary">Enregistrer les paramètres</button>
-            <span x-show="msg" x-text="msg" class="text-sm" style="color:#16a34a"></span>
-            <span x-show="err" x-text="err" class="text-sm" style="color:#dc2626"></span>
-        </div>
-    </form>
-
-    <div class="card card-body mt-8 flex items-center justify-between">
-        <div><h2 class="font-bold"><x-icon name="megaphone" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Annonces système</h2><p class="text-sm text-muted">Bandeaux affichés à tous les membres.</p></div>
-        <a href="{{ route('admin.announcements.index') }}" class="btn-primary">Gérer les annonces</a>
     </div>
 </div>
+<script>
+function settingsPage() {
+    return {
+        msg: '', err: '', busy: false,
+        async send(url, body) {
+            this.msg = ''; this.err = ''; this.busy = true;
+            try {
+                const r = await fetch(url, { method: 'POST', headers: { 'X-CSRF-TOKEN': window.csrfToken, 'Accept': 'application/json', 'X-HTTP-Method-Override': 'PUT' }, body });
+                const d = await r.json().catch(() => ({}));
+                if (!r.ok) throw new Error(d.message || 'Erreur');
+                return d;
+            } catch (e) { this.err = e.message; return null; } finally { this.busy = false; }
+        },
+        async save(form) {
+            const d = await this.send('{{ route('admin.settings.update') }}', new FormData(form));
+            if (d) { this.msg = d.changed && d.changed.length ? 'Paramètres enregistrés (' + d.changed.length + ' modifié' + (d.changed.length > 1 ? 's' : '') + ').' : 'Aucun changement.'; }
+        },
+        async reset(section) {
+            if (!confirm('Remettre cette section aux valeurs par défaut ?')) return;
+            const fd = new FormData(); fd.append('section', section);
+            this.msg = ''; this.err = '';
+            const r = await fetch('{{ route('admin.settings.reset') }}', { method: 'POST', headers: { 'X-CSRF-TOKEN': window.csrfToken, 'Accept': 'application/json' }, body: fd });
+            if (r.ok) location.reload(); else this.err = 'Réinitialisation impossible.';
+        },
+    };
+}
+</script>
 @endsection

@@ -11,6 +11,17 @@ class MediaService
     public const AUDIO_EXT = ['mp3','wav','wave','m4a','aac','ogg','oga','opus','flac','weba','wma','amr','aif','aiff','mid','midi','3gp','mka','ac3','caf'];
     private const OTHER_MIMES = ['image/jpeg','image/png','image/gif','image/webp','application/pdf'];
 
+    /** Limites réglées par l'administration (Paramètres → Médias) : taille image / vidéo-audio-PDF en Mo, fichiers par publication. */
+    public static function limits(): array
+    {
+        $clamp = fn ($v, $min, $max, $def) => max($min, min($max, (int) ($v ?: $def)));
+        return [
+            'image' => $clamp(\App\Models\Setting::get('max_image_size_mb'), 1, 50, 10),
+            'video' => $clamp(\App\Models\Setting::get('max_video_size_mb'), 5, 300, 300),
+            'files' => $clamp(\App\Models\Setting::get('max_files_per_post'), 1, 20, 10),
+        ];
+    }
+
     public static function isAudio(UploadedFile $file): bool
     {
         $mime = (string) $file->getMimeType();

@@ -565,6 +565,7 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
             Route::post('/verification/{verification}/reject', [Admin\VerificationManagerController::class, 'reject'])->name('verification.reject');
             Route::get('/settings', [Admin\AdminSettingsController::class, 'index'])->name('settings.index');
             Route::put('/settings', [Admin\AdminSettingsController::class, 'update'])->name('settings.update');
+            Route::post('/settings/reset', [Admin\AdminSettingsController::class, 'reset'])->name('settings.reset');
             Route::post('/finance/withdrawals/{withdrawal}/retry', [Admin\FinanceController::class, 'retryWithdrawal'])->name('finance.withdrawals.retry');
             Route::post('/finance/withdrawals/{withdrawal}/reject', [Admin\FinanceController::class, 'rejectWithdrawal'])->name('finance.withdrawals.reject');
         });

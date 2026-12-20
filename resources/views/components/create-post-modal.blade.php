@@ -126,7 +126,7 @@
                          style="border-color:var(--c-border)">
                         <x-icon name="image" class="w-10 h-10 mx-auto mb-2 text-green-600" :stroke="1.5" />
                         <p class="font-semibold text-sm">Glissez ou cliquez pour ajouter</p>
-                        <p class="text-xs text-muted mt-1">JPG · PNG · GIF · WebP · jusqu'à 10 fichiers</p>
+                        <p class="text-xs text-muted mt-1">JPG · PNG · GIF · WebP · jusqu'à {{ \App\Services\MediaService::limits()['files'] }} fichiers</p>
                     </div>
                     <input x-ref="photoInput" type="file" accept="image/*" multiple class="hidden" @change="onFileChange($event)">
                     <div x-show="files.length && type==='photo'" class="mt-3 grid gap-2" :class="previews.length===1?'grid-cols-1':previews.length===2?'grid-cols-2':'grid-cols-3'" x-cloak>

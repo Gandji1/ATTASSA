@@ -31,6 +31,7 @@ class EnforceSiteSettings
         'stars.'       => 'wallet_enabled',
         'payment-methods.' => 'wallet_enabled',
         'creator.'     => 'creator_program_enabled',
+        'games.'       => 'games_enabled',
     ];
 
     /** Routes qui restent ouvertes en maintenance (connexion de l'équipe, retours de paiement, recours, santé). */

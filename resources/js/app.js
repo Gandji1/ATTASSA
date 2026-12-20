@@ -412,7 +412,10 @@ Alpine.data('createPost', () => ({
         if (!newFiles.length) return;
         // Audio et vidéo : un seul fichier par publication
         if (this.tab === 'audio' || this.tab === 'video') { this.stopMedia(); newFiles = newFiles.slice(0, 1); this.files = []; }
-        this.files = [...this.files, ...newFiles].slice(0, 10);
+        const lim = window.__mediaLimits || { image: 10, video: 300, files: 10 };
+        const trop = newFiles.filter(f => f.size > (f.type.startsWith('image/') ? lim.image : lim.video) * 1048576);
+        if (trop.length) { window.toast?.(`${trop.length > 1 ? 'Fichiers trop lourds' : 'Fichier trop lourd'} (maximum ${lim.image} Mo pour une image, ${lim.video} Mo pour une vidéo ou un audio).`, 'error'); newFiles = newFiles.filter(f => !trop.includes(f)); if (!newFiles.length) return; }
+        this.files = [...this.files, ...newFiles].slice(0, lim.files);
         this.previews = this.files.map(f => ({ url: '', type: this.isAudioFile(f) ? 'audio' : (f.type || 'image/jpeg'), name: f.name, size: f.size }));
         this.files.forEach((f, i) => {
             const audio = this.isAudioFile(f);

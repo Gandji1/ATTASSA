@@ -20,6 +20,8 @@ class AppServiceProvider extends ServiceProvider
         // Taux de commission réglés par l'administration (les valeurs du .env sont les valeurs par défaut)
         \App\Services\FinanceRates::apply();
         \Illuminate\Support\Facades\Queue::before(fn () => \App\Services\FinanceRates::apply());
+        \App\Services\SiteConfig::apply();
+        \Illuminate\Support\Facades\Queue::before(fn () => \App\Services\SiteConfig::apply());
 
         // Les listes de publicités candidates sont gardées 30 s en cache : tout changement d'état les invalide aussitôt
         foreach ([\App\Models\Ad::class, \App\Models\AdSet::class, \App\Models\AdCampaign::class, \App\Models\PostBoost::class] as $model) {

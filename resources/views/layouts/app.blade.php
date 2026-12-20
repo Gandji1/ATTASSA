@@ -40,6 +40,7 @@
     @endif
 
     @vite(['resources/css/app.css','resources/js/app.js'])
+    <script>window.__mediaLimits=@js(\App\Services\MediaService::limits());</script>
     @auth<script>window.__defaultPrivacy=@js(auth()->user()->privacy_posts_default ?: 'public');</script>@endauth
     @stack('head')
 </head>
