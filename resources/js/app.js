@@ -1806,7 +1806,7 @@ if (reverbMeta && reverbMeta.dataset.key) {
 ───────────────────────────────────────────────────────────── */
 /* Boost d'une publication : fenêtre de saisie (budget, durée, estimation de portée), retenue sur le portefeuille, validation par un administrateur */
 window.openBoost = function (postId) {
-    const src = document.querySelector('.boost-open'); const min = parseInt(src?.dataset.min || '200', 10); const cpm = parseFloat(src?.dataset.cpm || '1000');
+    const src = document.querySelector('.boost-open'); const myPhone = src?.dataset.phone || ''; const min = parseInt(src?.dataset.min || '200', 10); const cpm = parseFloat(src?.dataset.cpm || '1000');
     document.getElementById('boost-modal')?.remove();
     const presets = [min, 500, 1000, 2000, 5000].filter((v, i, a) => v >= min && a.indexOf(v) === i);
     const el = document.createElement('div'); el.id = 'boost-modal';
@@ -1826,6 +1826,14 @@ window.openBoost = function (postId) {
                 <label class="text-xs text-muted">Âge min.<input id="boost-amin" type="number" min="13" max="90" class="input-field w-full"></label>
                 <label class="text-xs text-muted">Âge max.<input id="boost-amax" type="number" min="13" max="90" class="input-field w-full"></label>
             </div></details>
+        <div class="mt-3 border rounded-lg p-3" style="border-color:var(--c-border)">
+            <label class="flex items-center gap-2 text-sm font-semibold" style="cursor:pointer"><input type="checkbox" id="boost-wa-on"> Recevoir des messages sur WhatsApp</label>
+            <p class="text-[11px] text-muted mt-1">Un bouton vert « Écrire sur WhatsApp » s'affiche sous votre publication sponsorisée : les personnes intéressées vous écrivent directement.</p>
+            <div id="boost-wa-box" hidden class="mt-2">
+                <label class="text-xs text-muted">Votre numéro WhatsApp (avec l'indicatif du pays)<input id="boost-wa-number" type="tel" inputmode="tel" class="input-field w-full" placeholder="+229 97 00 00 00" maxlength="30" value="${myPhone.replace(/"/g, '')}"></label>
+                <label class="text-xs text-muted mt-2 block">Message d'accueil (facultatif)<input id="boost-wa-msg" class="input-field w-full" maxlength="160" placeholder="Bonjour, je suis intéressé(e) par votre publication"></label>
+            </div>
+        </div>
         <p class="text-sm mt-3" id="boost-est"></p>
         <p class="text-sm text-red-600 mt-1" id="boost-err" hidden></p>
         <div class="flex gap-2 mt-4"><button type="button" class="btn-primary flex-1" id="boost-go">Booster maintenant</button><button type="button" class="btn-ghost" id="boost-cancel">Annuler</button></div></div>`;
@@ -1835,6 +1843,8 @@ window.openBoost = function (postId) {
     el.querySelectorAll('#boost-presets button').forEach((btn) => btn.addEventListener('click', () => { budget.value = btn.dataset.v; refresh(); }));
     budget.addEventListener('input', refresh); days.addEventListener('change', refresh); refresh();
     const close = () => el.remove();
+    const waOn = el.querySelector('#boost-wa-on'), waBox = el.querySelector('#boost-wa-box');
+    waOn.addEventListener('change', () => { waBox.hidden = !waOn.checked; if (waOn.checked) el.querySelector('#boost-wa-number').focus(); });
     el.addEventListener('click', (e) => { if (e.target === el) close(); });
     el.querySelector('#boost-cancel').onclick = close;
     el.querySelector('#boost-go').onclick = async () => {
@@ -1844,9 +1854,14 @@ window.openBoost = function (postId) {
         const g = el.querySelector('#boost-gender').value; if (g !== 'all') audience.gender = g;
         const amin = el.querySelector('#boost-amin').value, amax = el.querySelector('#boost-amax').value, city = el.querySelector('#boost-city').value.trim();
         if (amin) audience.age_min = parseInt(amin, 10); if (amax) audience.age_max = parseInt(amax, 10); if (city) audience.cities = [city];
+        let wa, waMsg;
+        if (waOn.checked) {
+            wa = el.querySelector('#boost-wa-number').value.trim(); waMsg = el.querySelector('#boost-wa-msg').value.trim();
+            if (!/^\+?[\d\s().-]{8,20}$/.test(wa)) { err.textContent = 'Écrivez votre numéro WhatsApp avec l\'indicatif du pays (ex. +229 97 00 00 00).'; err.hidden = false; return; }
+        }
         const btn = el.querySelector('#boost-go'); btn.disabled = true;
         try {
-            const r = await window.act(`/posts/${postId}/boost`, 'POST', { budget: b, duration_days: parseInt(days.value, 10), audience: Object.keys(audience).length ? audience : undefined }, { silent: true });
+            const r = await window.act(`/posts/${postId}/boost`, 'POST', { budget: b, duration_days: parseInt(days.value, 10), audience: Object.keys(audience).length ? audience : undefined, whatsapp_number: wa || undefined, whatsapp_message: waMsg || undefined }, { silent: true });
             close();
             window.toast?.(r?.status === 'active' ? 'Boost en ligne ! Suivez les résultats dans « Mes boosts ».' : 'Boost reçu : il démarre après un court examen.', 'success');
             setTimeout(() => { location.href = '/ads/boosts'; }, 1200);

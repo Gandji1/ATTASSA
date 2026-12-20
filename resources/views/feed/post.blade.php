@@ -7,5 +7,9 @@
         Retour
     </a>
     @include('components.post-card', ['post' => $post])
+    @php $boostWa = \App\Models\PostBoost::where('post_id', $post['id'] ?? $post->id)->where('status', 'active')->whereNotNull('whatsapp_number')->first(); @endphp
+    @if($boostWa)
+    <a href="{{ route('boosts.whatsapp', $boostWa) }}" target="_blank" rel="nofollow noopener" class="boost-whatsapp rounded-xl" style="margin-top:-.25rem"><x-icon name="whatsapp" class="w-5 h-5" /> Écrire sur WhatsApp <span class="text-[11px] font-normal opacity-80">· Sponsorisé</span></a>
+    @endif
 </div>
 @endsection

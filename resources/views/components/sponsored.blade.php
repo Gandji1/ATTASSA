@@ -8,6 +8,9 @@
     <div class="card !pb-0 overflow-hidden">
         <p class="text-xs text-muted px-4 pt-3">Sponsorisé</p>
         @include('components.post-card', ['post' => $sponsored['post']])
+        @if($sponsored['boost']->whatsapp_number)
+        <a href="{{ route('boosts.whatsapp', $sponsored['boost']) }}" target="_blank" rel="nofollow noopener" class="boost-whatsapp"><x-icon name="whatsapp" class="w-5 h-5" /> Écrire sur WhatsApp</a>
+        @endif
     </div>
 @else
     @php

@@ -53,7 +53,7 @@ class AdService
      * texte sans mot interdit, auteur non suspendu, pas déjà boostée) — sinon il attend l'examen d'un administrateur.
      * Ce qui n'est pas dépensé est remboursé à la fin, à l'arrêt ou au refus.
      */
-    public function createBoost(User $user, Post $post, float $budget, int $days, ?array $audience): PostBoost
+    public function createBoost(User $user, Post $post, float $budget, int $days, ?array $audience, ?string $whatsappNumber = null, ?string $whatsappMessage = null): PostBoost
     {
         $min = (float) config('monetization.ads.boost_min_budget');
         abort_if($budget < $min, 422, 'Budget minimum : '.number_format($min, 0, ',', ' ').' XOF.');
@@ -63,10 +63,10 @@ class AdService
         $days = max(1, min($days, (int) config('monetization.ads.boost_max_days', 30)));
         $audience = $this->cleanAudience($audience);
 
-        $boost = DB::transaction(function () use ($user, $post, $budget, $days, $audience) {
+        $boost = DB::transaction(function () use ($user, $post, $budget, $days, $audience, $whatsappNumber, $whatsappMessage) {
             $boost = PostBoost::create([
                 'post_id' => $post->id, 'user_id' => $user->id, 'budget' => $budget, 'budget_held' => $budget,
-                'duration_days' => $days, 'audience' => $audience, 'currency' => config('monetization.currency'), 'status' => 'pending_review',
+                'duration_days' => $days, 'audience' => $audience, 'whatsapp_number' => $whatsappNumber, 'whatsapp_message' => $whatsappMessage, 'currency' => config('monetization.currency'), 'status' => 'pending_review',
             ]);
             Wallet::forUser($user)->debit($budget, 'Boost de publication #'.$post->id, 'ADHOLD-B'.$boost->id);
             return $boost;

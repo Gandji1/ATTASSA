@@ -193,9 +193,46 @@ class AdController extends Controller
             'audience.age_max' => 'nullable|integer|min:13|max:90',
             'audience.cities'  => 'nullable|array|max:10',
             'audience.cities.*' => 'nullable|string|max:60',
+            'whatsapp_number'  => 'nullable|string|max:30',
+            'whatsapp_message' => 'nullable|string|max:160',
         ]);
-        $boost = $ads->createBoost(Auth::user(), $post, (float) $validated['budget'], (int) $validated['duration_days'], $validated['audience'] ?? null);
+        $wa = $this->cleanWhatsapp($validated['whatsapp_number'] ?? null);
+        $boost = $ads->createBoost(Auth::user(), $post, (float) $validated['budget'], (int) $validated['duration_days'], $validated['audience'] ?? null, $wa, $wa ? $this->cleanMessage($validated['whatsapp_message'] ?? null) : null);
         return response()->json($boost->only(['id','status','budget','duration_days','starts_at','ends_at']), 201);
+    }
+
+    /** Numéro WhatsApp saisi → forme « +indicatif… » ; 422 si ce n'est pas un numéro. */
+    private function cleanWhatsapp(?string $raw): ?string
+    {
+        if (trim((string) $raw) === '') return null;
+        $n = \App\Support\Phone::normalize($raw);
+        abort_if($n === null, 422, 'Numéro WhatsApp invalide : écrivez-le avec l\'indicatif du pays (ex. +229 97 00 00 00).');
+        return $n;
+    }
+
+    private function cleanMessage(?string $m): ?string
+    {
+        $m = trim(strip_tags((string) $m));
+        return $m === '' ? null : mb_substr($m, 0, 160);
+    }
+
+    /** Modifier (ou retirer) le numéro WhatsApp d'un de mes boosts, même en cours de diffusion. */
+    public function boostWhatsapp(Request $request, PostBoost $boost) {
+        abort_unless($boost->user_id === Auth::id(), 403);
+        $v = $request->validate(['whatsapp_number' => 'nullable|string|max:30', 'whatsapp_message' => 'nullable|string|max:160']);
+        $wa = $this->cleanWhatsapp($v['whatsapp_number'] ?? null);
+        $boost->update(['whatsapp_number' => $wa, 'whatsapp_message' => $wa ? $this->cleanMessage($v['whatsapp_message'] ?? null) : null]);
+        return response()->json($boost->only(['id', 'whatsapp_number', 'whatsapp_message']));
+    }
+
+    /** Clic sur « Écrire sur WhatsApp » : compté, puis redirection vers la conversation (ouvert aussi aux visiteurs). */
+    public function whatsappClick(PostBoost $boost, AdService $ads) {
+        abort_unless($boost->status === 'active', 404);
+        $url = $boost->whatsappUrl();
+        abort_if($url === null, 404);
+        $boost->increment('whatsapp_clicks');
+        if (Auth::check()) { try { $ads->recordClick('boost', $boost->id, Auth::user()); } catch (\Throwable $e) { report($e); } }
+        return redirect()->away($url);
     }
 
     public function campaignStats(AdCampaign $campaign) {

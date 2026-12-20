@@ -114,6 +114,7 @@ Route::middleware('throttle:global')->group(function () {
     Route::post('/live/{live}/visiteur', [LiveController::class, 'visitorToken'])->whereNumber('live')->middleware('throttle:calls')->name('lives.visitor.token');
     Route::get('/live/{live}/apercu', [LiveController::class, 'visitorPeek'])->whereNumber('live')->middleware('throttle:live-snapshot')->name('lives.visitor.peek');
     Route::get('/hashtag/{name}', [HashtagController::class, 'show'])->name('hashtags.show');
+    Route::get('/boosts/{boost}/whatsapp', [AdController::class, 'whatsappClick'])->whereNumber('boost')->middleware('throttle:ads')->name('boosts.whatsapp');
     Route::get('/pages', [PageController::class, 'index'])->name('pages.index');
     Route::get('/pages/{page}', [PageController::class, 'show'])->where('page', '^(?!create$)[^/]+$')->name('pages.show');
 });
@@ -443,6 +444,7 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::get('/ads/billing', [AdController::class, 'billing'])->name('ads.billing');
     Route::post('/ads/campaigns', [AdController::class, 'storeCampaign'])->middleware('throttle:wallet')->name('ads.campaigns.store');
     Route::post('/ads/campaigns/{campaign}/action', [AdController::class, 'campaignAction'])->name('ads.campaigns.action');
+    Route::post('/ads/boosts/{boost}/whatsapp', [AdController::class, 'boostWhatsapp'])->whereNumber('boost')->name('ads.boosts.whatsapp');
     Route::post('/ads/boosts/{boost}/cancel', [AdController::class, 'boostAction'])->name('ads.boosts.cancel');
     Route::post('/ads/boosts/{boost}/{action}', [AdController::class, 'boostAction'])->whereIn('action', ['pause', 'resume'])->whereNumber('boost')->name('ads.boosts.action');
     Route::get('/ads/boosts', [AdController::class, 'boosts'])->name('ads.boosts');

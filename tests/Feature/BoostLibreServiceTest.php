@@ -165,4 +165,48 @@ class BoostLibreServiceTest extends TestCase
         $this->booster($a, $p, ['budget' => 250])->assertStatus(422);
         $this->assertSame('pending_review', $this->booster($a, $p, ['budget' => 300])->assertCreated()->json('status'));
     }
+    public function test_le_formulaire_de_boost_enregistre_un_numero_whatsapp_et_le_bouton_apparait(): void
+    {
+        $a = $this->membre(5000); $p = $this->publi($a);
+        $r = $this->booster($a, $p, ['budget' => 500, 'whatsapp_number' => '97 00 00 11', 'whatsapp_message' => 'Bonjour, quel est le prix ?'])->assertCreated();
+        $b = PostBoost::findOrFail($r->json('id'));
+        $this->assertSame('+22997000011', $b->whatsapp_number);
+        $this->assertStringStartsWith('https://wa.me/22997000011?text=', $b->whatsappUrl());
+        $this->assertStringContainsString(rawurlencode('Bonjour, quel est le prix ?'), $b->whatsappUrl());
+        // Sous la publication sponsorisée et sur la page de la publication
+        $this->actingAs($this->membre())->get('/posts/'.$p->id)->assertOk()->assertSee('Écrire sur WhatsApp')->assertSee('/boosts/'.$b->id.'/whatsapp', false);
+        $this->get('/boosts/'.$b->id.'/whatsapp')->assertRedirect($b->whatsappUrl());
+        $this->assertSame(1, $b->fresh()->whatsapp_clicks);
+    }
+
+    public function test_numero_whatsapp_invalide_refuse_sans_debiter_et_sans_numero_pas_de_bouton(): void
+    {
+        $a = $this->membre(5000); $p = $this->publi($a);
+        $this->booster($a, $p, ['budget' => 500, 'whatsapp_number' => 'abc'])->assertStatus(422);
+        $this->assertEquals(5000, $this->solde($a));
+        $b = PostBoost::findOrFail($this->booster($a, $p, ['budget' => 500])->assertCreated()->json('id'));
+        $this->assertNull($b->whatsappUrl());
+        $this->actingAs($this->membre())->get('/posts/'.$p->id)->assertOk()->assertDontSee('Écrire sur WhatsApp');
+        $this->get('/boosts/'.$b->id.'/whatsapp')->assertNotFound();
+    }
+
+    public function test_l_annonceur_modifie_ou_retire_son_numero_whatsapp_et_seul_lui(): void
+    {
+        $a = $this->membre(5000); $p = $this->publi($a);
+        $id = $this->booster($a, $p, ['budget' => 500])->json('id');
+        $this->actingAs($a)->postJson("/ads/boosts/{$id}/whatsapp", ['whatsapp_number' => '+22961000000'])->assertOk()->assertJsonPath('whatsapp_number', '+22961000000');
+        $this->actingAs($a)->postJson("/ads/boosts/{$id}/whatsapp", ['whatsapp_number' => 'xx'])->assertStatus(422);
+        $this->actingAs($this->membre())->postJson("/ads/boosts/{$id}/whatsapp", ['whatsapp_number' => '+22961000001'])->assertForbidden();
+        $this->actingAs($a)->postJson("/ads/boosts/{$id}/whatsapp", ['whatsapp_number' => ''])->assertOk();
+        $this->assertNull(PostBoost::find($id)->whatsapp_number);
+    }
+
+    public function test_le_bouton_booster_est_visible_sous_ses_publications_publiques_seulement(): void
+    {
+        $a = $this->membre(5000); $p = $this->publi($a); $autre = $this->membre();
+        $this->actingAs($a)->get('/posts/'.$p->id)->assertOk()->assertSee('post-action-boost', false)->assertSee('Booster');
+        $this->actingAs($autre)->get('/posts/'.$p->id)->assertOk()->assertDontSee('post-action-boost', false);
+        $privee = Post::factory()->create(['user_id' => $a->id, 'privacy' => 'only_me']);
+        $this->actingAs($a)->get('/posts/'.$privee->id)->assertOk()->assertDontSee('post-action-boost', false);
+    }
 }

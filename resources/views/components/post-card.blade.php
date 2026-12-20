@@ -133,7 +133,7 @@ $isSaved = $me && $isModel
                         <button onclick="act('/posts/{{ $postId }}/pin').then(()=>location.reload())" class="dropdown-item"><x-icon name="pin" class="w-4 h-4" /> Épingler sur mon profil</button>
                         @endif
                     @endif
-                    <button onclick="openBoost({{ $postId }})" data-min="{{ config('monetization.ads.boost_min_budget') }}" data-cpm="{{ config('monetization.ads.cpm') }}" class="dropdown-item boost-open"><x-icon name="rocket" class="w-4 h-4" /> Booster</button>
+                    <button onclick="openBoost({{ $postId }})" data-min="{{ config('monetization.ads.boost_min_budget') }}" data-cpm="{{ config('monetization.ads.cpm') }}" data-phone="{{ $me->phone }}" class="dropdown-item boost-open"><x-icon name="rocket" class="w-4 h-4" /> Booster</button>
                 @endif
                 <button @click="toggleSave()" class="dropdown-item"><x-icon name="star" class="w-4 h-4" /><span x-text="saved ? 'Retirer des favoris' : 'Ajouter aux favoris'">Ajouter aux favoris</span></button>
                 @if(! $isMine)
@@ -288,6 +288,12 @@ $isSaved = $me && $isModel
             @if($canStats)
             <button type="button" class="post-action-btn post-action-stats" data-post-stats-btn @click="$dispatch('open-post-stats', { id: {{ $postId }} })" title="Statistiques de la publication" aria-label="Statistiques">
                 <x-icon name="chart" class="w-5 h-5" /> <span>Statistiques</span>
+            </button>
+            @endif
+            {{-- Booster : visible sous la publication (auteur d'une publication publique parue) ; le menu ⋯ garde aussi l'entrée --}}
+            @if($isMine && $isModel && $privacy === 'public' && ! ($post->published_at && $post->published_at->isFuture()))
+            <button type="button" class="post-action-btn post-action-boost boost-open" onclick="openBoost({{ $postId }})" data-min="{{ config('monetization.ads.boost_min_budget') }}" data-cpm="{{ config('monetization.ads.cpm') }}" data-phone="{{ $me->phone }}" title="Booster : montrer cette publication à plus de monde" aria-label="Booster">
+                <x-icon name="rocket" class="w-5 h-5" /> <span>Booster</span>
             </button>
             @endif
             @guest
