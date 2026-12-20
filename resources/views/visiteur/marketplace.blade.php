@@ -4,7 +4,7 @@
 @section('content')
 <div class="max-w-5xl mx-auto px-3 sm:px-4 py-4 space-y-4">
     <div class="flex items-center justify-between gap-2">
-        <h1 class="text-xl font-extrabold">🛒 Annonces</h1>
+        <h1 class="text-xl font-extrabold"><x-icon name="cart" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Annonces</h1>
         <a href="{{ route('auth.register', ['next' => '/marketplace/create']) }}" class="btn btn-primary btn-sm">Vendre un article</a>
     </div>
 

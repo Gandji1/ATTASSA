@@ -44,7 +44,7 @@
         </div>
     </div>
 
-    <button type="button" x-show="audioBlocked" x-cloak class="btn btn-primary" style="position:absolute;top:5.5rem;left:50%;transform:translateX(-50%);z-index:8" @click.stop="enableAudio()">🔊 Activer le son</button>
+    <button type="button" x-show="audioBlocked" x-cloak class="btn btn-primary" style="position:absolute;top:5.5rem;left:50%;transform:translateX(-50%);z-index:8" @click.stop="enableAudio()"><x-icon name="volume" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Activer le son</button>
 
     <div class="lv-bottom-left">
         <div x-ref="chat" class="lv-chat" data-no-swipe>

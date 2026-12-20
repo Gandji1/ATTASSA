@@ -3,7 +3,7 @@
     <canvas x-ref="cv" class="w-full h-full block" style="touch-action:none;user-select:none;-webkit-user-select:none" aria-label="Zone de jeu"></canvas>
     <div class="absolute top-2 left-2 flex gap-2" style="padding-top:env(safe-area-inset-top)">
         <button type="button" class="px-3 py-1.5 rounded-full bg-black/55 text-white text-sm font-semibold" @click="quit()" data-arcade-quit>✕ Quitter</button>
-        <button type="button" class="px-3 py-1.5 rounded-full bg-black/55 text-white text-sm" @click="toggleSound()" x-text="muted ? '🔇' : '🔊'" aria-label="Son"></button>
+        <button type="button" class="px-3 py-1.5 rounded-full bg-black/55 text-white text-sm" @click="toggleSound()" aria-label="Son"><span x-show="!muted"><x-icon name="volume" class="w-4 h-4" /></span><span x-show="muted" x-cloak><x-icon name="volume-off" class="w-4 h-4" /></span></button>
     </div>
     <p class="hidden md:block absolute bottom-2 inset-x-0 text-center text-xs text-white/70 pointer-events-none">
         @if($game === 'race') ← → tourner · ↑ accélérer · ↓ ou Espace freiner

@@ -151,7 +151,7 @@ $navLinks = [
     @guest
     <div class="navbar-nav hidden md:flex">
         <a href="{{ route('feed.index') }}" class="navbar-icon {{ request()->routeIs('feed.index') ? 'active' : '' }}" data-tooltip="{{ __('app.feed') }}" aria-label="{{ __('app.feed') }}"><x-icon name="home" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </a>
-        <a href="{{ route('visiteur.marketplace') }}" class="navbar-icon {{ request()->routeIs('visiteur.marketplace') ? 'active' : '' }}" data-tooltip="{{ __('app.marketplace') }}" aria-label="{{ __('app.marketplace') }}">🛒</a>
+        <a href="{{ route('visiteur.marketplace') }}" class="navbar-icon {{ request()->routeIs('visiteur.marketplace') ? 'active' : '' }}" data-tooltip="{{ __('app.marketplace') }}" aria-label="{{ __('app.marketplace') }}"><x-icon name="cart" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </a>
         <a href="{{ route('visiteur.videos') }}" class="navbar-icon {{ request()->routeIs('visiteur.videos') ? 'active' : '' }}" data-tooltip="Vidéos" aria-label="Vidéos"><x-icon name="clapper" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </a>
     </div>
     @endguest
@@ -206,10 +206,10 @@ $navLinks = [
                 <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3a9 9 0 100 18c1.1 0 1.5-.8 1.5-1.5 0-.5-.3-.9-.5-1.2-.3-.4-.5-.8-.5-1.3 0-1 .8-1.5 1.5-1.5H16a5 5 0 005-5c0-4.4-4-8.5-9-8.5z"/><circle cx="7.5" cy="11" r="1" fill="currentColor"/><circle cx="10.5" cy="7" r="1" fill="currentColor"/><circle cx="15" cy="7.5" r="1" fill="currentColor"/></svg>
             </button>
             <div x-show="open" x-cloak class="dropdown-menu p-3 space-y-3" style="width:17rem;right:0;left:auto">
-                <p class="font-bold text-sm">🎨 Couleur de l'application</p>
+                <p class="font-bold text-sm"><x-icon name="palette" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Couleur de l'application</p>
                 @include('partials.theme-picker')
                 <button type="button" class="btn btn-ghost btn-sm w-full" @click="$store.theme.toggleDark()">
-                    <span x-text="$store.theme.isDark() ? '☀️ Passer en mode clair' : '🌙 Passer en mode sombre'"></span>
+                    <span x-text="$store.theme.isDark() ? 'Passer en mode clair' : 'Passer en mode sombre'"></span>
                 </button>
             </div>
         </div>
@@ -313,7 +313,7 @@ $navLinks = [
                 @if(auth()->user()->hasRole(['super-admin','admin','moderator']))
                 <div class="dropdown-divider"></div>
                 <a href="{{ route('admin.dashboard') }}" class="dropdown-item">
-                    🛡️ {{ __('app.administration') }}
+                    <x-icon name="shield" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ __('app.administration') }}
                 </a>
                 @endif
 
@@ -356,9 +356,9 @@ $navLinks = [
     <aside class="sidebar-left hidden lg:block">
         @guest
         <a href="{{ route('feed.index') }}" class="sidebar-link"><span><x-icon name="home" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </span><span>{{ __('app.feed') }}</span></a>
-        <a href="{{ route('visiteur.marketplace') }}" class="sidebar-link"><span>🛒</span><span>{{ __('app.marketplace') }}</span></a>
+        <a href="{{ route('visiteur.marketplace') }}" class="sidebar-link"><span><x-icon name="cart" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </span><span>{{ __('app.marketplace') }}</span></a>
         <a href="{{ route('visiteur.videos') }}" class="sidebar-link"><span><x-icon name="clapper" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </span><span>Vidéos</span></a>
-        <a href="{{ route('visiteur.search') }}" class="sidebar-link"><span>🔎</span><span>{{ __('app.search') }}</span></a>
+        <a href="{{ route('visiteur.search') }}" class="sidebar-link"><span><x-icon name="search" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </span><span>{{ __('app.search') }}</span></a>
         <div class="sidebar-divider"></div>
         <div class="p-3 rounded-xl text-sm" style="background:var(--c-hover)">
             <p class="font-bold mb-1">Envie de participer ?</p>
@@ -413,7 +413,7 @@ $navLinks = [
         @endif
         @if(session('error'))
         <div class="alert alert-error m-4 animate-slide-down">
-            <span>❌</span><span>{{ session('error') }}</span>
+            <span><x-icon name="x" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </span><span>{{ session('error') }}</span>
         </div>
         @endif
 

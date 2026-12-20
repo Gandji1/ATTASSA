@@ -124,7 +124,7 @@
     {{-- Publications --}}
     @if($results['posts']->count() && in_array($type, ['all','posts']))
     <div class="mb-4">
-        <h3 class="font-bold mb-3 px-1">📝 Publications</h3>
+        <h3 class="font-bold mb-3 px-1"><x-icon name="text" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Publications</h3>
         <div class="space-y-4">
             @foreach($results['posts'] as $post)
                 @include('components.post-card', ['post' => $post])

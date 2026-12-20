@@ -33,7 +33,7 @@
 
         @if($profile->relationship_status)
         <div class="flex items-center gap-2 text-sm">
-            <span>💑</span><span>{{ $profile->relationship_status }}</span>
+            <span><x-icon name="users" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </span><span>{{ $profile->relationship_status }}</span>
         </div>
         @endif
 
@@ -56,7 +56,7 @@
             <div class="space-y-3">
                 @foreach($workEdu as $entry)
                 <div class="flex items-start gap-3">
-                    <span class="text-xl flex-shrink-0 mt-0.5">{{ $entry->type === 'work' ? '💼' : '🎓' }}</span>
+                    <span class="text-xl flex-shrink-0 mt-0.5"><x-icon :name="$entry->type === 'work' ? 'briefcase' : 'graduation'" class="w-4 h-4" /></span>
                     <div>
                         <p class="font-semibold">{{ $entry->organization }}</p>
                         @if($entry->position_or_degree)<p class="text-sm text-muted">{{ $entry->position_or_degree }}</p>@endif

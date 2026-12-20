@@ -53,12 +53,12 @@
             @if($buyer)
                 @if(in_array($o->status, ['paid','delivered']))
                 <button class="btn btn-primary btn-sm" x-on:click="confirm({{ $o->id }})"><x-icon name="check-circle" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> J'ai reçu l'article</button>
-                <button class="btn btn-ghost btn-sm" x-on:click="dispute({{ $o->id }})">⚠️ Signaler un problème</button>
+                <button class="btn btn-ghost btn-sm" x-on:click="dispute({{ $o->id }})"><x-icon name="alert" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Signaler un problème</button>
                 @endif
                 @if($o->status==='paid')<button class="btn btn-ghost btn-sm" x-on:click="cancel({{ $o->id }})">Annuler et être remboursé</button>@endif
             @else
                 @if($o->status==='paid')
-                <button class="btn btn-primary btn-sm" x-on:click="deliver({{ $o->id }})">📦 J'ai remis l'article</button>
+                <button class="btn btn-primary btn-sm" x-on:click="deliver({{ $o->id }})"><x-icon name="package" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> J'ai remis l'article</button>
                 <button class="btn btn-ghost btn-sm" x-on:click="cancel({{ $o->id }})">Annuler (rembourser l'acheteur)</button>
                 @elseif($o->status==='delivered')<span class="text-sm text-muted">En attente de la confirmation de l'acheteur.</span>
                 @elseif($o->status==='disputed')<button class="btn btn-primary btn-sm" x-on:click="reply({{ $o->id }})">Répondre au litige</button>

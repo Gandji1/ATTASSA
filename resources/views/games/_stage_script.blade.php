@@ -35,7 +35,7 @@ function arcadeStage(cfg) {
                 try {
                     let d = await window.act(`/games/rooms/${cfg.roomId}/result`, 'POST', body);
                     for (let i = 0; i < 20 && d.status !== 'finished'; i++) { await new Promise((ok) => setTimeout(ok, 3000)); d = await window.act(`/games/rooms/${cfg.roomId}/status`, 'GET'); }
-                    this.official = d.status === 'finished' ? (d.winner_id ? (d.winner_id === cfg.userId ? '✅ Victoire enregistrée' : '❌ Défaite enregistrée') : '🤝 Égalité enregistrée') : '';
+                    this.official = d.status === 'finished' ? (d.winner_id ? (d.winner_id === cfg.userId ? 'Victoire enregistrée' : 'Défaite enregistrée') : '🤝 Égalité enregistrée') : '';
                 } catch {}
             }
         },

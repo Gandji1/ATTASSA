@@ -46,7 +46,7 @@
                     </template>
                     <template x-if="subscribed">
                         <span class="flex items-center gap-2 text-sm">
-                            <span class="badge" title="Accès ouvert jusqu'au" x-text="'⭐ Abonné jusqu\'au ' + until"></span>
+                            <span class="badge" title="Accès ouvert jusqu'au" x-text="'Abonné jusqu\'au ' + until"></span>
                             <button type="button" x-show="autoRenew" x-on:click="cancelSub()" class="text-xs text-red-600 hover:underline">Arrêter</button>
                             <button type="button" x-show="!autoRenew" x-on:click="resumeSub()" class="text-xs text-primary hover:underline">Réactiver</button>
                         </span>
@@ -114,7 +114,7 @@
             @if($page->website)<p><x-icon name="globe" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> <a href="{{ $page->website }}" target="_blank" rel="noopener noreferrer nofollow" class="text-primary hover:underline">{{ $page->website }}</a></p>@endif
             @if($page->phone)<p><x-icon name="phone" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> <a href="tel:{{ $page->phone }}" class="hover:underline">{{ $page->phone }}</a></p>@endif
             @if($page->email)<p><x-icon name="mail" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> <a href="mailto:{{ $page->email }}" class="hover:underline">{{ $page->email }}</a></p>@endif
-            @if($page->price_range)<p>💵 {{ $page->price_range }}</p>@endif
+            @if($page->price_range)<p><x-icon name="wallet" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ $page->price_range }}</p>@endif
             <p class="text-muted text-xs">Créée {{ $page->created_at->diffForHumans() }} · propriétaire : <a href="/{{ $page->owner->username }}" class="hover:underline">{{ $page->owner->full_name }}</a></p>
         </div>
     </div>

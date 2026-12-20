@@ -2,7 +2,7 @@
 @section('title', 'Recours – '.config('app.name'))
 @section('content')
 <div class="card card-body space-y-4">
-    <h1 class="text-xl font-bold">⚖️ Contester la suspension de mon compte</h1>
+    <h1 class="text-xl font-bold"><x-icon name="scale" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Contester la suspension de mon compte</h1>
     <p class="text-sm text-muted">Confirmez votre identité avec votre e-mail et votre mot de passe, puis expliquez votre situation. La réponse vous sera envoyée par e-mail.</p>
     <form method="POST" action="{{ route('appeals.guest.store') }}" class="space-y-3">
         @csrf

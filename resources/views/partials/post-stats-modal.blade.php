@@ -16,8 +16,8 @@
                             <div class="text-xs font-semibold text-muted uppercase tracking-wide mb-1">Portée</div>
                             <div class="grid grid-cols-3 gap-2 text-center">
                                 <div class="card card-body py-3"><div class="text-2xl font-black" x-text="n(d.reach.total)"></div><div class="text-[11px] text-muted">personnes atteintes</div></div>
-                                <div class="card card-body py-3"><div class="text-2xl font-black text-primary" x-text="n(d.reach.organic)"></div><div class="text-[11px] text-muted">organique 🌱</div></div>
-                                <div class="card card-body py-3"><div class="text-2xl font-black" style="color:#9333ea" x-text="n(d.reach.boosted)"></div><div class="text-[11px] text-muted">boostée 🚀</div></div>
+                                <div class="card card-body py-3"><div class="text-2xl font-black text-primary" x-text="n(d.reach.organic)"></div><div class="text-[11px] text-muted">organique</div></div>
+                                <div class="card card-body py-3"><div class="text-2xl font-black" style="color:#9333ea" x-text="n(d.reach.boosted)"></div><div class="text-[11px] text-muted">boostée</div></div>
                             </div>
                             <div x-show="d.reach.organic_share !== null" class="mt-2">
                                 <div class="h-2 rounded-full overflow-hidden flex" style="background:#e5e7eb">
@@ -36,7 +36,7 @@
 
                         {{-- Boost --}}
                         <section x-show="d.boost.count > 0">
-                            <div class="text-xs font-semibold text-muted uppercase tracking-wide mb-1">Boost 🚀 <span x-show="d.boost.active > 0" class="badge badge-success ml-1">en cours</span></div>
+                            <div class="text-xs font-semibold text-muted uppercase tracking-wide mb-1">Boost <span x-show="d.boost.active > 0" class="badge badge-success ml-1">en cours</span></div>
                             <div class="grid grid-cols-4 gap-2 text-center text-sm">
                                 <div class="border rounded-lg py-2" style="border-color:var(--c-border)"><div class="font-bold" x-text="n(d.boost.impressions)"></div><div class="text-[10px] text-muted">impressions</div></div>
                                 <div class="border rounded-lg py-2" style="border-color:var(--c-border)"><div class="font-bold" x-text="n(d.boost.clicks)"></div><div class="text-[10px] text-muted">clics<span x-show="d.boost.ctr!==null"> (<span x-text="d.boost.ctr"></span> %)</span></div></div>

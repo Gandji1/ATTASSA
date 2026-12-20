@@ -2,7 +2,7 @@
 @section('title','Archive des stories')
 @section('content')
 <div class="max-w-4xl mx-auto px-4 py-6" x-data="{sel:[], title:'', msg:'', save(){ fetch('{{ route('highlights.store') }}',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'},body:JSON.stringify({title:this.title,story_ids:this.sel})}).then(async r=>{const d=await r.json();if(r.ok)location.reload();else this.msg=d.message||'Erreur'}) } }">
-    <h1 class="text-2xl font-bold mb-6">📁 Archive des stories</h1>
+    <h1 class="text-2xl font-bold mb-6"><x-icon name="folder" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Archive des stories</h1>
     <p class="text-muted text-sm mb-4">Vos stories expirées. Elles ne sont visibles que par vous. Sélectionnez-en pour créer une mise à la une sur votre profil.</p>
     @if($highlights->isNotEmpty())
     <div class="flex flex-wrap gap-2 mb-4">

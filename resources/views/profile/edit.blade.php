@@ -22,7 +22,7 @@
                     <label class="absolute bottom-0 right-0 w-8 h-8 bg-primary rounded-full flex items-center justify-center cursor-pointer text-white text-sm">
                         <input type="file" name="avatar_file" accept="image/*" class="hidden"
                                onchange="const r=new FileReader();r.onload=e=>document.getElementById('avatar-preview').src=e.target.result;r.readAsDataURL(this.files[0])">
-                        📷
+                        <x-icon name="camera" class="w-4 h-4" />
                     </label>
                 </div>
                 <div class="text-sm text-muted">JPG, PNG, GIF · max 5 Mo</div>
@@ -70,7 +70,7 @@
     {{-- Confidentialité --}}
     <div x-show="tab==='privacy'" x-cloak class="card card-body space-y-4">
         <a href="{{ route('settings.index') }}" class="btn btn-ghost">
-            ⚙️ Gérer les paramètres de confidentialité
+            <x-icon name="settings" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Gérer les paramètres de confidentialité
         </a>
     </div>
 

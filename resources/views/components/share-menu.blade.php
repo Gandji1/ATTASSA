@@ -42,5 +42,5 @@
             @class([
                 'btn btn-ghost btn-sm' => $variant === 'row',
                 'dropdown-item'        => $variant === 'menu',
-            ])>📲 Autres applications</button>
+            ])><x-icon name="download" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Autres applications</button>
 </div>

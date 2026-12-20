@@ -29,7 +29,7 @@
                 </div>
             </template>
             @if($conversations->isEmpty())
-            <p class="p-6 text-center text-sm text-muted">{{ $archived ? 'Aucune conversation archivée.' : 'Aucune conversation pour l\'instant. Cliquez sur ✏️ pour écrire à un ami.' }}</p>
+            <p class="p-6 text-center text-sm text-muted">{{ $archived ? 'Aucune conversation archivée.' : 'Aucune conversation pour l\'instant. Cliquez sur le crayon pour écrire à un ami.' }}</p>
             @endif
             @foreach($conversations as $conv)
             <a href="{{ route('messages.show', $conv['id']) }}" data-name="{{ mb_strtolower($conv['name'] ?? '') }}" x-show="!q || $el.dataset.name.includes(q.toLowerCase())" class="flex items-center gap-3 p-3 hover:bg-surface transition cursor-pointer {{ request()->route()->parameter('conversation') == $conv['id'] ? 'bg-surface' : '' }}">

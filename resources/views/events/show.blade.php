@@ -28,7 +28,7 @@
                 <button type="button" class="btn btn-icon btn-ghost" x-on:click="m=!m" aria-label="Gérer l'événement"><x-icon name="settings" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </button>
                 <div x-show="m" x-cloak class="dropdown-menu" style="min-width:14rem" x-on:click="m=false">
                     @if(! $event->is_cancelled)<a href="{{ route('events.edit', $event) }}" class="dropdown-item"><x-icon name="pencil" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Modifier</a>@endif
-                    @if($open)<button type="button" class="dropdown-item danger" onclick="const r=prompt('Motif de l\'annulation (facultatif) — les billets seront remboursés :');if(r===null)return;act('{{ route('events.cancel', $event) }}','POST',{reason:r||null}).then(()=>location.reload())">🚫 Annuler l'événement</button>@endif
+                    @if($open)<button type="button" class="dropdown-item danger" onclick="const r=prompt('Motif de l\'annulation (facultatif) — les billets seront remboursés :');if(r===null)return;act('{{ route('events.cancel', $event) }}','POST',{reason:r||null}).then(()=>location.reload())"><x-icon name="ban" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Annuler l'événement</button>@endif
                     @if($event->is_cancelled && ! $event->hasStarted())<button type="button" class="dropdown-item" onclick="act('{{ route('events.restore', $event) }}').then(()=>location.reload())">↩️ Rétablir</button>@endif
                     @if($canDelete)<button type="button" class="dropdown-item danger" onclick="if(confirm('Supprimer définitivement cet événement ? Les billets seront remboursés.'))act('{{ route('events.destroy', $event) }}','DELETE').then(()=>location.href='{{ route('events.index') }}')"><x-icon name="trash" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Supprimer</button>@endif
                 </div>
@@ -42,20 +42,20 @@
             <div class="flex items-center gap-2"><span class="text-xl"><x-icon name="user" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </span><span>Organisé par
                 @if($owner)<a href="{{ $event->eventable_type === \App\Models\Page::class ? route('pages.show', $owner) : '/groups/'.$owner->slug }}" class="text-accent hover:underline">{{ $owner->name }}</a>@else<a href="/{{ $event->organizer->username }}" class="text-accent hover:underline">{{ $event->organizer->full_name }}</a>@endif
                 @foreach($event->coOrganizers as $co) · <a href="/{{ $co->user->username }}" class="text-accent hover:underline">{{ $co->user->full_name }}</a>@endforeach</span></div>
-            <div class="flex items-center gap-2"><span class="text-xl">{{ ['public'=>'🌍','friends'=>'👥','private'=>'🔒'][$event->privacy] }}</span><span>{{ ['public'=>'Événement public','friends'=>'Réservé aux amis de l\'organisateur','private'=>'Privé — sur invitation'][$event->privacy] }}</span></div>
+            <div class="flex items-center gap-2"><span class="text-xl"><x-icon :name="['public'=>'globe','friends'=>'users','private'=>'lock'][$event->privacy]" class="w-5 h-5" /></span><span>{{ ['public'=>'Événement public','friends'=>'Réservé aux amis de l\'organisateur','private'=>'Privé — sur invitation'][$event->privacy] }}</span></div>
             @if($event->needsTicket())<div class="flex items-center gap-2"><span class="text-xl"><x-icon name="ticket" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </span><span>Billet : <strong>{{ number_format((float) $event->ticket_price, 0, ',', ' ') }} XOF</strong>@if($spotsLeft !== null) · {{ $spotsLeft }} place(s) restante(s)@endif</span></div>
             @elseif($event->is_paid && $event->ticket_url)<div class="flex items-center gap-2"><span class="text-xl"><x-icon name="ticket" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </span><a href="{{ $event->ticket_url }}" target="_blank" rel="noopener noreferrer nofollow" class="text-accent hover:underline">Billetterie externe</a></div>
-            @elseif($spotsLeft !== null)<div class="flex items-center gap-2"><span class="text-xl">🪑</span><span>{{ $spotsLeft }} place(s) restante(s) sur {{ $event->ticket_quantity }}</span></div>@endif
+            @elseif($spotsLeft !== null)<div class="flex items-center gap-2"><span class="text-xl"><x-icon name="users" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </span><span>{{ $spotsLeft }} place(s) restante(s) sur {{ $event->ticket_quantity }}</span></div>@endif
         </div>
 
         {{-- Participation --}}
         @if($open)
         <div class="flex flex-wrap gap-3 mt-4 items-center">
             @if($event->needsTicket() && $event->user_id !== auth()->id())
-                <template x-if="!ticket"><button type="button" class="btn-primary" x-on:click="buy()" :disabled="busy || {{ $full ? 'true' : 'false' }}">{{ $full ? 'Complet' : '🎟️ Acheter mon billet' }}</button></template>
+                <template x-if="!ticket"><button type="button" class="btn-primary" x-on:click="buy()" :disabled="busy || {{ $full ? 'true' : 'false' }}">{{ $full ? 'Complet' : 'Acheter mon billet' }}</button></template>
                 <template x-if="ticket"><span class="badge" data-testid="has-ticket"><x-icon name="ticket" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Billet acheté</span></template>
             @else
-                <button type="button" x-on:click="rsvp('going')" :disabled="busy || {{ $full ? 'true' : 'false' }}" :class="status==='going' ? 'btn-primary' : 'btn-ghost'">{{ $full ? 'Complet' : '✅ J\'y vais' }}</button>
+                <button type="button" x-on:click="rsvp('going')" :disabled="busy || {{ $full ? 'true' : 'false' }}" :class="status==='going' ? 'btn-primary' : 'btn-ghost'">{{ $full ? 'Complet' : 'J\'y vais' }}</button>
             @endif
             @if(! $event->needsTicket() || $event->user_id === auth()->id())
             <button type="button" x-on:click="rsvp('interested')" :disabled="busy" :class="status==='interested' ? 'ring-2 ring-primary btn-ghost' : 'btn-ghost'"><x-icon name="star" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Intéressé(e)</button>

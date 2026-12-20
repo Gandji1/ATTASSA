@@ -25,7 +25,7 @@
             @if($listing->images->count() > 1)
             <div class="flex gap-2 mt-2 overflow-x-auto">
                 @foreach($listing->images as $k=>$img)
-                <button x-on:click="i={{ $k }}" class="w-16 h-16 flex-shrink-0 rounded overflow-hidden relative" :class="i==={{ $k }}?'ring-primary ring-2':''"><img src="{{ $img->thumbnail_url ?: '/images/placeholder.svg' }}" class="w-full h-full object-cover">@if($img->isVideo())<span class="absolute inset-0 flex items-center justify-center text-white" style="text-shadow:0 1px 3px #000">▶</span>@endif</button>
+                <button x-on:click="i={{ $k }}" class="w-16 h-16 flex-shrink-0 rounded overflow-hidden relative" :class="i==={{ $k }}?'ring-primary ring-2':''"><img src="{{ $img->thumbnail_url ?: '/images/placeholder.svg' }}" class="w-full h-full object-cover">@if($img->isVideo())<span class="absolute inset-0 flex items-center justify-center text-white" style="text-shadow:0 1px 3px #000"><x-icon name="play" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </span>@endif</button>
                 @endforeach
             </div>
             @endif
@@ -110,7 +110,7 @@
             @else
             <div class="card card-body space-y-3">
                 <button class="btn btn-primary w-full" x-on:click="contact()"><x-icon name="message" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Écrire au vendeur</button>
-                <button type="button" class="btn btn-ghost w-full" x-on:click="toggleSave()" x-text="saved ? '⭐ Favori' : '☆ Favori'"></button>
+                <button type="button" class="btn btn-ghost w-full" x-on:click="toggleSave()" x-text="saved ? 'Favori ✓' : 'Favori'"></button>
             </div>
 
             @if($secure)

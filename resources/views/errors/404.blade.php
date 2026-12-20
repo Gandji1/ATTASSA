@@ -14,7 +14,7 @@
 </head>
 <body>
 <div class="text-center px-6 max-w-lg mx-auto">
-    <div class="error-icon mb-6">🔍</div>
+    <div class="error-icon mb-6"><x-icon name="search" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </div>
     <h1 class="text-8xl font-black gradient-text mb-4">404</h1>
     <h2 class="text-2xl font-bold mb-3" style="color:var(--color-text,#1C1E21)">
         {{ __('errors.404_title') }}
@@ -24,7 +24,7 @@
     </p>
     <div class="flex gap-3 justify-center flex-wrap">
         <a href="{{ url('/') }}" class="btn-primary px-6 py-3">
-            🏠 {{ __('app.back_home') }}
+            <x-icon name="home" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ __('app.back_home') }}
         </a>
         <button onclick="history.back()" class="btn-ghost px-6 py-3">
             ← {{ __('app.back') }}

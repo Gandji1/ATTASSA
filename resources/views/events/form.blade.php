@@ -26,9 +26,9 @@
         </div>
         <div class="grid grid-cols-2 gap-4">
             <div><label class="text-sm font-medium text-muted mb-1 block">Type</label>
-                <select name="type" class="input-field" x-model="type"><option value="in_person">En personne</option><option value="online">💻 En ligne</option></select></div>
+                <select name="type" class="input-field" x-model="type"><option value="in_person">En personne</option><option value="online">En ligne</option></select></div>
             <div><label class="text-sm font-medium text-muted mb-1 block">Confidentialité</label>
-                <select name="privacy" class="input-field">@foreach(['public'=>'🌍 Public','friends'=>'👥 Amis','private'=>'🔒 Privé (sur invitation)'] as $k=>$l)<option value="{{ $k }}" @selected($v('privacy','public')===$k)>{{ $l }}</option>@endforeach</select></div>
+                <select name="privacy" class="input-field">@foreach(['public'=>'Public','friends'=>'Amis','private'=>'🔒 Privé (sur invitation)'] as $k=>$l)<option value="{{ $k }}" @selected($v('privacy','public')===$k)>{{ $l }}</option>@endforeach</select></div>
         </div>
         <div x-show="type==='in_person'"><label class="text-sm font-medium text-muted mb-1 block">Lieu *</label><input type="text" name="location_name" class="input-field" maxlength="200" value="{{ $v('location_name') }}" placeholder="Nom du lieu ou ville">
             <input type="text" name="location_address" class="input-field mt-2" maxlength="255" value="{{ $v('location_address') }}" placeholder="Adresse (facultatif)"></div>

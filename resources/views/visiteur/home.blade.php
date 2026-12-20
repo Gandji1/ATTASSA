@@ -39,7 +39,7 @@
     @if($listings->isNotEmpty())
     <section>
         <div class="flex items-center justify-between mb-2">
-            <h2 class="font-bold">🛒 Bonnes affaires</h2>
+            <h2 class="font-bold"><x-icon name="cart" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Bonnes affaires</h2>
             <a href="{{ route('visiteur.marketplace') }}" class="text-sm text-primary font-semibold">Tout voir</a>
         </div>
         <div class="flex gap-3 overflow-x-auto pb-2 -mx-1 px-1" style="scrollbar-width:none">

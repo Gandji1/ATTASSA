@@ -9,7 +9,7 @@
         @else
             <div class="w-full h-full flex items-center justify-center text-muted"><x-icon name="clapper" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </div>
         @endif
-        <span class="video-play-btn absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition">▶</span>
+        <span class="video-play-btn absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition"><x-icon name="play" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </span>
         @if($m?->duration)
             <span class="absolute bottom-2 right-2 px-1.5 py-0.5 rounded text-xs text-white" style="background:rgba(0,0,0,.75)">{{ $m->duration_formatted }}</span>
         @endif

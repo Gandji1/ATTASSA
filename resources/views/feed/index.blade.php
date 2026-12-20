@@ -36,7 +36,7 @@
                     @click="$dispatch('open-story',{group:{{ $loop->index }},story:0})">
                 @if($type === 'video' && ($st['media_url'] ?? null))
                     <video class="story-media" src="{{ $st['media_url'] }}#t=0.1" muted playsinline preload="metadata" tabindex="-1" aria-hidden="true"></video>
-                    <span class="story-play" aria-hidden="true">▶</span>
+                    <span class="story-play" aria-hidden="true"><x-icon name="play" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </span>
                 @elseif($type === 'text')
                     <span class="story-media story-text" style="background:{{ $st['background_color'] ?? 'var(--c-primary)' }};color:{{ $st['text_color'] ?? '#fff' }}">{{ \Illuminate\Support\Str::limit($st['text_content'] ?? '', 60) }}</span>
                 @else
@@ -52,7 +52,7 @@
 
             @if(empty($stories) || count($stories) === 0)
             <div class="story-card story-card-hint" role="note">
-                <span class="story-hint-emoji" aria-hidden="true">✨</span>
+                <span class="story-hint-emoji" aria-hidden="true"><x-icon name="sparkles" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </span>
                 <span>Les stories de vos amis apparaîtront ici. Elles restent 24 h.</span>
             </div>
             @endif
@@ -67,8 +67,8 @@
 
     {{-- Sélecteur de vue feed --}}
     <div class="flex gap-2 mb-4">
-        <a href="/?view=algo" class="btn {{ ($view ?? 'algo') === 'algo' ? 'btn-primary' : 'btn-ghost' }} btn-sm flex-1">✨ Pour vous</a>
-        <a href="/?view=chrono" class="btn {{ ($view ?? 'algo') === 'chrono' ? 'btn-primary' : 'btn-ghost' }} btn-sm flex-1">🕐 Récent</a>
+        <a href="/?view=algo" class="btn {{ ($view ?? 'algo') === 'algo' ? 'btn-primary' : 'btn-ghost' }} btn-sm flex-1"><x-icon name="sparkles" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Pour vous</a>
+        <a href="/?view=chrono" class="btn {{ ($view ?? 'algo') === 'chrono' ? 'btn-primary' : 'btn-ghost' }} btn-sm flex-1"><x-icon name="clock" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Récent</a>
     </div>
 
     {{-- Fil des publications --}}

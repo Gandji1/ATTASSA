@@ -6,7 +6,7 @@
         <img src="{{ $group->avatar_url }}" class="avatar avatar-lg rounded-xl">
         <div>
             <h1 class="text-xl font-bold">{{ $group->name }}</h1>
-            <p class="text-muted text-sm">{{ number_format($group->members_count) }} membres · <span class="text-green-700 font-semibold">🟢 {{ number_format($group->onlineMembersCount()) }} en ligne</span></p>
+            <p class="text-muted text-sm">{{ number_format($group->members_count) }} membres · <span class="text-green-700 font-semibold"><x-icon name="dot" class="inline-block w-3 h-3 align-[-0.1em] text-green-500" /> {{ number_format($group->onlineMembersCount()) }} en ligne</span></p>
         </div>
     </div>
 
@@ -33,7 +33,7 @@
 
     @if($bans->isNotEmpty())
     <div class="card card-body mb-6">
-        <h3 class="font-bold mb-3">🚫 Membres exclus ({{ $bans->count() }})</h3>
+        <h3 class="font-bold mb-3"><x-icon name="ban" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Membres exclus ({{ $bans->count() }})</h3>
         @foreach($bans as $b)
         <div class="flex items-center gap-3 py-2 border-b last:border-0" style="border-color:var(--c-border)">
             <img src="{{ $b->user->avatar_url }}" class="avatar avatar-sm">
@@ -64,7 +64,7 @@
                     <button @click="open=!open" class="btn-ghost p-2">⋯</button>
                     <div x-show="open" x-cloak class="dropdown-menu">
                         @if($member->user_id !== $group->user_id && ($member->role === 'member' || ($member->role === 'moderator' && $isAdmin)))
-                        <button onclick="const r=prompt('Motif de l\'exclusion (optionnel) :');if(r===null)return;const d=prompt('Durée en jours (vide = définitive) :','');fetch('{{ route('groups.ban', [$group, $member->user_id]) }}',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'},body:JSON.stringify({reason:r||null,duration_days:d?parseInt(d):null})}).then(async x=>{if(x.ok)location.reload();else alert((await x.json()).message||'Refusé')})" class="dropdown-item danger">🚫 Exclure</button>
+                        <button onclick="const r=prompt('Motif de l\'exclusion (optionnel) :');if(r===null)return;const d=prompt('Durée en jours (vide = définitive) :','');fetch('{{ route('groups.ban', [$group, $member->user_id]) }}',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'},body:JSON.stringify({reason:r||null,duration_days:d?parseInt(d):null})}).then(async x=>{if(x.ok)location.reload();else alert((await x.json()).message||'Refusé')})" class="dropdown-item danger"><x-icon name="ban" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Exclure</button>
                         @endif
                     </div>
                 </div>

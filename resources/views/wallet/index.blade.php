@@ -12,13 +12,13 @@
     @if(session('error'))<div class="mb-4 p-3 rounded-xl bg-red-50 text-red-800 text-sm">{{ session('error') }}</div>@endif
     <div class="grid grid-cols-4 gap-2 sm:gap-3 mb-6">
         <button @click="tab='topup'" :class="tab==='topup'?'ring-2 ring-primary':''" class="card text-center px-1 py-3 sm:p-4 hover:shadow-card-hover cursor-pointer min-w-0">
-            <div class="text-2xl mb-1">➕</div><p class="text-xs sm:text-sm font-semibold">Recharger</p>
+            <div class="text-2xl mb-1"><x-icon name="plus" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </div><p class="text-xs sm:text-sm font-semibold">Recharger</p>
         </button>
         <button @click="tab='send'" :class="tab==='send'?'ring-2 ring-primary':''" class="card text-center px-1 py-3 sm:p-4 hover:shadow-card-hover cursor-pointer min-w-0">
             <div class="text-2xl mb-1">↗️</div><p class="text-xs sm:text-sm font-semibold">Envoyer</p>
         </button>
         <button @click="tab='withdraw'" :class="tab==='withdraw'?'ring-2 ring-primary':''" class="card text-center px-1 py-3 sm:p-4 hover:shadow-card-hover cursor-pointer min-w-0">
-            <div class="text-2xl mb-1">🏦</div><p class="text-xs sm:text-sm font-semibold">Retirer</p>
+            <div class="text-2xl mb-1"><x-icon name="landmark" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </div><p class="text-xs sm:text-sm font-semibold">Retirer</p>
         </button>
         <button @click="tab='history'" :class="tab==='history'||tab==='overview'?'ring-2 ring-primary':''" class="card text-center px-1 py-3 sm:p-4 hover:shadow-card-hover cursor-pointer min-w-0">
             <div class="text-2xl mb-1"><x-icon name="list" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </div><p class="text-xs sm:text-sm font-semibold">Historique</p>

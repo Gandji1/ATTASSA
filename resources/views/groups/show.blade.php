@@ -14,7 +14,7 @@
             <div>
                 <h1 class="text-2xl font-bold">{{ $group->name }}</h1>
                 <p class="text-sm text-muted flex items-center gap-1.5 flex-wrap" x-data="groupOnline('{{ route('groups.online', $group) }}', {{ $group->onlineMembersCount() }})" x-init="init()">
-                    <span>{{ $group->privacy === 'public' ? '🌍 Public' : '🔒 Privé' }} · {{ number_format($membersCount) }} membres</span>
+                    <span><x-icon :name="$group->privacy === 'public' ? 'globe' : 'lock'" class="inline-block w-4 h-4 align-[-0.2em]" /> {{ $group->privacy === 'public' ? 'Public' : 'Privé' }} · {{ number_format($membersCount) }} membres</span>
                     <span>·</span>
                     <a href="{{ route('groups.members', $group) }}" class="inline-flex items-center gap-1 font-semibold text-green-700 hover:underline" data-group-online title="Membres actifs ces 5 dernières minutes">
                         <span class="inline-block w-2 h-2 rounded-full bg-green-500"></span><span x-text="online">{{ $group->onlineMembersCount() }}</span> en ligne
@@ -26,7 +26,7 @@
             </div>
             <div class="flex gap-2">
                 @if($ban)
-                    <span class="badge bg-red-100 text-red-800">🚫 Exclu {{ $ban->banned_until ? "jusqu'au ".$ban->banned_until->format('d/m/Y') : 'définitivement' }}</span>
+                    <span class="badge bg-red-100 text-red-800"><x-icon name="ban" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Exclu {{ $ban->banned_until ? "jusqu'au ".$ban->banned_until->format('d/m/Y') : 'définitivement' }}</span>
                 @elseif(!$member)
                     <button onclick="fetch('{{ route('groups.join', $group) }}',{method:'POST',headers:{'Accept':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'}}).then(async r=>{const d=await r.json();if(r.ok&&d.status==='approved')location.reload();else this.textContent=r.ok?'⏳ En attente':(d.message||'Refusé')})" class="btn-primary">+ Rejoindre</button>
                 @elseif(!$isMember)

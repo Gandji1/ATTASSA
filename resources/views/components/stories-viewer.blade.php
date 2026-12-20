@@ -43,7 +43,7 @@
                     <p class="text-white/70 text-xs" x-text="story?.created_at_human"></p>
                 </div>
                 <button @click="togglePause()" class="text-white/80 hover:text-white">
-                    <span x-text="playing ? '⏸' : '▶'"></span>
+                    <span x-text="playing ? 'II' : '▶'"></span>
                 </button>
                 <button @click="close()" class="text-white/80 hover:text-white text-xl leading-none ml-1">✕</button>
             </div>
@@ -77,7 +77,7 @@
             <div class="absolute bottom-0 left-0 right-0 p-4 z-20"
                  style="background:linear-gradient(to top,rgba(0,0,0,.6),transparent)">
                 <template x-if="group?.is_me">
-                    <a :href="'/stories/'+story?.id+'/viewers'" class="block text-center text-white text-sm font-semibold py-2">👁 <span x-text="story?.views_count||0"></span> vue(s) · voir qui</a>
+                    <a :href="'/stories/'+story?.id+'/viewers'" class="block text-center text-white text-sm font-semibold py-2"><x-icon name="eye" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> <span x-text="story?.views_count||0"></span> vue(s) · voir qui</a>
                 </template>
                 <template x-if="!group?.is_me && !group?.is_highlight">
                     <div class="flex items-center gap-3">

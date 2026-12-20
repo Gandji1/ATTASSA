@@ -34,8 +34,8 @@ $other = $conversation->type === 'private' ? $conversation->participants->firstW
                 <div class="flex items-center justify-between mb-4"><h3 class="font-bold text-lg">Informations</h3><button type="button" class="btn-ghost p-1" @click="open=false">✕</button></div>
                 <p class="text-sm text-red-600 mb-2" x-text="err" x-show="err"></p>
                 <div class="flex gap-2 mb-4">
-                    <button type="button" class="btn-ghost flex-1 text-sm" @click="toggleMute()" x-text="info.is_muted?'🔔 Réactiver':'🔕 Mettre en sourdine'"></button>
-                    <button type="button" class="btn-ghost flex-1 text-sm" @click="toggleArchive()" x-text="info.is_archived?'📤 Désarchiver':'📦 Archiver'"></button>
+                    <button type="button" class="btn-ghost flex-1 text-sm" @click="toggleMute()" x-text="info.is_muted?'Réactiver les notifications':'Mettre en sourdine'"></button>
+                    <button type="button" class="btn-ghost flex-1 text-sm" @click="toggleArchive()" x-text="info.is_archived?'Désarchiver':'Archiver'"></button>
                 </div>
                 <template x-if="isGroup">
                     <div>
@@ -80,7 +80,7 @@ $other = $conversation->type === 'private' ? $conversation->participants->firstW
                                 </template>
                             </div>
                         </template>
-                        <button type="button" class="btn-ghost w-full mt-4 text-red-500" @click="if(confirm('Quitter ce groupe ?'))leave()">🚪 Quitter le groupe</button>
+                        <button type="button" class="btn-ghost w-full mt-4 text-red-500" @click="if(confirm('Quitter ce groupe ?'))leave()"><x-icon name="log-out" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Quitter le groupe</button>
                     </div>
                 </template>
             </div>
@@ -100,7 +100,7 @@ $other = $conversation->type === 'private' ? $conversation->participants->firstW
                             <template x-if="msg.type==='image'"><img :src="msg.attachment_url" class="rounded-lg max-h-72 mb-1"></template>
                             <template x-if="msg.type==='video'"><video :src="msg.attachment_url" class="rounded-lg max-h-72 mb-1" controls preload="metadata"></video></template>
                             <template x-if="msg.type==='audio'"><audio :src="msg.attachment_url" controls class="max-w-full"></audio></template>
-                            <template x-if="msg.type==='file'"><a :href="msg.attachment_url" target="_blank" rel="noopener" class="underline" x-text="'📎 '+(msg.attachment_name||'Fichier')"></a></template>
+                            <template x-if="msg.type==='file'"><a :href="msg.attachment_url" target="_blank" rel="noopener" class="underline" x-text="(msg.attachment_name||'Fichier')"></a></template>
                             <template x-if="msg.type==='gif'"><img :src="msg.gif_url" class="rounded-lg max-h-56 mb-1"></template>
                             <span x-show="msg.content" x-text="msg.content" style="white-space:pre-wrap"></span>
                         </div>
@@ -118,7 +118,7 @@ $other = $conversation->type === 'private' ? $conversation->participants->firstW
                             <button type="button" @click="setReply(msg)" title="Répondre">↩</button>
                             <button type="button" @click="act('/message/'+msg.id+'/pin','POST').then(()=>{toast('Message épinglé','success');$dispatch('pins-changed')}).catch(()=>{})" title="Épingler"><x-icon name="pin" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </button>
                             <button type="button" @click="if(confirm('Supprimer ce message pour vous ? Les autres membres le verront toujours.'))remove(msg,false)" title="Supprimer pour moi" data-del-me><x-icon name="trash" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </button>
-                            <button type="button" x-show="msg.sender_id==={{ auth()->id() }}" @click="if(confirm('Supprimer pour tout le monde ?'))remove(msg,true)" title="Supprimer pour tout le monde" data-del-all>🚫</button>
+                            <button type="button" x-show="msg.sender_id==={{ auth()->id() }}" @click="if(confirm('Supprimer pour tout le monde ?'))remove(msg,true)" title="Supprimer pour tout le monde" data-del-all><x-icon name="ban" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </button>
                         </div>
                         <div x-show="pickerFor===msg.id" x-cloak class="absolute z-10 -top-10 flex gap-1 rounded-full px-2 py-1 shadow" :class="msg.sender_id==={{ auth()->id() }}?'right-0':'left-0'" style="background:var(--c-card);border:1px solid var(--c-border)">
                             <template x-for="e in emojis" :key="e"><button type="button" class="text-lg hover:scale-125 transition" @click="react(msg,e)" x-text="e"></button></template>

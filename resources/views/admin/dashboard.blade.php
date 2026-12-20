@@ -42,7 +42,7 @@
     <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2 mb-5" data-admin-tasks>
         @foreach($tasks as [$ico, $label, $count, $url])
         <a href="{{ $url }}" class="card px-3 py-2 flex items-center gap-2 hover:shadow-card-hover transition {{ $count ? 'ring-2 ring-orange-300' : '' }}">
-            <span class="text-xl">{{ $ico }}</span>
+            <span class="text-primary"><x-icon :name="$ico" class="w-6 h-6" /></span>
             <span class="min-w-0"><span class="block text-xl font-black leading-none {{ $count ? 'text-primary' : 'text-muted' }}">{{ $count }}</span><span class="block text-[11px] text-muted truncate">{{ $label }}</span></span>
         </a>
         @endforeach
@@ -51,7 +51,7 @@
     {{-- Membres --}}
     <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3 mb-5">
         <div class="card card-body text-center py-3"><p class="text-2xl font-black text-primary">{{ $n($u['total']) }}</p><p class="text-xs text-muted">Membres</p><p class="text-[11px] text-green-600">+{{ $n($u['new']) }} sur {{ $days }} j</p></div>
-        <div class="card card-body text-center py-3"><p class="text-2xl font-black text-green-600">{{ $n($u['online']) }}</p><p class="text-xs text-muted">🟢 En ligne (5 min)</p></div>
+        <div class="card card-body text-center py-3"><p class="text-2xl font-black text-green-600">{{ $n($u['online']) }}</p><p class="text-xs text-muted"><x-icon name="dot" class="inline-block w-3 h-3 align-[-0.1em] text-green-500" /> En ligne (5 min)</p></div>
         <div class="card card-body text-center py-3"><p class="text-2xl font-black">{{ $n($u['dau']) }}</p><p class="text-xs text-muted">Actifs 24 h</p></div>
         <div class="card card-body text-center py-3"><p class="text-2xl font-black">{{ $n($u['wau']) }}</p><p class="text-xs text-muted">Actifs 7 j</p></div>
         <div class="card card-body text-center py-3"><p class="text-2xl font-black">{{ $n($u['mau']) }}</p><p class="text-xs text-muted">Actifs 30 j</p></div>
@@ -73,7 +73,7 @@
         <h3 class="font-bold mb-3">Activité sur {{ $days }} jours</h3>
         <div class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2 text-center">
             @foreach([['📝','Publications','posts'],['💬','Commentaires','comments'],['👍','Réactions','reactions'],['✉️','Messages','messages'],['📸','Stories','stories'],['🔴','Lives','lives'],['🛒','Annonces','listings'],['💼','Emplois','jobs'],['📅','Événements','events'],['👪','Groupes','groups'],['📄','Pages','pages'],['🎮','Parties de jeu','games']] as [$ico,$label,$key])
-            <div class="border rounded-lg py-2" style="border-color:var(--c-border)"><div class="text-lg">{{ $ico }}</div><div class="font-bold">{{ $n($act[$key]) }}</div><div class="text-[10px] text-muted">{{ $label }}</div></div>
+            <div class="border rounded-lg py-2" style="border-color:var(--c-border)"><div class="flex justify-center text-muted"><x-icon :name="$ico" class="w-5 h-5" /></div><div class="font-bold">{{ $n($act[$key]) }}</div><div class="text-[10px] text-muted">{{ $label }}</div></div>
             @endforeach
         </div>
     </div>
@@ -81,7 +81,7 @@
     {{-- Argent (super-admin / admin) --}}
     @if($m !== null)
     <div class="card card-body mb-5" data-admin-money>
-        <div class="flex items-center justify-between mb-3"><h3 class="font-bold">💰 Argent</h3><a href="{{ route('admin.finance.index') }}" class="text-accent text-sm hover:underline">Détail finances</a></div>
+        <div class="flex items-center justify-between mb-3"><h3 class="font-bold"><x-icon name="wallet" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Argent</h3><a href="{{ route('admin.finance.index') }}" class="text-accent text-sm hover:underline">Détail finances</a></div>
         <div class="grid grid-cols-2 md:grid-cols-5 gap-3 text-center mb-3">
             <div><p class="text-xl font-black text-green-600">{{ $n($m['commission']) }}</p><p class="text-[11px] text-muted">Commissions Attasa ({{ $days }} j)</p></div>
             <div><p class="text-xl font-black">{{ $n($m['volume']) }}</p><p class="text-[11px] text-muted">Volume échangé</p></div>
@@ -120,17 +120,17 @@
         <a href="{{ route('admin.users.index') }}" class="card text-center p-4 hover:shadow-card-hover transition"><x-icon name="users" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> <p class="mt-2 font-semibold">Utilisateurs</p></a>
         <a href="{{ route('admin.moderation.index') }}" class="card text-center p-4 hover:shadow-card-hover transition"><x-icon name="flag" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> <p class="mt-2 font-semibold">Modération</p>@if($q['reports'])<span class="badge mt-1">{{ $q['reports'] }}</span>@endif</a>
         @role('super-admin|admin')
-        <a href="{{ route('admin.verification.index') }}" class="card text-center p-4 hover:shadow-card-hover transition">✔️<p class="mt-2 font-semibold">Vérifications</p>@if($q['verifications'])<span class="badge mt-1">{{ $q['verifications'] }}</span>@endif</a>
+        <a href="{{ route('admin.verification.index') }}" class="card text-center p-4 hover:shadow-card-hover transition"><x-icon name="check-circle" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> <p class="mt-2 font-semibold">Vérifications</p>@if($q['verifications'])<span class="badge mt-1">{{ $q['verifications'] }}</span>@endif</a>
         @endrole
-        <a href="{{ route('admin.appeals.index') }}" class="card text-center p-4 hover:shadow-card-hover transition">⚖️<p class="mt-2 font-semibold">Recours</p>@if($q['appeals'])<span class="badge mt-1">{{ $q['appeals'] }}</span>@endif</a>
+        <a href="{{ route('admin.appeals.index') }}" class="card text-center p-4 hover:shadow-card-hover transition"><x-icon name="scale" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> <p class="mt-2 font-semibold">Recours</p>@if($q['appeals'])<span class="badge mt-1">{{ $q['appeals'] }}</span>@endif</a>
         <a href="{{ route('admin.ads.index') }}" class="card text-center p-4 hover:shadow-card-hover transition"><x-icon name="megaphone" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> <p class="mt-2 font-semibold">Publicités</p></a>
         <a href="{{ route('admin.pages.index') }}" class="card text-center p-4 hover:shadow-card-hover transition"><x-icon name="file" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> <p class="mt-2 font-semibold">Pages</p></a>
-        <a href="{{ route('admin.groups.index') }}" class="card text-center p-4 hover:shadow-card-hover transition">👪<p class="mt-2 font-semibold">Groupes</p></a>
+        <a href="{{ route('admin.groups.index') }}" class="card text-center p-4 hover:shadow-card-hover transition"><x-icon name="users" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> <p class="mt-2 font-semibold">Groupes</p></a>
         <a href="{{ route('admin.announcements.index') }}" class="card text-center p-4 hover:shadow-card-hover transition"><x-icon name="megaphone" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> <p class="mt-2 font-semibold">Annonces</p></a>
         @role('super-admin|admin')
         <a href="{{ route('admin.marketplace-orders.index') }}" class="card text-center p-4 hover:shadow-card-hover transition"><x-icon name="shield" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> <p class="mt-2 font-semibold">Ventes sécurisées</p></a>
-        <a href="{{ route('admin.finance.index') }}" class="card text-center p-4 hover:shadow-card-hover transition">💰<p class="mt-2 font-semibold">Finances</p></a>
-        <a href="{{ route('admin.audit.index') }}" class="card text-center p-4 hover:shadow-card-hover transition">🧾<p class="mt-2 font-semibold">Journal d'audit</p></a>
+        <a href="{{ route('admin.finance.index') }}" class="card text-center p-4 hover:shadow-card-hover transition"><x-icon name="wallet" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> <p class="mt-2 font-semibold">Finances</p></a>
+        <a href="{{ route('admin.audit.index') }}" class="card text-center p-4 hover:shadow-card-hover transition"><x-icon name="receipt" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> <p class="mt-2 font-semibold">Journal d'audit</p></a>
         <a href="{{ route('admin.settings.index') }}" class="card text-center p-4 hover:shadow-card-hover transition"><x-icon name="settings" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> <p class="mt-2 font-semibold">Paramètres</p></a>
         @endrole
     </div>

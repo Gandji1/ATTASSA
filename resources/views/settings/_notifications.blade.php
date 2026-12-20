@@ -54,7 +54,7 @@
                 @foreach($items as $item)
                 <div class="flex items-center justify-between py-2 border-b last:border-0" style="border-color:var(--c-border)">
                     <div class="flex items-center gap-2">
-                        <span>{{ $item['icon'] }}</span>
+                        <span class="text-muted"><x-icon :name="$item['icon']" class="w-5 h-5" /></span>
                         <span class="text-sm">{{ $item['label'] }}</span>
                     </div>
                     <div class="flex items-center gap-6">

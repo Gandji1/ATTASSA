@@ -14,7 +14,7 @@
             <img src="{{ $group->avatar_url }}" class="avatar avatar-md rounded-lg">
             <div class="flex-1 min-w-0">
                 <p class="font-semibold truncate">{{ $group->name }}</p>
-                <p class="text-xs text-muted">{{ $group->privacy === 'public' ? '🌍' : '🔒' }} {{ ucfirst($group->privacy) }} · {{ number_format($group->members_count) }} membres</p>
+                <p class="text-xs text-muted"><x-icon :name="$group->privacy === 'public' ? 'globe' : 'lock'" class="inline-block w-3.5 h-3.5 align-[-0.15em]" /> {{ ucfirst($group->privacy) }} · {{ number_format($group->members_count) }} membres</p>
             </div>
         </a>
         @endforeach

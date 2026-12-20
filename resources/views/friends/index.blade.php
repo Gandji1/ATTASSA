@@ -60,7 +60,7 @@
             <div class="card text-center p-4">
                 <img src="{{ $suggest->avatar_url }}" class="avatar avatar-xl mx-auto mb-2">
                 <a href="{{ $suggest->profile_url }}" class="font-semibold text-sm hover:underline block">{{ $suggest->full_name }}</a>
-                <button onclick="act('/friends/{{ $suggest->id }}/send').then(()=>{this.textContent='✉️ Envoyée';this.disabled=true})" class="btn-primary text-xs py-1.5 w-full mt-2">+ Ajouter</button>
+                <button onclick="act('/friends/{{ $suggest->id }}/send').then(()=>{this.textContent='Envoyée';this.disabled=true})" class="btn-primary text-xs py-1.5 w-full mt-2">+ Ajouter</button>
             </div>
             @empty
             <x-empty span="col-span-3" icon="🔎" title="Aucune suggestion pour le moment" text="Utilisez la recherche pour trouver quelqu'un par son nom ou son numéro." :href="route('search.index')" action="Rechercher"/>

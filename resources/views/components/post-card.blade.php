@@ -282,7 +282,7 @@ $isSaved = $me && $isModel
             <div class="flex-1" x-data="{ bar:false, touch: window.matchMedia('(hover: none)').matches, emojis:['👍','❤️','😂','😮','😢','😡','🙏'] }" @mouseleave="if(!touch) bar=false" @click.outside="bar=false">
                 <div class="relative">
                     <button type="button" class="post-action-btn w-full" @mouseenter="if(!touch) bar=true" @click="touch ? bar=!bar : $store.login.ask('réagir à cette publication')">
-                        <span>👍</span> <span>J'aime</span>
+                        <x-icon name="thumbs-up" class="w-5 h-5" /> <span>J'aime</span>
                     </button>
                     <div x-show="bar" x-cloak class="reactions-bar" @mouseenter="bar=true" style="bottom:calc(100% + 6px);top:auto;left:0;right:auto">
                         <template x-for="e in emojis" :key="e">
@@ -430,7 +430,7 @@ $isSaved = $me && $isModel
                                         <button class="hover:underline" @click="m=!m" aria-label="Plus">⋯</button>
                                         <span x-show="m" x-cloak class="absolute left-0 mt-1 w-40 bg-white border rounded-lg shadow-lg z-20 py-1 text-xs text-ink" @click="m=false">
                                             <button x-show="c.can_edit" class="block w-full text-left px-3 py-1.5 hover:bg-gray-50" @click="startEdit(c)"><x-icon name="pencil" class="w-4 h-4 inline" /> Modifier</button>
-                                            <button x-show="c.can_pin" class="block w-full text-left px-3 py-1.5 hover:bg-gray-50" @click="togglePin(c)" x-text="c.is_pinned ? '📌 Désépingler' : '📌 Épingler'"></button>
+                                            <button x-show="c.can_pin" class="block w-full text-left px-3 py-1.5 hover:bg-gray-50" @click="togglePin(c)" x-text="c.is_pinned ? 'Désépingler' : 'Épingler'"></button>
                                             <button x-show="c.can_delete" class="block w-full text-left px-3 py-1.5 hover:bg-gray-50 text-red-600" @click="remove(c)"><x-icon name="trash" class="w-4 h-4 inline" /> Supprimer</button>
                                             <button x-show="c.user.id !== meId" class="block w-full text-left px-3 py-1.5 hover:bg-gray-50" @click="report(c)"><x-icon name="flag" class="w-4 h-4 inline" /> Signaler</button>
                                         </span>

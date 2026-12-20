@@ -130,4 +130,16 @@ class PublicationAudioVideoTest extends TestCase
             $this->assertStringNotContainsString($emoji, $html, "emoji $emoji encore présent");
         }
     }
+
+    public function test_les_emojis_de_donnees_se_resolvent_en_icones_svg(): void
+    {
+        $emojis = ['🚩', '⚖️', '📣', '✔️', '💸', '🛡️', '📝', '💬', '👍', '✉️', '📸', '🔴', '🛒', '💼', '📅', '👪', '❤️', '🔁', '📞', '👥', '➕', '🎂', '📰', '🏘️', '🛍️', '📄', '♟️', '💳', '⭐', '🔐', '@️', '#️⃣', '⭕'];
+        foreach ($emojis as $e) {
+            $this->assertNotNull(\App\Support\IconMap::resolve($e), "emoji sans icône : $e");
+        }
+        $this->assertSame('video', \App\Support\IconMap::resolve('video'));
+        $this->assertNull(\App\Support\IconMap::resolve('n-importe-quoi'));
+        $this->assertStringContainsString('<svg', view('components.icon', ['name' => '🔴'])->render());
+        $this->assertStringContainsString('<svg', \Illuminate\Support\Facades\Blade::render('<x-empty icon="📅" title="Rien" />'));
+    }
 }

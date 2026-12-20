@@ -2,7 +2,7 @@
 @section('title',"Journal d'audit")
 @section('content')
 <div class="max-w-6xl mx-auto px-4 py-6">
-    <h1 class="text-2xl font-bold mb-6">🧾 Journal d'audit</h1>
+    <h1 class="text-2xl font-bold mb-6"><x-icon name="receipt" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Journal d'audit</h1>
     <form method="GET" class="card card-body mb-4 flex flex-wrap gap-3">
         <select name="action" class="input-field w-56"><option value="">Toutes les actions</option>
             @foreach($actions as $a)@php $short = substr($a, 6); @endphp<option value="{{ $short }}" @selected(request('action')===$short)>{{ $short }}</option>@endforeach</select>

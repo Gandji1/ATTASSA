@@ -23,7 +23,7 @@
             <div>
                 <p class="mb-3"><strong>{{ $room->host->full_name }}</strong> t'invite à jouer !</p>
                 <div class="flex gap-2 justify-center">
-                    <button class="btn-primary px-6" :disabled="busy" @click="accept()" data-room-accept>▶ Accepter et jouer</button>
+                    <button class="btn-primary px-6" :disabled="busy" @click="accept()" data-room-accept><x-icon name="play" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Accepter et jouer</button>
                     <button class="btn-ghost" :disabled="busy" @click="decline()">Refuser</button>
                 </div>
             </div>
@@ -35,7 +35,7 @@
         <template x-if="status === 'playing'">
             <div>
                 <p class="text-sm mb-3">Partie prête.</p>
-                <button class="btn-primary px-6" @click="join()" data-room-join>▶ Jouer maintenant</button>
+                <button class="btn-primary px-6" @click="join()" data-room-join><x-icon name="play" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Jouer maintenant</button>
             </div>
         </template>
         <template x-if="status === 'declined'"><p class="text-sm text-muted">Invitation déclinée.</p></template>

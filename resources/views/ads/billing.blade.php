@@ -3,7 +3,7 @@
 @section('content')
 <div class="max-w-4xl mx-auto px-4 py-6">
     <div class="flex items-center justify-between mb-6">
-        <h1 class="text-2xl font-bold">🧾 Centre de facturation</h1>
+        <h1 class="text-2xl font-bold"><x-icon name="receipt" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Centre de facturation</h1>
         <a href="{{ route('ads.dashboard') }}" class="btn-ghost text-sm">← Campagnes</a>
     </div>
     <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">

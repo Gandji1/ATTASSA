@@ -86,7 +86,7 @@
 
             {{-- Apparence --}}
             <section class="card card-body space-y-3">
-                <h3 class="font-bold text-sm">🎨 Couleur de l'application</h3>
+                <h3 class="font-bold text-sm"><x-icon name="palette" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Couleur de l'application</h3>
                 @include('partials.theme-picker')
             </section>
 

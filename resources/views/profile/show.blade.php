@@ -8,7 +8,7 @@
         @if($is_owner)
         <label class="absolute bottom-3 right-3 btn-ghost text-sm cursor-pointer">
             <input type="file" class="hidden" accept="image/*" onchange="uploadProfileImage(this, 'cover')">
-            📷 Modifier
+            <x-icon name="camera" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Modifier
         </label>
         @endif
         <div class="absolute -bottom-16 left-6">
@@ -17,7 +17,7 @@
                 @if($is_owner)
                 <label class="absolute bottom-1 right-1 w-8 h-8 bg-surface rounded-full flex items-center justify-center cursor-pointer border border-border shadow text-sm">
                     <input type="file" class="hidden" accept="image/*" onchange="uploadProfileImage(this, 'avatar')">
-                    📷
+                    <x-icon name="camera" class="w-4 h-4" />
                 </label>
                 @endif
             </div>
@@ -80,11 +80,11 @@
                                 @else
                                     <button class="w-full text-left px-3 py-2 hover:bg-gray-50" onclick="act('/users/{{ $profile->id }}/mute').then(()=>{toast('Publications masquées de votre fil','success');location.reload()})"><x-icon name="bell-off" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Masquer de mon fil</button>
                                 @endif
-                                <button class="w-full text-left px-3 py-2 hover:bg-gray-50" onclick="act('/users/{{ $profile->id }}/{{ $is_restricted ? 'unrestrict' : 'restrict' }}').then(()=>location.reload())">{{ $is_restricted ? '↩️ Lever la restriction' : '🚧 Restreindre' }}</button>
+                                <button class="w-full text-left px-3 py-2 hover:bg-gray-50" onclick="act('/users/{{ $profile->id }}/{{ $is_restricted ? 'unrestrict' : 'restrict' }}').then(()=>location.reload())">{{ $is_restricted ? 'Lever la restriction' : 'Restreindre' }}</button>
                                 @if($friendship_status === 'friends')
                                     <a href="{{ route('friends.lists') }}" class="block px-3 py-2 hover:bg-gray-50"><x-icon name="list" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Gérer mes listes d'amis</a>
                                 @endif
-                                <button class="w-full text-left px-3 py-2 hover:bg-gray-50 text-red-600" onclick="if(confirm('Bloquer {{ e($profile->first_name) }} ? Vous ne serez plus amis ni abonnés.')) act('/users/{{ $profile->id }}/block').then(()=>window.location='/friends')">⛔ Bloquer</button>
+                                <button class="w-full text-left px-3 py-2 hover:bg-gray-50 text-red-600" onclick="if(confirm('Bloquer {{ e($profile->first_name) }} ? Vous ne serez plus amis ni abonnés.')) act('/users/{{ $profile->id }}/block').then(()=>window.location='/friends')"><x-icon name="ban" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Bloquer</button>
                             @endif
                             <button class="w-full text-left px-3 py-2 hover:bg-gray-50" onclick="reportContent('App\\Models\\User',{{ $profile->id }})"><x-icon name="flag" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Signaler</button>
                         </div>
@@ -121,7 +121,7 @@
                 @if($work_education->count())
                     @foreach($work_education->take(2) as $we)
                     <p class="text-sm flex items-center gap-2 mb-2">
-                        {{ $we->type === 'work' ? '💼' : '🎓' }}
+                        <x-icon :name="$we->type === 'work' ? 'briefcase' : 'graduation'" class="w-4 h-4" />
                         {{ $we->position_or_degree }} à <strong>{{ $we->organization }}</strong>
                     </p>
                     @endforeach

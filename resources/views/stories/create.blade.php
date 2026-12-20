@@ -8,7 +8,7 @@
     <div class="flex gap-2 mb-4">
         <button type="button" class="btn-ghost flex-1" :class="type==='photo'&&'ring-2 ring-primary'" @click="type='photo'"><x-icon name="camera" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Photo</button>
         <button type="button" class="btn-ghost flex-1" :class="type==='video'&&'ring-2 ring-primary'" @click="type='video'"><x-icon name="clapper" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Vidéo</button>
-        <button type="button" class="btn-ghost flex-1" :class="type==='text'&&'ring-2 ring-primary'" @click="type='text'">✍️ Texte</button>
+        <button type="button" class="btn-ghost flex-1" :class="type==='text'&&'ring-2 ring-primary'" @click="type='text'"><x-icon name="pencil" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Texte</button>
     </div>
 
     <form class="space-y-3" enctype="multipart/form-data"

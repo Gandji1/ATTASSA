@@ -44,7 +44,7 @@
                             <button x-on:click="impersonate()" class="text-xs btn-ghost" title="Se connecter en tant que"><x-icon name="user" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </button>
                             @endif
                             @if(auth()->user()->hasRole(['super-admin','admin']) && !$staff)
-                            <button x-on:click="destroy()" class="text-xs btn-ghost text-red-600" title="Supprimer le compte">🗑</button>
+                            <button x-on:click="destroy()" class="text-xs btn-ghost text-red-600" title="Supprimer le compte"><x-icon name="trash" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </button>
                             @endif
                         </div>
                     </td>

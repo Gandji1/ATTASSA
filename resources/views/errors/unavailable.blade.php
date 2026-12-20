@@ -11,7 +11,7 @@
 </head>
 <body>
 <div class="text-center px-6 max-w-lg mx-auto">
-    <div class="text-8xl mb-6">{{ $code === 503 ? '🛠️' : '🚧' }}</div>
+    <div class="text-8xl mb-6"><x-icon name="wrench" class="w-20 h-20 mx-auto text-primary" :stroke="1.4" /></div>
     <h1 class="text-3xl font-black mb-3" style="color:var(--color-text,#1C1E21)">{{ $title }}</h1>
     <p class="mb-8" style="color:var(--color-muted,#65676B)">{{ $message }}</p>
     <div class="flex gap-3 justify-center">

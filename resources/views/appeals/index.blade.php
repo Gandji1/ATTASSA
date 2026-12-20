@@ -6,7 +6,7 @@
     $actionLabels = ['remove' => 'Contenu retiré', 'suspend' => 'Compte suspendu', 'warn' => 'Avertissement'];
 @endphp
 <div class="max-w-2xl mx-auto px-4 py-6" x-data="appealForm({{ $selectedReport ?? 'null' }})">
-    <h1 class="text-2xl font-bold mb-6">⚖️ Recours</h1>
+    <h1 class="text-2xl font-bold mb-6"><x-icon name="scale" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Recours</h1>
 
     @if($warnings->count())
     <div class="card card-body mb-4">

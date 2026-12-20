@@ -4,7 +4,7 @@
 @section('content')
 @php $privacites = ['public'=>'Public','private'=>'Privé','secret'=>'Secret']; @endphp
 <div class="max-w-6xl mx-auto px-4 py-6">
-    <h1 class="text-2xl font-bold mb-6">👪 Gestion des groupes</h1>
+    <h1 class="text-2xl font-bold mb-6"><x-icon name="users" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Gestion des groupes</h1>
 
     <form method="GET" class="card card-body mb-4 flex flex-wrap gap-3">
         <input type="text" name="q" value="{{ request('q') }}" placeholder="Nom du groupe…" class="input-field flex-1">

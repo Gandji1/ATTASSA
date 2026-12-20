@@ -8,7 +8,7 @@
     <div class="space-y-3 mb-6">
         @forelse($methods as $method)
         <div class="card card-body flex items-center gap-4">
-            <span class="text-3xl">{{ $method->type === 'mobile_money' ? '📱' : '🏦' }}</span>
+            <span class="text-3xl"><x-icon :name="$method->type === 'mobile_money' ? 'smartphone' : 'landmark'" class="w-7 h-7" /></span>
             <div class="flex-1 min-w-0">
                 <p class="font-semibold truncate">{{ $method->label }} {{ $method->masked }}</p>
                 <p class="text-sm text-muted">{{ $method->type === 'bank' ? 'Compte bancaire' : 'Mobile Money' }}@if($method->name) · {{ $method->name }}@endif @if($method->is_default) · <span class="text-primary font-medium">Par défaut</span>@endif</p>
@@ -30,8 +30,8 @@
     <div class="card card-body">
         <h3 class="font-bold mb-4">Ajouter un moyen de paiement</h3>
         <div class="flex gap-2 mb-4">
-            <button type="button" @click="type='mobile_money';err=''" :class="type==='mobile_money'?'btn-primary':'btn-ghost'" class="flex-1">📱 Mobile Money</button>
-            <button type="button" @click="type='bank';err=''" :class="type==='bank'?'btn-primary':'btn-ghost'" class="flex-1">🏦 Compte bancaire</button>
+            <button type="button" @click="type='mobile_money';err=''" :class="type==='mobile_money'?'btn-primary':'btn-ghost'" class="flex-1"><x-icon name="smartphone" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Mobile Money</button>
+            <button type="button" @click="type='bank';err=''" :class="type==='bank'?'btn-primary':'btn-ghost'" class="flex-1"><x-icon name="landmark" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Compte bancaire</button>
         </div>
         <form class="space-y-3" x-show="type==='mobile_money'" @submit.prevent="save({type:'mobile_money',provider:f.provider,phone:f.phone,name:f.holder})">
             <select x-model="f.provider" class="input-field" required>

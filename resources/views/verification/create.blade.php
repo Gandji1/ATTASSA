@@ -2,12 +2,12 @@
 @section('title','Badge de vérification')
 @section('content')
 <div class="max-w-xl mx-auto px-4 py-6" x-data="{busy:false, err:''}">
-    <h1 class="text-2xl font-bold mb-1">✔️ Badge de vérification</h1>
+    <h1 class="text-2xl font-bold mb-1"><x-icon name="check-circle" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Badge de vérification</h1>
     <p class="text-muted text-sm mb-5">Le badge confirme que votre compte est authentique. Vos pièces sont lues uniquement par notre équipe et supprimées dès la décision.</p>
     @if(session('success'))<div class="mb-4 p-3 rounded-xl bg-green-50 text-green-800 text-sm">{{ session('success') }}</div>@endif
 
     @if(auth()->user()->is_verified)
-        <div class="card text-center py-8"><div class="text-4xl mb-2">✔️</div><p class="font-semibold">Votre compte est vérifié.</p></div>
+        <div class="card text-center py-8"><div class="text-4xl mb-2"><x-icon name="check-circle" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </div><p class="font-semibold">Votre compte est vérifié.</p></div>
     @elseif($last && $last->status === 'pending')
         <div class="card text-center py-8"><div class="text-4xl mb-2">⏳</div><p class="font-semibold">Demande en cours d'examen</p><p class="text-sm text-muted">Envoyée {{ $last->created_at->diffForHumans() }}.</p></div>
     @else

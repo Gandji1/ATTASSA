@@ -54,7 +54,7 @@
                 <input type="number" name="amount" class="input-field" placeholder="Montant (XOF)" min="{{ config('monetization.withdrawal.min') }}" required>
                 <input type="password" name="pin" inputmode="numeric" maxlength="4" class="input-field text-center tracking-widest" placeholder="PIN" required>
                 <p class="text-sm text-red-600" x-show="err" x-text="err"></p><p class="text-sm text-green-600" x-show="ok" x-text="ok"></p>
-                <button class="btn-primary w-full">🏦 Demander un retrait</button>
+                <button class="btn-primary w-full"><x-icon name="landmark" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Demander un retrait</button>
             </form>
             @endif
         </div>
@@ -101,7 +101,7 @@
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8 text-left max-w-2xl mx-auto">
             <div class="p-4 bg-surface rounded-xl"><div class="text-2xl mb-2"><x-icon name="clapper" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </div><p class="font-semibold text-sm">Reels & Watch</p><p class="text-xs text-muted">Gagnez par vue sur vos vidéos</p></div>
             <div class="p-4 bg-surface rounded-xl"><div class="text-2xl mb-2"><x-icon name="star" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </div><p class="font-semibold text-sm">Étoiles</p><p class="text-xs text-muted">Recevez des étoiles de vos fans</p></div>
-            <div class="p-4 bg-surface rounded-xl"><div class="text-2xl mb-2">💰</div><p class="font-semibold text-sm">Badges Live</p><p class="text-xs text-muted">Vendez des badges pendant vos lives</p></div>
+            <div class="p-4 bg-surface rounded-xl"><div class="text-2xl mb-2"><x-icon name="wallet" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </div><p class="font-semibold text-sm">Badges Live</p><p class="text-xs text-muted">Vendez des badges pendant vos lives</p></div>
         </div>
         <p class="text-xs text-muted">Critères : 1 000 abonnés minimum · 10 000 vues les 60 derniers jours</p>
     </div>

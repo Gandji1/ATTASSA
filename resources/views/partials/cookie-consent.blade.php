@@ -7,7 +7,7 @@
      x-show="open" role="dialog" aria-modal="false" aria-labelledby="cookie-title"
      class="fixed bottom-0 inset-x-0 z-[60] p-3 sm:p-4" data-cookie-banner>
     <div class="card card-body max-w-3xl mx-auto shadow-2xl">
-        <h2 id="cookie-title" class="font-bold mb-1">🍪 Vos choix de confidentialité</h2>
+        <h2 id="cookie-title" class="font-bold mb-1"><x-icon name="cookie" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Vos choix de confidentialité</h2>
         <p class="text-sm text-muted">
             Attasa Book utilise des cookies <strong>indispensables</strong> (connexion, sécurité, langue, thème) qui ne demandent pas de consentement.
             Avec votre accord, nous utilisons aussi votre genre, votre âge et votre ville pour vous montrer des <strong>publicités personnalisées</strong>.

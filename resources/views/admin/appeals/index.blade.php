@@ -3,7 +3,7 @@
 @section('content')
 @php $types = \App\Models\Appeal::TYPES; $statuses = \App\Models\Appeal::STATUSES; @endphp
 <div class="max-w-5xl mx-auto px-4 py-6" x-data="appeals()">
-    <h1 class="text-2xl font-bold mb-6">⚖️ Recours</h1>
+    <h1 class="text-2xl font-bold mb-6"><x-icon name="scale" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Recours</h1>
     <div class="flex gap-2 mb-4">
         @foreach($statuses as $k=>$l)<a href="{{ route('admin.appeals.index', ['status'=>$k]) }}" class="badge {{ $status===$k ? 'badge-primary' : 'badge-muted' }}">{{ $l }}</a>@endforeach
     </div>

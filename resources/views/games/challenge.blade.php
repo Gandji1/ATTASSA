@@ -5,7 +5,7 @@
 <div class="max-w-md mx-auto px-4 py-6">
     <a href="{{ route('games.index') }}" class="text-sm text-primary">← Jeux</a>
     <div class="card text-center mt-3 py-8" x-data="{err:''}">
-        <div class="text-5xl mb-2">♟️</div>
+        <div class="text-5xl mb-2"><x-icon name="gamepad" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </div>
         <h1 class="text-xl font-bold mb-1">{{ $moi ? 'Défi envoyé à '.$autre->full_name : $autre->full_name.' vous défie' }}</h1>
         <p class="text-muted text-sm mb-4">{{ $challenge->label() }} par joueur · partie amicale sur Lichess</p>
 

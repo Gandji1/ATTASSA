@@ -6,7 +6,7 @@
 
     @if($isMyBirthday)
     <div class="card card-body mb-6 text-center border-2" style="border-color:var(--c-primary)">
-        <p class="text-4xl mb-2">🎉</p>
+        <p class="text-4xl mb-2"><x-icon name="sparkles" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </p>
         <h2 class="font-bold text-lg">Joyeux anniversaire {{ auth()->user()->first_name }} !</h2>
         @forelse($myWishes as $w)
         <div class="flex items-start gap-3 text-left mt-3 p-3 bg-surface rounded-xl">
@@ -22,7 +22,7 @@
 
     @if($todayBirthdays->count())
     <div class="card card-body mb-6 border-2" style="border-color:var(--c-primary)">
-        <h2 class="font-bold text-lg mb-4 flex items-center gap-2">🎉 Aujourd'hui</h2>
+        <h2 class="font-bold text-lg mb-4 flex items-center gap-2"><x-icon name="sparkles" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Aujourd'hui</h2>
         <div class="space-y-4">
             @foreach($todayBirthdays as $user)
             @php $wished = in_array($user->id, $wishedIds); @endphp
@@ -30,7 +30,7 @@
                 <img src="{{ $user->avatar_url }}" class="avatar avatar-md" alt="">
                 <div class="flex-1 min-w-0">
                     <a href="{{ $user->profile_url }}" class="font-semibold hover:underline">{{ $user->full_name }}</a>
-                    @if($user->birth_date)<p class="text-sm text-muted">{{ $user->birth_date->age }} ans aujourd'hui 🎈</p>@endif
+                    @if($user->birth_date)<p class="text-sm text-muted">{{ $user->birth_date->age }} ans aujourd'hui</p>@endif
                 </div>
                 <div class="flex gap-2">
                     <span x-show="sent" x-cloak class="text-sm text-green-600 self-center"><x-icon name="check-circle" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Vœux envoyés</span>

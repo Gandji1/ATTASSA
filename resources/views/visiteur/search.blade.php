@@ -26,7 +26,7 @@
 
         @if($listings->isNotEmpty())
         <section>
-            <h2 class="font-bold mb-2">🛒 Annonces</h2>
+            <h2 class="font-bold mb-2"><x-icon name="cart" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Annonces</h2>
             <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 @foreach($listings as $listing) @include('visiteur._annonce') @endforeach
             </div>

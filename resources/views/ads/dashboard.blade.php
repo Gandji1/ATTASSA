@@ -5,8 +5,8 @@
     <div class="flex items-center justify-between mb-6">
         <h1 class="text-2xl font-bold"><x-icon name="megaphone" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Gestionnaire de publicités</h1>
         <a href="{{ route('ads.boosts') }}" class="btn-ghost text-sm"><x-icon name="rocket" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Mes boosts</a>
-        <a href="{{ route('ads.pixels') }}" class="btn-ghost text-sm">🎯 Pixels</a>
-        <a href="{{ route('ads.billing') }}" class="btn-ghost text-sm">🧾 Facturation</a>
+        <a href="{{ route('ads.pixels') }}" class="btn-ghost text-sm"><x-icon name="target" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Pixels</a>
+        <a href="{{ route('ads.billing') }}" class="btn-ghost text-sm"><x-icon name="receipt" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Facturation</a>
         <button @click="showForm=!showForm" class="btn-primary">+ Nouvelle campagne</button>
     </div>
     <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">

@@ -9,15 +9,10 @@
             @forelse($logs as $log)
             <div class="flex items-start gap-3 py-2 border-b last:border-0" style="border-color:var(--c-border)">
                 <div class="w-8 h-8 rounded-full bg-surface flex items-center justify-center text-sm flex-shrink-0">
-                    {{ match(explode('_',$log->action)[0] ?? '') {
-                        'post'    => '📝',
-                        'comment' => '💬',
-                        'friend'  => '👥',
-                        'login'   => '🔐',
-                        'like'    => '❤️',
-                        'share'   => '🔁',
-                        default   => '🔹'
-                    } }}
+                    <x-icon :name="match(explode('_',$log->action)[0] ?? '') {
+                        'post' => 'text', 'comment' => 'message', 'friend' => 'users', 'login' => 'lock',
+                        'like' => 'heart', 'share' => 'repeat', default => 'dot'
+                    }" class="w-4 h-4" />
                 </div>
                 <div class="flex-1">
                     <p class="text-sm">{{ str_replace('_',' ',ucfirst($log->action)) }}</p>

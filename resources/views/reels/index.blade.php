@@ -24,7 +24,7 @@
         @endif
     @empty
     <div class="card card-body text-center py-14">
-        <div class="text-5xl mb-3">🎞️</div>
+        <div class="text-5xl mb-3"><x-icon name="clapper" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </div>
         <p class="font-semibold">Aucun reel ici pour l'instant</p>
         <p class="text-muted text-sm mb-4">Publiez une courte vidéo pour lancer le mouvement.</p>
         <a href="{{ route('reels.create') }}" class="btn btn-primary mx-auto">Créer un reel</a>

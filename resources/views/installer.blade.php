@@ -42,7 +42,7 @@
     <section class="grid gap-4 md:grid-cols-2">
         {{-- Android --}}
         <article class="card card-body" data-platform="android" :class="os === 'android' && 'ring-2 ring-orange-400 order-first'">
-            <div class="flex items-center gap-3 mb-2"><span class="text-3xl">🤖</span><h2 class="font-bold text-lg">Android</h2><span x-show="os === 'android'" class="badge ml-auto">Votre appareil</span></div>
+            <div class="flex items-center gap-3 mb-2"><span class="text-primary"><x-icon name="smartphone" class="w-8 h-8" /></span><h2 class="font-bold text-lg">Android</h2><span x-show="os === 'android'" class="badge ml-auto">Votre appareil</span></div>
             <p class="text-sm text-muted mb-4">Application plein écran, avec caméra, micro, lives et notifications.</p>
             <div class="flex flex-wrap gap-2">
                 @if($liens['play'])<a class="{{ $btn }}" href="{{ $liens['play'] }}" rel="noopener">Google Play</a>@endif
@@ -56,7 +56,7 @@
 
         {{-- iPhone / iPad --}}
         <article class="card card-body" data-platform="ios" :class="os === 'ios' && 'ring-2 ring-orange-400 order-first'">
-            <div class="flex items-center gap-3 mb-2"><span class="text-3xl">🍏</span><h2 class="font-bold text-lg">iPhone &amp; iPad</h2><span x-show="os === 'ios'" class="badge ml-auto">Votre appareil</span></div>
+            <div class="flex items-center gap-3 mb-2"><span class="text-primary"><x-icon name="smartphone" class="w-8 h-8" /></span><h2 class="font-bold text-lg">iPhone &amp; iPad</h2><span x-show="os === 'ios'" class="badge ml-auto">Votre appareil</span></div>
             <p class="text-sm text-muted mb-3">Depuis <strong>Safari</strong>, en 3 gestes (sans App Store) :</p>
             <ol class="list-decimal ml-5 text-sm space-y-1.5">
                 <li>Touchez le bouton <strong>Partager</strong> ⬆️ en bas de l'écran.</li>
@@ -68,7 +68,7 @@
 
         {{-- Windows --}}
         <article class="card card-body" data-platform="windows" :class="os === 'windows' && 'ring-2 ring-orange-400 order-first'">
-            <div class="flex items-center gap-3 mb-2"><span class="text-3xl">🪟</span><h2 class="font-bold text-lg">Windows</h2><span x-show="os === 'windows'" class="badge ml-auto">Votre appareil</span></div>
+            <div class="flex items-center gap-3 mb-2"><span class="text-primary"><x-icon name="monitor" class="w-8 h-8" /></span><h2 class="font-bold text-lg">Windows</h2><span x-show="os === 'windows'" class="badge ml-auto">Votre appareil</span></div>
             <p class="text-sm text-muted mb-4">Installateur classique (Windows 10 et 11) : raccourci, démarrage rapide, mises à jour automatiques.</p>
             @if($liens['windows'])<a class="{{ $btn }}" href="{{ $liens['windows'] }}" download>Télécharger pour Windows</a>
                 @unless($cfg['signed']['windows'])<p class="text-xs text-muted mt-3">Windows peut afficher « Windows a protégé votre ordinateur » : cliquez sur <strong>Informations complémentaires</strong> puis <strong>Exécuter quand même</strong>. Cet avertissement disparaîtra avec la signature officielle de l'éditeur.</p>@endunless
@@ -77,7 +77,7 @@
 
         {{-- macOS --}}
         <article class="card card-body" data-platform="macos" :class="os === 'macos' && 'ring-2 ring-orange-400 order-first'">
-            <div class="flex items-center gap-3 mb-2"><span class="text-3xl">💻</span><h2 class="font-bold text-lg">Mac</h2><span x-show="os === 'macos'" class="badge ml-auto">Votre appareil</span></div>
+            <div class="flex items-center gap-3 mb-2"><span class="text-3xl"><x-icon name="monitor" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </span><h2 class="font-bold text-lg">Mac</h2><span x-show="os === 'macos'" class="badge ml-auto">Votre appareil</span></div>
             <p class="text-sm text-muted mb-4">Image disque à glisser dans Applications (processeurs Apple et Intel).</p>
             @if($liens['macos'])<a class="{{ $btn }}" href="{{ $liens['macos'] }}" download>Télécharger pour Mac</a>
                 @unless($cfg['signed']['macos'])<p class="text-xs text-muted mt-3">Au premier lancement, faites un clic droit sur l'application → <strong>Ouvrir</strong> pour confirmer. Cet avertissement disparaîtra avec la signature Apple de l'éditeur.</p>@endunless
@@ -86,7 +86,7 @@
 
         {{-- Linux --}}
         <article class="card card-body" data-platform="linux" :class="os === 'linux' && 'ring-2 ring-orange-400 order-first'">
-            <div class="flex items-center gap-3 mb-2"><span class="text-3xl">🐧</span><h2 class="font-bold text-lg">Linux</h2><span x-show="os === 'linux'" class="badge ml-auto">Votre appareil</span></div>
+            <div class="flex items-center gap-3 mb-2"><span class="text-primary"><x-icon name="monitor" class="w-8 h-8" /></span><h2 class="font-bold text-lg">Linux</h2><span x-show="os === 'linux'" class="badge ml-auto">Votre appareil</span></div>
             <p class="text-sm text-muted mb-4">AppImage (aucune installation : rendez le fichier exécutable puis lancez-le) ou paquet .deb (Debian, Ubuntu).</p>
             <div class="flex flex-wrap gap-2">
                 @if($liens['linux'])<a class="{{ $btn }}" href="{{ $liens['linux'] }}" download>AppImage</a>@endif

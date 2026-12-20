@@ -2,7 +2,7 @@
 @section('title','Demandes de vérification')
 @section('content')
 <div class="max-w-5xl mx-auto px-4 py-6">
-    <h1 class="text-2xl font-bold mb-4">✔️ Demandes de vérification</h1>
+    <h1 class="text-2xl font-bold mb-4"><x-icon name="check-circle" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Demandes de vérification</h1>
     @if(session('success'))<div class="mb-4 p-3 rounded-xl bg-green-50 text-green-800 text-sm">{{ session('success') }}</div>@endif
     <div class="flex gap-2 mb-4 text-sm">
         @foreach(['pending'=>'En attente','approved'=>'Accordées','rejected'=>'Refusées','all'=>'Toutes'] as $k=>$l)

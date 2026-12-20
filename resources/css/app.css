@@ -1391,7 +1391,7 @@ video, img, canvas, svg, iframe { transition: none !important; }
 
 /* ── États vides : jamais une page blanche, toujours une suite logique ── */
 .empty-state { display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:2.5rem 1.25rem; border-radius:1rem; background:var(--c-card); border:1px dashed var(--c-border); }
-.empty-state-icon { width:4rem; height:4rem; display:flex; align-items:center; justify-content:center; font-size:2rem; border-radius:9999px; background:linear-gradient(135deg, rgba(249,115,22,.15), rgba(59,130,246,.12)); margin-bottom:.75rem; }
+.empty-state-icon { color:var(--c-primary); width:4rem; height:4rem; display:flex; align-items:center; justify-content:center; font-size:2rem; border-radius:9999px; background:linear-gradient(135deg, rgba(249,115,22,.15), rgba(59,130,246,.12)); margin-bottom:.75rem; }
 .empty-state-title { font-weight:700; font-size:1rem; }
 .empty-state-text { margin-top:.25rem; font-size:.875rem; color:var(--c-muted, #6b7280); max-width:22rem; }
 

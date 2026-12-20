@@ -40,9 +40,9 @@
         </div>
         <div class="flex gap-2 mt-3 flex-wrap">
             @if($b->status==='active')<button class="btn-ghost text-sm" @click="act({{ $b->id }},'pause')">⏸ Pause</button>@endif
-            @if($b->status==='paused')<button class="btn-primary text-sm" @click="act({{ $b->id }},'resume')">▶ Reprendre</button>@endif
+            @if($b->status==='paused')<button class="btn-primary text-sm" @click="act({{ $b->id }},'resume')"><x-icon name="play" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Reprendre</button>@endif
             @if(in_array($b->status,['active','paused','pending_review']))<button class="btn-ghost text-sm" style="color:#dc2626" @click="if(confirm('Arrêter ce boost ? Le reliquat est remboursé sur votre portefeuille.')) act({{ $b->id }},'cancel')">⏹ Arrêter et me rembourser</button>@endif
-            <button class="btn-ghost text-sm" @click="detail({{ $b->id }})">📈 Détail par jour</button>
+            <button class="btn-ghost text-sm" @click="detail({{ $b->id }})"><x-icon name="trending" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Détail par jour</button>
         </div>
         <div x-show="open==={{ $b->id }}" x-cloak class="mt-3 text-sm">
             <template x-if="rows.length===0"><p class="text-muted">Pas encore de données.</p></template>

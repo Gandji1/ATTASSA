@@ -13,7 +13,7 @@
         <div class="mt-4" x-data="{ on: {{ $following ? 'true' : 'false' }}, busy: false }">
             <button type="button" class="btn" :class="on ? 'btn-ghost' : 'btn-primary'" :disabled="busy" data-hashtag-follow
                     @click="busy = true; fetch('{{ route('hashtags.follow', $hashtag->name) }}', {method:'POST', headers:{'X-CSRF-TOKEN':window.csrfToken,'Accept':'application/json'}}).then(async r => { const d = await r.json(); if (r.ok) { on = d.following; window.toast(on ? 'Vous serez prévenu des nouvelles publications #{{ $hashtag->name }}' : 'Hashtag retiré de vos suivis', 'success'); } else window.toast(d.message || 'Action impossible', 'error') }).finally(() => busy = false)"
-                    x-text="on ? '🔔 Suivi — ne plus suivre' : '🔔 Suivre ce hashtag'"></button>
+                    x-text="on ? 'Suivi — ne plus suivre' : 'Suivre ce hashtag'"></button>
         </div>
         @else
         <a href="{{ route('auth.login', ['next' => request()->getRequestUri()]) }}" class="btn btn-primary mt-4"><x-icon name="bell" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Suivre ce hashtag</a>

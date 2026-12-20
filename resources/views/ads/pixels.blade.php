@@ -3,7 +3,7 @@
 @section('content')
 <div class="max-w-4xl mx-auto px-4 py-6" x-data="{name:'',busy:false}">
     <div class="flex items-center justify-between mb-2 flex-wrap gap-2">
-        <h1 class="text-2xl font-bold">🎯 Pixels de suivi</h1>
+        <h1 class="text-2xl font-bold"><x-icon name="target" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Pixels de suivi</h1>
         <a href="{{ route('ads.dashboard') }}" class="btn-ghost text-sm">← Gestionnaire de publicités</a>
     </div>
     <p class="text-sm text-muted mb-6">Collez le code d'un pixel sur votre site : Attasa Book compte les visites et les conversions (achat, inscription…) et les rattache à la publicité dont le visiteur est venu. Aucune adresse IP n'est conservée.</p>

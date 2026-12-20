@@ -23,7 +23,7 @@
             <div class="p-3">
                 <p class="text-xs font-semibold text-primary">{{ $e->starts_at->translatedFormat('D d M · H:i') }}@if($e->is_cancelled) · <span class="text-red-600">ANNULÉ</span>@endif</p>
                 <p class="font-bold">{{ $e->title }}</p>
-                <p class="text-xs text-muted">{{ $e->type === 'online' ? '💻 En ligne' : ($e->location_name ? '📍 '.$e->location_name : '') }} · {{ $e->going_count }} participant(s)@if($e->needsTicket()) · 🎟️ {{ number_format((float) $e->ticket_price, 0, ',', ' ') }} XOF @endif</p>
+                <p class="text-xs text-muted">{{ $e->type === 'online' ? 'En ligne' : ($e->location_name ? $e->location_name : '') }} · {{ $e->going_count }} participant(s)@if($e->needsTicket()) · 🎟️ {{ number_format((float) $e->ticket_price, 0, ',', ' ') }} XOF @endif</p>
             </div>
         </a>
         @empty

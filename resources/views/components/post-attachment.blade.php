@@ -18,7 +18,7 @@ $tone = ['listing' => ['🛍️', 'Marketplace', '#f97316'], 'job' => ['💼', '
         @php $img = $obj->images->first(); @endphp
         @if($img)<img src="{{ $img->thumbnail_url ?: $img->url }}" alt="{{ $obj->title }}" class="w-full max-h-80 object-cover" loading="lazy">@endif
         <div class="p-3">
-            <div class="flex items-center gap-2 text-xs font-semibold" style="color:{{ $tone[2] }}">{{ $tone[0] }} À vendre sur Marketplace
+            <div class="flex items-center gap-2 text-xs font-semibold" style="color:{{ $tone[2] }}"><x-icon :name="$tone[0]" class="inline-block w-4 h-4 align-[-0.2em]" /> À vendre sur Marketplace
                 @if($obj->status === 'sold')<span class="badge badge-danger">Vendu</span>@elseif($obj->status === 'reserved')<span class="badge badge-warning">Réservé</span>@endif</div>
             <div class="font-bold mt-1">{{ $obj->title }}</div>
             <div class="text-lg font-black text-primary">{{ $num($obj->price) }} {{ $obj->currency ?? 'XOF' }}
@@ -30,7 +30,7 @@ $tone = ['listing' => ['🛍️', 'Marketplace', '#f97316'], 'job' => ['💼', '
         <div class="p-3 flex items-start gap-3">
             <img src="{{ $obj->page?->avatar_url ?? '/images/default-page.svg' }}" class="w-12 h-12 rounded-lg object-cover flex-shrink-0" alt="" loading="lazy">
             <div class="min-w-0 flex-1">
-                <div class="text-xs font-semibold" style="color:{{ $tone[2] }}">{{ $tone[0] }} Offre d'emploi{{ $obj->isOpen() ? '' : ' · fermée' }}</div>
+                <div class="text-xs font-semibold" style="color:{{ $tone[2] }}"><x-icon :name="$tone[0]" class="inline-block w-4 h-4 align-[-0.2em]" /> Offre d'emploi{{ $obj->isOpen() ? '' : ' · fermée' }}</div>
                 <div class="font-bold">{{ $obj->title }}</div>
                 @if($obj->page)<div class="text-sm text-muted">{{ $obj->page->name }}</div>@endif
                 <div class="flex flex-wrap gap-1.5 text-xs mt-1">
@@ -46,7 +46,7 @@ $tone = ['listing' => ['🛍️', 'Marketplace', '#f97316'], 'job' => ['💼', '
         <div class="p-3 flex items-center gap-3">
             <img src="{{ $obj->page?->avatar_url ?? '/images/default-page.svg' }}" class="w-12 h-12 rounded-lg object-cover flex-shrink-0" alt="" loading="lazy">
             <div class="min-w-0 flex-1">
-                <div class="text-xs font-semibold" style="color:{{ $tone[2] }}">{{ $tone[0] }} Avis sur une page</div>
+                <div class="text-xs font-semibold" style="color:{{ $tone[2] }}"><x-icon :name="$tone[0]" class="inline-block w-4 h-4 align-[-0.2em]" /> Avis sur une page</div>
                 <div class="font-bold truncate">{{ $obj->page?->name }}</div>
                 <div class="text-lg leading-none" aria-label="{{ $obj->rating }} sur 5"><span style="color:#eab308">{{ str_repeat('★', (int) $obj->rating) }}</span><span class="text-muted">{{ str_repeat('☆', 5 - (int) $obj->rating) }}</span></div>
             </div>
@@ -55,9 +55,9 @@ $tone = ['listing' => ['🛍️', 'Marketplace', '#f97316'], 'job' => ['💼', '
     @elseif($post->type === 'event')
         @if($obj->cover_photo)<img src="{{ $obj->cover_url }}" alt="{{ $obj->title }}" class="w-full max-h-64 object-cover" loading="lazy">@endif
         <div class="p-3">
-            <div class="text-xs font-semibold" style="color:{{ $tone[2] }}">{{ $tone[0] }} Événement{{ $obj->is_cancelled ? ' · annulé' : '' }}</div>
+            <div class="text-xs font-semibold" style="color:{{ $tone[2] }}"><x-icon :name="$tone[0]" class="inline-block w-4 h-4 align-[-0.2em]" /> Événement{{ $obj->is_cancelled ? ' · annulé' : '' }}</div>
             <div class="font-bold mt-0.5">{{ $obj->title }}</div>
-            <div class="text-sm text-muted"><x-icon name="calendar" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ $obj->starts_at?->translatedFormat('l j F Y \à H\hi') }}@if($obj->location_name) · 📍 {{ $obj->location_name }}@endif</div>
+            <div class="text-sm text-muted"><x-icon name="calendar" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ $obj->starts_at?->translatedFormat('l j F Y \à H\hi') }}@if($obj->location_name) · <x-icon name="map-pin" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ $obj->location_name }}@endif</div>
             <div class="text-xs text-muted mt-0.5">{{ (int) $obj->going_count }} participant(s) · {{ (int) $obj->interested_count }} intéressé(s)</div>
             <div class="btn btn-primary btn-sm mt-2 inline-flex">Voir l'événement</div>
         </div>

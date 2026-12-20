@@ -44,9 +44,9 @@
             {{-- Confidentialité --}}
             <div x-show="tab==='privacy'" x-cloak class="card card-body space-y-4">
                 <h2 class="text-lg font-bold border-b pb-3" style="border-color:var(--c-border)">Confidentialité</h2>
-                <a href="{{ route('verification.create') }}" class="block p-3 rounded-xl bg-surface text-sm">✔️ {{ $u->is_verified ? 'Votre compte est vérifié' : 'Demander le badge de vérification' }} →</a>
+                <a href="{{ route('verification.create') }}" class="block p-3 rounded-xl bg-surface text-sm"><x-icon name="check-circle" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ $u->is_verified ? 'Votre compte est vérifié' : 'Demander le badge de vérification' }} →</a>
                 <div class="p-3 rounded-xl bg-surface text-sm flex items-center justify-between gap-3 flex-wrap" data-cookie-setting>
-                    <span>🍪 Publicité personnalisée : <strong>{{ $u->ad_personalization === true ? 'acceptée' : ($u->ad_personalization === false ? 'refusée' : 'non choisie (publicités non ciblées)') }}</strong></span>
+                    <span><x-icon name="cookie" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Publicité personnalisée : <strong>{{ $u->ad_personalization === true ? 'acceptée' : ($u->ad_personalization === false ? 'refusée' : 'non choisie (publicités non ciblées)') }}</strong></span>
                     <button type="button" class="btn-ghost text-xs" onclick="window.dispatchEvent(new Event('cookie-settings'))">Modifier mon choix</button>
                 </div>
                 <form class="space-y-4" onsubmit="event.preventDefault();const f=Object.fromEntries(new FormData(this));['show_online_status','show_read_receipts'].forEach(k=>f[k]=f[k]==='1');act('/settings/privacy','PUT',f).then(()=>toast('Confidentialité enregistrée','success'))">
@@ -189,7 +189,7 @@
                 @include('partials.theme-picker')
                 <div class="mt-5 pt-4 border-t flex flex-wrap items-center gap-3" style="border-color:var(--c-border)">
                     <button type="button" class="btn btn-ghost" @click="$store.theme.toggleDark()">
-                        <span x-text="$store.theme.isDark() ? '☀️ Passer en mode clair' : '🌙 Passer en mode sombre'"></span>
+                        <span x-text="$store.theme.isDark() ? 'Passer en mode clair' : 'Passer en mode sombre'"></span>
                     </button>
                     <span class="text-xs text-muted">Le mode sombre garde la couleur que vous avez choisie.</span>
                 </div>

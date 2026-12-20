@@ -2,7 +2,7 @@
 <div x-data="{ busy:false, err:'', user:'', minutes:10, inc:0 }">
     @if($received->isNotEmpty())
     <div class="card card-body mb-6">
-        <h3 class="font-bold mb-3">♟️ Défis reçus</h3>
+        <h3 class="font-bold mb-3"><x-icon name="gamepad" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Défis reçus</h3>
         @foreach($received as $c)
         <div class="flex items-center gap-3 py-2 border-b last:border-0" style="border-color:var(--c-border)">
             <img src="{{ $c->challenger->avatar_url }}" class="avatar avatar-sm">
@@ -28,7 +28,7 @@
             <select x-model="minutes" class="input-field">@foreach($timeControls as $t)<option value="{{ $t }}">{{ $t }} min par joueur</option>@endforeach</select>
             <select x-model="inc" class="input-field"><option value="0">Sans incrément</option><option value="2">+2 s par coup</option><option value="5">+5 s par coup</option><option value="10">+10 s par coup</option></select>
             <p class="col-span-2 text-sm text-red-600" x-show="err" x-text="err"></p>
-            <button class="btn-primary col-span-2 py-2.5" :disabled="busy||!user" x-text="busy?'Création de la partie…':'♟️ Lancer le défi'"></button>
+            <button class="btn-primary col-span-2 py-2.5" :disabled="busy||!user" x-text="busy?'Création de la partie…':'Lancer le défi'"></button>
         </form>
         @endif
     </div>

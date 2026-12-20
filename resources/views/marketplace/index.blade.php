@@ -17,7 +17,7 @@
     <form method="GET" class="card card-body mb-4 space-y-2" x-data="{open: {{ $filtresActifs ? 'true' : 'false' }}}">
         @if($tab==='saved')<input type="hidden" name="tab" value="saved">@endif
         <div class="flex flex-wrap gap-2">
-            <input name="q" value="{{ request('q') }}" placeholder="🔍 Rechercher une annonce…" class="input flex-1 min-w-[12rem]" enterkeyhint="search">
+            <input name="q" value="{{ request('q') }}" placeholder="Rechercher une annonce…" class="input flex-1 min-w-[12rem]" enterkeyhint="search">
             <button type="button" class="btn btn-ghost" @click="open=!open" :aria-expanded="open" x-text="open ? 'Masquer les filtres' : 'Filtres{{ $filtresActifs ? ' •' : '' }}'"></button>
             <button class="btn btn-primary">Rechercher</button>
         </div>
