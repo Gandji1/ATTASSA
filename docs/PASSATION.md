@@ -64,6 +64,11 @@ vérifier la première sauvegarde nocturne `db:backup`.
 - **Journal d'audit lisible** : `App\Support\AuditLabels` (action en français, détails « avant → après » avec libellés des réglages, jamais de secret),
   recherche par acteur (nom, e-mail) ou IP, cible cliquable, **export CSV** (5 000 lignes max, protégé contre l'injection de formule, l'export est lui-même
   journalisé `admin_audit_export`). **Modération** : lien « Voir le contenu dans le site » (`ModerationService::urlOf`).
+- **Admin → Finances** revue : les anciens chiffres « XOF aujourd'hui / ce mois / total » étaient des crédits de portefeuille (pas des revenus) et
+  `whereMonth` ignorait l'année ; remplacés par recharges confirmées, commissions, dus aux membres, retraits à envoyer/versés (mois en cours réel).
+  **Contrôle de cohérence** : somme des soldes = crédits − débits (sinon écart + portefeuilles fautifs). Transactions : filtres (membre, texte/référence,
+  type, dates), libellés français, **export CSV** (`admin.finance.transactions`, journalisé `admin_finance_export`) ; tableau « Retraits traités
+  récemment » (n'était pas affiché) ; confirmations avant Payé / Refuser / Offrir ; changements de taux lisibles dans le journal d'audit.
 - Tests : `AdminParametresTest` (nouveau), `StatistiquesPublicationTest`, `LiveFavorisTest` étendus.
 
 ### 2026-12-29 — Icônes SVG, vidéo enregistrée à la caméra, publications audio (session Sonnet)

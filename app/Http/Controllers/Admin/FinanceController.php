@@ -14,17 +14,17 @@ use Illuminate\Http\Request;
 
 class FinanceController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
+        $today = today(); $month = now()->startOfMonth();
+        $topups = fn ($from = null) => (float) PaymentTransaction::where('status', 'succeeded')->when($from, fn ($q) => $q->where('created_at', '>=', $from))->sum('amount');
         $stats = [
-            'total_transactions'  => WalletTransaction::count(),
-            'revenue_today'       => WalletTransaction::where('type','credit')->whereDate('created_at',today())->sum('amount'),
-            'revenue_month'       => WalletTransaction::where('type','credit')->whereMonth('created_at',now()->month)->sum('amount'),
-            'revenue_total'       => WalletTransaction::where('type','credit')->sum('amount'),
-            'ad_revenue_month'    => AdCampaign::whereMonth('created_at',now()->month)->sum('total_budget'),
+            'topups_today' => $topups($today), 'topups_month' => $topups($month),
             'active_wallets'      => Wallet::where('balance','>',0)->count(),
-            'total_balance_held'  => Wallet::sum('balance'),
+            'total_balance_held'  => (float) Wallet::sum('balance'),
+            'withdrawn_month'     => (float) WithdrawalRequest::where('status', 'paid')->where('reviewed_at', '>=', $month)->sum('net_amount'),
         ];
+        $integrity = $this->integrity();
 
         // Commissions réellement gardées par la plateforme (registre alimenté à chaque paiement entre membres)
         $stats['commission_today'] = (float) PlatformRevenue::where('created_at', '>=', today())->sum('commission');
@@ -34,13 +34,11 @@ class FinanceController extends Controller
         $commissions_by_source = PlatformRevenue::selectRaw('source, COUNT(*) as n, SUM(gross) as gross, SUM(payee_amount) as payee, SUM(commission) as commission')
             ->where('created_at', '>=', now()->startOfMonth())->groupBy('source')->orderByDesc('commission')->get();
 
-        $recent_transactions = WalletTransaction::with('wallet.user')
-            ->latest()
-            ->paginate(30);
+        $recent_transactions = $this->transactionsQuery($request)->paginate(30)->withQueryString();
 
         $pending_withdrawals = WithdrawalRequest::with('user', 'paymentMethod')->whereIn('status', ['pending', 'processing'])->oldest()->get();
         $payout_auto = app(WithdrawalService::class)->autoEnabled();
-        $processed_withdrawals = WithdrawalRequest::with('user', 'reviewer')->where('status', '!=', 'pending')->latest('reviewed_at')->limit(15)->get();
+        $processed_withdrawals = WithdrawalRequest::with('user', 'reviewer')->whereNotIn('status', ['pending', 'processing'])->latest('reviewed_at')->limit(15)->get();
         $recent_payments = PaymentTransaction::with('user')->latest()->limit(15)->get();
 
         $stats['topups_total']    = (float) PaymentTransaction::where('status', 'succeeded')->sum('amount');
@@ -49,7 +47,7 @@ class FinanceController extends Controller
         $stats['marketplace_escrow'] = (float) \App\Models\MarketplaceOrder::whereIn('status', \App\Models\MarketplaceOrder::HELD)->sum('amount');
         $rates = \App\Services\FinanceRates::current();
 
-        return view('admin.finance.index', compact('payout_auto', 'rates', 'stats','commissions_by_source','recent_transactions','pending_withdrawals','processed_withdrawals','recent_payments'));
+        return view('admin.finance.index', compact('integrity', 'payout_auto', 'rates', 'stats','commissions_by_source','recent_transactions','pending_withdrawals','processed_withdrawals','recent_payments'));
     }
 
     /** Le retrait a été envoyé au membre (Mobile Money, virement...) : on le marque payé. */
@@ -127,12 +125,58 @@ class FinanceController extends Controller
         return back()->with('success', 'Taux enregistrés : ils s\'appliquent aux prochaines opérations.');
     }
 
+    /** Transactions des portefeuilles, filtrées : type, membre (nom, e-mail, @identifiant) ou texte (description, référence), période. */
+    private function transactionsQuery(Request $request)
+    {
+        return WalletTransaction::with('wallet.user')
+            ->when(in_array($request->type, ['credit', 'debit'], true), fn ($q) => $q->where('type', $request->type))
+            ->when($request->filled('q'), function ($q) use ($request) {
+                $t = trim((string) $request->q);
+                $q->where(fn ($w) => $w->whereLike('description', "%$t%")->orWhere('reference', $t)
+                    ->orWhereIn('wallet_id', Wallet::query()->select('id')->whereIn('user_id', User::query()->select('id')
+                        ->where(fn ($u) => $u->whereLike('first_name', "%$t%")->orWhereLike('last_name', "%$t%")->orWhereLike('username', "%$t%")->orWhereLike('email', "%$t%")))));
+            })
+            ->when($request->filled('from'), fn ($q) => $q->whereDate('created_at', '>=', $request->from))
+            ->when($request->filled('to'), fn ($q) => $q->whereDate('created_at', '<=', $request->to))
+            ->latest('id');
+    }
+
+    /** Export CSV des transactions filtrées (5 000 lignes au plus) ; journalisé. */
     public function transactions(Request $request)
     {
-        $query = WalletTransaction::with('wallet.user');
-        if ($request->filled('type')) $query->where('type',$request->type);
-        if ($request->filled('from')) $query->whereDate('created_at','>=',$request->from);
-        if ($request->filled('to'))   $query->whereDate('created_at','<=',$request->to);
-        return response()->json($query->latest()->paginate(50));
+        $rows = $this->transactionsQuery($request)->limit(5000)->get();
+        \App\Support\Audit::log('finance_export', null, ['lignes' => $rows->count()]);
+        return response()->streamDownload(function () use ($rows) {
+            $out = fopen('php://output', 'w');
+            fwrite($out, "\xEF\xBB\xBF");
+            fputcsv($out, ['Date', 'Membre', 'Type', 'Montant', 'Devise', 'Solde après', 'Description', 'Référence'], ';');
+            $cell = fn ($v) => preg_match('/^[=+\-@\t\r]/', (string) $v) ? "'".$v : $v;
+            foreach ($rows as $t) {
+                fputcsv($out, [$t->created_at->format('Y-m-d H:i:s'), $cell($t->wallet?->user?->full_name ?? ''), $t->type === 'credit' ? 'Crédit' : 'Débit',
+                    ($t->type === 'credit' ? '' : '-').$t->amount, $t->currency, $t->balance_after, $cell($t->description), $t->reference], ';');
+            }
+            fclose($out);
+        }, 'transactions-'.now()->format('Ymd-His').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    /**
+     * Contrôle de cohérence : la somme des soldes doit être égale aux crédits moins les débits enregistrés.
+     * Un écart signale une opération qui n'a pas laissé de trace (à investiguer avant tout versement).
+     */
+    private function integrity(): array
+    {
+        $credits = (float) WalletTransaction::where('type', 'credit')->where('status', 'completed')->sum('amount');
+        $debits = (float) WalletTransaction::where('type', 'debit')->where('status', 'completed')->sum('amount');
+        $held = (float) Wallet::sum('balance');
+        $gap = round($held - ($credits - $debits), 2);
+        $wallets = [];
+        if (abs($gap) >= 0.01) {
+            $sums = WalletTransaction::selectRaw("wallet_id, SUM(CASE WHEN type = 'credit' THEN amount ELSE -amount END) as net")->where('status', 'completed')->groupBy('wallet_id');
+            $wallets = Wallet::with('user:id,first_name,last_name,username')
+                ->leftJoinSub($sums, 'tx', 'tx.wallet_id', '=', 'wallets.id')
+                ->selectRaw('wallets.*, COALESCE(tx.net, 0) as net, wallets.balance - COALESCE(tx.net, 0) as gap')
+                ->whereRaw('ABS(wallets.balance - COALESCE(tx.net, 0)) >= 0.01')->orderByRaw('ABS(wallets.balance - COALESCE(tx.net, 0)) DESC')->limit(10)->get();
+        }
+        return ['credits' => $credits, 'debits' => $debits, 'held' => $held, 'gap' => $gap, 'ok' => abs($gap) < 0.01, 'wallets' => $wallets];
     }
 }

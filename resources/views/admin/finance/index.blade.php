@@ -3,11 +3,25 @@
 @section('content')
 <div class="max-w-6xl mx-auto px-4 py-6">
     <h1 class="text-2xl font-bold mb-6"><x-icon name="wallet" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Finances & Transactions</h1>
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-        <div class="card card-body text-center"><p class="text-2xl font-bold text-green-600">{{ number_format($stats['revenue_today'],0,',',' ') }}</p><p class="text-xs text-muted">XOF aujourd'hui</p></div>
-        <div class="card card-body text-center"><p class="text-2xl font-bold text-primary">{{ number_format($stats['revenue_month'],0,',',' ') }}</p><p class="text-xs text-muted">XOF ce mois</p></div>
-        <div class="card card-body text-center"><p class="text-2xl font-bold">{{ number_format($stats['revenue_total'],0,',',' ') }}</p><p class="text-xs text-muted">XOF total</p></div>
-        <div class="card card-body text-center"><p class="text-2xl font-bold">{{ number_format($stats['total_balance_held'],0,',',' ') }}</p><p class="text-xs text-muted">XOF en portefeuilles</p></div>
+    @if(session('success'))<div class="mb-4 p-3 rounded-xl bg-green-50 text-green-800 text-sm">{{ session('success') }}</div>@endif
+    @if(session('error'))<div class="mb-4 p-3 rounded-xl bg-red-50 text-red-800 text-sm">{{ session('error') }}</div>@endif
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
+        <div class="card card-body text-center"><p class="text-2xl font-bold text-primary">{{ number_format($stats['topups_month'],0,',',' ') }}</p><p class="text-xs text-muted">XOF rechargés ce mois<br>({{ number_format($stats['topups_today'],0,',',' ') }} aujourd'hui)</p></div>
+        <div class="card card-body text-center"><p class="text-2xl font-bold text-green-600">{{ number_format($stats['commission_month'],0,',',' ') }}</p><p class="text-xs text-muted">XOF de commissions ce mois<br>({{ number_format($stats['commission_today'],0,',',' ') }} aujourd'hui)</p></div>
+        <div class="card card-body text-center"><p class="text-2xl font-bold">{{ number_format($stats['total_balance_held'],0,',',' ') }}</p><p class="text-xs text-muted">XOF dus aux membres<br>({{ number_format($stats['active_wallets'],0,',',' ') }} portefeuilles non vides)</p></div>
+        <div class="card card-body text-center"><p class="text-2xl font-bold {{ $stats['pending_withdrawals_total'] > 0 ? 'text-amber-600' : '' }}">{{ number_format($stats['pending_withdrawals_total'],0,',',' ') }}</p><p class="text-xs text-muted">XOF de retraits à envoyer<br>({{ number_format($stats['withdrawn_month'],0,',',' ') }} versés ce mois)</p></div>
+    </div>
+    <div class="card card-body mb-6" style="border-left:4px solid {{ $integrity['ok'] ? '#16a34a' : '#dc2626' }}">
+        @if($integrity['ok'])
+            <p class="text-sm"><x-icon name="check-circle" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" style="color:#16a34a" /> <b>Comptes cohérents</b> : la somme des soldes ({{ number_format($integrity['held'],0,',',' ') }} XOF) correspond aux crédits ({{ number_format($integrity['credits'],0,',',' ') }}) moins les débits ({{ number_format($integrity['debits'],0,',',' ') }}) enregistrés.</p>
+        @else
+            <p class="text-sm" style="color:#b91c1c"><x-icon name="alert" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> <b>Écart de {{ number_format($integrity['gap'],2,',',' ') }} XOF</b> entre la somme des soldes ({{ number_format($integrity['held'],2,',',' ') }}) et les transactions enregistrées (crédits {{ number_format($integrity['credits'],2,',',' ') }} − débits {{ number_format($integrity['debits'],2,',',' ') }}). Vérifiez les portefeuilles ci-dessous avant tout versement.</p>
+            @if($integrity['wallets']->count())
+            <table class="w-full text-xs mt-2"><thead><tr class="text-muted text-left"><th class="p-1">Membre</th><th class="p-1 text-right">Solde</th><th class="p-1 text-right">Selon les transactions</th><th class="p-1 text-right">Écart</th></tr></thead><tbody>
+                @foreach($integrity['wallets'] as $w)<tr class="border-t" style="border-color:var(--c-border)"><td class="p-1">{{ $w->user?->full_name ?? 'Membre #'.$w->user_id }}</td><td class="p-1 text-right">{{ number_format($w->balance,2,',',' ') }}</td><td class="p-1 text-right">{{ number_format($w->net,2,',',' ') }}</td><td class="p-1 text-right font-bold">{{ number_format($w->gap,2,',',' ') }}</td></tr>@endforeach
+            </tbody></table>
+            @endif
+        @endif
     </div>
     <div class="card card-body mb-6">
         <h3 class="font-bold mb-1">Taux de commission et retraits</h3>
@@ -65,7 +79,7 @@
     <div class="card card-body mb-6">
         <h3 class="font-bold mb-1">Offrir des crédits à un membre</h3>
         <p class="text-xs text-muted mb-3">Pour une promotion, un geste commercial ou pour tester les cadeaux de live. Le montant est ajouté au portefeuille du membre, compté comme dépense de la plateforme et tracé dans le journal d'audit.</p>
-        <form method="POST" action="{{ route('admin.finance.grant') }}" class="grid grid-cols-1 md:grid-cols-4 gap-2">@csrf
+        <form method="POST" action="{{ route('admin.finance.grant') }}" class="grid grid-cols-1 md:grid-cols-4 gap-2" onsubmit="return confirm('Offrir ce montant à ce membre ? L\'opération sera définitive et tracée.')">@csrf
             <input name="member" class="input-field" placeholder="E-mail, @identifiant, téléphone ou n°" value="{{ old('member') }}" required>
             <input name="amount" type="number" min="10" max="100000" class="input-field" placeholder="Montant (XOF)" value="{{ old('amount') }}" required>
             <input name="reason" class="input-field" placeholder="Motif (ex. test des cadeaux)" value="{{ old('reason') }}" required>
@@ -73,9 +87,7 @@
         </form>
         @error('member')<p class="text-sm text-red-600 mt-2">{{ $message }}</p>@enderror
     </div>
-    @if(session('success'))<div class="mb-4 p-3 rounded-xl bg-green-50 text-green-800 text-sm">{{ session('success') }}</div>@endif
-    @if(session('error'))<div class="mb-4 p-3 rounded-xl bg-red-50 text-red-800 text-sm">{{ session('error') }}</div>@endif
-    <div class="card overflow-x-auto mb-6">
+    <div class="card overflow-x-auto mb-6" id="retraits">
         <h3 class="font-bold mb-1">Retraits à traiter ({{ $pending_withdrawals->count() }})</h3>
         <p class="text-xs mb-4 {{ $payout_auto ? 'text-green-700' : 'text-amber-700' }}">
             @if($payout_auto) <x-icon name="check-circle" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Envoi automatique Mobile Money actif (CinetPay Transfert) : les retraits partent seuls ; ne restent ici que ceux qui demandent votre attention.
@@ -98,9 +110,9 @@
                         @else
                         @if($w->payout_error)<p class="text-xs text-red-600 mb-2"><x-icon name="alert" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Envoi automatique impossible : {{ $w->payout_error }}</p>@endif
                         @if($payout_auto)<form method="POST" action="{{ route('admin.finance.withdrawals.retry', $w) }}" class="mb-2">@csrf<button class="btn-secondary text-xs px-3">↻ Réessayer l'envoi automatique</button></form>@endif
-                        <form method="POST" action="{{ route('admin.finance.withdrawals.pay', $w) }}" class="flex gap-2 mb-2">@csrf
+                        <form method="POST" action="{{ route('admin.finance.withdrawals.pay', $w) }}" class="flex gap-2 mb-2" onsubmit="return confirm('Confirmer que {{ number_format($w->net_amount,0,',',' ') }} {{ $w->currency }} ont bien été envoyés à ce membre ?')">@csrf
                             <input name="payout_reference" class="input-field text-xs" placeholder="Réf. du versement"><button class="btn-primary text-xs px-3">Payé</button></form>
-                        <form method="POST" action="{{ route('admin.finance.withdrawals.reject', $w) }}" class="flex gap-2">@csrf
+                        <form method="POST" action="{{ route('admin.finance.withdrawals.reject', $w) }}" class="flex gap-2" onsubmit="return confirm('Refuser ce retrait ? Le membre sera remboursé intégralement.')">@csrf
                             <input name="reason" class="input-field text-xs" placeholder="Motif du refus" required><button class="btn-secondary text-xs px-3">Refuser</button></form>
                         @endif
                     </td>
@@ -112,26 +124,47 @@
         </table>
     </div>
     <div class="card overflow-x-auto mb-6">
+        <h3 class="font-bold mb-4">Retraits traités récemment</h3>
+        <table class="w-full text-sm"><thead><tr class="border-b text-muted" style="border-color:var(--c-border)"><th class="text-left p-2">Membre</th><th class="text-left p-2">Net</th><th class="text-left p-2">Résultat</th><th class="text-left p-2">Traité par</th><th class="text-left p-2">Date</th></tr></thead><tbody>
+        @php $wl = ['paid' => ['Payé', 'bg-green-100 text-green-800'], 'rejected' => ['Refusé', 'bg-red-100 text-red-800'], 'failed' => ['Échoué', 'bg-red-100 text-red-800'], 'cancelled' => ['Annulé', 'bg-surface text-muted']]; @endphp
+        @forelse($processed_withdrawals as $w)
+            <tr class="border-b" style="border-color:var(--c-border)"><td class="p-2">{{ $w->user->full_name ?? '—' }}<br><span class="text-xs text-muted">{{ $w->reference }}</span></td><td class="p-2 font-bold">{{ number_format($w->net_amount,0,',',' ') }} {{ $w->currency }}</td>
+                <td class="p-2"><span class="px-2 py-0.5 text-xs rounded-full {{ $wl[$w->status][1] ?? 'bg-surface text-muted' }}">{{ $wl[$w->status][0] ?? $w->status }}</span>@if($w->rejection_reason)<div class="text-xs text-muted mt-1">« {{ $w->rejection_reason }} »</div>@endif @if($w->payout_reference)<div class="text-xs text-muted">Réf. {{ $w->payout_reference }}</div>@endif</td>
+                <td class="p-2 text-muted">{{ $w->reviewer?->full_name ?? 'Automatique' }}</td><td class="p-2 text-muted">{{ ($w->reviewed_at ?? $w->updated_at)?->format('d/m/Y H:i') }}</td></tr>
+        @empty
+            <tr><td colspan="5" class="p-4 text-center text-muted">Aucun retrait traité.</td></tr>
+        @endforelse
+        </tbody></table>
+    </div>
+    <div class="card overflow-x-auto mb-6">
         <h3 class="font-bold mb-4">Recharges récentes</h3>
+        @php $pl = ['succeeded' => ['Confirmée', 'bg-green-100 text-green-800'], 'pending' => ['En attente', 'bg-amber-100 text-amber-800'], 'failed' => ['Échouée', 'bg-red-100 text-red-800']]; @endphp
         <table class="w-full text-sm"><tbody>
         @forelse($recent_payments as $p)
-            <tr class="border-b" style="border-color:var(--c-border)"><td class="p-2">{{ $p->user->full_name ?? '—' }}</td><td class="p-2">{{ number_format($p->amount,0,',',' ') }} {{ $p->currency }}</td><td class="p-2">{{ $p->status }}</td><td class="p-2 text-muted">{{ $p->reference }}</td><td class="p-2 text-muted">{{ $p->created_at->format('d/m/Y H:i') }}</td></tr>
+            <tr class="border-b" style="border-color:var(--c-border)"><td class="p-2">{{ $p->user->full_name ?? '—' }}</td><td class="p-2">{{ number_format($p->amount,0,',',' ') }} {{ $p->currency }}</td><td class="p-2"><span class="px-2 py-0.5 text-xs rounded-full {{ $pl[$p->status][1] ?? 'bg-surface text-muted' }}">{{ $pl[$p->status][0] ?? $p->status }}</span></td><td class="p-2 text-muted">{{ $p->reference }}</td><td class="p-2 text-muted">{{ $p->created_at->format('d/m/Y H:i') }}</td></tr>
         @empty
             <tr><td class="p-4 text-center text-muted">Aucune recharge.</td></tr>
         @endforelse
         </tbody></table>
     </div>
-    <div class="card overflow-x-auto">
-        <h3 class="font-bold mb-4">Transactions récentes</h3>
+    <div class="card overflow-x-auto" id="transactions">
+        <h3 class="font-bold mb-3">Transactions des portefeuilles</h3>
+        <form method="GET" action="{{ route('admin.finance.index') }}#transactions" class="flex flex-wrap gap-2 mb-4">
+            <input type="search" name="q" value="{{ request('q') }}" placeholder="Membre, description ou référence" class="input-field w-60">
+            <select name="type" class="input-field w-36"><option value="">Crédits et débits</option><option value="credit" @selected(request('type')==='credit')>Crédits</option><option value="debit" @selected(request('type')==='debit')>Débits</option></select>
+            <input type="date" name="from" value="{{ request('from') }}" class="input-field"><input type="date" name="to" value="{{ request('to') }}" class="input-field">
+            <button class="btn-primary">Filtrer</button>
+            <a href="{{ route('admin.finance.transactions', request()->query()) }}" class="btn-ghost"><x-icon name="download" class="inline-block w-[1em] h-[1em] align-[-0.15em]" /> Exporter (CSV)</a>
+        </form>
         <table class="w-full text-sm">
             <thead><tr class="border-b text-muted" style="border-color:var(--c-border)">
-                <th class="text-left p-3">Utilisateur</th><th class="text-left p-3">Type</th><th class="text-left p-3">Montant</th><th class="text-left p-3">Description</th><th class="text-left p-3">Date</th>
+                <th class="text-left p-3">Membre</th><th class="text-left p-3">Type</th><th class="text-left p-3">Montant</th><th class="text-left p-3">Description</th><th class="text-left p-3">Date</th>
             </tr></thead>
             <tbody>
                 @forelse($recent_transactions as $tx)
                 <tr class="border-b hover:bg-surface" style="border-color:var(--c-border)">
                     <td class="p-3">{{ $tx->wallet->user->full_name ?? '—' }}</td>
-                    <td class="p-3"><span class="px-2 py-0.5 text-xs rounded-full {{ $tx->type==='credit'?'bg-green-100 text-green-800':'bg-red-100 text-red-800' }}">{{ $tx->type }}</span></td>
+                    <td class="p-3"><span class="px-2 py-0.5 text-xs rounded-full {{ $tx->type==='credit'?'bg-green-100 text-green-800':'bg-red-100 text-red-800' }}">{{ $tx->type==='credit' ? 'Crédit' : 'Débit' }}</span></td>
                     <td class="p-3 font-bold {{ $tx->type==='credit'?'text-green-600':'text-red-600' }}">{{ $tx->type==='credit'?'+':'-' }}{{ number_format($tx->amount,0,',',' ') }} XOF</td>
                     <td class="p-3 text-muted">{{ $tx->description }}</td>
                     <td class="p-3 text-muted">{{ $tx->created_at->format('d/m/Y H:i') }}</td>

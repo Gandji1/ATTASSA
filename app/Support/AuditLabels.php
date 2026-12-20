@@ -15,7 +15,7 @@ class AuditLabels
         'delete_user' => 'Compte supprimé', 'impersonate' => 'Connexion en tant que', 'remove_content' => 'Contenu retiré', 'report_resolved' => 'Signalement traité',
         'appeal_decided' => 'Recours traité', 'verify_page' => 'Page vérifiée', 'suspend_page' => 'Page suspendue', 'restore_page' => 'Page rétablie', 'delete_page' => 'Page supprimée',
         'suspend_group' => 'Groupe suspendu', 'restore_group' => 'Groupe rétabli', 'delete_group' => 'Groupe supprimé',
-        'withdrawal_paid' => 'Retrait payé', 'withdrawal_rejected' => 'Retrait refusé', 'withdrawal_retry' => 'Retrait relancé', 'wallet_grant' => 'Crédit accordé',
+        'withdrawal_paid' => 'Retrait payé', 'withdrawal_rejected' => 'Retrait refusé', 'withdrawal_retry' => 'Retrait relancé', 'wallet_grant' => 'Crédit accordé', 'finance_export' => 'Export des transactions', 'audit_export' => 'Export du journal',
         'campaign_approved' => 'Campagne pub approuvée', 'campaign_rejected' => 'Campagne pub refusée', 'boost_approved' => 'Boost approuvé', 'boost_rejected' => 'Boost refusé', 'boost_stopped' => 'Boost arrêté',
         'announcement_create' => 'Annonce créée', 'announcement_update' => 'Annonce modifiée', 'announcement_delete' => 'Annonce supprimée',
     ];
@@ -39,6 +39,14 @@ class AuditLabels
         static $labels = null;
         $labels ??= Setting::pluck('label', 'key')->all();
         return $labels[$key] ?? $key;
+    }
+
+    private static function rateLabel(string $k): string
+    {
+        $c = \App\Services\FinanceRates::COMMISSIONS;
+        return isset($c[$k]) ? $c[$k][0] : (['tip' => 'Pourboires (part d\'Attasa %)', 'withdrawal_fee' => 'Frais de retrait (%)', 'withdrawal_min' => 'Retrait minimum', 'ads_cpm' => 'Pub : prix pour 1000 affichages',
+            'ads_cpc' => 'Pub : prix par clic', 'ads_min_budget' => 'Campagne : budget minimum', 'boost_min' => 'Boost : budget minimum', 'boost_auto' => 'Boosts automatiques',
+            'marketplace_fee' => 'Marketplace sécurisé : part d\'Attasa (%)', 'marketplace_min_fee' => 'Marketplace : commission minimum', 'marketplace_release_hours' => 'Marketplace : libération auto (h)'][$k] ?? $k);
     }
 
     private static function scalar(mixed $v): string
@@ -67,6 +75,13 @@ class AuditLabels
             $from = implode(', ', array_map(fn ($r) => self::ROLES[$r] ?? $r, (array) $m['from']));
             $lines[] = 'Rôle : '.($from ?: '—').' → '.(self::ROLES[$m['to']] ?? $m['to']);
             unset($m['from'], $m['to']);
+        }
+        if (isset($m['avant'], $m['apres']) && is_array($m['avant']) && is_array($m['apres'])) {
+            foreach ($m['apres'] as $k => $v) {
+                if (($m['avant'][$k] ?? null) != $v) $lines[] = self::rateLabel((string) $k).' : '.self::scalar($m['avant'][$k] ?? null).' → '.self::scalar($v);
+            }
+            if (! $lines) $lines[] = 'Aucune valeur modifiée';
+            unset($m['avant'], $m['apres']);
         }
         foreach ($m as $k => $v) {
             if (preg_match(self::SECRET, (string) $k)) continue;
