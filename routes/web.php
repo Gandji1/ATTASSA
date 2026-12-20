@@ -199,6 +199,7 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::post('/messages/{conversation}/read', [MessageController::class, 'markRead'])->name('messages.read');
     Route::post('/messages', [MessageController::class, 'store'])->middleware('throttle:messages')->name('messages.store');
     Route::get('/messages/search', [ConversationController::class, 'search'])->middleware('throttle:search')->name('messages.search');
+    Route::get('/messages/unread-count', [ConversationController::class, 'unreadCount'])->name('messages.unread');
     Route::get('/messages/join/{token}', [ConversationController::class, 'joinShow'])->name('conversations.join.show');
     Route::post('/messages/join/{token}', [ConversationController::class, 'joinByLink'])->middleware('throttle:social')->name('conversations.join');
     Route::get('/messages/{conversation}', [ConversationController::class, 'show'])->name('messages.show');
@@ -384,6 +385,7 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::get('/search/history', [SearchHistoryController::class, 'index'])->name('search.history');
     Route::delete('/search/history', [SearchHistoryController::class, 'clear'])->name('search.history.clear');
     Route::delete('/search/history/{entry}', [SearchHistoryController::class, 'remove'])->name('search.history.remove');
+    Route::post('/hashtag/{name}/follow', [HashtagController::class, 'follow'])->middleware('throttle:social')->name('hashtags.follow');
     Route::get('/hashtags/trending', [HashtagController::class, 'trending'])->name('hashtags.trending');
     Route::get('/hashtags/search', [HashtagController::class, 'search'])->name('hashtags.search');
 

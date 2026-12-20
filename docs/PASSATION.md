@@ -37,6 +37,23 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2026-12-26 — Notifications : cause racine corrigée (file d'attente), messages, publications, hashtags suivis, invitation push (session Sonnet)
+- **Cause racine** : en production `REDIS_QUEUE=attasa_queue`, mais le worker n'écoutait que `default,media` → AUCUNE tâche mise en file
+  (notifications, e-mails, push, diffusion temps réel, envois de retrait) n'était traitée. `docker/entrypoint.sh` écoute désormais
+  `REDIS_QUEUE,default,media` (déployé, le worker a vidé l'arriéré : voir ses logs). **Piège** : toute nouvelle file nommée doit figurer dans `QUEUE_NAMES`.
+- **Messages** : tout nouveau `Message` (observer `Message::booted`, donc aussi Marketplace/vœux/réponses de story) → alerte temps réel sur
+  le canal privé `user.{id}` (`NewMessageAlert`) : pastille sur l'icône messages (`/messages/unread-count`), toast, notification système si
+  l'onglet est caché ; push si le membre est inactif depuis 15 s (`PUSH_ONLINE_WINDOW`) et abonné. Sourdine/« messages » coupé respectés.
+- **Invitation push** : bandeau « Ne ratez plus rien » (`partials/push-prompt`, store Alpine `push`) 6 s après l'arrivée, « Plus tard » = 7 jours ;
+  un appareil déjà autorisé est réabonné silencieusement à chaque visite. Avant, il fallait aller dans Paramètres → Notifications (personne ne le faisait).
+- **Nouvelles publications** : `NotifyNewPostAudience` (amis + abonnés pour une publication publique, amis seulement si « amis » ; jamais privé/page/groupe)
+  → `NewPostPublished` (catégorie `new_posts`). Anti-spam dans `config/feed.php` `post_notifications` : 1 alerte par auteur et par personne / 3 h,
+  12 / jour, ignore bloqués et déjà mentionnés. Publication programmée : tâche différée à l'heure de parution (mentions comprises).
+- **Hashtags** : bouton « Suivre ce hashtag » (page `/hashtag/{nom}`, table `hashtag_follows`) → `HashtagPostPublished` (catégorie `followed_hashtags`).
+- **Mentions** : @pseudo dans publications ET commentaires/réponses (déjà notifiées) + autocomplétion @ dans les commentaires (nouveau).
+  Toast : texte brut (plus d'injection HTML via un nom). Réglages notifications : 2 nouvelles catégories.
+- Tests : `NotificationsPublicationsTest` (16). Reste : surveiller les logs du worker ; Reverb doit être joignable (wss) pour le temps réel.
+
 ### 2026-12-25 — Retraits Mobile Money automatiques, icône Amis, cartes de stories (session Sonnet)
 - **Retraits** : un retrait « Mobile Money » (numéro BJ/CI/SN/ML/BF/NE/TG/GN/CM/GA/CG/CD) est envoyé automatiquement via
   CinetPay Transfert (`CinetPayTransferGateway`, job `SendWithdrawalPayout`, 4 essais). Statuts : `pending` → `processing`

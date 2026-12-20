@@ -43,7 +43,7 @@
     @auth<script>window.__defaultPrivacy=@js(auth()->user()->privacy_posts_default ?: 'public');</script>@endauth
     @stack('head')
 </head>
-<body class="h-full @auth @if(! View::hasSection('no_bottom_nav')) has-bottom-nav @endif @endauth" x-data x-init="$store.theme.init(); $store.notifications.init()">
+<body class="h-full @auth @if(! View::hasSection('no_bottom_nav')) has-bottom-nav @endif @endauth" x-data x-init="$store.theme.init(); $store.notifications.init(); $store.messages.init()">
 
 @auth
 @php
@@ -228,6 +228,7 @@ $navLinks = [
             <svg class="w-6 h-6" fill="{{ request()->routeIs('messages.*')?'currentColor':'none' }}" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/>
             </svg>
+            <span x-data x-show="$store.messages.count>0" x-cloak class="notif-badge animate-notif-pop" aria-label="Messages non lus" x-text="$store.messages.count>99?'99+':$store.messages.count"></span>
         </a>
 
         {{-- Notifications --}}
@@ -460,6 +461,7 @@ $navLinks = [
 
 @include('partials.cookie-consent')
 @include('partials.pwa')
+@auth @include('partials.push-prompt') @endauth
 
 {{-- Stacks globaux --}}
 @stack('modals')

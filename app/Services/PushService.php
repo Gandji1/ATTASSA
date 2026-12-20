@@ -51,12 +51,14 @@ class PushService
     }
 
     /**
-     * Push « nouveau message » aux participants qui ne sont pas actifs en ce moment, n'ont pas mis la conversation en
-     * sourdine, n'ont pas coupé cette catégorie et ont au moins un appareil abonné.
+     * Prévient les participants d'un nouveau message :
+     *  1) alerte en temps réel sur leur canal personnel (pastille, toast, notification du système), quelle que soit la page ouverte ;
+     *  2) push sur leurs appareils abonnés s'ils ne sont pas actifs en ce moment.
+     * Ni l'un ni l'autre pour qui a mis la conversation en sourdine, quitté la conversation ou coupé la catégorie « messages ».
+     * @return int nombre de personnes prévenues
      */
     public function notifyNewMessage(\App\Models\Conversation $conv, \App\Models\Message $message): int
     {
-        if (! self::configured()) return 0;
         $sender = $message->sender ?? User::find($message->sender_id);
         if (! $sender) return 0;
 
@@ -65,18 +67,25 @@ class PushService
             $texte = match ($message->type) { 'image' => '📷 Photo', 'video' => '🎬 Vidéo', 'audio' => '🎤 Message vocal', 'gif' => 'GIF', 'file' => '📎 Fichier', default => 'Nouveau message' };
         }
         $titre = $conv->type === 'private' ? $sender->full_name : $sender->full_name.' · '.($conv->name ?: 'Groupe');
+        $push = self::configured();
 
         $n = 0;
         $conv->participants()
             ->wherePivotNull('left_at')->wherePivot('is_muted', false)
             ->where('users.id', '!=', $sender->id)
-            ->whereHas('pushSubscriptions')
+            ->withCount('pushSubscriptions')
             ->get()
-            ->each(function (User $u) use ($conv, $titre, $texte, &$n) {
-                $actif = $u->last_seen_at && $u->last_seen_at->gt(now()->subSeconds((int) config('webpush.online_window')));
-                if ($actif || ! \App\Support\NotificationChannels::messagePushWanted($u)) return;
-                \App\Jobs\SendPushNotificationJob::dispatch($u->id, ['title' => $titre, 'body' => $texte, 'url' => '/messages/'.$conv->id, 'tag' => 'conv-'.$conv->id]);
+            ->each(function (User $u) use ($conv, $message, $sender, $titre, $texte, $push, &$n) {
+                if (! \App\Support\NotificationChannels::messagePushWanted($u)) return;
                 $n++;
+                \App\Events\NewMessageAlert::dispatch($u->id, [
+                    'conversation_id' => $conv->id, 'message_id' => $message->id, 'title' => mb_substr($titre, 0, 80),
+                    'body' => mb_substr($texte, 0, 160), 'avatar' => $sender->avatar_url, 'url' => '/messages/'.$conv->id,
+                ]);
+                if (! $push || $u->push_subscriptions_count < 1) return;
+                $actif = $u->last_seen_at && $u->last_seen_at->gt(now()->subSeconds((int) config('webpush.online_window')));
+                if ($actif) return;
+                \App\Jobs\SendPushNotificationJob::dispatch($u->id, ['title' => $titre, 'body' => $texte, 'url' => '/messages/'.$conv->id, 'tag' => 'conv-'.$conv->id]);
             });
         return $n;
     }

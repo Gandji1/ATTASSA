@@ -31,6 +31,8 @@
                 ['key'=>'birthdays',       'label'=>'Anniversaires d\'amis',                  'icon'=>'🎂'],
             ],
             'content' => [
+                ['key'=>'new_posts',       'label'=>'Nouvelles publications de vos amis et abonnements', 'icon'=>'📰'],
+                ['key'=>'followed_hashtags','label'=>'Nouveautés des #hashtags suivis',          'icon'=>'#️⃣'],
                 ['key'=>'lives',           'label'=>'Lives de vos amis/pages',               'icon'=>'🔴'],
                 ['key'=>'events',          'label'=>'Rappels d\'événements',                  'icon'=>'📅'],
                 ['key'=>'group_activity',  'label'=>'Activité dans vos groupes',             'icon'=>'🏘️'],

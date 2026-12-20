@@ -168,6 +168,103 @@ Alpine.store('notifications', {
 });
 
 /* ─────────────────────────────────────────────────────────────
+   STORE : MESSAGES NON LUS + ALERTES EN TEMPS RÉEL (toutes pages)
+───────────────────────────────────────────────────────────── */
+Alpine.store('messages', {
+    count: 0,
+    _started: false,
+
+    async init() {
+        if (window.isGuest || !window.authUserId || this._started) return;
+        this._started = true;
+        await this.fetchCount();
+        if (window.Echo) {
+            window.Echo.private(`user.${window.authUserId}`).listen('.NewMessageAlert', (e) => this.alert(e.alert));
+        }
+        // Filet de sécurité : sans temps réel (réseau coupé, Reverb injoignable), la pastille reste juste
+        setInterval(() => { if (!document.hidden) this.fetchCount(); }, window.Echo ? 90000 : 30000);
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) this.fetchCount(); });
+    },
+
+    async fetchCount() {
+        try {
+            const r = await fetch('/messages/unread-count', { headers: { 'Accept': 'application/json' } });
+            if (r.ok) this.count = (await r.json()).count || 0;
+        } catch {}
+    },
+
+    alert(a) {
+        if (!a) return;
+        const ouverte = location.pathname === `/messages/${a.conversation_id}`;
+        if (ouverte && !document.hidden) return;   // la conversation est sous les yeux : le message s'affiche déjà
+        this.count = Math.min(99, this.count + 1);
+        if (!document.hidden) { window.toast(`${a.title} : ${a.body}`, 'info', a.url); return; }
+        // Onglet en arrière-plan : notification du système (même « tag » que le push → jamais en double)
+        try {
+            if (!('Notification' in window) || Notification.permission !== 'granted') return;
+            navigator.serviceWorker?.getRegistration('/').then((reg) => {
+                const opts = { body: a.body, icon: a.avatar || '/icons/icon-192.png', badge: '/icons/badge-96.png', tag: 'conv-' + a.conversation_id, renotify: true, data: { url: a.url } };
+                if (reg) reg.showNotification(a.title, opts); else new Notification(a.title, opts);
+            });
+        } catch {}
+    },
+});
+
+/* ─────────────────────────────────────────────────────────────
+   STORE : NOTIFICATIONS PUSH (invitation à activer + abonnement de l'appareil)
+───────────────────────────────────────────────────────────── */
+Alpine.store('push', {
+    vapid: null,
+    show: false,
+    busy: false,
+    KEY: 'push-prompt-until',
+
+    supported() {
+        return window.isSecureContext && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+    },
+
+    b64(v) {
+        const p = '='.repeat((4 - v.length % 4) % 4), r = atob((v + p).replace(/-/g, '+').replace(/_/g, '/'));
+        return Uint8Array.from(r, c => c.charCodeAt(0));
+    },
+
+    async init(vapid) {
+        if (window.isGuest || !window.authUserId || !vapid || !this.supported()) return;
+        this.vapid = vapid;
+        if (Notification.permission === 'granted') { await this.subscribe(true); return; }   // appareil déjà autorisé : on s'assure qu'il est bien abonné
+        if (Notification.permission === 'denied') return;
+        if (Number(localStorage.getItem(this.KEY) || 0) > Date.now()) return;
+        // On laisse la personne regarder la page avant de la solliciter
+        setTimeout(() => { this.show = true; }, 6000);
+    },
+
+    later() { localStorage.setItem(this.KEY, String(Date.now() + 7 * 864e5)); this.show = false; },
+
+    async enable() {
+        this.busy = true;
+        try {
+            if (await Notification.requestPermission() !== 'granted') { this.later(); window.toast('Notifications non autorisées : vous pourrez les activer dans Paramètres → Notifications.', 'warning'); return; }
+            await this.subscribe(false);
+            this.show = false;
+            window.toast('Notifications activées sur cet appareil', 'success');
+        } catch (e) {
+            window.toast("Impossible d'activer les notifications : " + (e.message || e), 'error');
+        } finally { this.busy = false; }
+    },
+
+    /** Abonne l'appareil (ou renvoie son abonnement au serveur : il peut avoir changé de compte ou expiré). */
+    async subscribe(silent) {
+        try {
+            const reg = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+            await navigator.serviceWorker.ready;
+            let sub = await reg.pushManager.getSubscription();
+            sub = sub || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: this.b64(this.vapid) });
+            await window.act('/push/subscribe', 'POST', sub.toJSON());
+        } catch (e) { if (!silent) throw e; }
+    },
+});
+
+/* ─────────────────────────────────────────────────────────────
    COMPOSANT : CREATE POST MODAL
 ───────────────────────────────────────────────────────────── */
 Alpine.data('createPost', () => ({
@@ -416,6 +513,47 @@ Alpine.data('commentThread', (postId, meId, total, canComment) => ({
     pickerFor: null,
 
     rich(t) { return window.richText(t); },
+
+    /* Autocomplétion des @mentions dans les commentaires et réponses (champ : 'text' ou 'replyText') */
+    mention: { open: false, items: [], start: 0, idx: 0, q: '', field: 'text' },
+    _mentionTimer: null,
+
+    detectMention(el, field) {
+        const pos = el.selectionStart ?? this[field].length;
+        const m = this[field].slice(0, pos).match(/(?:^|[^\w@])@([A-Za-z0-9._]{2,30})$/);
+        if (!m) { this.mention.open = false; return; }
+        const q = m[1].toLowerCase();
+        Object.assign(this.mention, { q, start: pos - q.length - 1, idx: 0, field });
+        clearTimeout(this._mentionTimer);
+        this._mentionTimer = setTimeout(async () => {
+            try {
+                const r = await fetch('/search/suggest?q=' + encodeURIComponent(q), { headers: { 'Accept': 'application/json' } });
+                if (!r.ok || this.mention.q !== q) return;
+                const d = await r.json();
+                this.mention.items = (d.users || []).filter(u => u.username).slice(0, 6).map(u => ({ word: u.username, label: `${u.first_name} ${u.last_name}`.trim(), hint: '@' + u.username, avatar: u.avatar_url }));
+                this.mention.open = this.mention.items.length > 0;
+            } catch {}
+        }, 200);
+    },
+
+    mentionKey(e) {
+        if (!this.mention.open) return false;
+        const n = this.mention.items.length;
+        if (e.key === 'ArrowDown') { e.preventDefault(); this.mention.idx = (this.mention.idx + 1) % n; }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); this.mention.idx = (this.mention.idx - 1 + n) % n; }
+        else if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); this.pickMention(this.mention.items[this.mention.idx]); }
+        else if (e.key === 'Escape') { e.preventDefault(); this.mention.open = false; }
+        else return false;
+        return true;
+    },
+
+    pickMention(item) {
+        if (!item) return;
+        const f = this.mention.field;
+        const fin = this.mention.start + 1 + this.mention.q.length;
+        this[f] = this[f].slice(0, this.mention.start) + '@' + item.word + ' ' + this[f].slice(fin);
+        this.mention.open = false;
+    },
 
     async open() { if (!this.loaded) await this.load(); },
 
@@ -695,7 +833,7 @@ Alpine.data('messenger', (convId, meId, isGroup = false) => ({
     /* ── Accusés de lecture ── */
     markRead() {
         if (document.hidden) return;
-        fetch(`/messages/${convId}/read`, { method: 'POST', headers: this.headers() }).catch(() => {});
+        fetch(`/messages/${convId}/read`, { method: 'POST', headers: this.headers() }).then(() => Alpine.store('messages').fetchCount()).catch(() => {});
     },
 
     readers(msg) { return (msg.reads || []).filter(r => r.user_id !== meId); },
@@ -1416,10 +1554,11 @@ window.toast = function(message, type = 'info', url = null) {
     el.innerHTML = `
         <span class="toast-icon">${icons[type]||icons.info}</span>
         <div class="flex-1 min-w-0">
-            <p class="toast-msg truncate-2">${message}</p>
+            <p class="toast-msg truncate-2"></p>
         </div>
         <button class="toast-close" onclick="this.closest('.toast').remove()">✕</button>
     `;
+    el.querySelector('.toast-msg').textContent = String(message ?? '');
     if (url) el.style.cursor = 'pointer', el.onclick = () => window.location = url;
 
     container.appendChild(el);

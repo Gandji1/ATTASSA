@@ -449,7 +449,16 @@ $isSaved = $me && $isModel
 
                                 {{-- Zone de réponse --}}
                                 <div x-show="replyTo === c.id" x-cloak class="flex gap-2 mt-2">
-                                    <input :id="'reply-input-{{ $postId }}'" type="text" x-model="replyText" maxlength="8000" placeholder="Écrire une réponse…" class="input text-sm flex-1" style="border-radius:var(--r-full)" @keydown.enter.prevent="submitReply()" @keydown.escape="replyTo=null">
+                                    <div class="flex-1 relative">
+                                        <input :id="'reply-input-{{ $postId }}'" type="text" x-model="replyText" maxlength="8000" placeholder="Écrire une réponse…" class="input text-sm w-full" style="border-radius:var(--r-full)" @input="detectMention($el, 'replyText')" @keydown="mentionKey($event)" @keydown.enter.prevent="mention.open || submitReply()" @keydown.escape="replyTo=null" @blur="setTimeout(() =>
+                                        <div x-show="mention.open && mention.field === 'replyText'" x-cloak class="absolute left-0 right-0 mt-1 rounded-xl border shadow-lg overflow-hidden text-left text-sm z-20" style="background:var(--c-card);border-color:var(--c-border)">
+                                            <template x-for="(it, i) in mention.items" :key="it.word">
+                                                <button type="button" class="w-full flex items-center gap-2 px-3 py-2 text-left hover:bg-hover" :class="i === mention.idx ? 'bg-primary/10' : ''" @mousedown.prevent="pickMention(it)">
+                                                    <img x-show="it.avatar" :src="it.avatar" class="avatar avatar-sm" alt=""><span class="font-semibold" x-text="it.label"></span><span class="text-xs text-muted" x-text="it.hint"></span>
+                                                </button>
+                                            </template>
+                                        </div>
+                                    </div>
                                     <button class="btn-primary text-xs px-3" :disabled="sending" @click="submitReply()">Envoyer</button>
                                 </div>
                             </div>
@@ -464,7 +473,14 @@ $isSaved = $me && $isModel
             <div x-show="canComment" class="flex gap-2 items-start mb-3">
                 <img src="{{ auth()->user()->avatar_url }}" class="avatar avatar-sm flex-shrink-0 mt-0.5" alt="">
                 <div class="flex-1 relative">
-                    <input type="text" x-model="text" maxlength="8000" placeholder="Écrire un commentaire…" class="input pr-16 text-sm" style="border-radius:var(--r-full)" @keydown.enter.prevent="submit()">
+                    <input type="text" x-model="text" maxlength="8000" placeholder="Écrire un commentaire… (@ pour mentionner)" class="input pr-16 text-sm" style="border-radius:var(--r-full)" @input="detectMention($el, 'text')" @keydown="mentionKey($event)" @keydown.enter.prevent="mention.open || submit()" @blur="setTimeout(() => mention.open = false, 150)" data-comment-input>
+                    <div x-show="mention.open && mention.field === 'text'" x-cloak class="absolute left-0 right-0 mt-1 rounded-xl border shadow-lg overflow-hidden text-left text-sm z-20" style="background:var(--c-card);border-color:var(--c-border)">
+                        <template x-for="(it, i) in mention.items" :key="it.word">
+                            <button type="button" class="w-full flex items-center gap-2 px-3 py-2 text-left hover:bg-hover" :class="i === mention.idx ? 'bg-primary/10' : ''" @mousedown.prevent="pickMention(it)">
+                                <img x-show="it.avatar" :src="it.avatar" class="avatar avatar-sm" alt=""><span class="font-semibold" x-text="it.label"></span><span class="text-xs text-muted" x-text="it.hint"></span>
+                            </button>
+                        </template>
+                    </div>
                     <button class="absolute right-3 top-1/2 -translate-y-1/2 text-primary font-semibold text-sm disabled:opacity-40" :disabled="!text.trim() || sending" @click="submit()">Envoyer</button>
                 </div>
             </div>

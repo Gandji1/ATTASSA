@@ -16,4 +16,13 @@ return [
         'featured_hours' => (int) env('GROUP_MENTIONS_FEATURED_HOURS', 24),
         'featured_boost' => (float) env('GROUP_MENTIONS_BOOST', 5),     // multiplicateur de rang pendant la mise à la une
     ],
+
+    // « X a publié » envoyé aux amis et abonnés, et aux membres qui suivent un #hashtag de la publication.
+    'post_notifications' => [
+        'enabled'          => (bool) env('POST_NOTIFICATIONS', true),
+        'max_recipients'   => (int) env('POST_NOTIFICATIONS_MAX', 5000),   // personnes prévenues au plus, par publication
+        'per_author_hours' => (int) env('POST_NOTIFICATIONS_HOURS', 3),    // au plus une alerte par auteur (ou hashtag) et par personne dans ce délai
+        'per_day'          => (int) env('POST_NOTIFICATIONS_PER_DAY', 12), // plafond quotidien d'alertes « X a publié » par personne
+        'hashtag_per_day'  => (int) env('POST_NOTIFICATIONS_HASHTAG_PER_DAY', 8),
+    ],
 ];

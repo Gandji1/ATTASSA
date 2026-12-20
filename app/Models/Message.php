@@ -25,6 +25,19 @@ class Message extends Model
 
     protected $appends = ['attachment_url'];
 
+    /** Tout nouveau message (messagerie, offre Marketplace, vœu, réponse à une story…) prévient ses destinataires : un seul endroit. */
+    protected static function booted(): void
+    {
+        static::created(function (Message $m) {
+            if ($m->scheduled_at && $m->scheduled_at->isFuture()) return;
+            try {
+                if ($conv = $m->conversation) app(\App\Services\PushService::class)->notifyNewMessage($conv, $m);
+            } catch (\Throwable $e) {
+                report($e);   // une alerte qui échoue ne doit jamais empêcher l'envoi du message
+            }
+        });
+    }
+
     // ─── Relations ────────────────────────────────────────────────────────────
     public function conversation()  { return $this->belongsTo(Conversation::class); }
     public function sender()        { return $this->belongsTo(User::class, 'sender_id'); }

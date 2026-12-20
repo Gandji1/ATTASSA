@@ -63,10 +63,9 @@ class PostService
         $this->syncHashtags($post);
         $this->syncAudience($post, $user, $data['privacy_custom'] ?? null);
 
-        // Mentions : seulement pour les publications déjà visibles (pas les programmées)
-        if (! $post->published_at || $post->published_at->lte(now())) {
-            app(MentionService::class)->notifyPost($post, $user);
-        }
+        // Mentions, « X a publié » (amis, abonnés, hashtags suivis) : tout de suite, ou à l'heure d'une publication programmée
+        $programme = $post->published_at && $post->published_at->gt(now());
+        \App\Jobs\NotifyNewPostAudience::dispatch($post->id, true)->delay($programme ? $post->published_at : null);
 
         // Publication d'une page : prévenir les abonnés qui ont activé les notifications (en tâche de fond)
         if ($post->postable_type === \App\Models\Page::class && (! $post->published_at || $post->published_at->lte(now()))) {

@@ -6,6 +6,7 @@ use App\Models\Post;
 use App\Models\TrendingTopic;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class HashtagController extends Controller
 {
@@ -25,7 +26,8 @@ class HashtagController extends Controller
             ->latest('posts.id')
             ->simplePaginate(20);
 
-        return view('hashtag.show', compact('hashtag', 'posts'));
+        $following = $viewer ? DB::table('hashtag_follows')->where('user_id', $viewer->id)->where('hashtag_id', $hashtag->id)->exists() : false;
+        return view('hashtag.show', compact('hashtag', 'posts', 'following'));
     }
 
     public function trending()
@@ -42,5 +44,21 @@ class HashtagController extends Controller
             ->limit(10)
             ->get(['id', 'name', 'posts_count']);
         return response()->json($hashtags);
+    }
+
+    /** Suivre / ne plus suivre un hashtag : on est prévenu des nouvelles publications qui l'utilisent. */
+    public function follow(string $name)
+    {
+        $hashtag = Hashtag::where('name', mb_strtolower($name))->firstOrFail();
+        $q = DB::table('hashtag_follows')->where('user_id', Auth::id())->where('hashtag_id', $hashtag->id);
+        if ($q->exists()) {
+            $q->delete();
+            return response()->json(['following' => false]);
+        }
+        if (DB::table('hashtag_follows')->where('user_id', Auth::id())->count() >= 100) {
+            return response()->json(['message' => 'Vous suivez déjà 100 hashtags : retirez-en un avant d\'en ajouter.'], 422);
+        }
+        DB::table('hashtag_follows')->insert(['user_id' => Auth::id(), 'hashtag_id' => $hashtag->id, 'created_at' => now(), 'updated_at' => now()]);
+        return response()->json(['following' => true]);
     }
 }

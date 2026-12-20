@@ -42,6 +42,8 @@ class HonorNotificationPreferences
         \App\Notifications\JobApplicationStatusChanged::class => 'jobs',
         \App\Notifications\JobApplicationReceived::class => 'jobs',
         \App\Notifications\PagePostPublished::class => 'page_updates',
+        \App\Notifications\NewPostPublished::class  => 'new_posts',
+        \App\Notifications\HashtagPostPublished::class => 'followed_hashtags',
         \App\Notifications\PageTeamChanged::class   => 'page_updates',
     ];
 

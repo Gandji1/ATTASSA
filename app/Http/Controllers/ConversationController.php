@@ -42,6 +42,19 @@ class ConversationController extends Controller
         return view('messages.index', compact('conversations', 'archived', 'archivedCount'));
     }
 
+    /** Nombre total de messages non lus (conversations en sourdine exclues) : pastille de la messagerie. */
+    public function unreadCount()
+    {
+        $n = Message::query()
+            ->join('conversation_participants as cp', fn ($j) => $j->on('cp.conversation_id', '=', 'messages.conversation_id')->where('cp.user_id', Auth::id()))
+            ->whereNull('cp.left_at')->where('cp.is_muted', false)
+            ->where('messages.sender_id', '!=', Auth::id())
+            ->where('messages.is_deleted_for_all', false)
+            ->where(fn ($q) => $q->whereNull('cp.last_read_at')->orWhereColumn('messages.created_at', '>', 'cp.last_read_at'))
+            ->count();
+        return response()->json(['count' => min($n, 99)]);
+    }
+
     public function show(Conversation $conversation)
     {
         $this->authorizeParticipant($conversation);

@@ -90,7 +90,6 @@ class MessageController extends Controller
 
         $message->load('sender','replyTo.sender','reactions','reads');
         broadcast(new MessageSent($message))->toOthers();
-        app(\App\Services\PushService::class)->notifyNewMessage($conv, $message);
 
         return response()->json($message, 201);
     }
