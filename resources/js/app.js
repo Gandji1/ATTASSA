@@ -281,7 +281,7 @@ Alpine.store('push', {
 
 /* Lecteur audio des publications */
 Alpine.data('audioPlayer', () => ({
-    playing: false, current: 0, duration: 0,
+    playing: false, started: false, current: 0, duration: 0,
     get pct() { return this.duration ? (this.current / this.duration) * 100 : 0; },
     init() {
         const a = this.$refs.a;
@@ -289,12 +289,12 @@ Alpine.data('audioPlayer', () => ({
         a.addEventListener('durationchange', () => { this.duration = isFinite(a.duration) ? a.duration : 0; });
         a.addEventListener('timeupdate', () => { this.current = a.currentTime; });
         a.addEventListener('play', () => {
-            this.playing = true;
+            this.playing = true; this.started = true;
             // un seul son à la fois dans le fil
             document.querySelectorAll('audio,video').forEach(m => { if (m !== a && !m.paused) m.pause(); });
         });
         a.addEventListener('pause', () => { this.playing = false; });
-        a.addEventListener('ended', () => { this.playing = false; this.current = 0; });
+        a.addEventListener('ended', () => { this.playing = false; this.started = false; this.current = 0; });
     },
     toggle() { const a = this.$refs.a; a.paused ? a.play().catch(() => window.toast('Lecture impossible sur cet appareil.', 'error')) : a.pause(); },
     seek(v) { const a = this.$refs.a; if (this.duration) a.currentTime = (v / 100) * this.duration; },

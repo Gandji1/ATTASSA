@@ -996,6 +996,15 @@
   background: none; border: none;
 }
 .post-action-btn:hover { background: var(--c-hover); color: var(--c-primary); }
+/* Accès aux statistiques : premier bouton de la barre du bas, toujours avec son libellé */
+.post-action-stats { flex: 0 0 auto; padding-inline: .75rem; color: var(--c-primary); font-size: .8125rem; }
+
+/* Téléphone : barre du bas compacte pour que « Statistiques » tienne avec les autres boutons */
+@media (max-width: 479px) {
+  .post-actions .post-action-btn { font-size: .75rem; gap: .25rem; padding-inline: .3rem; }
+  .post-actions .post-action-label { display: none; }
+  .post-action-stats { padding-inline: .5rem; }
+}
 
 /* Post counters */
 .post-stats {

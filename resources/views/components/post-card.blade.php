@@ -186,8 +186,15 @@ $isSaved = $me && $isModel
             <x-audio-player :src="$url" :cover="($media['thumbnail_url'] ?? $media->thumbnail_url ?? null)" :title="\Illuminate\Support\Str::limit(pathinfo((string) ($media['original_name'] ?? $media->original_name ?? 'Audio'), PATHINFO_FILENAME) ?: 'Audio', 60)" :post-id="$postId" />
             @elseif($isVideo)
             {{-- Lecteur natif ; la vue n'est comptée qu'à la première lecture (une par membre et par jour, côté serveur) --}}
-            <video src="{{ $url }}" poster="{{ $thumb !== $url ? $thumb : '' }}" class="w-full {{ $mCount === 1 ? 'bg-black' : 'h-full object-cover' }}" @if($mCount === 1) style="max-height:34rem" @endif controls playsinline preload="metadata"
-                   x-on:play.once="fetch('/posts/{{ $postId }}/view',{method:'POST',headers:{'X-CSRF-TOKEN':window.csrfToken,'Accept':'application/json'}}).catch(()=>{})"></video>
+            <div x-data="{ played: false }" class="relative">
+                <video x-ref="vid" src="{{ $url }}" poster="{{ $thumb !== $url ? $thumb : '' }}" class="w-full {{ $mCount === 1 ? 'bg-black' : 'h-full object-cover' }}" @if($mCount === 1) style="max-height:34rem;min-height:12rem;aspect-ratio:16/9;object-fit:contain" @endif controls playsinline preload="metadata"
+                       x-on:play="played = true" x-on:ended="played = false"
+                       x-on:play.once="fetch('/posts/{{ $postId }}/view',{method:'POST',headers:{'X-CSRF-TOKEN':window.csrfToken,'Accept':'application/json'}}).catch(()=>{})"></video>
+                {{-- Grande icône lecture au centre de la miniature ; disparaît dès que la vidéo démarre --}}
+                <button type="button" x-show="!played" @click="$refs.vid.play()" class="absolute inset-0 m-auto w-16 h-16 rounded-full bg-black/55 text-white flex items-center justify-center backdrop-blur-sm hover:bg-black/70 transition" style="bottom:3rem" aria-label="Lire la vidéo">
+                    <x-icon name="play" class="w-8 h-8 ml-1" />
+                </button>
+            </div>
             @else
             <img src="{{ $mCount > 1 ? $thumb : $url }}" alt="Media {{ $i+1 }}"
                  class="w-full h-full object-cover cursor-pointer hover:opacity-95 transition"
@@ -277,6 +284,12 @@ $isSaved = $me && $isModel
     {{-- Actions --}}
     <div class="post-footer">
         <div class="post-actions">
+            {{-- Statistiques : en bas à gauche (auteur, équipe de la page, administrateurs) → ouvre le panneau de statistiques --}}
+            @if($canStats)
+            <button type="button" class="post-action-btn post-action-stats" data-post-stats-btn @click="$dispatch('open-post-stats', { id: {{ $postId }} })" title="Statistiques de la publication" aria-label="Statistiques">
+                <x-icon name="chart" class="w-5 h-5" /> <span>Statistiques</span>
+            </button>
+            @endif
             @guest
             {{-- Visiteur sans compte : les boutons sont visibles, mais chaque action invite à se connecter --}}
             <div class="flex-1" x-data="{ bar:false, touch: window.matchMedia('(hover: none)').matches, emojis:['👍','❤️','😂','😮','😢','😡','🙏'] }" @mouseleave="if(!touch) bar=false" @click.outside="bar=false">
@@ -301,7 +314,7 @@ $isSaved = $me && $isModel
             <div class="flex-1 relative" x-data="{ o:false }" @click.outside="o=false">
                 <button type="button" class="post-action-btn w-full" @click="o=!o">
                     <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/></svg>
-                    Partager
+                    <span class="post-action-label">Partager</span>
                 </button>
                 <div x-show="o" x-cloak class="dropdown-menu" style="bottom:calc(100% + 6px);top:auto;left:50%;transform:translateX(-50%)" @click="o=false">
                     <x-share-menu :subject="$shareTarget" variant="menu" />
@@ -350,7 +363,7 @@ $isSaved = $me && $isModel
             <div class="relative flex-1" @click.outside="showShareMenu=false">
                 <button class="post-action-btn w-full" @click="showShareMenu=!showShareMenu">
                     <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/></svg>
-                    Partager
+                    <span class="post-action-label">Partager</span>
                 </button>
                 <div x-show="showShareMenu" x-cloak class="dropdown-menu" style="bottom:calc(100% + 6px);top:auto;left:50%;transform:translateX(-50%)" @click="showShareMenu=false">
                     <button @click="shareOpen=true" class="dropdown-item"><x-icon name="user" class="w-4 h-4" /> Partager sur mon profil…</button>
@@ -369,12 +382,6 @@ $isSaved = $me && $isModel
             @endif
 
             @endauth
-            {{-- Statistiques : auteur, équipe de la page, administrateurs --}}
-            @if($canStats)
-            <button type="button" class="post-action-btn" data-post-stats-btn @click="$dispatch('open-post-stats', { id: {{ $postId }} })" title="Statistiques de la publication" aria-label="Statistiques">
-                <x-icon name="chart" class="w-5 h-5" /> <span class="hidden sm:inline">Statistiques</span>
-            </button>
-            @endif
             {{-- Favori --}}
             @auth
             <button type="button" class="post-action-btn" :class="saved ? 'text-amber-500 font-semibold' : ''" @click="toggleSave()" :aria-pressed="saved" title="Ajouter aux favoris">

@@ -142,4 +142,27 @@ class PublicationAudioVideoTest extends TestCase
         $this->assertStringContainsString('<svg', view('components.icon', ['name' => '🔴'])->render());
         $this->assertStringContainsString('<svg', \Illuminate\Support\Facades\Blade::render('<x-empty icon="📅" title="Rien" />'));
     }
+
+    public function test_bouton_statistiques_en_premier_dans_la_barre_du_bas_de_l_auteur(): void
+    {
+        $u = $this->membre();
+        $this->actingAs($u)->post('/posts', ['content' => 'Mon texte', 'privacy' => 'public'], ['Accept' => 'application/json'])->assertCreated();
+        $post = Post::latest('id')->first();
+        $html = $this->actingAs($u)->get("/posts/{$post->id}")->assertOk()->getContent();
+        $iStats = strpos($html, 'data-post-stats-btn');
+        $this->assertNotFalse($iStats);
+        $this->assertLessThan(strpos($html, 'post-action-btn w-full'), $iStats, 'Statistiques doit précéder J\'aime');
+        // un autre membre ne voit pas le bouton
+        $autre = $this->membre();
+        $this->actingAs($autre)->get("/posts/{$post->id}")->assertOk()->assertDontSee('data-post-stats-btn', false);
+    }
+
+    public function test_lecteur_audio_grand_format_avec_icone_lecture_et_barre_cachee_avant_lecture(): void
+    {
+        $html = \Illuminate\Support\Facades\Blade::render('<x-audio-player src="/x.mp3" cover="/c.jpg" title="Ma chanson" />');
+        $this->assertStringContainsString('aspect-ratio:16/9', $html);
+        $this->assertStringContainsString('x-show="started"', $html);   // barre de progression : après le premier lancement seulement
+        $this->assertStringContainsString('aria-label', $html);
+        $this->assertStringContainsString('/c.jpg', $html);
+    }
 }

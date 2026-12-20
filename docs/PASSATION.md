@@ -51,6 +51,11 @@ vérifier la première sauvegarde nocturne `db:backup`.
 - Tests : `PublicationAudioVideoTest` (16). Suite complète : 830 OK. Vérifié dans Chromium (caméra simulée) : enregistrement → publication, audio + pochette → lecteur → lecture.
 - **Icônes, 2ᵉ passage** : cartes de publication (menu ⋮, confidentialité, favori, épingle, commentaires), et 180 emojis « icône » remplacés automatiquement dans 69 vues (profil, événements, pages, groupes, marketplace, messagerie…)
   par `<x-icon>` (règle : emoji placé juste après un `>` ; pas dans les `<option>`, ni les chaînes JS/`x-text`, ni les pages légales). Il reste des emojis dans les chaînes Alpine/JS (`x-text`) et les grands pictogrammes de pages vides : à convertir au fil de l'eau.
+- **Icônes, 3ᵉ passage** : `App\Support\IconMap` (emoji → icône) ; `<x-icon>` et `<x-empty>` acceptent un nom d'icône OU un emoji, ce qui couvre les tableaux de données PHP (notifications, tableau de bord admin, journal d'activité, annonces du fil).
+  Emojis volontairement conservés : réactions/humeurs, textes de notifications enregistrés en base, écrans de résultat des jeux.
+- **Audio grand format** : `<x-audio-player>` = pochette pleine largeur (16:9, comme une publication ordinaire), grande icône lecture au centre (toucher = lecture/pause), barre de progression + durée visibles seulement après le premier lancement.
+  Vidéos : grande icône lecture au centre de la miniature, disparaît au démarrage.
+- **Statistiques** : bouton « Statistiques » en PREMIER (à gauche) de la barre du bas de chaque publication pour l'auteur / l'équipe de la page / les admins (le détail reste privé : les autres membres ne le voient pas). Barre compacte sous 480 px.
 - Non vérifié : enregistrement sur un vrai téléphone (iOS Safari/Android Chrome) ; il demande HTTPS (déjà le cas en production).
 
 ### 2026-12-28 — Revue de l'administration : tableau de bord statistique (session Sonnet)
