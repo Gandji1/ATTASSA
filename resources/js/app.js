@@ -177,6 +177,9 @@ Alpine.store('notifications', {
     },
 });
 
+/* Jeux d'arcade (course, football) : chargés seulement quand on ouvre un jeu */
+window.loadArcade = () => import('./games/arcade.js');
+
 /* ─────────────────────────────────────────────────────────────
    STORE : MESSAGES NON LUS + ALERTES EN TEMPS RÉEL (toutes pages)
 ───────────────────────────────────────────────────────────── */

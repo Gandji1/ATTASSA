@@ -8,7 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 /**
- * Jeux : uniquement les échecs, joués sur Lichess entre amis. Aucun faux compteur, aucun jeu fictif.
+ * Jeux : course de voitures et football (voir ArcadeController), échecs joués sur Lichess entre amis. Aucun faux compteur, aucun jeu fictif.
  */
 class GamesController extends Controller
 {
@@ -17,10 +17,14 @@ class GamesController extends Controller
 
     public function index()
     {
-        $games = [[
-            'id' => 'chess', 'name' => 'Échecs', 'description' => 'Défiez un ami pour une partie sur Lichess (gratuit, sans inscription).',
-            'icon' => '♟️',
-        ]];
+        $games = [
+            ['id' => 'race', 'name' => 'Course de voitures', 'icon' => '🏎️', 'bg' => 'linear-gradient(135deg,#ef4444,#7c2d12)', 'url' => route('games.race'),
+             'description' => 'Pilote sur un circuit, dérape dans les virages et bats tes amis en direct.', 'tag' => 'Seul ou à deux'],
+            ['id' => 'football', 'name' => 'Football', 'icon' => '⚽', 'bg' => 'linear-gradient(135deg,#16a34a,#14532d)', 'url' => route('games.football'),
+             'description' => 'Match 3 contre 3 : dribble, tire, marque. Invite un ami pour un vrai duel.', 'tag' => 'Seul ou à deux'],
+            ['id' => 'chess', 'name' => 'Échecs', 'icon' => '♟️', 'bg' => 'linear-gradient(135deg,#475569,#0f172a)', 'url' => route('games.play', 'chess'),
+             'description' => 'Défie un ami pour une partie sur Lichess (gratuit, sans inscription).', 'tag' => 'À deux'],
+        ];
         return view('games.index', ['games' => $games] + $this->lobbyData());
     }
 

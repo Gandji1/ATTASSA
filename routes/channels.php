@@ -29,3 +29,9 @@ Broadcast::channel('live.{liveId}', function ($user, $liveId) {
 
 // Fil d'actualité en direct : tout membre connecté et non banni peut écouter « il y a du nouveau » (aucun contenu n'y circule).
 Broadcast::channel('feed', fn ($user) => (bool) $user->is_active);
+
+// Salle de jeu à deux : seuls l'hôte et l'invité (course et football en temps réel)
+Broadcast::channel('game.{roomId}', function ($user, $roomId) {
+    $room = \App\Models\GameRoom::find($roomId);
+    return $room && $room->hasPlayer($user->id) && in_array($room->status, ['waiting', 'playing'], true);
+});

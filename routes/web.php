@@ -10,7 +10,7 @@
 */
 
 use App\Http\Controllers\{
-    AdController, AppealController, BirthdayController, CallController, CommentController,
+    AdController, AppealController, ArcadeController, BirthdayController, CallController, CommentController,
     ConversationController, CreatorController, DataExportController, EventController,
     FeedController, FriendController, FriendListController, GamesController, GroupController, HashtagController,
     JobController, LiveBadgeController, LiveController, LiveModerationController, MarketplaceController, MarketplaceOrderController, MessageController,
@@ -475,6 +475,15 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::get('/games/challenges/{challenge}', [GamesController::class, 'show'])->name('games.challenges.show');
     Route::post('/games/challenges/{challenge}/accept', [GamesController::class, 'accept'])->name('games.challenges.accept');
     Route::post('/games/challenges/{challenge}/decline', [GamesController::class, 'decline'])->name('games.challenges.decline');
+    // Jeux d'arcade (course, football) : seul ou à deux avec un ami
+    Route::get('/games/race', [ArcadeController::class, 'show'])->defaults('game', 'race')->name('games.race');
+    Route::get('/games/football', [ArcadeController::class, 'show'])->defaults('game', 'football')->name('games.football');
+    Route::post('/games/rooms', [ArcadeController::class, 'invite'])->middleware('throttle:social')->name('games.rooms.invite');
+    Route::get('/games/rooms/{room}', [ArcadeController::class, 'room'])->name('games.rooms.show');
+    Route::get('/games/rooms/{room}/status', [ArcadeController::class, 'status'])->name('games.rooms.status');
+    Route::post('/games/rooms/{room}/accept', [ArcadeController::class, 'accept'])->name('games.rooms.accept');
+    Route::post('/games/rooms/{room}/decline', [ArcadeController::class, 'decline'])->name('games.rooms.decline');
+    Route::post('/games/rooms/{room}/result', [ArcadeController::class, 'result'])->middleware('throttle:60,1')->name('games.rooms.result');
     Route::get('/games/{gameId}', [GamesController::class, 'play'])->name('games.play');
     Route::get('/birthdays', [BirthdayController::class, 'index'])->name('birthdays.index');
     Route::post('/birthdays/{user}/wish', [BirthdayController::class, 'wish'])->middleware('throttle:social')->name('birthdays.wish');

@@ -62,12 +62,12 @@
     "isDynamicEntry": true
   },
   "resources/css/app.css": {
-    "file": "assets/app-B6lh4-rG.css",
+    "file": "assets/app-BGnHAcZ-.css",
     "src": "resources/css/app.css",
     "isEntry": true
   },
   "resources/js/app.js": {
-    "file": "assets/app-Bo8MNmig.js",
+    "file": "assets/app-BS4vXzG_.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
@@ -77,7 +77,14 @@
     ],
     "dynamicImports": [
       "node_modules/livekit-client/dist/livekit-client.esm.mjs",
+      "resources/js/games/arcade.js",
       "node_modules/livekit-client/dist/livekit-client.esm.mjs"
     ]
+  },
+  "resources/js/games/arcade.js": {
+    "file": "assets/arcade-B5I9GW0F.js",
+    "name": "arcade",
+    "src": "resources/js/games/arcade.js",
+    "isDynamicEntry": true
   }
 }
