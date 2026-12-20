@@ -6,7 +6,7 @@
     <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
         <h1 class="text-2xl font-bold">Marketplace</h1>
         <div class="flex flex-wrap gap-2">
-            <a href="{{ route('marketplace.index', ['tab'=>'saved']) }}" class="btn {{ $tab==='saved' ? 'btn-primary' : 'btn-ghost' }}">★ Enregistrées</a>
+            <a href="{{ route('marketplace.index', ['tab'=>'saved']) }}" class="btn {{ $tab==='saved' ? 'btn-primary' : 'btn-ghost' }}">⭐ Favoris</a>
             <a href="{{ route('marketplace.seller') }}" class="btn btn-ghost">Mes annonces</a>
             <a href="{{ route('marketplace.orders') }}" class="btn btn-ghost">🛡️ Mes commandes</a>
             <a href="{{ route('marketplace.create') }}" class="btn btn-primary">+ Vendre un article</a>
@@ -14,14 +14,14 @@
     </div>
 
     @php $filtresActifs = collect(['category','condition','location','price_min','price_max'])->contains(fn ($k) => request()->filled($k)) || (request('sort') && request('sort') !== 'relevant'); @endphp
-    <form method="GET" class="card card-body mb-4 grid grid-cols-2 md:grid-cols-4 gap-2 items-end" x-data="{open: {{ $filtresActifs ? 'true' : 'false' }}}">
+    <form method="GET" class="card card-body mb-4 space-y-2" x-data="{open: {{ $filtresActifs ? 'true' : 'false' }}}">
         @if($tab==='saved')<input type="hidden" name="tab" value="saved">@endif
-        <input name="q" value="{{ request('q') }}" placeholder="🔍 Rechercher une annonce…" class="input col-span-2" enterkeyhint="search">
-        <div class="col-span-2 flex gap-2 md:hidden">
-            <button type="button" class="btn btn-ghost flex-1" @click="open=!open" x-text="open ? 'Masquer les filtres' : 'Filtres{{ $filtresActifs ? ' •' : '' }}'"></button>
-            <button class="btn btn-primary flex-1">Rechercher</button>
+        <div class="flex flex-wrap gap-2">
+            <input name="q" value="{{ request('q') }}" placeholder="🔍 Rechercher une annonce…" class="input flex-1 min-w-[12rem]" enterkeyhint="search">
+            <button type="button" class="btn btn-ghost" @click="open=!open" :aria-expanded="open" x-text="open ? 'Masquer les filtres' : 'Filtres{{ $filtresActifs ? ' •' : '' }}'"></button>
+            <button class="btn btn-primary">Rechercher</button>
         </div>
-        <div class="col-span-2 grid grid-cols-2 gap-2 md:contents" :class="!open && 'max-md:hidden'">
+        <div x-show="open" x-cloak x-transition class="grid grid-cols-2 md:grid-cols-4 gap-2 pt-1">
             <select name="category" class="select" aria-label="Catégorie">
                 <option value="">Catégorie</option>
                 @foreach($categories as $k=>$l)<option value="{{ $k }}" @selected(request('category')===$k)>{{ $l }}</option>@endforeach
@@ -31,11 +31,11 @@
                 @foreach($conditions as $k=>$l)<option value="{{ $k }}" @selected(request('condition')===$k)>{{ $l }}</option>@endforeach
             </select>
             <input name="location" value="{{ request('location') }}" placeholder="Lieu" class="input">
+            <select name="sort" class="select" aria-label="Tri">@foreach($sorts as $k=>$l)<option value="{{ $k }}" @selected(request('sort','relevant')===$k)>{{ $l }}</option>@endforeach</select>
             <input name="price_min" type="number" min="0" inputmode="numeric" value="{{ request('price_min') }}" placeholder="Prix min" class="input">
             <input name="price_max" type="number" min="0" inputmode="numeric" value="{{ request('price_max') }}" placeholder="Prix max" class="input">
-            <select name="sort" class="select" aria-label="Tri">@foreach($sorts as $k=>$l)<option value="{{ $k }}" @selected(request('sort','relevant')===$k)>{{ $l }}</option>@endforeach</select>
+            <a href="{{ route('marketplace.index') }}" class="btn btn-ghost justify-center">Effacer les filtres</a>
         </div>
-        <button class="btn btn-primary hidden md:inline-flex justify-center">Filtrer</button>
     </form>
 
     <div class="flex gap-2 overflow-x-auto hide-scroll mb-5">
@@ -59,7 +59,7 @@
             </div>
         </a>
         @empty
-        <x-empty span="col-span-full" icon="🛍️" :title="$tab==='saved' ? 'Aucune annonce enregistrée' : 'Aucune annonce pour ces critères'" text="Élargissez votre recherche ou publiez la première annonce de votre ville." :href="route('marketplace.create')" action="Vendre un article"/>
+        <x-empty span="col-span-full" icon="🛍️" :title="$tab==='saved' ? 'Aucune annonce en favori' : 'Aucune annonce pour ces critères'" text="Élargissez votre recherche ou publiez la première annonce de votre ville." :href="route('marketplace.create')" action="Vendre un article"/>
         @endforelse
     </div>
     <div class="mt-6">{{ $listings->withQueryString()->links() }}</div>

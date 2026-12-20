@@ -8,7 +8,7 @@
     </div>
 
     <div class="tabs mb-5">
-        @foreach(['feed'=>'Pour vous','history'=>'Historique','saved'=>'Enregistrées','playlists'=>'Playlists'] as $k=>$l)
+        @foreach(['feed'=>'Pour vous','history'=>'Historique','saved'=>'Favoris','playlists'=>'Playlists'] as $k=>$l)
         <a href="#{{ $k }}" :class="tab==='{{ $k }}' ? 'tab-item active' : 'tab-item'">{{ $l }}</a>
         @endforeach
     </div>
@@ -68,7 +68,7 @@
             @foreach($saved as $s)@if($s->post)@include('watch._card', ['video'=>$s->post])@endif @endforeach
         </div>
         @else
-        <div class="card card-body text-center text-muted py-10">Aucune vidéo enregistrée.</div>
+        <div class="card card-body text-center text-muted py-10">Aucune vidéo en favori.</div>
         @endif
     </div>
 

@@ -30,7 +30,7 @@ class PostService
         $post = $user->posts()->create([
             'content'         => app(WordFilterService::class)->apply($data['content'] ?? null),
             'type'            => $this->detectType($data, $files),
-            'privacy'         => $data['privacy'] ?? $user->privacy_posts_default ?? 'friends',
+            'privacy'         => $data['privacy'] ?? $user->privacy_posts_default ?? 'public',
             'comments_disabled'  => (bool) ($data['comments_disabled'] ?? false),
             'reactions_disabled' => (bool) ($data['reactions_disabled'] ?? false),
             'feeling'         => $data['feeling'] ?? null,

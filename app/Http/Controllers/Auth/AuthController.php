@@ -33,8 +33,20 @@ class AuthController extends Controller
     public function __construct(private TwoFactorService $twoFactor) {}
 
     // ─── Pages ───────────────────────────────────────────────────────────────
-    public function showLogin()   { return view('auth.login'); }
-    public function showRegister(){ return view('auth.register'); }
+    public function showLogin(Request $request)    { $this->rememberDestination($request); return view('auth.login'); }
+    public function showRegister(Request $request) { $this->rememberDestination($request); return view('auth.register'); }
+
+    /**
+     * Un visiteur qui voulait agir sur une page (« ?next=/s/publication/5 ») y revient après connexion ou inscription.
+     * Seul un chemin interne est accepté : jamais d'adresse extérieure (redirection ouverte).
+     */
+    private function rememberDestination(Request $request): void
+    {
+        $next = (string) $request->query('next', '');
+        if ($next !== '' && preg_match('#^/(?![/\\\\])[^\r\n]*$#', $next) && strlen($next) <= 500) {
+            $request->session()->put('url.intended', url($next));
+        }
+    }
 
     // ─── Inscription ─────────────────────────────────────────────────────────
     public function register(RegisterRequest $request)
@@ -63,7 +75,7 @@ class AuthController extends Controller
         $request->session()->regenerate();
         Auth::login($user, true);
 
-        return redirect()->route('feed.index')->with('success', __('app.welcome'));
+        return redirect()->intended(route('feed.index'))->with('success', __('app.welcome'));
     }
 
     // ─── Connexion ────────────────────────────────────────────────────────────

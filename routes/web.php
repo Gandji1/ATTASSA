@@ -96,6 +96,17 @@ Route::middleware(['guest', 'throttle:guest'])->group(function () {
     Route::post('/appeal', [AppealController::class, 'guestStore'])->middleware('throttle:5,10')->name('appeals.guest.store');
 });
 
+Route::get('/sitemap.xml', [\App\Http\Controllers\SitemapController::class, 'sitemap'])->name('sitemap');
+Route::get('/robots.txt', [\App\Http\Controllers\SitemapController::class, 'robots'])->name('robots');
+
+// ─── Visiteurs sans compte : parcourir (lecture seule), connexion demandée à l'action ───
+Route::middleware('throttle:global')->group(function () {
+    Route::get('/', [FeedController::class, 'index'])->name('feed.index');
+    Route::get('/decouvrir/plus', [\App\Http\Controllers\VisiteurController::class, 'more'])->name('visiteur.more');
+    Route::get('/recherche', [\App\Http\Controllers\VisiteurController::class, 'search'])->name('visiteur.search');
+    Route::get('/annonces', [\App\Http\Controllers\VisiteurController::class, 'marketplace'])->name('visiteur.marketplace');
+});
+
 Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('auth.logout');
     Route::view('/email/verify', 'auth.verify-email')->name('verification.notice');
@@ -103,7 +114,6 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::post('/email/verification-notification', [AuthController::class, 'resendVerification'])->middleware('throttle:6,1')->name('verification.send');
 
     // ─── Feed ─────────────────────────────────────────────────────────────
-    Route::get('/', [FeedController::class, 'index'])->name('feed.index');
     Route::get('/feed/fresh', [FeedController::class, 'fresh'])->name('feed.fresh');
     Route::get('/feed/more', [FeedController::class, 'loadMore'])->name('feed.more');
     Route::get('/feed/chronological', [FeedController::class, 'chronological'])->name('feed.chronological');

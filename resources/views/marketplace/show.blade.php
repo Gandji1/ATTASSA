@@ -110,7 +110,7 @@
             @else
             <div class="card card-body space-y-3">
                 <button class="btn btn-primary w-full" x-on:click="contact()">💬 Écrire au vendeur</button>
-                <button type="button" class="btn btn-ghost w-full" x-on:click="toggleSave()" x-text="saved ? '★ Enregistrée' : '☆ Enregistrer'"></button>
+                <button type="button" class="btn btn-ghost w-full" x-on:click="toggleSave()" x-text="saved ? '⭐ Favori' : '☆ Favori'"></button>
             </div>
 
             @if($secure)

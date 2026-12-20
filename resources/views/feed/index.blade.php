@@ -4,6 +4,15 @@
 
 <div class="max-w-[42rem] mx-auto px-3 py-4">
 
+    {{-- Recherche par mot-clé : publications, personnes, pages, groupes --}}
+    <form action="{{ route('search.index') }}" method="GET" role="search" class="relative mb-4">
+        <input type="hidden" name="type" value="posts">
+        <svg class="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-muted pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 10.5a6.5 6.5 0 11-13 0 6.5 6.5 0 0113 0z"/></svg>
+        <input type="search" name="q" maxlength="100" enterkeyhint="search" autocomplete="off" placeholder="Rechercher un mot-clé, une personne, une page…" aria-label="Rechercher"
+               class="input-field w-full pl-12 pr-24 h-12 rounded-full shadow-sm">
+        <button class="btn btn-primary btn-sm absolute right-1.5 top-1/2 -translate-y-1/2 rounded-full px-4">Chercher</button>
+    </form>
+
     {{-- Stories --}}
     <div class="card mb-4 p-3 overflow-hidden">
         <div class="flex gap-2 overflow-x-auto no-scroll pb-1 -mx-1 px-1">

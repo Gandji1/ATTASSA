@@ -13,6 +13,10 @@ class FeedController extends Controller
 
     public function index(Request $request)
     {
+        // Visiteur sans compte : découverte en lecture seule (connexion demandée à l'action)
+        if (! Auth::check()) {
+            return app(VisiteurController::class)->home($request);
+        }
         $user  = Auth::user();
         $view  = $request->input('view') === 'chrono' ? 'chrono' : 'algo';
         $posts = $this->feedService->getFeedPosts($user, 1, $view);

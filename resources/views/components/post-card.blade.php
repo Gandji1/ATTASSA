@@ -128,7 +128,7 @@ $isSaved = $me && $isModel
                     @endif
                     <button onclick="openBoost({{ $postId }})" data-min="{{ config('monetization.ads.boost_min_budget') }}" data-cpm="{{ config('monetization.ads.cpm') }}" class="dropdown-item boost-open">🚀 Booster</button>
                 @endif
-                <button @click="toggleSave()" class="dropdown-item"><span x-text="saved ? '🔖 Retirer des enregistrements' : '🔖 Enregistrer'">🔖 Enregistrer</span></button>
+                <button @click="toggleSave()" class="dropdown-item"><span x-text="saved ? '⭐ Retirer des favoris' : '⭐ Ajouter aux favoris'">⭐ Ajouter aux favoris</span></button>
                 @if(! $isMine)
                     <button @click="hide()" class="dropdown-item">🚫 Masquer cette publication</button>
                     @if($authorId && ! $pageEntity)
@@ -254,7 +254,7 @@ $isSaved = $me && $isModel
     <div class="post-stats px-4 py-1" x-show="rxnTotal > 0 || cmtTotal > 0 || shares > 0" @if($rxnCount + $cmtCount + $shCount === 0) x-cloak @endif>
         <span class="text-sm text-muted"><span x-show="rxnTotal > 0">👍❤️ <span x-text="rxnTotal">{{ $rxnCount }}</span></span></span>
         <div class="flex gap-4 text-sm text-muted">
-            <button x-show="cmtTotal > 0" @click="showComments=!showComments" class="hover:underline"><span x-text="cmtTotal">{{ $cmtCount }}</span> commentaire<span x-show="cmtTotal > 1">s</span></button>
+            <button x-show="cmtTotal > 0" @click="{{ $me ? 'showComments=!showComments' : "\$store.login.ask('lire les commentaires')" }}" class="hover:underline"><span x-text="cmtTotal">{{ $cmtCount }}</span> commentaire<span x-show="cmtTotal > 1">s</span></button>
             <span x-show="shares > 0"><span x-text="shares">{{ $shCount }}</span> partage<span x-show="shares > 1">s</span></span>
         </div>
     </div>
@@ -262,15 +262,51 @@ $isSaved = $me && $isModel
     {{-- Actions --}}
     <div class="post-footer">
         <div class="post-actions">
+            @guest
+            {{-- Visiteur sans compte : les boutons sont visibles, mais chaque action invite à se connecter --}}
+            <div class="flex-1" x-data="{ bar:false, touch: window.matchMedia('(hover: none)').matches, emojis:['👍','❤️','😂','😮','😢','😡','🙏'] }" @mouseleave="if(!touch) bar=false" @click.outside="bar=false">
+                <div class="relative">
+                    <button type="button" class="post-action-btn w-full" @mouseenter="if(!touch) bar=true" @click="touch ? bar=!bar : $store.login.ask('réagir à cette publication')">
+                        <span>👍</span> <span>J'aime</span>
+                    </button>
+                    <div x-show="bar" x-cloak class="reactions-bar" @mouseenter="bar=true" style="bottom:calc(100% + 6px);top:auto;left:0;right:auto">
+                        <template x-for="e in emojis" :key="e">
+                            <div class="relative group" @click.stop="bar=false;$store.login.ask('réagir à cette publication')"><span class="reaction-emoji" x-text="e"></span></div>
+                        </template>
+                    </div>
+                </div>
+            </div>
+            @if(! $commentsOff)
+            <button type="button" class="post-action-btn flex-1" @click="$store.login.ask('commenter')">
+                <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
+                Commenter
+            </button>
+            @endif
+            @if($privacy === 'public' && $isModel)
+            <div class="flex-1 relative" x-data="{ o:false }" @click.outside="o=false">
+                <button type="button" class="post-action-btn w-full" @click="o=!o">
+                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/></svg>
+                    Partager
+                </button>
+                <div x-show="o" x-cloak class="dropdown-menu" style="bottom:calc(100% + 6px);top:auto;left:50%;transform:translateX(-50%)" @click="o=false">
+                    <x-share-menu :subject="$shareTarget" variant="menu" />
+                </div>
+            </div>
+            @endif
+            <button type="button" class="post-action-btn" @click="$store.login.ask('ajouter aux favoris')" title="Ajouter aux favoris">
+                <span class="text-lg leading-none">☆</span> <span class="hidden sm:inline">Favori</span>
+            </button>
+            @endguest
+            @auth
             {{-- Réaction --}}
             @if($canReact)
-            <div class="flex-1" x-data="reactions({{ $postId }}, @js($myRxn), {{ $rxnCount }})" @mouseleave="showBar=false">
+            <div class="flex-1" x-data="reactions({{ $postId }}, @js($myRxn), {{ $rxnCount }})" @mouseleave="if(!touch) showBar=false" @click.outside="showBar=false">
                 <div class="relative">
-                    <button class="post-action-btn w-full" :class="myReaction ? 'text-primary font-semibold' : ''" @mouseenter="showBar=true" @touchstart.passive="startPress()" @touchend="endPress()" @contextmenu.prevent @click="quickReact()">
+                    <button class="post-action-btn w-full" :class="myReaction ? 'text-primary font-semibold' : ''" @mouseenter="if(!touch) showBar=true" @touchstart.passive="startPress()" @touchend="endPress()" @contextmenu.prevent @click="quickReact()">
                         <span x-text="activeEmoji">👍</span>
                         <span x-text="activeLabel">J'aime</span>
                     </button>
-                    <div x-show="showBar" x-cloak class="reactions-bar" @mouseenter="showBar=true" @mouseleave="showBar=false" style="bottom:calc(100% + 6px);top:auto;left:0;right:auto">
+                    <div x-show="showBar" x-cloak class="reactions-bar" @mouseenter="showBar=true" @mouseleave="if(!touch) showBar=false" style="bottom:calc(100% + 6px);top:auto;left:0;right:auto">
                         <template x-for="e in emojis" :key="e.type">
                             <div class="relative group" @click.stop="react(e.type)">
                                 <span class="reaction-emoji" :class="myReaction===e.type?'ring-2 ring-primary rounded-full':''"><span x-text="e.emoji"></span></span>
@@ -316,6 +352,15 @@ $isSaved = $me && $isModel
                 </div>
             </div>
             @endif
+
+            @endauth
+            {{-- Favori --}}
+            @auth
+            <button type="button" class="post-action-btn" :class="saved ? 'text-amber-500 font-semibold' : ''" @click="toggleSave()" :aria-pressed="saved" title="Ajouter aux favoris">
+                <span x-text="saved ? '⭐' : '☆'" class="text-lg leading-none">☆</span>
+                <span class="hidden sm:inline">Favori</span>
+            </button>
+            @endauth
         </div>
 
         {{-- Zone de commentaires --}}

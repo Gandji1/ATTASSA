@@ -44,7 +44,7 @@ class SearchController extends Controller
                     ->whereLike('posts.content', '%'.addcslashes($q, '%_\\').'%')
                     ->with('user','media','poll.options','postable','sharedPost.user','sharedPost.media')
                     ->orderByRaw('COALESCE(posts.published_at, posts.created_at) DESC')
-                    ->limit(10)
+                    ->limit($type === 'posts' ? 30 : 10)
                     ->get();
                 $posts->each->markSeenBy(Auth::user());   // issues de visibleTo
                 $results['posts'] = app(\App\Services\FeedService::class)->decorateCollection($posts, Auth::user());

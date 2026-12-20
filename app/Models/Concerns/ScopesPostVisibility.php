@@ -81,6 +81,25 @@ trait ScopesPostVisibility
             });
     }
 
+    /**
+     * Publications qu'un VISITEUR sans compte peut lire : uniquement ce qui est destiné à « tout le monde ».
+     * Jamais d'ami, de groupe privé, de page non publiée, de contenu réservé aux abonnés payants,
+     * de publication programmée, ni d'auteur banni.
+     */
+    public function scopePublicToAll(Builder $query): Builder
+    {
+        return $query
+            ->where('posts.privacy', 'public')
+            ->where(fn ($q) => $q->whereNull('posts.published_at')->orWhere('posts.published_at', '<=', now()))
+            ->whereIn('posts.user_id', User::query()->where('is_banned', false)->select('id'))
+            ->where(fn ($q) => $q
+                ->where('posts.postable_type', User::class)
+                ->orWhere(fn ($g) => $g->where('posts.postable_type', Group::class)
+                    ->whereIn('posts.postable_id', Group::query()->where('is_banned', false)->where('privacy', 'public')->select('id')))
+                ->orWhere(fn ($pg) => $pg->where('posts.postable_type', Page::class)->where('posts.subscribers_only', false)
+                    ->whereIn('posts.postable_id', Page::query()->where('is_published', true)->where('is_banned', false)->select('id'))));
+    }
+
     private static function audienceExists(int $viewerId, string $mode): \Closure
     {
         return fn ($s) => $s->select(\Illuminate\Support\Facades\DB::raw(1))->from('post_audiences as pa')

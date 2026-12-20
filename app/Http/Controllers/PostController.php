@@ -132,7 +132,7 @@ class PostController extends Controller
         $original = ($post->shared_post_id && $post->sharedPost) ? $post->sharedPost : $post;
         $this->authorize('share', $original);
 
-        $shared = $this->postService->sharePost($user, $original, $request->message, $request->privacy ?? $user->privacy_posts_default ?? 'friends');
+        $shared = $this->postService->sharePost($user, $original, $request->message, $request->privacy ?? $user->privacy_posts_default ?? 'public');
         $original->increment('shares_count');
         \App\Services\Ranking\EngagementRanker::touch($original->id);
         if ($original->user_id !== $user->id) {

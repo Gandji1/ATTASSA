@@ -39,6 +39,7 @@
     @endif
 
     @vite(['resources/css/app.css','resources/js/app.js'])
+    @auth<script>window.__defaultPrivacy=@js(auth()->user()->privacy_posts_default ?: 'public');</script>@endauth
     @stack('head')
 </head>
 <body class="h-full @auth @if(! View::hasSection('no_bottom_nav')) has-bottom-nav @endif @endauth" x-data x-init="$store.theme.init(); $store.notifications.init()">
@@ -47,6 +48,7 @@
 @php
 $navLinks = [
     ['route'=>'friends.*',     'href'=>route('friends.index'),      'icon'=>'👥', 'label'=>__('app.friends')],
+    ['route'=>'feed.saved',    'href'=>route('feed.saved'),         'icon'=>'⭐', 'label'=>'Favoris'],
     ['route'=>'messages.*',    'href'=>route('messages.index'),     'icon'=>'💬', 'label'=>__('app.messages')],
     ['route'=>'groups.*',      'href'=>route('groups.index'),       'icon'=>'🏘️', 'label'=>__('app.groups')],
     ['route'=>'pages.*',       'href'=>route('pages.index'),        'icon'=>'📄', 'label'=>__('app.pages')],
@@ -143,6 +145,13 @@ $navLinks = [
     </div>
 
     {{-- Navigation centrale --}}
+    @guest
+    <div class="navbar-nav hidden md:flex">
+        <a href="{{ route('feed.index') }}" class="navbar-icon {{ request()->routeIs('feed.index') ? 'active' : '' }}" data-tooltip="{{ __('app.feed') }}" aria-label="{{ __('app.feed') }}">🏠</a>
+        <a href="{{ route('visiteur.marketplace') }}" class="navbar-icon {{ request()->routeIs('visiteur.marketplace') ? 'active' : '' }}" data-tooltip="{{ __('app.marketplace') }}" aria-label="{{ __('app.marketplace') }}">🛒</a>
+    </div>
+    @endguest
+    @auth
     <div class="navbar-nav hidden md:flex">
         @foreach([
             ['route'=>'feed.index',       'icon'=>'home',       'label'=>__('app.feed')],
@@ -172,6 +181,7 @@ $navLinks = [
         </a>
         @endforeach
     </div>
+    @endauth
 
     {{-- Droite --}}
     <div class="flex items-center gap-1 ml-auto">
@@ -195,6 +205,14 @@ $navLinks = [
                 </button>
             </div>
         </div>
+
+        @guest
+        <a href="{{ route('visiteur.search') }}" class="navbar-icon sm:hidden" style="min-width:2.5rem;padding:.4rem" aria-label="{{ __('app.search') }}">
+            <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path stroke-linecap="round" d="M21 21l-4.35-4.35"/></svg>
+        </a>
+        <a href="{{ route('auth.login', ['next' => request()->getRequestUri()]) }}" class="btn btn-ghost btn-sm">Connexion</a>
+        <a href="{{ route('auth.register', ['next' => request()->getRequestUri()]) }}" class="btn btn-primary btn-sm">S'inscrire</a>
+        @endguest
 
         {{-- Messages --}}
         @auth
@@ -327,6 +345,21 @@ $navLinks = [
 
     {{-- SIDEBAR GAUCHE --}}
     <aside class="sidebar-left hidden lg:block">
+        @guest
+        <a href="{{ route('feed.index') }}" class="sidebar-link"><span>🏠</span><span>{{ __('app.feed') }}</span></a>
+        <a href="{{ route('visiteur.marketplace') }}" class="sidebar-link"><span>🛒</span><span>{{ __('app.marketplace') }}</span></a>
+        <a href="{{ route('visiteur.search') }}" class="sidebar-link"><span>🔎</span><span>{{ __('app.search') }}</span></a>
+        <div class="sidebar-divider"></div>
+        <div class="p-3 rounded-xl text-sm" style="background:var(--c-hover)">
+            <p class="font-bold mb-1">Envie de participer ?</p>
+            <p class="text-muted text-xs mb-3">Aimez, commentez, publiez, vendez et discutez avec la communauté.</p>
+            <a href="{{ route('auth.register', ['next' => request()->getRequestUri()]) }}" class="btn btn-primary btn-sm w-full">Créer un compte gratuit</a>
+        </div>
+        <div class="px-3 py-4 text-xs text-muted">
+            <a href="{{ route('terms') }}" class="hover:underline">Conditions</a> · <a href="{{ route('privacy') }}" class="hover:underline">Confidentialité</a> · <a href="{{ route('cookies') }}" class="hover:underline">Cookies</a>
+            <p class="mt-2">© {{ date('Y') }} Attasa Book</p>
+        </div>
+        @endguest
         @auth
         <a href="{{ route('profile.show', auth()->user()->username ?? auth()->user()->id) }}"
            class="sidebar-link mb-1" style="font-weight:700">
@@ -408,6 +441,10 @@ $navLinks = [
     </div>
 </div>
 @endauth
+
+@guest
+@include('partials.login-modal')
+@endguest
 
 {{-- Toast container (notifications temps réel) --}}
 <div id="toast-container" class="toast-container" x-data></div>

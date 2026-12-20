@@ -31,7 +31,7 @@
             <div class="text-sm text-muted mt-2">{{ number_format($post->views_count) }} vues</div>
 
             <div class="flex flex-wrap items-center gap-2 mt-3 pb-3">
-                <button type="button" class="btn btn-ghost" x-on:click="toggleSave()" x-text="saved ? '★ Enregistrée' : '☆ Enregistrer'"></button>
+                <button type="button" class="btn btn-ghost" x-on:click="toggleSave()" x-text="saved ? '⭐ Favori' : '☆ Favori'"></button>
                 <div class="relative" x-data="{open:false, lists:[], title:'', async load(){ this.lists = await act('{{ route('watch.playlists.mine') }}?post={{ $post->id }}','GET',null,{silent:true}); },
                         async toggle(l){ try{ if(l.has){ await act('/watch/playlists/'+l.id+'/videos/{{ $post->id }}','DELETE') } else { await act('/watch/playlists/'+l.id+'/add','POST',{post_id:{{ $post->id }}}) } l.has=!l.has; toast(l.has?'Ajoutée à la playlist':'Retirée de la playlist','success') }catch(e){} },
                         async create(){ if(!this.title.trim()) return; try{ const p=await act('{{ route('watch.playlists.store') }}','POST',{title:this.title}); await act('/watch/playlists/'+p.id+'/add','POST',{post_id:{{ $post->id }}}); this.title=''; await this.load(); toast('Playlist créée','success') }catch(e){} } }"

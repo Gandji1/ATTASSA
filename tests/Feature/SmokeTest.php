@@ -110,9 +110,11 @@ class SmokeTest extends TestCase
         $this->actingAs($this->admin)->get($url)->assertOk();
     }
 
-    public function test_un_visiteur_est_renvoye_vers_la_connexion(): void
+    public function test_un_visiteur_est_renvoye_vers_la_connexion_pour_les_pages_privees(): void
     {
-        $this->get('/')->assertRedirect('/login');
+        $this->get('/messages')->assertRedirect('/login');
+        $this->get('/wallet')->assertRedirect('/login');
+        $this->get('/')->assertOk();   // l'accueil, lui, est ouvert : parcours en lecture seule
     }
 
     public function test_un_simple_membre_na_pas_acces_a_ladministration(): void

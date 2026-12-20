@@ -80,6 +80,24 @@ Alpine.store('theme', {
 /* Menu complet (mobile / tablette) */
 Alpine.store('menu', { open: false });
 
+/* Visiteur sans compte : toute action (réagir, commenter, enregistrer, suivre…) ouvre l'invitation à se connecter */
+window.isGuest = !document.querySelector('meta[name="auth-user-id"]');
+Alpine.store('login', {
+    open: false,
+    action: '',
+    ask(action = '') { this.action = action; this.open = true; },
+    get next() { return encodeURIComponent(location.pathname + location.search); },
+});
+if (window.isGuest) {
+    // Filet de sécurité : une requête d'action refusée (401) pour un visiteur ouvre l'invitation, sans message d'erreur
+    const nativeFetch = window.fetch.bind(window);
+    window.fetch = async (input, init = {}) => {
+        const r = await nativeFetch(input, init);
+        if (r.status === 401 && String(init.method || 'GET').toUpperCase() !== 'GET') Alpine.store('login').ask();
+        return r;
+    };
+}
+
 /* ─────────────────────────────────────────────────────────────
    STORE : NOTIFICATIONS
 ───────────────────────────────────────────────────────────── */
@@ -89,6 +107,7 @@ Alpine.store('notifications', {
     loaded: false,
 
     async init() {
+        if (window.isGuest) return;   // visiteur : ni compteur ni temps réel
         await this.fetchCount();
         // Écouter les nouvelles notifs en temps réel
         if (window.Echo && window.authUserId) {
@@ -155,7 +174,8 @@ Alpine.data('createPost', () => ({
     open:         false,
     content:      '',
     type:         'text',
-    privacy:      'friends',
+    // Une publication est publique d'abord ; le membre peut ensuite la restreindre (réglage « visibilité par défaut »)
+    privacy:      window.__defaultPrivacy || 'public',
     feeling:      '',
     feelingEmoji: '',
     bgColor:      '',
@@ -177,7 +197,7 @@ Alpine.data('createPost', () => ({
     close()      { this.open = false; this.reset(); },
 
     reset() {
-        this.content=''; this.type='text'; this.privacy='friends';
+        this.content=''; this.type='text'; this.privacy=window.__defaultPrivacy || 'public';
         this.feeling=''; this.feelingEmoji=''; this.bgColor='';
         this.files=[]; this.previews=[]; this.location='';
         this.pollOptions=['','']; this.pollEndsAt=''; this.pollMultiple=false; this.tab='text'; this.loading=false;
@@ -261,6 +281,8 @@ Alpine.data('reactions', (postId, initialType, initialCount) => ({
     counts:        { total: initialCount },
     showBar:       false,
     pressTimer:    null,
+    // Écran tactile : pas de survol (le « mouseenter » émulé par le toucher refermerait aussitôt la barre)
+    touch:         !!(window.matchMedia && window.matchMedia('(hover: none)').matches),
     emojis: [
         { type:'like',  emoji:'👍', label:'J\'aime'   },
         { type:'love',  emoji:'❤️', label:'J\'adore'  },
@@ -291,6 +313,8 @@ Alpine.data('reactions', (postId, initialType, initialCount) => ({
         clearTimeout(this.pressTimer);
         // Appui long (tactile) : la barre s'est ouverte, ce « clic » de relâchement ne doit pas réagir
         if (this.longPressed) { this.longPressed = false; return; }
+        // Écran tactile (pas de survol) : un simple toucher déploie le choix des émotions
+        if (this.touch) { this.showBar = !this.showBar; return; }
         this.react(this.myReaction || 'like');
     },
 
@@ -457,7 +481,7 @@ Alpine.data('postManager', (init) => ({
     selExcept: init.except || [],
     myLists: null,
     editOpen: false, shareOpen: false, saving: false,
-    shareText: '', sharePrivacy: init.defaultPrivacy || 'friends',
+    shareText: '', sharePrivacy: init.defaultPrivacy || window.__defaultPrivacy || 'public',
     saved: !!init.saved,
 
     async openEdit() {
@@ -509,7 +533,7 @@ Alpine.data('postManager', (init) => ({
     async toggleSave() {
         const d = await window.act(`/posts/${this.postId}/save`, this.saved ? 'DELETE' : 'POST');
         this.saved = !!d.saved;
-        window.toast(this.saved ? 'Publication enregistrée' : 'Retirée de vos enregistrements', 'success');
+        window.toast(this.saved ? 'Ajoutée à vos favoris ⭐' : 'Retirée de vos favoris', 'success');
     },
 
     async hide() {
@@ -724,7 +748,7 @@ Alpine.data('globalSearch', () => ({
     _timer:          null,
 
     async fetchSuggestions() {
-        if (this.query.length < 2) { this.showSuggestions = false; return; }
+        if (this.query.length < 2 || window.isGuest) { this.showSuggestions = false; return; }
         clearTimeout(this._timer);
         this._timer = setTimeout(async () => {
             this.loading = true;
@@ -738,7 +762,7 @@ Alpine.data('globalSearch', () => ({
     },
 
     goSearch() {
-        if (this.query.trim()) window.location = `/search?q=${encodeURIComponent(this.query)}`;
+        if (this.query.trim()) window.location = `${window.isGuest ? '/recherche' : '/search'}?q=${encodeURIComponent(this.query)}`;
     },
 }));
 
