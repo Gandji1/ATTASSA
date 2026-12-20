@@ -137,6 +137,16 @@ Alpine.store('notifications', {
         } catch {}
     },
 
+    /** Ouverture de la cloche : on affiche la liste à jour, puis le compteur retombe à zéro (les lignes gardent leur repère « non lu » pour cet affichage). */
+    async opened() {
+        this.loaded = false;
+        await this.loadItems();
+        if (this.count > 0) {
+            this.count = 0;
+            fetch('/notifications/mark-all-read', { method: 'POST', headers: { 'X-CSRF-TOKEN': window.csrfToken, 'Accept': 'application/json' } }).catch(() => {});
+        }
+    },
+
     async loadItems() {
         if (this.loaded) return;
         try {
@@ -184,6 +194,8 @@ Alpine.store('messages', {
         // Filet de sécurité : sans temps réel (réseau coupé, Reverb injoignable), la pastille reste juste
         setInterval(() => { if (!document.hidden) this.fetchCount(); }, window.Echo ? 90000 : 30000);
         document.addEventListener('visibilitychange', () => { if (!document.hidden) this.fetchCount(); });
+        // Retour arrière (page restaurée depuis le cache du navigateur) : la pastille ne doit pas rester périmée
+        window.addEventListener('pageshow', (e) => { if (e.persisted) { this.fetchCount(); Alpine.store('notifications').fetchCount(); } });
     },
 
     async fetchCount() {

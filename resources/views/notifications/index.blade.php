@@ -8,14 +8,14 @@
     </div>
     <div class="space-y-2">
         @forelse($notifications as $notif)
-        <div class="card flex items-start gap-3 {{ $notif->read_at ? '' : 'border-l-4' }}" style="{{ $notif->read_at ? '' : 'border-left-color:var(--c-primary)' }}">
+        <a href="{{ $notif->data['url'] ?? '#' }}" class="card flex items-start gap-3 hover:bg-hover {{ $notif->read_at ? '' : 'border-l-4' }}" style="text-decoration:none;color:inherit;{{ $notif->read_at ? '' : 'border-left-color:var(--c-primary)' }}">
             <img src="{{ $notif->data['sender_avatar'] ?? asset('images/default-avatar.svg') }}" class="avatar avatar-md flex-shrink-0">
             <div class="flex-1">
                 <p class="text-sm">{{ $notif->data['message'] ?? '' }}</p>
                 <p class="text-xs text-muted mt-1">{{ $notif->created_at->diffForHumans() }}</p>
             </div>
             @if(!$notif->read_at)<div class="w-2.5 h-2.5 rounded-full bg-primary flex-shrink-0 mt-1"></div>@endif
-        </div>
+        </a>
         @empty
         <x-empty icon="🔔" title="Aucune notification" text="Les réactions, commentaires, cadeaux et demandes d'amis apparaîtront ici."/>
         @endforelse

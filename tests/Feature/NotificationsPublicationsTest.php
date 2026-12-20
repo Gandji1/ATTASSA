@@ -231,4 +231,28 @@ class NotificationsPublicationsTest extends TestCase
         $script = file_get_contents(base_path('docker/entrypoint.sh'));
         $this->assertStringContainsString('${REDIS_QUEUE:-default}', $script, 'sinon notifications, e-mails et push restent bloqués dans la file');
     }
+
+    public function test_la_liste_json_de_la_cloche_puis_le_compteur_retombe_a_zero(): void
+    {
+        [$auteur, $ami] = [$this->membre(), $this->membre()];
+        $this->amis($auteur, $ami);
+        $this->publier($auteur)->assertCreated();
+        $this->actingAs($ami)->getJson('/notifications/count')->assertJson(['count' => 1]);
+
+        $liste = $this->actingAs($ami)->getJson('/notifications?format=json&per_page=20')->assertOk();
+        $liste->assertJsonPath('unread_count', 1)->assertJsonPath('data.0.read_at', null);
+        $this->assertStringContainsString('a publié', $liste->json('data.0.data.message'));
+
+        $this->actingAs($ami)->postJson('/notifications/mark-all-read')->assertOk();
+        $this->actingAs($ami)->getJson('/notifications/count')->assertJson(['count' => 0]);
+    }
+
+    public function test_ouvrir_la_page_des_notifications_remet_le_compteur_a_zero_mais_garde_le_repere(): void
+    {
+        [$auteur, $ami] = [$this->membre(), $this->membre()];
+        $this->amis($auteur, $ami);
+        $this->publier($auteur)->assertCreated();
+        $this->actingAs($ami)->get('/notifications')->assertOk()->assertSee('border-l-4', false);
+        $this->actingAs($ami)->getJson('/notifications/count')->assertJson(['count' => 0]);
+    }
 }
