@@ -4,7 +4,7 @@
 <div class="max-w-4xl mx-auto px-4 py-6" x-data="{tab:'requests', tabs:['requests','friends','suggestions','sent','muted','blocked'], fromHash(){ const h=location.hash.slice(1); this.tab=this.tabs.includes(h)?h:this.tab; }}" x-init="fromHash()" @hashchange.window="fromHash()">
     <div class="flex items-center justify-between mb-6">
         <h1 class="text-2xl font-bold">Amis</h1>
-        <a href="{{ route('friends.lists') }}" class="btn-ghost text-sm">📋 Mes listes d'amis</a>
+        <a href="{{ route('friends.lists') }}" class="btn-ghost text-sm"><x-icon name="list" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Mes listes d'amis</a>
     </div>
     <div class="tab-nav mb-6 overflow-x-auto">
         <button @click="tab='requests'" :class="tab==='requests'?'active':''" class="tab-item">Demandes {{ $requests->count() ? '('.$requests->count().')':'' }}</button>

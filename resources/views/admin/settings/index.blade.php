@@ -4,7 +4,7 @@
 @section('content')
 @php $titres = ['general'=>'Général','security'=>'Sécurité','media'=>'Médias','monetization'=>'Monétisation','moderation'=>'Modération','email'=>'E-mail']; @endphp
 <div class="max-w-4xl mx-auto px-4 py-6" x-data="{msg:'', err:''}">
-    <h1 class="text-2xl font-bold mb-6">⚙️ Paramètres du site</h1>
+    <h1 class="text-2xl font-bold mb-6"><x-icon name="settings" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Paramètres du site</h1>
 
     <form id="settings-form" class="space-y-5" @submit.prevent="
         msg=''; err='';
@@ -61,7 +61,7 @@
     </form>
 
     <div class="card card-body mt-8 flex items-center justify-between">
-        <div><h2 class="font-bold">📢 Annonces système</h2><p class="text-sm text-muted">Bandeaux affichés à tous les membres.</p></div>
+        <div><h2 class="font-bold"><x-icon name="megaphone" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Annonces système</h2><p class="text-sm text-muted">Bandeaux affichés à tous les membres.</p></div>
         <a href="{{ route('admin.announcements.index') }}" class="btn-primary">Gérer les annonces</a>
     </div>
 </div>

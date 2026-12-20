@@ -21,9 +21,9 @@
                         @if($r->status!=='pending') · {{ $r->status==='approved'?'Accordée':'Refusée' }} par {{ $r->reviewedBy?->full_name }}{{ $r->admin_note ? ' — '.$r->admin_note : '' }}@endif</p>
                     @if($r->status==='pending')
                     <div class="flex flex-wrap gap-2 mt-2 text-sm">
-                        <a class="underline" target="_blank" href="{{ route('admin.verification.document', [$r, 'id']) }}">📄 Pièce d'identité</a>
+                        <a class="underline" target="_blank" href="{{ route('admin.verification.document', [$r, 'id']) }}"><x-icon name="file" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Pièce d'identité</a>
                         @foreach($r->documents['proof'] ?? [] as $i=>$p)
-                        <a class="underline" target="_blank" href="{{ route('admin.verification.document', [$r, 'proof', $i]) }}">📎 Justificatif {{ $i+1 }}</a>
+                        <a class="underline" target="_blank" href="{{ route('admin.verification.document', [$r, 'proof', $i]) }}"><x-icon name="paperclip" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Justificatif {{ $i+1 }}</a>
                         @endforeach
                     </div>
                     @endif

@@ -117,7 +117,7 @@
     <div class="card card-body border border-red-200">
         <h2 class="font-bold text-red-600 mb-1">Zone sensible</h2>
         <p class="text-sm text-muted mb-3">Supprimer la page met fin aux abonnements payants (aucun nouveau prélèvement).</p>
-        <button type="button" class="btn-ghost text-red-600" onclick="if(confirm('Supprimer définitivement cette page ?'))act('{{ route('pages.destroy', $page) }}','DELETE').then(()=>location.href='{{ route('pages.index') }}')">🗑️ Supprimer la page</button>
+        <button type="button" class="btn-ghost text-red-600" onclick="if(confirm('Supprimer définitivement cette page ?'))act('{{ route('pages.destroy', $page) }}','DELETE').then(()=>location.href='{{ route('pages.index') }}')"><x-icon name="trash" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Supprimer la page</button>
     </div>
     @endcan
 </div>

@@ -1,7 +1,7 @@
 {{-- Informations propres au reel (musique, remix) sous la carte de publication --}}
 <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted px-2 -mt-1">
     <span>👁 {{ number_format($reel->views_count) }} vue(s)</span>
-    @if($reel->audio_name)<span>🎵 {{ $reel->audio_name }}@if($reel->audio_artist) — {{ $reel->audio_artist }}@endif</span>@endif
+    @if($reel->audio_name)<span><x-icon name="music" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ $reel->audio_name }}@if($reel->audio_artist) — {{ $reel->audio_artist }}@endif</span>@endif
     @if($reel->original_reel_id && $reel->originalReel)
         <a href="{{ route('reels.show', $reel->originalReel) }}" class="hover:underline">🔁 Remix du reel de {{ $reel->originalReel->user->full_name }}</a>
     @endif

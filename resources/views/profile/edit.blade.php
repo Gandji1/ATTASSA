@@ -2,7 +2,7 @@
 @section('title','Modifier le profil')
 @section('content')
 <div class="max-w-2xl mx-auto px-4 py-6" x-data="{tab:'basic'}">
-    <h1 class="text-2xl font-bold mb-6">✏️ Modifier le profil</h1>
+    <h1 class="text-2xl font-bold mb-6"><x-icon name="pencil" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Modifier le profil</h1>
 
     {{-- Onglets --}}
     <div class="tabs mb-6">
@@ -85,7 +85,7 @@
             <label class="input-label">Téléphone</label>
             <input type="tel" value="{{ auth()->user()->phone }}" class="input" disabled>
         </div>
-        <a href="{{ route('settings.index') }}" class="btn btn-ghost">⚙️ Modifier via Paramètres</a>
+        <a href="{{ route('settings.index') }}" class="btn btn-ghost"><x-icon name="settings" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Modifier via Paramètres</a>
     </div>
 </div>
 @endsection

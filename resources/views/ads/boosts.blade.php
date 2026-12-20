@@ -7,8 +7,8 @@
 @endphp
 <div class="max-w-3xl mx-auto px-4 py-6" x-data="boostsPage()">
     <div class="flex items-center justify-between mb-4 gap-2 flex-wrap">
-        <h1 class="text-2xl font-bold">🚀 Mes boosts</h1>
-        <a href="{{ route('ads.dashboard') }}" class="btn-ghost text-sm">📣 Campagnes</a>
+        <h1 class="text-2xl font-bold"><x-icon name="rocket" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Mes boosts</h1>
+        <a href="{{ route('ads.dashboard') }}" class="btn-ghost text-sm"><x-icon name="megaphone" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Campagnes</a>
     </div>
     <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
         <div class="card card-body text-center"><p class="text-xl font-bold text-primary">{{ number_format($totals['reach'],0,',',' ') }}</p><p class="text-xs text-muted">Personnes atteintes</p></div>
@@ -16,7 +16,7 @@
         <div class="card card-body text-center"><p class="text-xl font-bold">{{ number_format($totals['spent'],0,',',' ') }}</p><p class="text-xs text-muted">XOF dépensés</p></div>
         <div class="card card-body text-center"><p class="text-xl font-bold text-green-600">{{ number_format($wallet->balance,0,',',' ') }}</p><p class="text-xs text-muted">XOF disponibles · <a class="underline" href="{{ route('wallet.index') }}">recharger</a></p></div>
     </div>
-    <p class="text-sm text-muted mb-4">Pour booster : ouvrez le menu <b>⋯</b> d'une de vos publications publiques → <b>🚀 Booster</b>, à partir de {{ number_format(config('monetization.ads.boost_min_budget'),0,',',' ') }} XOF. Le budget est retenu sur votre portefeuille ; ce qui n'est pas dépensé vous est remboursé automatiquement.</p>
+    <p class="text-sm text-muted mb-4">Pour booster : ouvrez le menu <b>⋯</b> d'une de vos publications publiques → <b><x-icon name="rocket" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Booster</b>, à partir de {{ number_format(config('monetization.ads.boost_min_budget'),0,',',' ') }} XOF. Le budget est retenu sur votre portefeuille ; ce qui n'est pas dépensé vous est remboursé automatiquement.</p>
 
     @forelse($boosts as $b)
     @php [$libelle, $classe] = $etats[$b->status] ?? [$b->status, 'badge-muted']; $pct = $b->budget_held > 0 ? min(100, round((float) $b->spent / (float) $b->budget_held * 100)) : 0; $ctr = $b->impressions ? round($b->clicks / $b->impressions * 100, 1) : 0; @endphp

@@ -16,7 +16,7 @@
     <p class="mb-8" style="color:var(--color-muted,#65676B)">{{ $message }}</p>
     <div class="flex gap-3 justify-center">
         @auth
-            <a href="{{ route('feed.index') }}" class="btn-primary px-6 py-3">🏠 Accueil</a>
+            <a href="{{ route('feed.index') }}" class="btn-primary px-6 py-3"><x-icon name="home" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Accueil</a>
         @else
             <a href="{{ route('auth.login') }}" class="btn-primary px-6 py-3">Se connecter</a>
         @endauth

@@ -37,8 +37,8 @@ $canReact   = $me && ! $reactionsOff && ($isModel ? $me->can('react', $post) : t
 $canDelete  = $me && ($isModel ? $me->can('delete', $post) : (bool) data_get($post, 'can_delete'));
 $shareTarget = ($isModel && $post->shared_post_id) ? $post->sharedPost : $post;
 $canShare   = $me && $shareTarget && ($isModel ? $me->can('share', $shareTarget) : $privacy === 'public');
-$privacyIcons = ['public' => ['🌍','Public'], 'friends' => ['👥','Amis'], 'only_me' => ['🔒','Moi uniquement'], 'custom' => ['⚙️','Personnalisé'], 'page_followers' => ['📣','Abonnés de la page']];
-[$privIcon, $privLabel] = $privacyIcons[$privacy] ?? ['👥','Amis'];
+$privacyIcons = ['public' => ['globe','Public'], 'friends' => ['users','Amis'], 'only_me' => ['lock','Moi uniquement'], 'custom' => ['settings','Personnalisé'], 'page_followers' => ['megaphone','Abonnés de la page']];
+[$privIcon, $privLabel] = $privacyIcons[$privacy] ?? ['users','Amis'];
 $custom = (array) (data_get($post, 'privacy_custom') ?? []);
 $createdAt = data_get($post, 'created_at');
 $whenText  = is_string($createdAt) ? $createdAt : ($createdAt?->diffForHumans() ?? '');
@@ -63,7 +63,7 @@ $isSaved = $me && $isModel
 <article class="post-card mb-3" id="post-{{ $postId }}"
          x-data="{...postManager({id:{{ $postId }}, content:@js($content), editedAt:@js($editedAt ? (string) $editedAt : null), privacy:@js($privacy), commentsDisabled:@js($commentsOff), reactionsDisabled:@js($reactionsOff), canChangePrivacy:@js($isMine && $isProfilePost), lists:@js(array_map('intval', $custom['lists'] ?? [])), except:@js(array_map('intval', $custom['except'] ?? [])), defaultPrivacy:@js($me?->privacy_posts_default ?? 'friends'), saved:@js($isSaved)}),
                   showComments:false, showShareMenu:false, rxnTotal:{{ $rxnCount }}, cmtTotal:{{ $cmtCount }}, shares:{{ $shCount }},
-                  get privIcon(){ return {public:'🌍',friends:'👥',only_me:'🔒',custom:'⚙️'}[this.privacy] || '{{ $privIcon }}' } }"
+                  get privIcon(){ return ({public:'globe',friends:'users',only_me:'lock',custom:'settings'})[this.privacy] || '{{ $privIcon }}' } }"
          x-on:reactions-changed="rxnTotal=$event.detail.total"
          x-on:comments-changed="cmtTotal=$event.detail.total"
          itemscope itemtype="https://schema.org/SocialMediaPosting">
@@ -71,7 +71,7 @@ $isSaved = $me && $isModel
     {{-- Badge épinglé / sponsorisé --}}
     @if($isPinned)
     <div class="flex items-center gap-1.5 px-4 pt-3 pb-0 text-xs text-muted font-semibold">
-        📌 Publication épinglée
+        <x-icon name="pin" class="w-3.5 h-3.5" /> Publication épinglée
     </div>
     @endif
     @if($isSponsored)
@@ -95,16 +95,21 @@ $isSaved = $me && $isModel
                 @if($pageEntity ? $pageEntity->is_verified : data_get($user, 'is_verified'))<span class="verified-icon text-[10px]" title="Compte vérifié">✓</span>@endif
                 @if($pageEntity && $isMine)<span class="text-xs text-muted">· publié par vous</span>@endif
                 @if($feeling)<span class="text-sm text-muted">se sent <span class="font-medium">{{ $feelingEmoji }} {{ $feeling }}</span></span>@endif
-                @if($location)<span class="text-sm text-muted">📍 {{ $location }}</span>@endif
+                @if($location)<span class="text-sm text-muted inline-flex items-center gap-1"><x-icon name="map-pin" class="w-3.5 h-3.5" /> {{ $location }}</span>@endif
             </div>
             <div class="flex items-center gap-1.5 text-xs text-muted">
                 <a href="/posts/{{ $postId }}" class="hover:underline"><time itemprop="datePublished">{{ $whenText }}</time></a>
                 <span x-show="editedAt" x-cloak title="Cette publication a été modifiée">· modifiée</span>
                 <span>·</span>
                 @if($isProfilePost)
-                <span x-text="privIcon" title="{{ $privLabel }}">{{ $privIcon }}</span>
+                <span title="{{ $privLabel }}" class="inline-flex">
+                    <span x-show="privIcon==='globe'" @if($privIcon!=='globe') x-cloak @endif><x-icon name="globe" class="w-3.5 h-3.5" /></span>
+                    <span x-show="privIcon==='users'" @if($privIcon!=='users') x-cloak @endif><x-icon name="users" class="w-3.5 h-3.5" /></span>
+                    <span x-show="privIcon==='lock'" @if($privIcon!=='lock') x-cloak @endif><x-icon name="lock" class="w-3.5 h-3.5" /></span>
+                    <span x-show="privIcon==='settings' || privIcon==='megaphone'" @if(! in_array($privIcon,['settings','megaphone'])) x-cloak @endif><x-icon name="settings" class="w-3.5 h-3.5" /></span>
+                </span>
                 @else
-                <span title="{{ $privLabel }}">{{ $privIcon }}</span>
+                <span title="{{ $privLabel }}" class="inline-flex"><x-icon :name="$privIcon" class="w-3.5 h-3.5" /></span>
                 @endif
             </div>
         </div>
@@ -118,31 +123,31 @@ $isSaved = $me && $isModel
             </button>
             <div x-show="open" x-cloak class="dropdown-menu" style="min-width:13rem" @click="open=false">
                 @if($isMine || ($isModel && $pageEntity && $me && $me->can('update', $post)))
-                    <button @click="openEdit()" class="dropdown-item">✏️ Modifier</button>
+                    <button @click="openEdit()" class="dropdown-item"><x-icon name="pencil" class="w-4 h-4" /> Modifier</button>
                 @endif
                 @if($isMine)
                     @if($isProfilePost)
                         @if($isPinned)
-                        <button onclick="act('/posts/{{ $postId }}/unpin').then(()=>location.reload())" class="dropdown-item">📌 Désépingler</button>
+                        <button onclick="act('/posts/{{ $postId }}/unpin').then(()=>location.reload())" class="dropdown-item"><x-icon name="pin" class="w-4 h-4" /> Désépingler</button>
                         @else
-                        <button onclick="act('/posts/{{ $postId }}/pin').then(()=>location.reload())" class="dropdown-item">📌 Épingler sur mon profil</button>
+                        <button onclick="act('/posts/{{ $postId }}/pin').then(()=>location.reload())" class="dropdown-item"><x-icon name="pin" class="w-4 h-4" /> Épingler sur mon profil</button>
                         @endif
                     @endif
-                    <button onclick="openBoost({{ $postId }})" data-min="{{ config('monetization.ads.boost_min_budget') }}" data-cpm="{{ config('monetization.ads.cpm') }}" class="dropdown-item boost-open">🚀 Booster</button>
+                    <button onclick="openBoost({{ $postId }})" data-min="{{ config('monetization.ads.boost_min_budget') }}" data-cpm="{{ config('monetization.ads.cpm') }}" class="dropdown-item boost-open"><x-icon name="rocket" class="w-4 h-4" /> Booster</button>
                 @endif
-                <button @click="toggleSave()" class="dropdown-item"><span x-text="saved ? '⭐ Retirer des favoris' : '⭐ Ajouter aux favoris'">⭐ Ajouter aux favoris</span></button>
+                <button @click="toggleSave()" class="dropdown-item"><x-icon name="star" class="w-4 h-4" /><span x-text="saved ? 'Retirer des favoris' : 'Ajouter aux favoris'">Ajouter aux favoris</span></button>
                 @if(! $isMine)
-                    <button @click="hide()" class="dropdown-item">🚫 Masquer cette publication</button>
+                    <button @click="hide()" class="dropdown-item"><x-icon name="eye-off" class="w-4 h-4" /> Masquer cette publication</button>
                     @if($authorId && ! $pageEntity)
-                    <button onclick="act('/users/{{ $authorId }}/mute').then(()=>{toast('Vous ne verrez plus ses publications','success');document.querySelectorAll('#post-{{ $postId }}').forEach(e=>e.remove())})" class="dropdown-item">🔕 Masquer les publications de {{ e(data_get($user,'first_name') ?? 'cette personne') }}</button>
+                    <button onclick="act('/users/{{ $authorId }}/mute').then(()=>{toast('Vous ne verrez plus ses publications','success');document.querySelectorAll('#post-{{ $postId }}').forEach(e=>e.remove())})" class="dropdown-item"><x-icon name="bell-off" class="w-4 h-4" /> Masquer les publications de {{ e(data_get($user,'first_name') ?? 'cette personne') }}</button>
                     @endif
-                    <button onclick="reportContent('App\\Models\\Post',{{ $postId }})" class="dropdown-item danger">🚩 Signaler</button>
+                    <button onclick="reportContent('App\\Models\\Post',{{ $postId }})" class="dropdown-item danger"><x-icon name="flag" class="w-4 h-4" /> Signaler</button>
                 @endif
                 @if($canDelete)
-                    <button @click="remove()" class="dropdown-item danger">🗑️ Supprimer</button>
+                    <button @click="remove()" class="dropdown-item danger"><x-icon name="trash" class="w-4 h-4" /> Supprimer</button>
                 @endif
                 <div class="dropdown-divider"></div>
-                <button onclick="navigator.clipboard?.writeText('{{ url('/posts/'.$postId) }}').then(()=>toast('Lien copié !','success'))" class="dropdown-item">🔗 Copier le lien</button>
+                <button onclick="navigator.clipboard?.writeText('{{ url('/posts/'.$postId) }}').then(()=>toast('Lien copié !','success'))" class="dropdown-item"><x-icon name="link" class="w-4 h-4" /> Copier le lien</button>
             </div>
         </div>
         @endauth
@@ -220,7 +225,7 @@ $isSaved = $me && $isModel
         </a>
         @else
         <div class="p-4 bg-surface text-sm text-muted flex items-center gap-2">
-            <span>🔒</span> Ce contenu n'est plus disponible ou vous n'avez pas l'autorisation de le voir.
+            <x-icon name="lock" class="w-4 h-4" /> Ce contenu n'est plus disponible ou vous n'avez pas l'autorisation de le voir.
         </div>
         @endif
     </div>
@@ -304,7 +309,7 @@ $isSaved = $me && $isModel
             </div>
             @endif
             <button type="button" class="post-action-btn" @click="$store.login.ask('ajouter aux favoris')" title="Ajouter aux favoris">
-                <span class="text-lg leading-none">☆</span> <span class="hidden sm:inline">Favori</span>
+                <x-icon name="star" class="w-5 h-5" /> <span class="hidden sm:inline">Favori</span>
             </button>
             @endguest
             @auth
@@ -348,7 +353,7 @@ $isSaved = $me && $isModel
                     Partager
                 </button>
                 <div x-show="showShareMenu" x-cloak class="dropdown-menu" style="bottom:calc(100% + 6px);top:auto;left:50%;transform:translateX(-50%)" @click="showShareMenu=false">
-                    <button @click="shareOpen=true" class="dropdown-item">👤 Partager sur mon profil…</button>
+                    <button @click="shareOpen=true" class="dropdown-item"><x-icon name="user" class="w-4 h-4" /> Partager sur mon profil…</button>
                     @if($isModel && $privacy === 'public')
                         {{-- Vers l'extérieur : le lien pointe sur l'aperçu public, que les
                              réseaux sociaux savent lire pour afficher l'image et le texte. --}}
@@ -357,7 +362,7 @@ $isSaved = $me && $isModel
                     @else
                         {{-- Publication non publique : comportement d'origine conservé
                              (partage natif du téléphone, sinon copie du lien). --}}
-                        <button onclick="navigator.share?navigator.share({url:'{{ url('/posts/'.$postId) }}'}).catch(()=>{}):(navigator.clipboard?.writeText('{{ url('/posts/'.$postId) }}').then(()=>toast('Lien copié !','success')))" class="dropdown-item">🔗 Copier le lien</button>
+                        <button onclick="navigator.share?navigator.share({url:'{{ url('/posts/'.$postId) }}'}).catch(()=>{}):(navigator.clipboard?.writeText('{{ url('/posts/'.$postId) }}').then(()=>toast('Lien copié !','success')))" class="dropdown-item"><x-icon name="link" class="w-4 h-4" /> Copier le lien</button>
                     @endif
                 </div>
             </div>
@@ -373,7 +378,7 @@ $isSaved = $me && $isModel
             {{-- Favori --}}
             @auth
             <button type="button" class="post-action-btn" :class="saved ? 'text-amber-500 font-semibold' : ''" @click="toggleSave()" :aria-pressed="saved" title="Ajouter aux favoris">
-                <span x-text="saved ? '⭐' : '☆'" class="text-lg leading-none">☆</span>
+                <span x-show="!saved"><x-icon name="star" class="w-5 h-5" /></span><span x-show="saved" x-cloak><x-icon name="star-fill" class="w-5 h-5" /></span>
                 <span class="hidden sm:inline">Favori</span>
             </button>
             @endauth
@@ -397,8 +402,8 @@ $isSaved = $me && $isModel
                                     <div class="flex items-center gap-1 text-sm">
                                         <a :href="c.user.url" class="font-semibold hover:underline" x-text="c.user.name"></a>
                                         <span x-show="c.user.verified" class="verified-icon text-[10px]">✓</span>
-                                        <span x-show="c.is_pinned" title="Épinglé par l'auteur">📌</span>
-                                        <span x-show="c.is_hot && !c.is_pinned" x-cloak class="text-xs font-semibold text-orange-600" title="Ce commentaire fait réagir">🔥 Fait réagir</span>
+                                        <span x-show="c.is_pinned" title="Épinglé par l'auteur"><x-icon name="pin" class="w-3 h-3 inline" /></span>
+                                        <span x-show="c.is_hot && !c.is_pinned" x-cloak class="text-xs font-semibold text-orange-600" title="Ce commentaire fait réagir"><x-icon name="flame" class="w-3 h-3 inline" /> Fait réagir</span>
                                     </div>
                                     <template x-if="editing !== c.id">
                                         <p class="text-sm break-words" x-html="rich(c.content)"></p>
@@ -424,10 +429,10 @@ $isSaved = $me && $isModel
                                     <span class="relative" x-data="{m:false}" @click.outside="m=false">
                                         <button class="hover:underline" @click="m=!m" aria-label="Plus">⋯</button>
                                         <span x-show="m" x-cloak class="absolute left-0 mt-1 w-40 bg-white border rounded-lg shadow-lg z-20 py-1 text-xs text-ink" @click="m=false">
-                                            <button x-show="c.can_edit" class="block w-full text-left px-3 py-1.5 hover:bg-gray-50" @click="startEdit(c)">✏️ Modifier</button>
+                                            <button x-show="c.can_edit" class="block w-full text-left px-3 py-1.5 hover:bg-gray-50" @click="startEdit(c)"><x-icon name="pencil" class="w-4 h-4 inline" /> Modifier</button>
                                             <button x-show="c.can_pin" class="block w-full text-left px-3 py-1.5 hover:bg-gray-50" @click="togglePin(c)" x-text="c.is_pinned ? '📌 Désépingler' : '📌 Épingler'"></button>
-                                            <button x-show="c.can_delete" class="block w-full text-left px-3 py-1.5 hover:bg-gray-50 text-red-600" @click="remove(c)">🗑️ Supprimer</button>
-                                            <button x-show="c.user.id !== meId" class="block w-full text-left px-3 py-1.5 hover:bg-gray-50" @click="report(c)">🚩 Signaler</button>
+                                            <button x-show="c.can_delete" class="block w-full text-left px-3 py-1.5 hover:bg-gray-50 text-red-600" @click="remove(c)"><x-icon name="trash" class="w-4 h-4 inline" /> Supprimer</button>
+                                            <button x-show="c.user.id !== meId" class="block w-full text-left px-3 py-1.5 hover:bg-gray-50" @click="report(c)"><x-icon name="flag" class="w-4 h-4 inline" /> Signaler</button>
                                         </span>
                                     </span>
                                 </div>
@@ -510,17 +515,17 @@ $isSaved = $me && $isModel
     @if($isMine)
     <div x-show="editOpen" x-cloak class="modal-backdrop" @click.self="editOpen=false" @keydown.escape.window="editOpen=false">
         <div class="modal p-5 max-w-lg w-full">
-            <h3 class="font-bold text-lg mb-3">✏️ Modifier la publication</h3>
+            <h3 class="font-bold text-lg mb-3 flex items-center gap-2"><x-icon name="pencil" class="w-5 h-5" /> Modifier la publication</h3>
             <textarea x-model="content" rows="5" maxlength="63206" class="input w-full text-sm" placeholder="Que voulez-vous dire ?"></textarea>
 
             <template x-if="canChangePrivacy">
                 <div class="mt-3">
                     <label class="text-sm font-semibold block mb-1">Qui peut voir cette publication ?</label>
                     <select x-model="privacy" class="input text-sm w-full" @change="if(privacy==='custom' && myLists===null) openEdit()">
-                        <option value="public">🌍 Public</option>
-                        <option value="friends">👥 Amis</option>
-                        <option value="custom">⚙️ Personnalisé (listes d'amis)</option>
-                        <option value="only_me">🔒 Moi uniquement</option>
+                        <option value="public">Public</option>
+                        <option value="friends">Amis</option>
+                        <option value="custom">Personnalisé (listes d'amis)</option>
+                        <option value="only_me">Moi uniquement</option>
                     </select>
                     <div x-show="privacy==='custom'" x-cloak class="mt-2 border rounded-lg p-3 text-sm">
                         <template x-if="myLists && myLists.length">
@@ -561,9 +566,9 @@ $isSaved = $me && $isModel
             <textarea x-model="shareText" rows="3" maxlength="5000" class="input w-full text-sm" placeholder="Ajoutez un commentaire (facultatif)"></textarea>
             <label class="text-sm font-semibold block mt-3 mb-1">Visibilité</label>
             <select x-model="sharePrivacy" class="input text-sm w-full">
-                <option value="public">🌍 Public</option>
-                <option value="friends">👥 Amis</option>
-                <option value="only_me">🔒 Moi uniquement</option>
+                <option value="public">Public</option>
+                <option value="friends">Amis</option>
+                <option value="only_me">Moi uniquement</option>
             </select>
             <div class="flex justify-end gap-2 mt-4">
                 <button class="btn-ghost" @click="shareOpen=false">Annuler</button>

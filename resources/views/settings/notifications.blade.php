@@ -2,7 +2,7 @@
 @section('title','Préférences de notifications')
 @section('content')
 <div class="max-w-2xl mx-auto px-4 py-6">
-    <h1 class="text-2xl font-bold mb-6">🔔 Préférences de notifications</h1>
+    <h1 class="text-2xl font-bold mb-6"><x-icon name="bell" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Préférences de notifications</h1>
     @include('settings._notifications')
 </div>
 @endsection

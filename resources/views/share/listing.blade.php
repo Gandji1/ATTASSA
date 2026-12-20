@@ -32,7 +32,7 @@
             <div class="flex flex-wrap gap-2 text-xs">
                 @if($listing->price_negotiable)<span class="badge badge-success">Prix négociable</span>@endif
                 @if($etat = $share->condition($listing))<span class="badge badge-muted">{{ ucfirst($etat) }}</span>@endif
-                @if($listing->location_name)<span class="badge badge-muted">📍 {{ $listing->location_name }}</span>@endif
+                @if($listing->location_name)<span class="badge badge-muted"><x-icon name="map-pin" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ $listing->location_name }}</span>@endif
                 @if($listing->status === 'sold')<span class="badge badge-danger">Vendu</span>@endif
                 @if($listing->status === 'reserved')<span class="badge badge-warning">Réservé</span>@endif
             </div>

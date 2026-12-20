@@ -78,10 +78,10 @@
             @if($loop->iteration === 4 && !empty($sponsored)) @include('components.sponsored', ['sponsored' => $sponsored]) @endif
         @empty
         <div class="card text-center py-16">
-            <div class="text-6xl mb-4">🌍</div>
+            <div class="text-6xl mb-4"><x-icon name="globe" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </div>
             <h3 class="text-xl font-bold mb-2">Bienvenue sur Attasa Book !</h3>
             <p class="text-muted mb-6 max-w-xs mx-auto">{{ __('feed.no_feed') }}</p>
-            <a href="{{ route('friends.index') }}" class="btn btn-primary">👥 Trouver des amis</a>
+            <a href="{{ route('friends.index') }}" class="btn btn-primary"><x-icon name="users" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Trouver des amis</a>
         </div>
         @endforelse
     </div>
@@ -124,7 +124,7 @@
 @php $tendances = \Illuminate\Support\Facades\Cache::remember('feed:trending-hashtags', 300, fn () => \App\Models\TrendingTopic::where('type', 'hashtag')->orderByDesc('count')->orderBy('topic')->limit(8)->get()); @endphp
 @if($tendances->count())
 <div class="card card-body mb-4" data-trending>
-    <div class="section-header"><span class="section-title">🔥 Tendances</span></div>
+    <div class="section-header"><span class="section-title"><x-icon name="flame" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Tendances</span></div>
     <div class="space-y-2">
         @foreach($tendances as $t)
         <a href="{{ route('hashtags.show', $t->topic) }}" class="flex items-center justify-between hover:bg-hover rounded-lg px-2 py-1">
@@ -165,7 +165,7 @@
 @if(!empty($birthdays) && count($birthdays))
 <div class="card card-body mb-4">
     <div class="flex items-center gap-2 mb-3">
-        <span class="text-xl">🎂</span>
+        <span class="text-xl"><x-icon name="cake" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </span>
         <span class="font-bold">Anniversaires aujourd'hui</span>
     </div>
     @foreach($birthdays as $b)
@@ -174,7 +174,7 @@
         <div class="flex-1 min-w-0">
             <p class="text-sm font-semibold truncate-1">{{ $b['full_name'] ?? '' }}</p>
         </div>
-        <button onclick="window.location='/messages?userId={{ $b['id'] }}'" class="btn btn-ghost btn-sm">💬</button>
+        <button onclick="window.location='/messages?userId={{ $b['id'] }}'" class="btn btn-ghost btn-sm"><x-icon name="message" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </button>
     </div>
     @endforeach
 </div>
@@ -184,7 +184,7 @@
 @if(!empty($upcomingEvents) && count($upcomingEvents))
 <div class="card card-body">
     <div class="section-header mb-3">
-        <span class="font-bold">📅 Événements à venir</span>
+        <span class="font-bold"><x-icon name="calendar" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Événements à venir</span>
         <a href="{{ route('events.index') }}" class="section-action">Voir</a>
     </div>
     @foreach($upcomingEvents as $ev)

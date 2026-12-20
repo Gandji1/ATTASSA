@@ -6,7 +6,7 @@
          class="fixed z-[85] left-3 right-3 bottom-[calc(env(safe-area-inset-bottom)+4.5rem)] lg:left-auto lg:right-6 lg:bottom-6 lg:w-96 card shadow-2xl border border-orange-200"
          role="dialog" aria-label="Activer les notifications" data-push-prompt>
         <div class="p-4 flex gap-3 items-start">
-            <span class="text-3xl shrink-0" aria-hidden="true">🔔</span>
+            <span class="text-3xl shrink-0" aria-hidden="true"><x-icon name="bell" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </span>
             <div class="min-w-0 flex-1">
                 <p class="font-bold leading-tight">Ne ratez plus rien</p>
                 <p class="text-xs text-muted mt-0.5">Recevez une alerte pour vos messages, quand on vous mentionne et quand vos amis publient — même quand l'application est fermée.</p>

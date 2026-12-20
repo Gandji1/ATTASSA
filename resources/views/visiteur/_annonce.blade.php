@@ -6,6 +6,6 @@
     <div class="p-3">
         <div class="font-extrabold text-primary">{{ number_format((float) $listing->price, 0, ',', ' ') }} {{ $listing->currency ?: 'XOF' }}</div>
         <div class="text-sm font-medium truncate">{{ $listing->title }}</div>
-        @if($listing->location_name)<div class="text-xs text-muted truncate">📍 {{ $listing->location_name }}</div>@endif
+        @if($listing->location_name)<div class="text-xs text-muted truncate"><x-icon name="map-pin" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ $listing->location_name }}</div>@endif
     </div>
 </a>

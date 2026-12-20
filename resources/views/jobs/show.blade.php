@@ -9,7 +9,7 @@
     <div class="card card-body mt-3 space-y-2">
         <div class="flex items-start justify-between gap-2">
             <h1 class="text-2xl font-bold">{{ $job->title }}</h1>
-            @unless($manage)<button class="btn btn-ghost btn-sm" title="Signaler" onclick="window.reportContent('App\\Models\\Job', {{ $job->id }})">🚩</button>@endunless
+            @unless($manage)<button class="btn btn-ghost btn-sm" title="Signaler" onclick="window.reportContent('App\\Models\\Job', {{ $job->id }})"><x-icon name="flag" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </button>@endunless
         </div>
         <div class="flex items-center gap-2">
             <img src="{{ $job->page?->avatar_url ?? '/images/default-group.svg' }}" class="w-8 h-8 rounded object-cover">
@@ -59,7 +59,7 @@
         </div>
     @elseif($application)
         <div class="card card-body mt-4 space-y-2" id="my-application">
-            <p class="font-semibold">✅ Votre candidature a été envoyée — statut : {{ $statuts[$application->status] ?? $application->status }}</p>
+            <p class="font-semibold"><x-icon name="check-circle" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Votre candidature a été envoyée — statut : {{ $statuts[$application->status] ?? $application->status }}</p>
             <div class="flex gap-3 text-sm">
                 <a href="{{ route('jobs.applications') }}" class="text-primary">Suivre mes candidatures</a>
                 @if($application->status !== 'hired')

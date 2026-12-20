@@ -49,12 +49,12 @@
             {{-- Boutons d'action --}}
             <div class="flex items-center gap-2 flex-wrap" x-data="{menu:false}">
                 @if($is_owner)
-                    <a href="{{ route('profile.edit') }}" class="btn-ghost">✏️ Modifier le profil</a>
+                    <a href="{{ route('profile.edit') }}" class="btn-ghost"><x-icon name="pencil" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Modifier le profil</a>
                 @else
                     @if($friendship_status === 'friends')
-                        <button class="btn-ghost" onclick="if(confirm('Retirer {{ e($profile->first_name) }} de vos amis ?')) act('/friends/{{ $profile->id }}','DELETE').then(()=>location.reload())">👥 Amis</button>
+                        <button class="btn-ghost" onclick="if(confirm('Retirer {{ e($profile->first_name) }} de vos amis ?')) act('/friends/{{ $profile->id }}','DELETE').then(()=>location.reload())"><x-icon name="users" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Amis</button>
                     @elseif($friendship_status === 'sent')
-                        <button class="btn-ghost" onclick="act('/friendships/{{ $friendship_id }}','DELETE').then(()=>location.reload())">✉️ Demande envoyée · Annuler</button>
+                        <button class="btn-ghost" onclick="act('/friendships/{{ $friendship_id }}','DELETE').then(()=>location.reload())"><x-icon name="mail" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Demande envoyée · Annuler</button>
                     @elseif($friendship_status === 'received')
                         <button class="btn-primary" onclick="act('/friendships/{{ $friendship_id }}/accept').then(()=>location.reload())">✓ Accepter</button>
                         <button class="btn-ghost" onclick="act('/friendships/{{ $friendship_id }}/decline').then(()=>location.reload())">Refuser</button>
@@ -62,7 +62,7 @@
                         <button class="btn-primary" onclick="act('/friends/{{ $profile->id }}/send').then(()=>location.reload())">+ Ajouter</button>
                     @endif
                     @unless($is_blocked_by_me)
-                    <button class="btn-ghost" onclick="act('/conversations/private','POST',{user_id:{{ $profile->id }}}).then(d=>window.location='/messages/'+d.conversation_id)">💬 Message</button>
+                    <button class="btn-ghost" onclick="act('/conversations/private','POST',{user_id:{{ $profile->id }}}).then(d=>window.location='/messages/'+d.conversation_id)"><x-icon name="message" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Message</button>
                     @if($is_following)
                         <button class="btn-ghost" onclick="act('/users/{{ $profile->id }}/unfollow').then(()=>location.reload())">✓ Suivi</button>
                     @else
@@ -73,20 +73,20 @@
                         <button class="btn-ghost" @click="menu=!menu" @click.outside="menu=false" aria-label="Plus d'options">⋯</button>
                         <div x-show="menu" x-cloak class="absolute right-0 mt-1 w-56 bg-white rounded-lg shadow-lg border z-30 py-1 text-sm">
                             @if($is_blocked_by_me)
-                                <button class="w-full text-left px-3 py-2 hover:bg-gray-50" onclick="act('/users/{{ $profile->id }}/unblock').then(()=>location.reload())">🔓 Débloquer</button>
+                                <button class="w-full text-left px-3 py-2 hover:bg-gray-50" onclick="act('/users/{{ $profile->id }}/unblock').then(()=>location.reload())"><x-icon name="lock" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Débloquer</button>
                             @else
                                 @if($is_muted)
-                                    <button class="w-full text-left px-3 py-2 hover:bg-gray-50" onclick="act('/users/{{ $profile->id }}/unmute').then(()=>location.reload())">🔔 Réafficher dans mon fil</button>
+                                    <button class="w-full text-left px-3 py-2 hover:bg-gray-50" onclick="act('/users/{{ $profile->id }}/unmute').then(()=>location.reload())"><x-icon name="bell" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Réafficher dans mon fil</button>
                                 @else
-                                    <button class="w-full text-left px-3 py-2 hover:bg-gray-50" onclick="act('/users/{{ $profile->id }}/mute').then(()=>{toast('Publications masquées de votre fil','success');location.reload()})">🔕 Masquer de mon fil</button>
+                                    <button class="w-full text-left px-3 py-2 hover:bg-gray-50" onclick="act('/users/{{ $profile->id }}/mute').then(()=>{toast('Publications masquées de votre fil','success');location.reload()})"><x-icon name="bell-off" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Masquer de mon fil</button>
                                 @endif
                                 <button class="w-full text-left px-3 py-2 hover:bg-gray-50" onclick="act('/users/{{ $profile->id }}/{{ $is_restricted ? 'unrestrict' : 'restrict' }}').then(()=>location.reload())">{{ $is_restricted ? '↩️ Lever la restriction' : '🚧 Restreindre' }}</button>
                                 @if($friendship_status === 'friends')
-                                    <a href="{{ route('friends.lists') }}" class="block px-3 py-2 hover:bg-gray-50">📋 Gérer mes listes d'amis</a>
+                                    <a href="{{ route('friends.lists') }}" class="block px-3 py-2 hover:bg-gray-50"><x-icon name="list" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Gérer mes listes d'amis</a>
                                 @endif
                                 <button class="w-full text-left px-3 py-2 hover:bg-gray-50 text-red-600" onclick="if(confirm('Bloquer {{ e($profile->first_name) }} ? Vous ne serez plus amis ni abonnés.')) act('/users/{{ $profile->id }}/block').then(()=>window.location='/friends')">⛔ Bloquer</button>
                             @endif
-                            <button class="w-full text-left px-3 py-2 hover:bg-gray-50" onclick="reportContent('App\\Models\\User',{{ $profile->id }})">🚩 Signaler</button>
+                            <button class="w-full text-left px-3 py-2 hover:bg-gray-50" onclick="reportContent('App\\Models\\User',{{ $profile->id }})"><x-icon name="flag" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Signaler</button>
                         </div>
                     </div>
                 @endif
@@ -116,8 +116,8 @@
             {{-- À propos résumé --}}
             <div class="card card-body">
                 <h3 class="section-title">À propos</h3>
-                @if($profile->current_city)<p class="text-sm flex items-center gap-2 mb-2">🏙️ Vit à <strong>{{ $profile->current_city }}</strong></p>@endif
-                @if($profile->hometown)<p class="text-sm flex items-center gap-2 mb-2">🏠 Originaire de <strong>{{ $profile->hometown }}</strong></p>@endif
+                @if($profile->current_city)<p class="text-sm flex items-center gap-2 mb-2"><x-icon name="building" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Vit à <strong>{{ $profile->current_city }}</strong></p>@endif
+                @if($profile->hometown)<p class="text-sm flex items-center gap-2 mb-2"><x-icon name="home" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Originaire de <strong>{{ $profile->hometown }}</strong></p>@endif
                 @if($work_education->count())
                     @foreach($work_education->take(2) as $we)
                     <p class="text-sm flex items-center gap-2 mb-2">

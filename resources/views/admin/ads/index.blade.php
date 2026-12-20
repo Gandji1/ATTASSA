@@ -7,7 +7,7 @@
     $couleurs = ['pending_review'=>'badge-warning','active'=>'badge-success','rejected'=>'badge-danger'];
 @endphp
 <div class="max-w-6xl mx-auto px-4 py-6">
-    <h1 class="text-2xl font-bold mb-6">📣 Modération des publicités</h1>
+    <h1 class="text-2xl font-bold mb-6"><x-icon name="megaphone" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Modération des publicités</h1>
 
     <div class="card overflow-x-auto">
         <table class="w-full text-sm">

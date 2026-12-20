@@ -16,7 +16,7 @@
                     x-text="on ? '🔔 Suivi — ne plus suivre' : '🔔 Suivre ce hashtag'"></button>
         </div>
         @else
-        <a href="{{ route('auth.login', ['next' => request()->getRequestUri()]) }}" class="btn btn-primary mt-4">🔔 Suivre ce hashtag</a>
+        <a href="{{ route('auth.login', ['next' => request()->getRequestUri()]) }}" class="btn btn-primary mt-4"><x-icon name="bell" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Suivre ce hashtag</a>
         @endauth
     </div>
     <div class="space-y-4">

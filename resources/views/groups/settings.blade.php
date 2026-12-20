@@ -2,7 +2,7 @@
 @section('title', $group->name.' — Paramètres')
 @section('content')
 <div class="max-w-2xl mx-auto px-4 py-6">
-    <h1 class="text-2xl font-bold mb-6">⚙️ Paramètres du groupe</h1>
+    <h1 class="text-2xl font-bold mb-6"><x-icon name="settings" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Paramètres du groupe</h1>
     <div class="space-y-4">
         <div class="card card-body">
             <h3 class="font-bold mb-4">Informations générales</h3>
@@ -22,7 +22,7 @@
         </div>
         <div class="card card-body">
             <h3 class="font-bold mb-4 text-red-600">Zone de danger</h3>
-            <button onclick="if(confirm('Supprimer définitivement ce groupe ? Cette action est irréversible.'))act('/admin/groups/{{ $group->id }}','DELETE').then(()=>window.location='/groups').catch(()=>{})" class="btn-ghost text-red-600 border border-red-200">🗑️ Supprimer le groupe</button>
+            <button onclick="if(confirm('Supprimer définitivement ce groupe ? Cette action est irréversible.'))act('/admin/groups/{{ $group->id }}','DELETE').then(()=>window.location='/groups').catch(()=>{})" class="btn-ghost text-red-600 border border-red-200"><x-icon name="trash" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Supprimer le groupe</button>
         </div>
     </div>
 </div>

@@ -31,7 +31,7 @@
 
     {{-- Seul contre l'ordinateur --}}
     <div class="card card-body mb-6" x-data="{ diff: 'normal', laps: 3, minutes: 3 }">
-        <h3 class="font-bold mb-3">🎮 Jouer seul</h3>
+        <h3 class="font-bold mb-3"><x-icon name="gamepad" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Jouer seul</h3>
         <div class="grid grid-cols-3 gap-2 mb-3">
             @foreach(['easy' => 'Facile', 'normal' => 'Normal', 'hard' => 'Difficile'] as $k => $l)
             <button type="button" class="py-2 rounded-xl border font-semibold text-sm" :class="diff === '{{ $k }}' ? 'bg-primary text-white border-primary' : 'border-border'" @click="diff = '{{ $k }}'">{{ $l }}</button>
@@ -56,7 +56,7 @@
 
     {{-- Avec un ami --}}
     <div class="card card-body mb-6" x-data="{ user: '', laps: 3, minutes: 3, busy: false, err: '' }">
-        <h3 class="font-bold mb-1">👥 Jouer avec un ami</h3>
+        <h3 class="font-bold mb-1"><x-icon name="users" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Jouer avec un ami</h3>
         <p class="text-xs text-muted mb-3">Ton ami reçoit une notification, accepte, et vous jouez en direct chacun sur son téléphone ou ordinateur.</p>
         @if($friends->isEmpty())
             <p class="text-sm text-muted">Ajoute d'abord des amis pour pouvoir les inviter. <a href="{{ route('friends.index') }}" class="underline">Trouver des amis</a></p>

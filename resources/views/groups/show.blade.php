@@ -71,7 +71,7 @@
         @foreach($announcements as $annonce)
         <div class="card card-body border-l-4" style="border-left-color:var(--c-primary)">
             <div class="flex items-center justify-between mb-2">
-                <span class="text-xs font-bold text-primary">📢 Annonce</span>
+                <span class="text-xs font-bold text-primary"><x-icon name="megaphone" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Annonce</span>
                 @if($isStaff)
                 <button onclick="act('{{ route('groups.unannounce', [$group, $annonce->post_id]) }}','DELETE').then(()=>location.reload()).catch(()=>{})" class="text-xs text-muted hover:underline">Désépingler</button>
                 @endif
@@ -102,7 +102,7 @@
                 </select>
                 @endif
                 @if($isStaff && !$announcements->contains('post_id', $post->id))
-                <button onclick="fetch('{{ route('groups.announce', [$group, $post->id]) }}',{method:'POST',headers:{'Accept':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'}}).then(async r=>{const d=await r.json();r.ok?location.reload():alert(d.message||'Erreur')})" class="text-xs text-primary hover:underline mt-1">📢 Épingler comme annonce</button>
+                <button onclick="fetch('{{ route('groups.announce', [$group, $post->id]) }}',{method:'POST',headers:{'Accept':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'}}).then(async r=>{const d=await r.json();r.ok?location.reload():alert(d.message||'Erreur')})" class="text-xs text-primary hover:underline mt-1"><x-icon name="megaphone" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Épingler comme annonce</button>
                 @endif
             </div>
         @empty

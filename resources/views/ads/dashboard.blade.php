@@ -3,8 +3,8 @@
 @section('content')
 <div class="max-w-5xl mx-auto px-4 py-6" x-data="{showForm:false}">
     <div class="flex items-center justify-between mb-6">
-        <h1 class="text-2xl font-bold">📣 Gestionnaire de publicités</h1>
-        <a href="{{ route('ads.boosts') }}" class="btn-ghost text-sm">🚀 Mes boosts</a>
+        <h1 class="text-2xl font-bold"><x-icon name="megaphone" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Gestionnaire de publicités</h1>
+        <a href="{{ route('ads.boosts') }}" class="btn-ghost text-sm"><x-icon name="rocket" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Mes boosts</a>
         <a href="{{ route('ads.pixels') }}" class="btn-ghost text-sm">🎯 Pixels</a>
         <a href="{{ route('ads.billing') }}" class="btn-ghost text-sm">🧾 Facturation</a>
         <button @click="showForm=!showForm" class="btn-primary">+ Nouvelle campagne</button>

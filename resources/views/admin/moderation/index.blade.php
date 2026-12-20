@@ -3,7 +3,7 @@
 @section('content')
 @php $actions = ['dismiss'=>'Rejeté','warn'=>'Avertissement','remove'=>'Contenu retiré','suspend'=>'Compte suspendu']; @endphp
 <div class="max-w-5xl mx-auto px-4 py-6" x-data="moderation()">
-    <h1 class="text-2xl font-bold mb-6">🚩 Modération</h1>
+    <h1 class="text-2xl font-bold mb-6"><x-icon name="flag" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Modération</h1>
     <form method="GET" class="card card-body mb-4 flex flex-wrap gap-3">
         <select name="status" class="input-field w-40">
             @foreach(['pending'=>'En attente','resolved'=>'Résolus','dismissed'=>'Rejetés'] as $k=>$l)<option value="{{ $k }}" @selected(request('status','pending')===$k)>{{ $l }}</option>@endforeach

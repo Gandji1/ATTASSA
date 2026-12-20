@@ -3,7 +3,7 @@
 @section('content')
 @php $fmt = fn ($v) => number_format((float) $v, 0, ',', ' '); $tabs = ['disputed'=>'Litiges','held'=>'En séquestre','closed'=>'Terminées']; @endphp
 <div class="max-w-5xl mx-auto px-4 py-6" x-data="arbitrage()">
-    <h1 class="text-2xl font-bold mb-1">🛡️ Ventes sécurisées Marketplace</h1>
+    <h1 class="text-2xl font-bold mb-1"><x-icon name="shield" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Ventes sécurisées Marketplace</h1>
     <p class="text-sm text-muted mb-4">Argent actuellement gardé en séquestre : <b>{{ $fmt($escrow) }} XOF</b> (reversé aux vendeurs ou remboursé aux acheteurs).</p>
     <div class="flex gap-2 mb-4">
         @foreach($tabs as $k=>$l)<a href="{{ route('admin.marketplace-orders.index', ['status'=>$k]) }}" class="badge {{ $filter===$k ? 'badge-primary' : 'badge-muted' }}">{{ $l }}</a>@endforeach

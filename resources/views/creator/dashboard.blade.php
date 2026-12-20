@@ -4,7 +4,7 @@
 <div class="max-w-5xl mx-auto px-4 py-6">
     <div class="flex items-center justify-between mb-6">
         <div>
-            <h1 class="text-2xl font-bold">⭐ Programme Créateur</h1>
+            <h1 class="text-2xl font-bold"><x-icon name="star" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Programme Créateur</h1>
             <p class="text-muted text-sm">Gagnez de l'argent avec votre contenu sur Attasa Book</p>
         </div>
         @if(!$program)
@@ -85,7 +85,7 @@
 
     {{-- Étoiles (Stars) --}}
     <div class="card card-body mb-6">
-        <h3 class="font-bold mb-3">⭐ Étoiles reçues</h3>
+        <h3 class="font-bold mb-3"><x-icon name="star" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Étoiles reçues</h3>
         <p class="text-sm text-muted mb-4">Les étoiles sont achetées par vos abonnés et converties en revenus.</p>
         <div class="flex items-center gap-6">
             <div class="text-center"><p class="text-2xl font-bold">{{ number_format($stats['stars_received']) }}</p><p class="text-xs text-muted">Étoiles reçues</p></div>
@@ -95,12 +95,12 @@
     @else
     {{-- Pas encore dans le programme --}}
     <div class="card text-center py-12">
-        <p class="text-5xl mb-4">⭐</p>
+        <p class="text-5xl mb-4"><x-icon name="star" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </p>
         <h3 class="text-xl font-bold mb-2">Devenez créateur Attasa Book</h3>
         <p class="text-muted text-sm mb-6 max-w-md mx-auto">Monétisez votre contenu, recevez des étoiles de vos fans, et gagnez de l'argent avec vos Reels et vidéos Watch.</p>
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8 text-left max-w-2xl mx-auto">
-            <div class="p-4 bg-surface rounded-xl"><div class="text-2xl mb-2">🎬</div><p class="font-semibold text-sm">Reels & Watch</p><p class="text-xs text-muted">Gagnez par vue sur vos vidéos</p></div>
-            <div class="p-4 bg-surface rounded-xl"><div class="text-2xl mb-2">⭐</div><p class="font-semibold text-sm">Étoiles</p><p class="text-xs text-muted">Recevez des étoiles de vos fans</p></div>
+            <div class="p-4 bg-surface rounded-xl"><div class="text-2xl mb-2"><x-icon name="clapper" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </div><p class="font-semibold text-sm">Reels & Watch</p><p class="text-xs text-muted">Gagnez par vue sur vos vidéos</p></div>
+            <div class="p-4 bg-surface rounded-xl"><div class="text-2xl mb-2"><x-icon name="star" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </div><p class="font-semibold text-sm">Étoiles</p><p class="text-xs text-muted">Recevez des étoiles de vos fans</p></div>
             <div class="p-4 bg-surface rounded-xl"><div class="text-2xl mb-2">💰</div><p class="font-semibold text-sm">Badges Live</p><p class="text-xs text-muted">Vendez des badges pendant vos lives</p></div>
         </div>
         <p class="text-xs text-muted">Critères : 1 000 abonnés minimum · 10 000 vues les 60 derniers jours</p>

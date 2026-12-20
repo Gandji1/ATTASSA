@@ -49,6 +49,8 @@ vérifier la première sauvegarde nocturne `db:backup`.
   Lecteur `<x-audio-player>` + Alpine `audioPlayer` (play/pause, progression, durée, un seul son à la fois, vue comptée à la première lecture). `posts.type` = `audio`.
 - Validation `CreatePostRequest` : limite portée de 100 à 300 Mo, liste de types remplacée par une règle `MediaService::isAccepted` (photo, vidéo, audio, PDF). nginx/PHP acceptent déjà 512 Mo.
 - Tests : `PublicationAudioVideoTest` (16). Suite complète : 830 OK. Vérifié dans Chromium (caméra simulée) : enregistrement → publication, audio + pochette → lecteur → lecture.
+- **Icônes, 2ᵉ passage** : cartes de publication (menu ⋮, confidentialité, favori, épingle, commentaires), et 180 emojis « icône » remplacés automatiquement dans 69 vues (profil, événements, pages, groupes, marketplace, messagerie…)
+  par `<x-icon>` (règle : emoji placé juste après un `>` ; pas dans les `<option>`, ni les chaînes JS/`x-text`, ni les pages légales). Il reste des emojis dans les chaînes Alpine/JS (`x-text`) et les grands pictogrammes de pages vides : à convertir au fil de l'eau.
 - Non vérifié : enregistrement sur un vrai téléphone (iOS Safari/Android Chrome) ; il demande HTTPS (déjà le cas en production).
 
 ### 2026-12-28 — Revue de l'administration : tableau de bord statistique (session Sonnet)

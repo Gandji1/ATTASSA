@@ -7,7 +7,7 @@
     @if($highlights->isNotEmpty())
     <div class="flex flex-wrap gap-2 mb-4">
         @foreach($highlights as $hl)
-        <span class="px-3 py-1 rounded-full bg-surface text-sm">⭐ {{ $hl->title }} ({{ $hl->stories_count }})
+        <span class="px-3 py-1 rounded-full bg-surface text-sm"><x-icon name="star" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ $hl->title }} ({{ $hl->stories_count }})
             <button type="button" class="ml-1 text-red-600" onclick="if(confirm('Supprimer cette mise à la une ?'))act('{{ route('highlights.destroy',$hl) }}','DELETE').then(()=>location.reload()).catch(()=>{})">✕</button></span>
         @endforeach
     </div>

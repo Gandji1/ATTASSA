@@ -9,7 +9,7 @@
 @endphp
 @foreach($__annonces as $a)
 <div class="alert {{ $__cls[$a->type] ?? 'alert-info' }} m-4 flex items-start gap-3" data-announcement="{{ $a->id }}" x-data="{open:true}" x-show="open">
-    <span>📢</span>
+    <span><x-icon name="megaphone" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </span>
     <div class="flex-1"><strong>{{ $a->title }}</strong><div class="text-sm whitespace-pre-line">{{ $a->content }}</div></div>
     @if($a->type !== 'danger')
     <button type="button" class="text-lg leading-none" aria-label="Masquer" x-on:click="open=false; window.act('{{ route('announcements.dismiss', $a->id) }}','POST',null,{silent:true})">&times;</button>

@@ -2,7 +2,7 @@
 @section('title','Méthodes de paiement')
 @section('content')
 <div class="max-w-2xl mx-auto px-4 py-6" x-data="paymentMethods()">
-    <h1 class="text-2xl font-bold mb-2">💳 Moyens de réception</h1>
+    <h1 class="text-2xl font-bold mb-2"><x-icon name="wallet" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Moyens de réception</h1>
     <p class="text-sm text-muted mb-6">Ces comptes servent à <strong>recevoir</strong> vos retraits (gains et solde). Pour <strong>recharger</strong> par carte bancaire ou Mobile Money, utilisez « Recharger » dans Attasa Pay : le paiement se fait sur la page sécurisée du prestataire et aucune donnée de carte n'est jamais enregistrée chez nous.</p>
 
     <div class="space-y-3 mb-6">

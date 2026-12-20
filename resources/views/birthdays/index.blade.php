@@ -2,7 +2,7 @@
 @section('title','Anniversaires')
 @section('content')
 <div class="max-w-2xl mx-auto px-4 py-6">
-    <h1 class="text-2xl font-bold mb-6">🎂 Anniversaires</h1>
+    <h1 class="text-2xl font-bold mb-6"><x-icon name="cake" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Anniversaires</h1>
 
     @if($isMyBirthday)
     <div class="card card-body mb-6 text-center border-2" style="border-color:var(--c-primary)">
@@ -33,8 +33,8 @@
                     @if($user->birth_date)<p class="text-sm text-muted">{{ $user->birth_date->age }} ans aujourd'hui 🎈</p>@endif
                 </div>
                 <div class="flex gap-2">
-                    <span x-show="sent" x-cloak class="text-sm text-green-600 self-center">✅ Vœux envoyés</span>
-                    <button x-show="!sent" x-on:click="open=!open" class="btn-accent text-xs py-1.5 px-3" data-wish-open>💬 Souhaiter</button>
+                    <span x-show="sent" x-cloak class="text-sm text-green-600 self-center"><x-icon name="check-circle" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Vœux envoyés</span>
+                    <button x-show="!sent" x-on:click="open=!open" class="btn-accent text-xs py-1.5 px-3" data-wish-open><x-icon name="message" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Souhaiter</button>
                 </div>
                 <div x-show="open && !sent" x-cloak class="w-full p-3 bg-surface rounded-lg space-y-2">
                     <textarea x-model="msg" maxlength="500" rows="3" class="input-field w-full" data-wish-text></textarea>
@@ -48,7 +48,7 @@
 
     @if($upcomingBirthdays->count())
     <div class="card card-body mb-6">
-        <h2 class="font-bold mb-4">📅 Prochainement</h2>
+        <h2 class="font-bold mb-4"><x-icon name="calendar" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Prochainement</h2>
         <div class="space-y-3">
             @foreach($upcomingBirthdays as $user)
             <div class="flex items-center gap-3">
@@ -75,7 +75,7 @@
 
     @if($todayBirthdays->isEmpty() && $upcomingBirthdays->isEmpty() && ! $isMyBirthday)
     <div class="card text-center py-12">
-        <p class="text-4xl mb-4">🎂</p>
+        <p class="text-4xl mb-4"><x-icon name="cake" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </p>
         <p class="text-muted">Aucun anniversaire dans les 30 prochains jours.</p>
     </div>
     @endif

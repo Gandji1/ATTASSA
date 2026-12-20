@@ -7,7 +7,7 @@
         @elseif($m)
             <video src="{{ $m->url }}#t=1" class="w-full h-full object-cover" preload="metadata" muted></video>
         @else
-            <div class="w-full h-full flex items-center justify-center text-muted">🎬</div>
+            <div class="w-full h-full flex items-center justify-center text-muted"><x-icon name="clapper" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </div>
         @endif
         <span class="video-play-btn absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition">▶</span>
         @if($m?->duration)

@@ -16,10 +16,10 @@
         <div>
             <p class="text-muted text-sm font-semibold uppercase tracking-wide mb-2">Lieu</p>
             @if($profile->current_city)
-            <div class="flex items-center gap-2 text-sm mb-1"><span>🏠</span><span>Habite à <strong>{{ $profile->current_city }}</strong></span></div>
+            <div class="flex items-center gap-2 text-sm mb-1"><span><x-icon name="home" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </span><span>Habite à <strong>{{ $profile->current_city }}</strong></span></div>
             @endif
             @if($profile->hometown)
-            <div class="flex items-center gap-2 text-sm"><span>📍</span><span>Originaire de <strong>{{ $profile->hometown }}</strong></span></div>
+            <div class="flex items-center gap-2 text-sm"><span><x-icon name="map-pin" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </span><span>Originaire de <strong>{{ $profile->hometown }}</strong></span></div>
             @endif
         </div>
         @endif
@@ -39,13 +39,13 @@
 
         @if($profile->birth_date)
         <div class="flex items-center gap-2 text-sm">
-            <span>🎂</span><span>Né(e) le {{ $profile->birth_date->format('d F Y') }}</span>
+            <span><x-icon name="cake" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </span><span>Né(e) le {{ $profile->birth_date->format('d F Y') }}</span>
         </div>
         @endif
 
         @if($profile->created_at)
         <div class="flex items-center gap-2 text-sm text-muted">
-            <span>📅</span><span>Membre depuis {{ $profile->created_at->format('F Y') }}</span>
+            <span><x-icon name="calendar" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </span><span>Membre depuis {{ $profile->created_at->format('F Y') }}</span>
         </div>
         @endif
 

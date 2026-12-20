@@ -6,9 +6,9 @@
     <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
         <h1 class="text-2xl font-bold">Marketplace</h1>
         <div class="flex flex-wrap gap-2">
-            <a href="{{ route('marketplace.index', ['tab'=>'saved']) }}" class="btn {{ $tab==='saved' ? 'btn-primary' : 'btn-ghost' }}">⭐ Favoris</a>
+            <a href="{{ route('marketplace.index', ['tab'=>'saved']) }}" class="btn {{ $tab==='saved' ? 'btn-primary' : 'btn-ghost' }}"><x-icon name="star" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Favoris</a>
             <a href="{{ route('marketplace.seller') }}" class="btn btn-ghost">Mes annonces</a>
-            <a href="{{ route('marketplace.orders') }}" class="btn btn-ghost">🛡️ Mes commandes</a>
+            <a href="{{ route('marketplace.orders') }}" class="btn btn-ghost"><x-icon name="shield" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Mes commandes</a>
             <a href="{{ route('marketplace.create') }}" class="btn btn-primary">+ Vendre un article</a>
         </div>
     </div>

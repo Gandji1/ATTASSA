@@ -14,8 +14,8 @@
         <div><label class="text-sm font-medium text-muted mb-1 block">Organisé par</label>
             <select x-model="owner" class="input-field">
                 <option value="user">Moi ({{ auth()->user()->full_name }})</option>
-                @foreach($pages as $p)<option value="page:{{ $p->id }}">📄 Page : {{ $p->name }}</option>@endforeach
-                @foreach($groups as $g)<option value="group:{{ $g->id }}">👥 Groupe : {{ $g->name }}</option>@endforeach
+                @foreach($pages as $p)<option value="page:{{ $p->id }}"><x-icon name="file" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Page : {{ $p->name }}</option>@endforeach
+                @foreach($groups as $g)<option value="group:{{ $g->id }}"><x-icon name="users" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Groupe : {{ $g->name }}</option>@endforeach
             </select></div>
         @endif
         <div><label class="text-sm font-medium text-muted mb-1 block">Titre de l'événement *</label><input type="text" name="title" class="input-field" required maxlength="100" value="{{ $v('title') }}"></div>
@@ -26,7 +26,7 @@
         </div>
         <div class="grid grid-cols-2 gap-4">
             <div><label class="text-sm font-medium text-muted mb-1 block">Type</label>
-                <select name="type" class="input-field" x-model="type"><option value="in_person">📍 En personne</option><option value="online">💻 En ligne</option></select></div>
+                <select name="type" class="input-field" x-model="type"><option value="in_person">En personne</option><option value="online">💻 En ligne</option></select></div>
             <div><label class="text-sm font-medium text-muted mb-1 block">Confidentialité</label>
                 <select name="privacy" class="input-field">@foreach(['public'=>'🌍 Public','friends'=>'👥 Amis','private'=>'🔒 Privé (sur invitation)'] as $k=>$l)<option value="{{ $k }}" @selected($v('privacy','public')===$k)>{{ $l }}</option>@endforeach</select></div>
         </div>

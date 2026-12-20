@@ -14,8 +14,8 @@
             <div class="flex gap-2 mt-3">
                 @if($videos->isNotEmpty())<a href="{{ route('watch.show', $videos->first()).'?list='.$playlist->id }}" class="btn btn-primary btn-sm">▶ Tout lire</a>@endif
                 @if($canManage)
-                <button type="button" class="btn btn-ghost btn-sm" x-on:click="editing=true">✏️ Modifier</button>
-                <button type="button" class="btn btn-ghost btn-sm" style="color:#dc2626" x-on:click="if(confirm('Supprimer cette playlist ? Les vidéos ne sont pas supprimées.')) act('{{ route('watch.playlist.destroy', $playlist) }}','DELETE').then(()=>location.href='{{ route('watch.index') }}#playlists')">🗑️ Supprimer</button>
+                <button type="button" class="btn btn-ghost btn-sm" x-on:click="editing=true"><x-icon name="pencil" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Modifier</button>
+                <button type="button" class="btn btn-ghost btn-sm" style="color:#dc2626" x-on:click="if(confirm('Supprimer cette playlist ? Les vidéos ne sont pas supprimées.')) act('{{ route('watch.playlist.destroy', $playlist) }}','DELETE').then(()=>location.href='{{ route('watch.index') }}#playlists')"><x-icon name="trash" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Supprimer</button>
                 @endif
             </div>
         </div>

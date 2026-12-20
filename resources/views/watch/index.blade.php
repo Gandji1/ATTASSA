@@ -78,7 +78,7 @@
         <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
             @foreach($playlists as $pl)
             <a href="{{ route('watch.playlist', $pl) }}" class="card card-body hover:shadow-lg transition">
-                <div class="font-semibold">{{ $pl->title }} @if($pl->privacy === 'private')<span class="text-xs text-muted">🔒</span>@endif</div>
+                <div class="font-semibold">{{ $pl->title }} @if($pl->privacy === 'private')<span class="text-xs text-muted"><x-icon name="lock" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </span>@endif</div>
                 <div class="text-sm text-muted">{{ $pl->videos_count }} vidéo(s) · {{ $pl->user->full_name }}</div>
                 @if($pl->description)<p class="text-sm text-muted mt-1 truncate-2">{{ $pl->description }}</p>@endif
             </a>

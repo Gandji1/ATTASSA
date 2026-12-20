@@ -7,7 +7,7 @@
     <div class="p-3 rounded-xl bg-surface mb-5 text-sm" data-push-device x-show="vapid" x-cloak>
         <div class="flex items-center justify-between gap-3 flex-wrap">
             <div>
-                <p class="font-semibold">🔔 Notifications sur cet appareil</p>
+                <p class="font-semibold"><x-icon name="bell" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Notifications sur cet appareil</p>
                 <p class="text-xs text-muted" x-text="deviceMsg"></p>
             </div>
             <button type="button" class="btn btn-ghost text-xs" x-show="supported" x-on:click="toggleDevice()" :disabled="busy" x-text="subscribed ? 'Désactiver' : 'Activer'" data-push-toggle></button>

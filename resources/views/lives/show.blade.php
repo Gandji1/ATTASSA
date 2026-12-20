@@ -117,7 +117,7 @@
                     <template x-if="m.kind==='msg'">
                         <span>
                             <span class="lv-lvl" x-show="m.level>0" :data-l="m.level" x-text="'Nv '+m.level"></span>
-                            <span class="lv-role" x-show="m.is_host">Hôte</span><span class="lv-role lv-role-mod" x-show="m.is_mod">🛡️</span>
+                            <span class="lv-role" x-show="m.is_host">Hôte</span><span class="lv-role lv-role-mod" x-show="m.is_mod"><x-icon name="shield" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </span>
                             <b class="lv-name" x-text="m.user.name"></b> <span x-text="m.content"></span>
                         </span>
                     </template>

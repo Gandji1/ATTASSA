@@ -28,7 +28,7 @@
             <div class="flex flex-wrap gap-2 items-center">
                 <button type="button" class="btn btn-primary" @click="{{ $ask('suivre '.$page->name) }}">+ Suivre</button>
                 @if($page->hasPaidSubscription())
-                <button type="button" class="btn btn-accent" @click="{{ $ask('vous abonner à '.$page->name) }}">⭐ S'abonner · {{ number_format((float) $page->subscription_price, 0, ',', ' ') }} XOF/mois</button>
+                <button type="button" class="btn btn-accent" @click="{{ $ask('vous abonner à '.$page->name) }}"><x-icon name="star" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> S'abonner · {{ number_format((float) $page->subscription_price, 0, ',', ' ') }} XOF/mois</button>
                 @endif
                 @if($page->action_button && $page->action_button_url)<a href="{{ $page->action_button_url }}" target="_blank" rel="noopener noreferrer nofollow" class="btn btn-ghost">{{ ['call'=>'Appeler','message'=>'Message','book'=>'Réserver','shop'=>'Boutique','learn'=>'En savoir plus','contact'=>'Contact'][$page->action_button] ?? 'Ouvrir' }}</a>@endif
             </div>
@@ -55,9 +55,9 @@
 
     <div x-show="tab==='about'" x-cloak class="card mt-4 mx-2 p-5 space-y-2 text-sm">
         @if($page->description)<p>{{ $page->description }}</p>@endif
-        @if($page->address)<p>📍 {{ $page->address }}</p>@endif
-        @if($page->website)<p>🌐 <a class="text-primary hover:underline" rel="nofollow noopener noreferrer" target="_blank" href="{{ $page->website }}">{{ $page->website }}</a></p>@endif
-        @if($page->phone)<p>📞 {{ $page->phone }}</p>@endif
+        @if($page->address)<p><x-icon name="map-pin" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ $page->address }}</p>@endif
+        @if($page->website)<p><x-icon name="globe" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> <a class="text-primary hover:underline" rel="nofollow noopener noreferrer" target="_blank" href="{{ $page->website }}">{{ $page->website }}</a></p>@endif
+        @if($page->phone)<p><x-icon name="phone" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ $page->phone }}</p>@endif
         @if(! $page->description && ! $page->address && ! $page->website && ! $page->phone)<p class="text-muted">Pas encore d'informations.</p>@endif
     </div>
 

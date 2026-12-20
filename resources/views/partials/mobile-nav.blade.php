@@ -79,7 +79,7 @@
                 @endforeach
                 @if($me->hasRole(['super-admin','admin','moderator']))
                 <a href="{{ route('admin.dashboard') }}" class="menu-tile">
-                    <span class="menu-tile-icon" aria-hidden="true">🛡️</span><span>{{ __('app.administration') }}</span>
+                    <span class="menu-tile-icon" aria-hidden="true"><x-icon name="shield" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </span><span>{{ __('app.administration') }}</span>
                 </a>
                 @endif
             </div>

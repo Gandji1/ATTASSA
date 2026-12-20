@@ -2,7 +2,7 @@
 @section('title', $profile->full_name.' — Vidéos')
 @section('content')
 <div class="max-w-5xl mx-auto px-4 py-6">
-    <h2 class="text-xl font-bold mb-4">🎬 Vidéos de {{ $profile->first_name }}</h2>
+    <h2 class="text-xl font-bold mb-4"><x-icon name="clapper" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Vidéos de {{ $profile->first_name }}</h2>
     @if($videos->isEmpty())
         <x-empty icon="🎬" title="Aucune vidéo publiée" />
     @else

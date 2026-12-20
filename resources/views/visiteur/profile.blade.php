@@ -23,8 +23,8 @@
             @if($ouvert)<div class="text-sm text-muted">{{ $amis }} ami{{ $amis > 1 ? 's' : '' }}</div>@endif
             <div class="flex flex-wrap gap-2">
                 <button type="button" class="btn btn-primary" @click="$store.login.ask('ajouter {{ addslashes($profile->first_name) }} en ami')" x-data>➕ Ajouter</button>
-                <button type="button" class="btn btn-ghost" @click="$store.login.ask('écrire à {{ addslashes($profile->first_name) }}')" x-data>💬 Message</button>
-                <button type="button" class="btn btn-ghost" @click="$store.login.ask('suivre {{ addslashes($profile->first_name) }}')" x-data>🔔 Suivre</button>
+                <button type="button" class="btn btn-ghost" @click="$store.login.ask('écrire à {{ addslashes($profile->first_name) }}')" x-data><x-icon name="message" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Message</button>
+                <button type="button" class="btn btn-ghost" @click="$store.login.ask('suivre {{ addslashes($profile->first_name) }}')" x-data><x-icon name="bell" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Suivre</button>
             </div>
         </div>
     </div>

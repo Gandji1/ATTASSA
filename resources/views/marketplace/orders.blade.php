@@ -8,7 +8,7 @@
 @endphp
 <div class="max-w-3xl mx-auto px-4 py-6" x-data="orders()">
     <a href="{{ route('marketplace.index') }}" class="text-sm text-primary">← Marketplace</a>
-    <h1 class="text-2xl font-bold mt-2 mb-1">🛡️ Mes commandes sécurisées</h1>
+    <h1 class="text-2xl font-bold mt-2 mb-1"><x-icon name="shield" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Mes commandes sécurisées</h1>
     <p class="text-sm text-muted mb-4">L'argent de l'acheteur est gardé par Attasa jusqu'à la remise de l'article. En cas de problème, un litige bloque les fonds jusqu'à la décision d'Attasa.</p>
 
     <div class="tab-nav mb-4">
@@ -25,7 +25,7 @@
                 <div class="min-w-0 flex-1">
                     <span class="badge {{ $tone[$o->status] ?? 'badge-muted' }} mb-1 inline-block">{{ $o->label() }}</span>
                     <a href="{{ route('marketplace.show', $o->listing_id) }}" class="font-semibold truncate-1 block">{{ $o->listing?->title ?? 'Annonce supprimée' }}</a>
-                    <p class="text-sm text-muted truncate-1">{{ $buyer ? 'Vendeur' : 'Acheteur' }} : <a href="{{ route('profile.show', $other->username) }}" class="text-primary">{{ $other->full_name }}</a> · <a href="{{ route('messages.index', ['userId' => $other->id]) }}" class="text-primary">💬 Écrire</a></p>
+                    <p class="text-sm text-muted truncate-1">{{ $buyer ? 'Vendeur' : 'Acheteur' }} : <a href="{{ route('profile.show', $other->username) }}" class="text-primary">{{ $other->full_name }}</a> · <a href="{{ route('messages.index', ['userId' => $other->id]) }}" class="text-primary"><x-icon name="message" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Écrire</a></p>
                     <p class="text-sm"><b>{{ $fmt($buyer ? $o->amount : $o->seller_amount) }} XOF</b></p>
                 </div>
             </div>
@@ -52,7 +52,7 @@
             <div class="flex flex-wrap gap-2">
             @if($buyer)
                 @if(in_array($o->status, ['paid','delivered']))
-                <button class="btn btn-primary btn-sm" x-on:click="confirm({{ $o->id }})">✅ J'ai reçu l'article</button>
+                <button class="btn btn-primary btn-sm" x-on:click="confirm({{ $o->id }})"><x-icon name="check-circle" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> J'ai reçu l'article</button>
                 <button class="btn btn-ghost btn-sm" x-on:click="dispute({{ $o->id }})">⚠️ Signaler un problème</button>
                 @endif
                 @if($o->status==='paid')<button class="btn btn-ghost btn-sm" x-on:click="cancel({{ $o->id }})">Annuler et être remboursé</button>@endif

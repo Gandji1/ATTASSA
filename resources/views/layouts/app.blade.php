@@ -150,9 +150,9 @@ $navLinks = [
     {{-- Navigation centrale --}}
     @guest
     <div class="navbar-nav hidden md:flex">
-        <a href="{{ route('feed.index') }}" class="navbar-icon {{ request()->routeIs('feed.index') ? 'active' : '' }}" data-tooltip="{{ __('app.feed') }}" aria-label="{{ __('app.feed') }}">🏠</a>
+        <a href="{{ route('feed.index') }}" class="navbar-icon {{ request()->routeIs('feed.index') ? 'active' : '' }}" data-tooltip="{{ __('app.feed') }}" aria-label="{{ __('app.feed') }}"><x-icon name="home" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </a>
         <a href="{{ route('visiteur.marketplace') }}" class="navbar-icon {{ request()->routeIs('visiteur.marketplace') ? 'active' : '' }}" data-tooltip="{{ __('app.marketplace') }}" aria-label="{{ __('app.marketplace') }}">🛒</a>
-        <a href="{{ route('visiteur.videos') }}" class="navbar-icon {{ request()->routeIs('visiteur.videos') ? 'active' : '' }}" data-tooltip="Vidéos" aria-label="Vidéos">🎬</a>
+        <a href="{{ route('visiteur.videos') }}" class="navbar-icon {{ request()->routeIs('visiteur.videos') ? 'active' : '' }}" data-tooltip="Vidéos" aria-label="Vidéos"><x-icon name="clapper" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </a>
     </div>
     @endguest
     @auth
@@ -355,9 +355,9 @@ $navLinks = [
     {{-- SIDEBAR GAUCHE --}}
     <aside class="sidebar-left hidden lg:block">
         @guest
-        <a href="{{ route('feed.index') }}" class="sidebar-link"><span>🏠</span><span>{{ __('app.feed') }}</span></a>
+        <a href="{{ route('feed.index') }}" class="sidebar-link"><span><x-icon name="home" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </span><span>{{ __('app.feed') }}</span></a>
         <a href="{{ route('visiteur.marketplace') }}" class="sidebar-link"><span>🛒</span><span>{{ __('app.marketplace') }}</span></a>
-        <a href="{{ route('visiteur.videos') }}" class="sidebar-link"><span>🎬</span><span>Vidéos</span></a>
+        <a href="{{ route('visiteur.videos') }}" class="sidebar-link"><span><x-icon name="clapper" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </span><span>Vidéos</span></a>
         <a href="{{ route('visiteur.search') }}" class="sidebar-link"><span>🔎</span><span>{{ __('app.search') }}</span></a>
         <div class="sidebar-divider"></div>
         <div class="p-3 rounded-xl text-sm" style="background:var(--c-hover)">
@@ -408,7 +408,7 @@ $navLinks = [
         {{-- Alerts session --}}
         @if(session('success'))
         <div class="alert alert-success m-4 animate-slide-down">
-            <span>✅</span><span>{{ session('success') }}</span>
+            <span><x-icon name="check-circle" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </span><span>{{ session('success') }}</span>
         </div>
         @endif
         @if(session('error'))

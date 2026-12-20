@@ -51,7 +51,7 @@
     @endif
 
     {{-- Publications --}}
-    <h2 class="font-bold">🔥 À la une</h2>
+    <h2 class="font-bold"><x-icon name="flame" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> À la une</h2>
     @if($posts->isEmpty())
         <x-empty icon="📰" title="Rien à afficher pour l'instant" text="Les premières publications publiques apparaîtront ici." href="{{ route('auth.register') }}" action="Créer un compte" />
     @else

@@ -23,7 +23,7 @@ $tone = ['listing' => ['🛍️', 'Marketplace', '#f97316'], 'job' => ['💼', '
             <div class="font-bold mt-1">{{ $obj->title }}</div>
             <div class="text-lg font-black text-primary">{{ $num($obj->price) }} {{ $obj->currency ?? 'XOF' }}
                 @if($obj->price_negotiable)<span class="badge badge-success align-middle text-[10px]">Négociable</span>@endif</div>
-            @if($obj->location_name)<div class="text-xs text-muted mt-0.5">📍 {{ $obj->location_name }}</div>@endif
+            @if($obj->location_name)<div class="text-xs text-muted mt-0.5"><x-icon name="map-pin" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ $obj->location_name }}</div>@endif
             <div class="btn btn-primary btn-sm mt-2 inline-flex">Voir l'annonce</div>
         </div>
     @elseif($post->type === 'job')
@@ -36,7 +36,7 @@ $tone = ['listing' => ['🛍️', 'Marketplace', '#f97316'], 'job' => ['💼', '
                 <div class="flex flex-wrap gap-1.5 text-xs mt-1">
                     <span class="badge badge-muted">{{ \App\Http\Controllers\JobController::TYPES[$obj->type] ?? $obj->type }}</span>
                     @if($obj->is_remote)<span class="badge badge-success">Télétravail</span>@endif
-                    @if($obj->location)<span class="badge badge-muted">📍 {{ $obj->location }}</span>@endif
+                    @if($obj->location)<span class="badge badge-muted"><x-icon name="map-pin" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ $obj->location }}</span>@endif
                     @if($obj->salary_min)<span class="badge badge-primary">{{ $num($obj->salary_min) }}@if($obj->salary_max)–{{ $num($obj->salary_max) }}@endif {{ $obj->salary_currency }}</span>@endif
                 </div>
                 <div class="btn btn-primary btn-sm mt-2 inline-flex">Voir l'offre</div>
@@ -57,7 +57,7 @@ $tone = ['listing' => ['🛍️', 'Marketplace', '#f97316'], 'job' => ['💼', '
         <div class="p-3">
             <div class="text-xs font-semibold" style="color:{{ $tone[2] }}">{{ $tone[0] }} Événement{{ $obj->is_cancelled ? ' · annulé' : '' }}</div>
             <div class="font-bold mt-0.5">{{ $obj->title }}</div>
-            <div class="text-sm text-muted">🗓️ {{ $obj->starts_at?->translatedFormat('l j F Y \à H\hi') }}@if($obj->location_name) · 📍 {{ $obj->location_name }}@endif</div>
+            <div class="text-sm text-muted"><x-icon name="calendar" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ $obj->starts_at?->translatedFormat('l j F Y \à H\hi') }}@if($obj->location_name) · 📍 {{ $obj->location_name }}@endif</div>
             <div class="text-xs text-muted mt-0.5">{{ (int) $obj->going_count }} participant(s) · {{ (int) $obj->interested_count }} intéressé(s)</div>
             <div class="btn btn-primary btn-sm mt-2 inline-flex">Voir l'événement</div>
         </div>

@@ -97,7 +97,7 @@
 
         {{-- Navigateur --}}
         <article class="card card-body" data-platform="web">
-            <div class="flex items-center gap-3 mb-2"><span class="text-3xl">🌐</span><h2 class="font-bold text-lg">Depuis le navigateur</h2></div>
+            <div class="flex items-center gap-3 mb-2"><span class="text-3xl"><x-icon name="globe" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </span><h2 class="font-bold text-lg">Depuis le navigateur</h2></div>
             <p class="text-sm text-muted mb-3">Sur Chrome, Edge, Brave ou Opera (ordinateur et Android), sans rien télécharger :</p>
             <button type="button" class="{{ $btn }}" x-show="$store.pwa.canPrompt && !$store.pwa.standalone" @click="$store.pwa.install()">Installer</button>
             <p class="text-sm" x-show="!$store.pwa.canPrompt && !$store.pwa.standalone">Cliquez sur l'icône <strong>Installer</strong> ⊕ à droite de la barre d'adresse (ou menu ⋮ → « Installer {{ $nom }} »).</p>
@@ -107,7 +107,7 @@
 
     {{-- Confiance --}}
     <section class="card card-body">
-        <h2 class="font-bold text-lg mb-3">🔒 Pourquoi installer, et que fait l'application ?</h2>
+        <h2 class="font-bold text-lg mb-3"><x-icon name="lock" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Pourquoi installer, et que fait l'application ?</h2>
         <div class="grid sm:grid-cols-2 gap-x-8 gap-y-2 text-sm">
             <p><strong>Même compte, mêmes données.</strong> L'application affiche votre site sécurisé ({{ parse_url(config('app.url'), PHP_URL_HOST) ?: request()->getHost() }}) : rien n'est dupliqué sur l'appareil.</p>
             <p><strong>Permissions à la demande.</strong> Caméra et micro uniquement pour les lives et appels ; notifications seulement si vous les activez.</p>

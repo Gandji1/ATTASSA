@@ -3,7 +3,7 @@
 @section('content')
 <div class="max-w-2xl mx-auto px-4 py-6">
     <div class="flex items-center justify-between mb-6">
-        <h1 class="text-2xl font-bold">⭐ Mes favoris</h1>
+        <h1 class="text-2xl font-bold"><x-icon name="star" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Mes favoris</h1>
         <a href="{{ route('feed.index') }}" class="btn-ghost text-sm">← Retour au fil</a>
     </div>
     @if($posts->isEmpty())

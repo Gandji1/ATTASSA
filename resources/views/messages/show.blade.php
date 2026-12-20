@@ -25,7 +25,7 @@ $other = $conversation->type === 'private' ? $conversation->participants->firstW
         </div>
         {{-- Messages épinglés --}}
         <div x-show="(info.pinned||[]).length" x-cloak class="px-4 py-2 text-xs border-b flex items-center gap-2" style="border-color:var(--c-border);background:var(--c-card)">
-            <span>📌</span><span class="truncate flex-1" x-text="info.pinned[0]?.text"></span>
+            <span><x-icon name="pin" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </span><span class="truncate flex-1" x-text="info.pinned[0]?.text"></span>
             <span x-show="info.pinned.length>1" class="text-muted" x-text="'+'+(info.pinned.length-1)"></span>
         </div>
         {{-- Panneau d'informations --}}
@@ -116,8 +116,8 @@ $other = $conversation->type === 'private' ? $conversation->participants->firstW
                         <div class="absolute -top-3 hidden group-hover:flex gap-1 rounded-full px-2 py-0.5 shadow text-sm" :class="msg.sender_id==={{ auth()->id() }}?'right-0':'left-0'" style="background:var(--c-card);border:1px solid var(--c-border)">
                             <button type="button" @click="pickerFor = pickerFor===msg.id ? null : msg.id" title="Réagir">😊</button>
                             <button type="button" @click="setReply(msg)" title="Répondre">↩</button>
-                            <button type="button" @click="act('/message/'+msg.id+'/pin','POST').then(()=>{toast('Message épinglé','success');$dispatch('pins-changed')}).catch(()=>{})" title="Épingler">📌</button>
-                            <button type="button" @click="if(confirm('Supprimer ce message pour vous ? Les autres membres le verront toujours.'))remove(msg,false)" title="Supprimer pour moi" data-del-me>🗑️</button>
+                            <button type="button" @click="act('/message/'+msg.id+'/pin','POST').then(()=>{toast('Message épinglé','success');$dispatch('pins-changed')}).catch(()=>{})" title="Épingler"><x-icon name="pin" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </button>
+                            <button type="button" @click="if(confirm('Supprimer ce message pour vous ? Les autres membres le verront toujours.'))remove(msg,false)" title="Supprimer pour moi" data-del-me><x-icon name="trash" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </button>
                             <button type="button" x-show="msg.sender_id==={{ auth()->id() }}" @click="if(confirm('Supprimer pour tout le monde ?'))remove(msg,true)" title="Supprimer pour tout le monde" data-del-all>🚫</button>
                         </div>
                         <div x-show="pickerFor===msg.id" x-cloak class="absolute z-10 -top-10 flex gap-1 rounded-full px-2 py-1 shadow" :class="msg.sender_id==={{ auth()->id() }}?'right-0':'left-0'" style="background:var(--c-card);border:1px solid var(--c-border)">
@@ -147,12 +147,11 @@ $other = $conversation->type === 'private' ? $conversation->participants->firstW
                 <button type="button" @click="replyTo=null">✕</button>
             </div>
             <div x-show="attachments.length" x-cloak class="flex flex-wrap gap-2 mb-2">
-                <template x-for="(f,i) in attachments" :key="i"><span class="text-xs px-2 py-1 rounded-full bg-surface">📎 <span x-text="f.name"></span> <button type="button" @click="removeFile(i)">✕</button></span></template>
+                <template x-for="(f,i) in attachments" :key="i"><span class="text-xs px-2 py-1 rounded-full bg-surface"><x-icon name="paperclip" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> <span x-text="f.name"></span> <button type="button" @click="removeFile(i)">✕</button></span></template>
             </div>
             <div class="flex items-end gap-2">
                 <label class="btn-ghost p-2 cursor-pointer flex-shrink-0">
-                    <input type="file" multiple class="hidden" @change="addFiles">📎
-                </label>
+                    <input type="file" multiple class="hidden" @change="addFiles"><x-icon name="paperclip" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" />                 </label>
                 <textarea x-ref="input" x-model="newMessage" @keydown="onKeydown($event)" placeholder="Aa" rows="1" class="textarea-field flex-1 rounded-2xl resize-none max-h-32" style="min-height:40px"></textarea>
                 <button type="button" @click="send()" :disabled="(!newMessage.trim()&&!attachments.length)||sending" class="btn-primary p-2.5 rounded-full flex-shrink-0">
                     <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>

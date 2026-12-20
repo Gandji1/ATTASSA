@@ -2,7 +2,7 @@
 @section('title','Attasa Pay')
 @section('content')
 <div class="max-w-2xl mx-auto px-4 py-6" x-data="{tab:'overview'}">
-    <h1 class="text-2xl font-bold mb-6">💳 Attasa Pay</h1>
+    <h1 class="text-2xl font-bold mb-6"><x-icon name="wallet" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Attasa Pay</h1>
     <div class="rounded-3xl p-6 text-white mb-6 shadow-lg relative overflow-hidden" style="background:linear-gradient(135deg,#F97316 0%,#EA580C 55%,#BE123C 100%)"><span class="absolute -right-8 -top-8 w-36 h-36 rounded-full bg-white/10"></span><span class="absolute right-10 -bottom-10 w-28 h-28 rounded-full bg-white/10"></span>
         <p class="text-sm opacity-90 mb-1 relative">Solde disponible</p>
         <p class="text-4xl font-bold">{{ number_format($wallet->balance,0,',',' ') }} <span class="text-xl">XOF</span></p>
@@ -21,7 +21,7 @@
             <div class="text-2xl mb-1">🏦</div><p class="text-xs sm:text-sm font-semibold">Retirer</p>
         </button>
         <button @click="tab='history'" :class="tab==='history'||tab==='overview'?'ring-2 ring-primary':''" class="card text-center px-1 py-3 sm:p-4 hover:shadow-card-hover cursor-pointer min-w-0">
-            <div class="text-2xl mb-1">📋</div><p class="text-xs sm:text-sm font-semibold">Historique</p>
+            <div class="text-2xl mb-1"><x-icon name="list" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </div><p class="text-xs sm:text-sm font-semibold">Historique</p>
         </button>
     </div>
     <div x-show="tab==='topup'" x-cloak class="card card-body mb-6" x-data="{amount:'', busy:false, err:''}">

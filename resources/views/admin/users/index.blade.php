@@ -2,7 +2,7 @@
 @section('title','Gestion des utilisateurs')
 @section('content')
 <div class="max-w-6xl mx-auto px-4 py-6">
-    <h1 class="text-2xl font-bold mb-6">👥 Gestion des utilisateurs</h1>
+    <h1 class="text-2xl font-bold mb-6"><x-icon name="users" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Gestion des utilisateurs</h1>
     <form method="GET" class="card card-body mb-4 flex gap-3">
         <input type="text" name="q" value="{{ request('q') }}" placeholder="Nom, email…" class="input-field flex-1">
         <select name="status" class="input-field w-40"><option value="">Tous</option><option value="banned" {{ request('status')==='banned'?'selected':'' }}>Bannis</option><option value="verified" {{ request('status')==='verified'?'selected':'' }}>Vérifiés</option><option value="new" {{ request('status')==='new'?'selected':'' }}>Nouveaux</option><option value="warned" {{ request('status')==='warned'?'selected':'' }}>Avertis</option><option value="staff" {{ request('status')==='staff'?'selected':'' }}>Équipe</option></select>
@@ -41,7 +41,7 @@
                             @endunless
                             @endif
                             @if(auth()->user()->hasRole('super-admin') && !$staff)
-                            <button x-on:click="impersonate()" class="text-xs btn-ghost" title="Se connecter en tant que">👤</button>
+                            <button x-on:click="impersonate()" class="text-xs btn-ghost" title="Se connecter en tant que"><x-icon name="user" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </button>
                             @endif
                             @if(auth()->user()->hasRole(['super-admin','admin']) && !$staff)
                             <button x-on:click="destroy()" class="text-xs btn-ghost text-red-600" title="Supprimer le compte">🗑</button>

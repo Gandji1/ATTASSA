@@ -38,11 +38,11 @@
             <div class="flex flex-wrap gap-2 items-center">
                 @if(! $userRole || auth()->id() !== $page->user_id)
                 <button type="button" x-on:click="follow()" :disabled="busy" :class="following ? 'btn-ghost' : 'btn-primary'" x-text="following ? '✓ Abonné' : '+ Suivre'">{{ $isFollower ? '✓ Abonné' : '+ Suivre' }}</button>
-                <button type="button" x-show="following" x-cloak x-on:click="toggleNotif()" class="btn-ghost" :title="notif ? 'Désactiver les notifications' : 'Activer les notifications'" x-text="notif ? '🔔' : '🔕'">🔕</button>
+                <button type="button" x-show="following" x-cloak x-on:click="toggleNotif()" class="btn-ghost" :title="notif ? 'Désactiver les notifications' : 'Activer les notifications'" x-text="notif ? '🔔' : '🔕'"><x-icon name="bell-off" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </button>
                 @endif
                 @if($paid && ! $userRole)
                     <template x-if="!subscribed">
-                        <button type="button" x-on:click="subscribe()" :disabled="busy" class="btn-accent">⭐ S'abonner · {{ number_format((float) $page->subscription_price, 0, ',', ' ') }} XOF/mois</button>
+                        <button type="button" x-on:click="subscribe()" :disabled="busy" class="btn-accent"><x-icon name="star" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> S'abonner · {{ number_format((float) $page->subscription_price, 0, ',', ' ') }} XOF/mois</button>
                     </template>
                     <template x-if="subscribed">
                         <span class="flex items-center gap-2 text-sm">
@@ -53,8 +53,8 @@
                     </template>
                 @endif
                 @if($page->action_button && $page->action_button_url)<a href="{{ $page->action_button_url }}" target="_blank" rel="noopener noreferrer" class="btn-accent">{{ ['call'=>'Appeler','message'=>'Message','book'=>'Réserver','reserve'=>'Réserver','sign_up'=>"S'inscrire",'buy'=>'Acheter','learn_more'=>'En savoir plus'][$page->action_button] ?? 'Ouvrir' }}</a>@endif
-                @if($userRole)<a href="{{ route('pages.edit', $page) }}" class="btn-ghost">⚙️ Gérer</a>@endif
-                @if(! $userRole)<button type="button" onclick="reportContent('App\\Models\\Page',{{ $page->id }})" class="btn-ghost" title="Signaler la page">🚩</button>@endif
+                @if($userRole)<a href="{{ route('pages.edit', $page) }}" class="btn-ghost"><x-icon name="settings" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Gérer</a>@endif
+                @if(! $userRole)<button type="button" onclick="reportContent('App\\Models\\Page',{{ $page->id }})" class="btn-ghost" title="Signaler la page"><x-icon name="flag" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </button>@endif
             </div>
         </div>
         @if($page->description)<p class="text-sm text-muted mt-2">{{ $page->description }}</p>@endif
@@ -72,8 +72,8 @@
             <textarea name="content" rows="2" class="textarea-field" placeholder="Publier au nom de {{ $page->name }}…" required></textarea>
             <input type="file" name="attachments[]" accept="image/*,video/*" multiple class="text-xs">
             <div class="flex items-center gap-3 flex-wrap">
-                <select name="privacy" class="input-field !w-auto text-sm"><option value="public">🌍 Public</option><option value="page_followers">📣 Abonnés de la page</option></select>
-                @if($paid)<label class="text-sm flex items-center gap-1"><input type="checkbox" x-model="subOnly"> ⭐ Réservé aux abonnés payants</label>@endif
+                <select name="privacy" class="input-field !w-auto text-sm"><option value="public">Public</option><option value="page_followers">Abonnés de la page</option></select>
+                @if($paid)<label class="text-sm flex items-center gap-1"><input type="checkbox" x-model="subOnly"><x-icon name="star" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Réservé aux abonnés payants</label>@endif
                 <button class="btn-primary text-sm px-4 ml-auto" :disabled="busy">Publier</button>
             </div>
             <p class="text-sm text-red-600" x-show="err" x-text="err"></p>
@@ -85,7 +85,7 @@
             <div>
                 @include('components.post-card', ['post' => $post])
                 @if($userRole && $page->userCan(auth()->id(), 'edit') && ! $post->is_pinned)
-                <button type="button" onclick="act('{{ route('pages.posts.pin', [$page, $post]) }}').then(()=>location.reload())" class="text-xs text-primary hover:underline mt-1">📌 Épingler sur la page</button>
+                <button type="button" onclick="act('{{ route('pages.posts.pin', [$page, $post]) }}').then(()=>location.reload())" class="text-xs text-primary hover:underline mt-1"><x-icon name="pin" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Épingler sur la page</button>
                 @endif
             </div>
         @endforeach
@@ -94,7 +94,7 @@
 
         @if($lockedCount > 0)
         <div class="card text-center py-8" data-testid="locked">
-            <div class="text-3xl mb-2">🔒</div>
+            <div class="text-3xl mb-2"><x-icon name="lock" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </div>
             <p class="font-semibold">{{ $lockedCount }} publication{{ $lockedCount > 1 ? 's' : '' }} réservée{{ $lockedCount > 1 ? 's' : '' }} aux abonnés</p>
             <p class="text-sm text-muted">Abonnez-vous pour {{ number_format((float) $page->subscription_price, 0, ',', ' ') }} XOF / mois pour y accéder.</p>
         </div>
@@ -110,10 +110,10 @@
         <div class="card card-body space-y-2 text-sm">
             @if($page->description)<p>{{ $page->description }}</p>@endif
             <p><span class="text-muted">Catégorie :</span> {{ $page->category }}</p>
-            @if($page->address)<p>📍 {{ $page->address }}</p>@endif
-            @if($page->website)<p>🌐 <a href="{{ $page->website }}" target="_blank" rel="noopener noreferrer nofollow" class="text-primary hover:underline">{{ $page->website }}</a></p>@endif
-            @if($page->phone)<p>📞 <a href="tel:{{ $page->phone }}" class="hover:underline">{{ $page->phone }}</a></p>@endif
-            @if($page->email)<p>✉️ <a href="mailto:{{ $page->email }}" class="hover:underline">{{ $page->email }}</a></p>@endif
+            @if($page->address)<p><x-icon name="map-pin" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ $page->address }}</p>@endif
+            @if($page->website)<p><x-icon name="globe" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> <a href="{{ $page->website }}" target="_blank" rel="noopener noreferrer nofollow" class="text-primary hover:underline">{{ $page->website }}</a></p>@endif
+            @if($page->phone)<p><x-icon name="phone" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> <a href="tel:{{ $page->phone }}" class="hover:underline">{{ $page->phone }}</a></p>@endif
+            @if($page->email)<p><x-icon name="mail" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> <a href="mailto:{{ $page->email }}" class="hover:underline">{{ $page->email }}</a></p>@endif
             @if($page->price_range)<p>💵 {{ $page->price_range }}</p>@endif
             <p class="text-muted text-xs">Créée {{ $page->created_at->diffForHumans() }} · propriétaire : <a href="/{{ $page->owner->username }}" class="hover:underline">{{ $page->owner->full_name }}</a></p>
         </div>

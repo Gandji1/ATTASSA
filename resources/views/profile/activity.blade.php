@@ -2,7 +2,7 @@
 @section('title','Journal d\'activité')
 @section('content')
 <div class="max-w-3xl mx-auto px-4 py-6">
-    <h1 class="text-2xl font-bold mb-6">📋 Journal d'activité</h1>
+    <h1 class="text-2xl font-bold mb-6"><x-icon name="list" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Journal d'activité</h1>
     <div class="card card-body">
         <p class="text-sm text-muted mb-4">Toutes vos activités sur Attasa Book — uniquement visible par vous.</p>
         <div class="space-y-3">

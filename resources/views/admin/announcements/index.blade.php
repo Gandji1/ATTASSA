@@ -2,7 +2,7 @@
 @section('title','Annonces système')
 @section('content')
 <div class="max-w-4xl mx-auto px-4 py-6" x-data="announcements()">
-    <h1 class="text-2xl font-bold mb-6">📢 Annonces système</h1>
+    <h1 class="text-2xl font-bold mb-6"><x-icon name="megaphone" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Annonces système</h1>
     <div class="card card-body mb-6">
         <h2 class="font-bold mb-3">Nouvelle annonce</h2>
         <form class="space-y-3" x-on:submit.prevent="create($el)">

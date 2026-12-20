@@ -113,7 +113,7 @@
                         <button class="btn-primary" @click="act('/settings/2fa/confirm','POST',{code:document.getElementById('fa-code').value}).then(d=>{codes=d.recovery_codes;qr=null})">Confirmer</button>
                     </div>
                     @else
-                    <p class="text-sm text-green-600 mb-3">✅ La 2FA est activée. Codes de secours restants : {{ $recoveryCount }}.</p>
+                    <p class="text-sm text-green-600 mb-3"><x-icon name="check-circle" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> La 2FA est activée. Codes de secours restants : {{ $recoveryCount }}.</p>
                     <div class="flex flex-wrap gap-2">
                         <button class="btn-ghost" onclick="const p=prompt('Mot de passe pour générer de nouveaux codes de secours :');if(p)act('/settings/2fa/recovery-codes','POST',{password:p}).then(d=>{const el=document.getElementById('recovery-box');el.textContent=d.recovery_codes.join('  ');el.parentElement.classList.remove('hidden')})">Nouveaux codes de secours</button>
                         <button class="btn-ghost text-red-500" onclick="const p=prompt('Entrez votre mot de passe pour désactiver la 2FA :');if(p)act('/settings/2fa','DELETE',{password:p}).then(()=>location.reload())">Désactiver la 2FA</button>
@@ -121,7 +121,7 @@
                     <div class="hidden mt-3 p-3 bg-surface rounded-xl text-sm"><p class="font-semibold mb-1">Conservez ces codes en lieu sûr (usage unique) :</p><code id="recovery-box" class="break-all"></code></div>
                     @endif
                     <div x-show="codes" x-cloak class="mt-4 p-4 bg-surface rounded-xl">
-                        <p class="font-semibold mb-2">✅ 2FA activée. Notez ces codes de secours — ils ne seront plus affichés :</p>
+                        <p class="font-semibold mb-2"><x-icon name="check-circle" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> 2FA activée. Notez ces codes de secours — ils ne seront plus affichés :</p>
                         <code class="break-all text-sm" x-text="(codes||[]).join('   ')"></code>
                         <div class="mt-3"><button class="btn-primary text-sm" onclick="location.reload()">J'ai noté mes codes</button></div>
                     </div>

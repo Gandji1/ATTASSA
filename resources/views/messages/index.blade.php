@@ -8,7 +8,7 @@
         <div class="p-3 border-b" style="border-color:var(--c-border)">
             <div class="flex items-center justify-between mb-2">
                 <h2 class="text-xl font-bold">Messages</h2>
-                <button type="button" class="btn-ghost p-2" title="Nouvelle conversation" @click="openNew()">✏️</button>
+                <button type="button" class="btn-ghost p-2" title="Nouvelle conversation" @click="openNew()"><x-icon name="pencil" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </button>
             </div>
             <input type="search" x-model="q" @input.debounce.300ms="searchMessages()" placeholder="Rechercher une conversation ou un message" class="input-field text-sm" maxlength="100">
             <div class="flex gap-3 mt-2 text-xs">
@@ -65,8 +65,8 @@
                 <button type="button" @click="modal=false" class="btn-ghost p-1">✕</button>
             </div>
             <div class="flex gap-2 mb-3">
-                <button type="button" @click="group=false;picked=[]" :class="!group?'btn-primary':'btn-ghost'" class="flex-1 text-sm">💬 Privée</button>
-                <button type="button" @click="group=true" :class="group?'btn-primary':'btn-ghost'" class="flex-1 text-sm">👥 Groupe</button>
+                <button type="button" @click="group=false;picked=[]" :class="!group?'btn-primary':'btn-ghost'" class="flex-1 text-sm"><x-icon name="message" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Privée</button>
+                <button type="button" @click="group=true" :class="group?'btn-primary':'btn-ghost'" class="flex-1 text-sm"><x-icon name="users" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Groupe</button>
             </div>
             <input x-show="group" type="text" x-model="groupName" maxlength="100" class="input-field mb-2" placeholder="Nom du groupe">
             <div x-show="picked.length" class="flex flex-wrap gap-1 mb-2">

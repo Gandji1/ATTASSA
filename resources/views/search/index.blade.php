@@ -61,7 +61,7 @@
     {{-- Personnes --}}
     @if($results['users']->count())
     <div class="card card-body mb-4">
-        <h3 class="font-bold mb-3">👤 Personnes</h3>
+        <h3 class="font-bold mb-3"><x-icon name="user" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Personnes</h3>
         <div class="space-y-3">
             @foreach($results['users'] as $u)
             <div class="flex items-center gap-3">
@@ -86,7 +86,7 @@
     {{-- Pages --}}
     @if($results['pages']->count())
     <div class="card card-body mb-4">
-        <h3 class="font-bold mb-3">📄 Pages</h3>
+        <h3 class="font-bold mb-3"><x-icon name="file" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Pages</h3>
         <div class="space-y-3">
             @foreach($results['pages'] as $p)
             <div class="flex items-center gap-3">
@@ -105,7 +105,7 @@
     {{-- Groupes --}}
     @if($results['groups']->count())
     <div class="card card-body mb-4">
-        <h3 class="font-bold mb-3">🏘️ Groupes</h3>
+        <h3 class="font-bold mb-3"><x-icon name="users" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Groupes</h3>
         <div class="space-y-3">
             @foreach($results['groups'] as $g)
             <div class="flex items-center gap-3">

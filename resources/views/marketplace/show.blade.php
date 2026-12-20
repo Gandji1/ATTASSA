@@ -34,7 +34,7 @@
             <div class="card card-body space-y-2">
                 <div class="flex items-start justify-between gap-2">
                     <h1 class="text-2xl font-bold">{{ $listing->title }}</h1>
-                    @unless($mine)<button class="btn btn-ghost btn-sm" title="Signaler" x-on:click="window.reportContent('App\\Models\\MarketplaceListing', {{ $listing->id }})">🚩</button>@endunless
+                    @unless($mine)<button class="btn btn-ghost btn-sm" title="Signaler" x-on:click="window.reportContent('App\\Models\\MarketplaceListing', {{ $listing->id }})"><x-icon name="flag" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </button>@endunless
                 </div>
                 <div class="text-2xl font-black text-primary">{{ $fmt($listing->price) }} {{ $listing->currency ?? 'XOF' }}
                     @if($listing->price_negotiable)<span class="badge badge-success align-middle">Négociable</span>@endif</div>
@@ -53,7 +53,7 @@
 
             @if($mine && $openOrder)
             <a href="{{ route('marketplace.orders', ['tab'=>'sales']) }}" class="card card-body flex items-center gap-3" style="border-color:var(--c-primary)">
-                <span class="text-2xl">🛡️</span>
+                <span class="text-2xl"><x-icon name="shield" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </span>
                 <span class="flex-1"><b>Vente sécurisée en cours</b><br><span class="text-sm text-muted">{{ $openOrder->label() }} · {{ $fmt($openOrder->seller_amount) }} XOF pour vous</span></span>
                 <span class="text-primary font-semibold">Gérer →</span>
             </a>
@@ -65,7 +65,7 @@
             <div class="card card-body space-y-2 @if($vientDEtrePubliee) ring-primary @endif"
                  @if($vientDEtrePubliee) style="box-shadow:0 0 0 2px var(--c-primary)" @endif>
                 @if($vientDEtrePubliee)
-                    <p class="font-semibold">✅ Votre annonce est en ligne. Faites-la connaître !</p>
+                    <p class="font-semibold"><x-icon name="check-circle" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Votre annonce est en ligne. Faites-la connaître !</p>
                     <p class="text-xs text-muted">Un message avec la photo du produit et le prix part vers vos contacts.</p>
                 @else
                     <p class="font-semibold">Faire connaître cette annonce</p>
@@ -109,21 +109,21 @@
             <div class="card card-body text-center text-muted">Cette annonce est archivée (visible par vous seul).</div>
             @else
             <div class="card card-body space-y-3">
-                <button class="btn btn-primary w-full" x-on:click="contact()">💬 Écrire au vendeur</button>
+                <button class="btn btn-primary w-full" x-on:click="contact()"><x-icon name="message" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Écrire au vendeur</button>
                 <button type="button" class="btn btn-ghost w-full" x-on:click="toggleSave()" x-text="saved ? '⭐ Favori' : '☆ Favori'"></button>
             </div>
 
             @if($secure)
             @if($secure['order'])
             <a href="{{ route('marketplace.orders', ['tab'=>'purchases']) }}" class="card card-body flex items-center gap-3" style="border-color:var(--c-primary)">
-                <span class="text-2xl">🛡️</span>
+                <span class="text-2xl"><x-icon name="shield" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </span>
                 <span class="flex-1"><b>Achat sécurisé en cours</b><br><span class="text-sm text-muted">{{ $secure['order']->label() }}</span></span>
                 <span class="text-primary font-semibold">Suivre →</span>
             </a>
             @elseif(! $secure['blocked'])
             <div class="card card-body space-y-3" id="secure-pay" x-data="{open:false,pin:'',busy:false,err:''}">
                 <div class="flex items-start gap-3">
-                    <span class="text-2xl">🛡️</span>
+                    <span class="text-2xl"><x-icon name="shield" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </span>
                     <div><p class="font-semibold">Payer en sécurité avec Attasa Pay</p>
                     <p class="text-sm text-muted">L'argent est gardé par Attasa. Le vendeur n'est payé qu'après votre confirmation de réception ; en cas de problème, vous êtes remboursé.</p></div>
                 </div>
@@ -153,7 +153,7 @@
                 @endif
             </div>
             @elseif($myOffer && $myOffer->status === 'accepted' && $listing->status === 'reserved' && $listing->sold_to_id === auth()->id())
-            <div class="card card-body"><p class="font-semibold">✅ Offre acceptée ({{ $fmt($myOffer->amount) }} XOF) — l'article vous est réservé.</p>
+            <div class="card card-body"><p class="font-semibold"><x-icon name="check-circle" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Offre acceptée ({{ $fmt($myOffer->amount) }} XOF) — l'article vous est réservé.</p>
                 @if($myOffer->conversation_id)<a href="{{ route('messages.show', $myOffer->conversation_id) }}" class="text-primary text-sm">Organiser la remise →</a>@endif</div>
             @elseif($listing->status === 'active' && $listing->price_negotiable)
             <form class="card card-body space-y-2" x-on:submit.prevent="offer()">
