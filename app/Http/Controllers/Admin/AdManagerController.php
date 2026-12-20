@@ -8,10 +8,27 @@ use Illuminate\Http\Request;
 
 class AdManagerController extends Controller
 {
-    public function index() {
-        $campaigns = AdCampaign::with('user','account')->latest()->paginate(30);
-        $boosts    = PostBoost::with('user','post')->latest()->limit(30)->get();
-        return view('admin.ads.index', compact('campaigns','boosts'));
+    public const STATUSES = ['pending_review' => 'En attente', 'active' => 'Actives', 'paused' => 'En pause', 'completed' => 'Terminées', 'rejected' => 'Rejetées', 'cancelled' => 'Annulées'];
+
+    public function index(Request $request) {
+        $status = array_key_exists((string) $request->status, self::STATUSES) ? $request->status : null;
+        // À traiter d'abord (en attente), puis les plus récentes
+        $pendingFirst = "CASE WHEN status = 'pending_review' THEN 0 ELSE 1 END";
+        $campaigns = AdCampaign::with(['user', 'account', 'adSets.ads'])
+            ->when($status, fn ($q) => $q->where('status', $status))
+            ->orderByRaw($pendingFirst)->latest('id')->paginate(15, ['*'], 'cpage')->withQueryString();
+        $boosts = PostBoost::with(['user', 'post.user', 'post.media'])
+            ->when($status, fn ($q) => $q->where('status', $status))
+            ->orderByRaw($pendingFirst)->latest('id')->paginate(15, ['*'], 'bpage')->withQueryString();
+        $stats = [
+            'pending_campaigns' => AdCampaign::where('status', 'pending_review')->count(),
+            'pending_boosts'    => PostBoost::where('status', 'pending_review')->count(),
+            'active_campaigns'  => AdCampaign::where('status', 'active')->count(),
+            'active_boosts'     => PostBoost::where('status', 'active')->count(),
+            'spent_total'       => (float) AdCampaign::sum('total_spent') + (float) PostBoost::sum('spent'),
+            'held'              => (float) AdCampaign::whereIn('status', ['pending_review', 'active', 'paused'])->sum('budget_held') + (float) PostBoost::whereIn('status', ['pending_review', 'active', 'paused'])->sum('budget_held'),
+        ];
+        return view('admin.ads.index', ['campaigns' => $campaigns, 'boosts' => $boosts, 'stats' => $stats, 'statuses' => self::STATUSES, 'status' => $status]);
     }
 
     public function approve(AdCampaign $campaign, AdService $ads) {
@@ -32,6 +49,7 @@ class AdManagerController extends Controller
 
     public function approveBoost(PostBoost $boost, AdService $ads) {
         $ads->approveBoost($boost);
+        try { $boost->user?->notify(new \App\Notifications\BoostStatus($boost->fresh(), 'started')); } catch (\Throwable $e) { report($e); }
         \App\Support\Audit::log('boost_approved', $boost);
         return response()->json(['approved'=>true]);
     }

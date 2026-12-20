@@ -69,6 +69,11 @@ vérifier la première sauvegarde nocturne `db:backup`.
   **Contrôle de cohérence** : somme des soldes = crédits − débits (sinon écart + portefeuilles fautifs). Transactions : filtres (membre, texte/référence,
   type, dates), libellés français, **export CSV** (`admin.finance.transactions`, journalisé `admin_finance_export`) ; tableau « Retraits traités
   récemment » (n'était pas affiché) ; confirmations avant Payé / Refuser / Offrir ; changements de taux lisibles dans le journal d'audit.
+- **Admin → Publicités et boosts** refaite : l'équipe voit enfin CE QU'ELLE APPROUVE (visuel image/vidéo, titre, texte, bouton, adresse de destination
+  avec alerte « non sécurisé » en http, public ciblé, emplacements, période, budget) ; les demandes en attente passent en premier ; compteurs (à traiter,
+  actifs, dépensé, avance retenue), filtres par statut, pagination séparée campagnes/boosts, extrait de la publication boostée, résultats (dépensé, portée,
+  affichages, clics, CTR). Approuver un boost à la main prévient maintenant l'annonceur (`BoostStatus: started`, comme l'approbation automatique).
+  Rappel : toujours lancer `npm run build` avant de pousser (la CI `assets` échoue sinon).
 - Tests : `AdminParametresTest` (nouveau), `StatistiquesPublicationTest`, `LiveFavorisTest` étendus.
 
 ### 2026-12-29 — Icônes SVG, vidéo enregistrée à la caméra, publications audio (session Sonnet)
