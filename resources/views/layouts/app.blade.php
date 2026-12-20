@@ -6,6 +6,7 @@
     <meta name="csrf-token"    content="{{ csrf_token() }}">
     <meta name="color-scheme"  content="light dark">
     @auth<meta name="auth-user-id" content="{{ auth()->id() }}">@endauth
+    @guest<meta name="attasa-guest" content="1">@endguest
     <meta name="apple-mobile-web-app-capable"          content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="theme-color" content="{{ config('installers.theme_color') }}">

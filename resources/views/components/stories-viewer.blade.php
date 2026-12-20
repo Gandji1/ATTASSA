@@ -50,13 +50,15 @@
 
             {{-- Média --}}
             <div class="flex-1 relative overflow-hidden rounded-2xl" style="background:#000">
-                <template x-if="story?.type==='video' && story?.media_url">
+                {{-- La vidéo n'existe dans la page que lorsque le lecteur est OUVERT par un clic : jamais de son au chargement du fil --}}
+                <template x-if="isOpen && story?.type==='video' && story?.media_url">
                     <video :src="story.media_url" class="w-full h-full object-contain"
-                           autoplay playsinline
+                           autoplay playsinline preload="auto"
                            @ended="next()"
                            @loadeddata="playing=true"
+                           @loadedmetadata="if (isFinite($el.duration) && $el.duration > 0) curDur = Math.min($el.duration * 1000, 90000)"
                            x-ref="videoEl"
-                           :muted="false"></video>
+                           x-effect="$el.isConnected && (playing ? $el.play().catch(()=>{ $el.muted = true; $el.play().catch(()=>{}) }) : $el.pause())"></video>
                 </template>
                 <template x-if="story?.type!=='video'">
                     <div class="w-full h-full flex items-center justify-center"

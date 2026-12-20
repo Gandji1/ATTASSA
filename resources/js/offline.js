@@ -12,9 +12,17 @@ const USER_KEY = 'attasa_offline_user';
 const PAGES = 'attasa-offline-pages';
 const META = 'attasa-offline-meta';
 
-const read = () => { try { return { enabled: true, videos: 'wifi', ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return { enabled: true, videos: 'wifi' }; } };
+const read = () => { try { return { enabled: true, videos: 'always', ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return { enabled: true, videos: 'always' }; } };
 const write = (v) => localStorage.setItem(KEY, JSON.stringify(v));
 const userId = () => document.querySelector('meta[name="auth-user-id"]')?.content || null;
+// Visiteur sans compte sur une page publique (meta posée par la mise en page) : le hors ligne marche aussi pour lui
+const isGuestPage = () => !!document.querySelector('meta[name="attasa-guest"]');
+
+// Sections préchargées pour pouvoir naviguer hors ligne même sans les avoir visitées
+const SECTIONS_MEMBER = ['/', '/reels', '/watch', '/marketplace', '/stories', '/lives', '/notifications'];
+const SECTIONS_GUEST = ['/', '/videos', '/annonces'];
+const PREFETCH_KEY = 'attasa_offline_prefetch';
+const PREFETCH_EVERY = 20 * 60 * 1000;
 
 function worker() {
     if (!('serviceWorker' in navigator)) return Promise.resolve(null);
@@ -44,6 +52,7 @@ function clean(u) {
 
 export function registerOffline(Alpine) {
     const authed = !!userId();
+    const active = authed || isGuestPage();   // membre connecté OU visiteur sur une page publique
     const prefs = read();
 
     Alpine.store('offline', {
@@ -82,7 +91,7 @@ export function registerOffline(Alpine) {
     });
     const store = () => Alpine.store('offline');
 
-    window.addEventListener('online',  () => { store().online = true; if (authed) { scan(document); setTimeout(() => store().refresh(), 1500); } });
+    window.addEventListener('online',  () => { store().online = true; if (active) { scan(document); prefetch(); setTimeout(() => store().refresh(), 1500); } });
     window.addEventListener('offline', () => { store().online = false; store().refresh(); });
 
     // ── Écritures impossibles sans réseau : message clair plutôt qu'une erreur obscure ──
@@ -105,6 +114,26 @@ export function registerOffline(Alpine) {
         if (method !== 'GET') { e.preventDefault(); window.toast?.('Vous êtes hors ligne : cette action nécessite une connexion.', 'error'); }
     }, true);
 
+    // ── Préchargement des grandes sections (au plus toutes les 20 min, jamais en économie de données) ──
+    function prefetch(force = false) {
+        const st = store();
+        if (!active || !st.enabled || !navigator.onLine || (navigator.connection || {}).saveData) return;
+        const last = Number(localStorage.getItem(PREFETCH_KEY) || 0);
+        if (!force && Date.now() - last < PREFETCH_EVERY) return;
+        localStorage.setItem(PREFETCH_KEY, String(Date.now()));
+        send({ type: 'prefetch', paths: authed ? SECTIONS_MEMBER : SECTIONS_GUEST, videos: videosAllowed(st.videos) });
+    }
+
+    // ── Stories : leurs médias ne sont pas dans la page tant qu'on ne les ouvre pas, on les garde dès l'affichage du fil ──
+    window.addEventListener('offline-precache', (e) => {
+        const st = store();
+        if (!active || !st.enabled || !navigator.onLine) return;
+        const vids = videosAllowed(st.videos);
+        const items = [];
+        for (const it of (e.detail || [])) { const c = clean(it.url); if (c && (it.kind !== 'video' || vids)) items.push({ url: c, kind: it.kind }); }
+        if (items.length) send({ type: 'precache', items });
+    });
+
     const seen = new Set();
     let timer = null;
     if (!('serviceWorker' in navigator)) return;
@@ -116,24 +145,26 @@ export function registerOffline(Alpine) {
 
     window.addEventListener('load', async () => {
         if (!authed) {
+            // Ancien membre déconnecté : on vide ce qui lui appartenait (jamais de contenu privé résiduel)
             if (navigator.onLine && localStorage.getItem(USER_KEY)) { await send({ type: 'clear' }); localStorage.removeItem(USER_KEY); }
-            return;
+            if (!active) return;
+        } else {
+            if (localStorage.getItem(USER_KEY) && localStorage.getItem(USER_KEY) !== userId()) await send({ type: 'clear' });
+            localStorage.setItem(USER_KEY, userId());
         }
-        if (localStorage.getItem(USER_KEY) && localStorage.getItem(USER_KEY) !== userId()) await send({ type: 'clear' });
-        localStorage.setItem(USER_KEY, userId());
         await send({ type: 'settings', enabled: store().enabled });
         await send({ type: 'maintain' });
         // Fichiers de l'interface de CETTE page (utile à la toute première visite, avant que le service worker ne contrôle la page)
         const urls = performance.getEntriesByType('resource').map((r) => r.name).filter((n) => { try { return new URL(n).origin === location.origin; } catch { return false; } });
         await send({ type: 'assets', urls });
-        if (store().enabled && navigator.onLine) scan(document);
+        if (store().enabled && navigator.onLine) { scan(document); prefetch(); }
         setTimeout(() => store().refresh(), 1500);
     });
 
     // ── Repérage des médias (au chargement puis à chaque ajout : défilement infini, commentaires…) ──
     function scan(root) {
         const st = store();
-        if (!authed || !st.enabled || !navigator.onLine) return;
+        if (!active || !st.enabled || !navigator.onLine) return;
         const items = [];
         const add = (u, kind) => { const c = clean(u); if (c && !seen.has(c)) { seen.add(c); items.push({ url: c, kind }); } };
         const touch = (u, kind) => { const c = clean(u); if (c) items.push({ url: c, kind }); };   // déjà envoyé : le worker prolonge juste sa validité
@@ -152,9 +183,9 @@ export function registerOffline(Alpine) {
     }
     const schedule = () => { clearTimeout(timer); timer = setTimeout(() => { scan(document); store().refresh(); }, 1800); };
     window.addEventListener('load', () => {
-        if (!authed) return;
+        if (!active) return;
         new MutationObserver((muts) => { if (muts.some((m) => m.addedNodes.length)) schedule(); }).observe(document.body, { childList: true, subtree: true });
     });
     // Toutes les 20 min, l'écran ouvert prolonge la validité de ce qu'il affiche
-    setInterval(() => { if (authed && navigator.onLine) { seen.clear(); scan(document); } }, 20 * 60 * 1000);
+    setInterval(() => { if (active && navigator.onLine) { seen.clear(); scan(document); prefetch(true); } }, 20 * 60 * 1000);
 }

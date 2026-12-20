@@ -1,12 +1,12 @@
 /* Service worker d'Attasa Book.
    1. Notifications push : affichage et ouverture de la bonne page au clic.
    2. Installation (PWA) : fichiers statiques (/build, /icons, /images) mis en cache, page « hors ligne » de secours.
-   3. MODE HORS LIGNE (membre connecté) : les pages, images et vidéos consultées restent disponibles jusqu'à 1 h après
+   3. MODE HORS LIGNE (membre connecté ou visiteur : pages publiques) : les pages, images et vidéos consultées restent disponibles jusqu'à 1 h après
       la dernière visite en ligne. Réseau d'abord : en ligne, le contenu est toujours le plus récent ; la copie ne sert que
       si le réseau est coupé. Les pages ne sont stockées que si le serveur les marque « membre connecté » (X-Attasa-Auth)
       et jamais celles de paiement, de réglages, de messagerie privée ou d'administration. Tout est effacé à la déconnexion.
    Jamais mis en cache : envois (POST…), WebSocket, données financières et privées, pages de visiteur. */
-const VERSION = 'attasa-v4';
+const VERSION = 'attasa-v5';
 const STATIC = VERSION + '-static';
 // Ces trois caches survivent aux mises à jour du service worker (le contenu hors ligne ne disparaît pas à chaque version)
 const PAGES = 'attasa-offline-pages';
@@ -20,7 +20,7 @@ const PRECACHE = ['/offline', '/favicon.svg', '/icons/icon-192.png', '/icons/ico
 // Pages qui ne sont JAMAIS conservées hors ligne (argent, réglages, messages privés, administration, authentification)
 const DENY = /^\/(settings|wallet|ads|admin|logout|login|register|auth|payments?|verification|appeals?|messages|calls|webhooks|broadcasting|installer|push|offline|forgot-password|reset-password|two-factor|password|sw\.js)(\/|$)/;
 // Données JSON de lecture rejouables hors ligne (défilement du fil, commentaires)
-const JSON_OK = /^\/(feed\/(more|chronological)|posts\/\d+\/comments|comments\/\d+\/replies)$/;
+const JSON_OK = /^\/(feed\/(more|chronological)|decouvrir\/plus|posts\/\d+\/comments|comments\/\d+\/replies)$/;
 
 const stamp = () => String(Date.now());
 const isFresh = (ts) => ts && Date.now() - Number(ts) < TTL;
@@ -119,7 +119,7 @@ async function recall(key) {
   return hit;
 }
 
-const storable = (res) => res.status === 200 && !res.redirected && res.type === 'basic' && res.headers.get('x-attasa-auth') === '1';
+const storable = (res) => res.status === 200 && !res.redirected && res.type === 'basic' && (res.headers.get('x-attasa-auth') === '1' || res.headers.get('x-attasa-guest') === '1');
 
 async function handleNavigate(event) {
   const req = event.request;
@@ -226,6 +226,43 @@ async function precacheMedia(items) {
   await enforceBudget();
 }
 
+/* Préchargement des grandes sections (fil, vidéos, annonces…) pour qu'elles s'ouvrent hors ligne même si elles n'ont pas
+   encore été visitées : la page est mémorisée, puis ses images et vidéos sont repérées dans son HTML et conservées. */
+const MEDIA_IN_HTML = /<(img|video|source)\b[^>]*?\b(?:src|poster)=["']([^"']+)["'][^>]*>|<video\b[^>]*?\bposter=["']([^"']+)["']/gi;
+function mediaFromHtml(html, base, withVideos) {
+  const out = new Map();
+  let m;
+  MEDIA_IN_HTML.lastIndex = 0;
+  while ((m = MEDIA_IN_HTML.exec(html)) && out.size < 60) {
+    const tag = (m[1] || 'video').toLowerCase();
+    const raw = (m[2] || m[3] || '').replace(/&amp;/g, '&');
+    if (!raw || raw.startsWith('data:') || raw.startsWith('blob:')) continue;
+    let u; try { u = new URL(raw, base); } catch (e) { continue; }
+    if (!/^https?:$/.test(u.protocol)) continue;
+    if (u.origin === self.location.origin && /^\/(build|icons|images)\//.test(u.pathname)) continue;
+    const isVideo = tag === 'video' || tag === 'source' || /\.(mp4|webm|mov|m4v)(\?|$)/i.test(u.pathname);
+    if (isVideo && !withVideos) continue;
+    u.hash = '';
+    out.set(u.href, isVideo ? 'video' : 'image');
+  }
+  return [...out].map(([url, kind]) => ({ url, kind }));
+}
+
+async function prefetchPages(paths, withVideos) {
+  if (!(await getSettings()).enabled) return;
+  for (const path of paths.slice(0, 8)) {
+    try {
+      const url = new URL(path, self.location.origin);
+      if (url.origin !== self.location.origin || DENY.test(url.pathname)) continue;
+      const res = await fetch(url.href, { credentials: 'same-origin', headers: { Accept: 'text/html' } });
+      if (!storable(res)) continue;
+      await remember(normalize(url.href), res, true);
+      const html = await res.clone().text();
+      await precacheMedia(mediaFromHtml(html, url.href, withVideos).slice(0, 40));
+    } catch (e) { /* section injoignable : on passe à la suivante */ }
+  }
+}
+
 async function enforceBudget() {
   const media = await caches.open(MEDIA);
   await updateIndex(async (idx) => {
@@ -275,6 +312,8 @@ self.addEventListener('message', (event) => {
   if (d.type === 'precache' && Array.isArray(d.items)) {
     const items = d.items.filter((i) => i && /^https?:\/\//.test(i.url) && ['image', 'video'].includes(i.kind)).slice(0, 120);
     done(precacheMedia(items));
+  } else if (d.type === 'prefetch' && Array.isArray(d.paths)) {
+    done(prefetchPages(d.paths.filter((p) => typeof p === 'string' && p.startsWith('/') && !p.startsWith('//')), !!d.videos));
   } else if (d.type === 'assets' && Array.isArray(d.urls)) {
     done((async () => {
       const cache = await caches.open(STATIC);

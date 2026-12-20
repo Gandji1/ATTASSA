@@ -158,6 +158,30 @@ class InstallationApplicationTest extends TestCase
         $this->actingAs(User::factory()->create())->get('/')->assertOk()->assertHeader('X-Attasa-Auth', '1');
     }
 
+    public function test_les_pages_publiques_d_un_visiteur_sont_marquees_pour_le_hors_ligne_mais_pas_les_pages_privees(): void
+    {
+        $this->get('/')->assertOk()->assertHeader('X-Attasa-Guest', '1')->assertHeaderMissing('X-Attasa-Auth');
+        $this->get('/videos')->assertOk()->assertHeader('X-Attasa-Guest', '1');
+        $this->get('/login')->assertOk()->assertHeaderMissing('X-Attasa-Guest');
+        $this->actingAs(User::factory()->create())->get('/')->assertHeaderMissing('X-Attasa-Guest');
+    }
+
+    public function test_le_service_worker_precharge_les_sections_et_garde_les_medias_des_stories(): void
+    {
+        $sw = file_get_contents(public_path('sw.js'));
+        $this->assertStringContainsString("d.type === 'prefetch'", $sw);
+        $this->assertStringContainsString("x-attasa-guest') === '1'", $sw);
+        $js = file_get_contents(resource_path('js/offline.js'));
+        $this->assertStringContainsString("'offline-precache'", $js);
+        $this->assertStringContainsString("videos: 'always'", $js, 'les vidéos sont conservées aussi sur données mobiles');
+    }
+
+    public function test_le_lecteur_de_stories_ne_cree_aucune_video_tant_qu_il_n_est_pas_ouvert(): void
+    {
+        $vue = file_get_contents(resource_path('views/components/stories-viewer.blade.php'));
+        $this->assertStringContainsString("x-if=\"isOpen && story?.type==='video'", $vue, 'pas de lecture (donc pas de son) avant le clic sur une story');
+    }
+
     public function test_le_service_worker_borne_le_hors_ligne_a_une_heure_et_exclut_les_pages_sensibles(): void
     {
         $sw = file_get_contents(public_path('sw.js'));

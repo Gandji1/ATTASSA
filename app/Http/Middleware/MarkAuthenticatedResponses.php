@@ -13,11 +13,17 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class MarkAuthenticatedResponses
 {
+    /** Pages ouvertes sans compte, qui ne contiennent que du contenu public. */
+    private const PAGES_VISITEUR = ['feed.index', 'profile.show', 'visiteur.more', 'visiteur.search', 'visiteur.marketplace', 'visiteur.videos'];
+
     public function handle(Request $request, Closure $next): Response
     {
         $response = $next($request);
         if ($request->user()) {
             $response->headers->set('X-Attasa-Auth', '1');
+        } elseif ($response->getStatusCode() === 200 && in_array($request->route()?->getName(), self::PAGES_VISITEUR, true)) {
+            // Parcours d'un visiteur (contenu public seulement) : consultable hors ligne lui aussi
+            $response->headers->set('X-Attasa-Guest', '1');
         }
         return $response;
     }

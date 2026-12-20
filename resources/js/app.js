@@ -780,6 +780,7 @@ Alpine.data('storyViewer', (stories) => ({
     progress:  0,
     playing:   true,
     duration:  5000,
+    curDur:    5000,
     _timer:    null,
 
     replyText: '',
@@ -811,6 +812,15 @@ Alpine.data('storyViewer', (stories) => ({
     get isLast()  { return this.groupIdx >= this.stories.length - 1 && this.storyIdx >= (this.group?.stories?.length || 1) - 1; },
     get isFirst() { return this.groupIdx === 0 && this.storyIdx === 0; },
 
+    init() {
+        // Garde les médias des stories pour le mode hors ligne (jamais lus ici : pas de son, aucune vidéo créée)
+        const items = [];
+        for (const g of this.stories) for (const st of (g.stories || [])) {
+            if (st.media_url) items.push({ url: st.media_url, kind: st.type === 'video' ? 'video' : 'image' });
+        }
+        if (items.length) window.dispatchEvent(new CustomEvent('offline-precache', { detail: items.slice(0, 40) }));
+    },
+
     open(gi, si = 0) {
         this.groupIdx = gi; this.storyIdx = si;
         this.isOpen = true;
@@ -821,6 +831,9 @@ Alpine.data('storyViewer', (stories) => ({
     close() {
         clearInterval(this._timer);
         this.isOpen = false;
+        this.playing = true;
+        // Coupe tout son restant (la vidéo disparaît du DOM avec x-if, ceci est une sécurité)
+        document.querySelectorAll('.story-viewer-backdrop video').forEach(v => { try { v.pause(); v.removeAttribute('src'); v.load(); } catch (e) {} });
         this.progress = 0;
         document.body.style.overflow = '';
         this.$dispatch('story-closed');
@@ -829,17 +842,18 @@ Alpine.data('storyViewer', (stories) => ({
     startTimer() {
         clearInterval(this._timer);
         this.progress = 0;
-        const dur = this.story?.type === 'video' ? 15000 : this.duration;
+        // Vidéo : la durée réelle remplace les 15 s par défaut dès qu'elle est connue (@loadedmetadata)
+        this.curDur = this.story?.type === 'video' ? 15000 : this.duration;
         const step = 50;
         let elapsed = 0;
         this._timer = setInterval(() => {
             if (!this.playing) return;
             elapsed += step;
-            this.progress = Math.min(100, (elapsed / dur) * 100);
-            if (elapsed >= dur) this.next();
+            this.progress = Math.min(100, (elapsed / this.curDur) * 100);
+            if (elapsed >= this.curDur) this.next();
         }, step);
         // Marquer comme vu
-        if (this.story?.id) {
+        if (this.story?.id && navigator.onLine) {
             fetch(`/stories/${this.story.id}/view`, {
                 method: 'POST', headers: { 'X-CSRF-TOKEN': window.csrfToken },
             }).catch(() => {});

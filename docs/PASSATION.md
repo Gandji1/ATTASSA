@@ -35,6 +35,21 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2026-12-21 — Son des stories + hors ligne renforcé (session Sonnet)
+- Bug corrigé : le lecteur de stories (`components/stories-viewer.blade.php`) créait la `<video autoplay>` dès le chargement du
+  fil (lecteur masqué mais `story` non nul) → son au démarrage. Maintenant `x-if="isOpen && …"` : aucune vidéo avant le clic ;
+  fermeture = vidéo détruite ; durée de la barre de progression = durée réelle de la vidéo.
+- Hors ligne (TTL 1 h conservé, `public/sw.js` v5, `resources/js/offline.js`) : (1) les médias des stories sont gardés dès
+  l'affichage du fil (événement `offline-precache` émis par `storyViewer.init`) ; (2) préchargement des sections
+  (membre : `/ /reels /watch /marketplace /stories /lives /notifications` ; visiteur : `/ /videos /annonces`), toutes les
+  20 min, pages + images/vidéos repérées dans leur HTML (`prefetch` côté SW) ; (3) vidéos conservées aussi sur données mobiles
+  par défaut (`videos: 'always'`, réglable) sauf mode économie de données ; (4) les visiteurs ont le hors ligne sur leurs
+  pages publiques (en-tête `X-Attasa-Guest`, meta `attasa-guest`) ; (5) plus de POST « story vue » hors ligne.
+- Vérifié en navigateur (Playwright, `setOffline`) : aucune vidéo de story au chargement ; story lue après clic ; fil, story
+  et pages visiteur ouverts hors ligne. 723 tests OK.
+- **Reste** : voir l'entrée suivante ; sinon lives/hashtags/pages pour visiteurs. Limite connue : les vidéos > 80 Mo ne sont
+  pas gardées hors ligne ; budget médias 300 Mo (`MEDIA_BUDGET`).
+
 ### 2026-12-20 (soir) — Profils et vidéos ouverts aux visiteurs (session Sonnet)
 - Fait : `/{identifier}` (profil) est ouvert aux visiteurs (`VisiteurController::profile`) : carte de visite + publications
   publiques ; profil « amis/privé » = carte seule, sans bio ni publications. `/videos` = vidéos publiques (équivalent visiteur
