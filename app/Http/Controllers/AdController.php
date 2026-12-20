@@ -194,6 +194,10 @@ class AdController extends Controller
             'audience.age_max' => 'nullable|integer|min:13|max:90',
             'audience.cities'  => 'nullable|array|max:10',
             'audience.cities.*' => 'nullable|string|max:60',
+            'audience.countries' => 'nullable|array|max:20', 'audience.countries.*' => 'string|max:3',
+            'audience.regions' => 'nullable|array|max:20', 'audience.regions.*' => 'string|max:30',
+            'audience.categories' => 'nullable|array|max:10', 'audience.categories.*' => 'string|max:30',
+            'audience.interests' => 'nullable|array|max:12', 'audience.interests.*' => 'string|max:30',
             'whatsapp_number'  => 'nullable|string|max:30',
             'whatsapp_message' => 'nullable|string|max:160',
         ]);
@@ -234,6 +238,25 @@ class AdController extends Controller
         $boost->increment('whatsapp_clicks');
         if (Auth::check()) { try { $ads->recordClick('boost', $boost->id, Auth::user()); } catch (\Throwable $e) { report($e); } }
         return redirect()->away($url);
+    }
+
+    /** Choix proposés dans le formulaire de boost (pays, régions, catégories de personnes, centres d'intérêt). */
+    public function targetingOptions() {
+        return response()->json(\App\Services\Ads\AudienceTargeting::options());
+    }
+
+    /** Taille estimée de l'audience pour un ciblage donné (affichée en direct dans le formulaire de boost). */
+    public function audienceEstimate(Request $request, \App\Services\Ads\AudienceTargeting $t) {
+        $v = $request->validate(['audience' => 'nullable|array']);
+        $a = \App\Services\Ads\AudienceTargeting::clean($v['audience'] ?? null);
+        $e = $t->estimate($a);
+        // Jamais de chiffre exact sous 20 personnes : on ne doit pas pouvoir cibler un individu
+        $exact = (int) $e['match'];
+        $petit = $e['targeted'] && $exact < 20;
+        $e['match'] = $petit ? 0 : $exact;
+        $e['match_label'] = $petit ? 'moins de 20' : number_format($exact, 0, ',', ' ');
+        $e['summary'] = \App\Services\Ads\AudienceTargeting::summary($a);
+        return response()->json($e);
     }
 
     public function campaignStats(AdCampaign $campaign) {

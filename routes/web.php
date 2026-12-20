@@ -166,6 +166,7 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::get('/profile', fn () => redirect()->route('profile.show', auth()->user()->username));
     Route::get('/profile/edit', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::put('/profile/interests', [ProfileController::class, 'updateInterests'])->name('profile.interests');
     Route::post('/profile/avatar', [ProfileController::class, 'updateAvatar'])->middleware('throttle:uploads')->name('profile.avatar');
     Route::post('/profile/cover', [ProfileController::class, 'updateCover'])->middleware('throttle:uploads')->name('profile.cover');
     Route::get('/profile/activity', [ProfileController::class, 'activityLog'])->name('profile.activity');
@@ -444,6 +445,8 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::get('/ads/billing', [AdController::class, 'billing'])->name('ads.billing');
     Route::post('/ads/campaigns', [AdController::class, 'storeCampaign'])->middleware('throttle:wallet')->name('ads.campaigns.store');
     Route::post('/ads/campaigns/{campaign}/action', [AdController::class, 'campaignAction'])->name('ads.campaigns.action');
+    Route::get('/ads/targeting-options', [AdController::class, 'targetingOptions'])->name('ads.targeting');
+    Route::post('/ads/audience-estimate', [AdController::class, 'audienceEstimate'])->middleware('throttle:60,1')->name('ads.audience.estimate');
     Route::post('/ads/boosts/{boost}/whatsapp', [AdController::class, 'boostWhatsapp'])->whereNumber('boost')->name('ads.boosts.whatsapp');
     Route::post('/ads/boosts/{boost}/cancel', [AdController::class, 'boostAction'])->name('ads.boosts.cancel');
     Route::post('/ads/boosts/{boost}/{action}', [AdController::class, 'boostAction'])->whereIn('action', ['pause', 'resume'])->whereNumber('boost')->name('ads.boosts.action');

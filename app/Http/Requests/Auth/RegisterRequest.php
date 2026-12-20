@@ -28,6 +28,8 @@ class RegisterRequest extends FormRequest
             'password'              => 'required|string|min:8|confirmed',
             'gender'                => 'nullable|in:male,female,other',
             'birth_date'            => 'nullable|date|before:-13 years',
+            'interests'             => 'nullable|array|max:8',
+            'interests.*'           => 'string|in:'.implode(',', array_keys(config('targeting.interests'))),
         ];
     }
 

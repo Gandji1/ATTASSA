@@ -53,6 +53,16 @@ class ProfileController extends Controller
         return response()->json(['success' => true, 'user' => $user->fresh()]);
     }
 
+    /** Centres d'intérêt du membre (au plus 8) : orientent ce qu'on lui montre et, s'il accepte la publicité personnalisée, les boosts qu'il voit. */
+    public function updateInterests(Request $request)
+    {
+        $data = $request->validate(['interests' => 'nullable|array|max:8', 'interests.*' => 'string|in:'.implode(',', array_keys(config('targeting.interests')))]);
+        $interests = array_values(array_unique($data['interests'] ?? []));
+        Auth::user()->update(['interests' => $interests ?: null]);
+        \Illuminate\Support\Facades\Cache::forget('audience-profile:'.Auth::id());
+        return response()->json(['interests' => $interests]);
+    }
+
     public function updateAvatar(Request $request)
     {
         $request->validate(['avatar' => 'required|image|max:5120']);

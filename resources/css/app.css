@@ -1001,6 +1001,12 @@
 /* Booster : visible sous la publication (propriétaire d'une publication publique), à côté de « Statistiques » */
 .post-action-boost { flex: 0 0 auto; padding-inline: .75rem; color: #9333ea; font-size: .8125rem; }
 .post-action-boost:hover { color: #7e22ce; }
+/* Pastilles de centres d'intérêt (inscription, profil, ciblage d'un boost) */
+.interest-chip { cursor: pointer; }
+.interest-chip input { position: absolute; opacity: 0; pointer-events: none; }
+.interest-chip span { display: inline-block; padding: .35rem .75rem; border-radius: 999px; border: 1px solid var(--c-border); font-size: .8125rem; font-weight: 600; color: var(--c-muted); background: var(--c-surface, transparent); transition: background .15s, color .15s, border-color .15s; }
+.interest-chip input:checked + span { background: var(--c-primary); border-color: var(--c-primary); color: #fff; }
+.interest-chip input:focus-visible + span { outline: 2px solid var(--c-primary); outline-offset: 2px; }
 /* Bouton « Écrire sur WhatsApp » sous une publication sponsorisée */
 .boost-whatsapp { display: flex; align-items: center; justify-content: center; gap: .5rem; margin: 0; padding: .7rem 1rem; background: #25d366; color: #fff; font-weight: 700; font-size: .9rem; text-decoration: none; }
 .boost-whatsapp:hover { background: #1ebe5b; color: #fff; }

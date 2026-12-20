@@ -92,19 +92,10 @@ class AdService
         return true;
     }
 
-    /** Ciblage : on ne garde que des valeurs valides ; aucune valeur = tout le monde. */
+    /** Ciblage : on ne garde que des valeurs valides ; aucune valeur = tout le monde (voir AudienceTargeting). */
     private function cleanAudience(?array $a): ?array
     {
-        if (! $a) return null;
-        $out = [];
-        if (in_array($a['gender'] ?? null, ['male', 'female'], true)) $out['gender'] = $a['gender'];
-        foreach (['age_min', 'age_max'] as $k) {
-            if (isset($a[$k]) && is_numeric($a[$k]) && (int) $a[$k] >= 13 && (int) $a[$k] <= 90) $out[$k] = (int) $a[$k];
-        }
-        if (isset($out['age_min'], $out['age_max']) && $out['age_min'] > $out['age_max']) [$out['age_min'], $out['age_max']] = [$out['age_max'], $out['age_min']];
-        $villes = array_values(array_filter(array_map(fn ($v) => trim((string) $v), (array) ($a['cities'] ?? []))));
-        if ($villes) $out['cities'] = array_slice($villes, 0, 10);
-        return $out ?: null;
+        return AudienceTargeting::clean($a);
     }
 
     public function approveCampaign(AdCampaign $campaign): AdCampaign
@@ -508,18 +499,6 @@ class AdService
     /** Ciblage : genre, tranche d'âge, villes. Un champ absent ne filtre rien. */
     private function matchesAudience(?array $a, User $viewer): bool
     {
-        if (!$a) return true;
-        // Ciblage = utilisation du genre, de l'âge ou de la ville du membre : seulement avec son consentement
-        $villes = array_values(array_filter(array_map(fn ($v) => mb_strtolower(trim((string) $v)), (array) ($a['cities'] ?? []))));   // un champ « ville » laissé vide ne cible rien
-        $cible = (!empty($a['gender']) && $a['gender'] !== 'all') || !empty($a['age_min']) || !empty($a['age_max']) || $villes !== [];
-        if ($cible && $viewer->ad_personalization !== true) return false;
-        if (!empty($a['gender']) && $a['gender'] !== 'all' && $viewer->gender !== $a['gender']) return false;
-        $age = $viewer->birth_date ? $viewer->birth_date->age : null;
-        if (!empty($a['age_min']) && ($age === null || $age < (int) $a['age_min'])) return false;
-        if (!empty($a['age_max']) && ($age === null || $age > (int) $a['age_max'])) return false;
-        if ($villes !== []) {
-            if (!in_array(mb_strtolower((string) $viewer->current_city), $villes, true)) return false;
-        }
-        return true;
+        return app(AudienceTargeting::class)->matches($a, $viewer);
     }
 }

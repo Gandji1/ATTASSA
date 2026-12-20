@@ -61,6 +61,7 @@ class AuthController extends Controller
                 'gender'     => $request->gender,
                 'birth_date' => $request->birth_date,
                 'username'   => $this->generateUsername($request->first_name, $request->last_name),
+                'interests'  => array_values(array_unique((array) $request->input('interests', []))) ?: null,
                 'language'   => app()->getLocale(),
                 'theme'      => 'orange',
             ]);

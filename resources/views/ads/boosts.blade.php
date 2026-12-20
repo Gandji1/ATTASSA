@@ -28,6 +28,7 @@
                     @if($b->status==='active' && $b->ends_at) · fin {{ $b->ends_at->diffForHumans() }} @endif
                     @if($b->status==='pending_review') · examiné par l'équipe sous peu @endif
                     @if($b->rejection_reason) · {{ $b->rejection_reason }} @endif</p>
+                <p class="text-xs text-muted mt-0.5"><x-icon name="users" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Public : {{ \App\Services\Ads\AudienceTargeting::summary($b->audience) }}</p>
             </div>
             <span class="badge {{ $classe }}">{{ $libelle }}</span>
         </div>

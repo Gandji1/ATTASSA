@@ -24,6 +24,11 @@
             <label class="flex items-center gap-1"><input type="radio" name="gender" value="{{ $v }}" @checked(old('gender')===$v)> {{ $l }}</label>
             @endforeach
         </div>
+        <details class="border rounded-lg p-3" style="border-color:var(--c-border)" @if(old('interests')) open @endif>
+            <summary class="text-sm font-semibold" style="cursor:pointer">Vos centres d'intérêt (facultatif)</summary>
+            <p class="text-xs text-muted mt-1 mb-2">Choisissez jusqu'à 8 sujets : nous vous montrerons plus de ce qui vous plaît. Vous pourrez les changer dans votre profil.</p>
+            @include('partials.interests-picker', ['selected' => (array) old('interests', [])])
+        </details>
         <label class="flex items-start gap-2 text-xs text-muted"><input type="checkbox" name="terms" value="1" required> J'accepte les <a href="{{ route('terms') }}" class="text-primary">conditions d'utilisation</a>.</label>
         <button class="btn btn-accent btn-full btn-lg w-full">S'inscrire</button>
     </form>

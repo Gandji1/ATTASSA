@@ -1820,14 +1820,11 @@ window.openBoost = function (postId) {
         <p class="text-[11px] text-muted mt-1">Vous choisissez librement : même quelques dizaines de francs et quelques dizaines de minutes suffisent. Plus le budget est grand, plus la publication est montrée à de monde.</p>
         <label class="text-xs text-muted mt-2 block">Durée
             <select id="boost-days" class="input-field w-full">${durations.map(([m, l]) => `<option value="${m}" ${m === 1440 ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-        <details class="mt-3"><summary class="text-sm font-semibold" style="cursor:pointer">🎯 Choisir le public (facultatif)</summary>
-            <p class="text-[11px] text-muted mt-1">Sans choix, tout le monde peut voir la publication. Seuls les membres qui ont accepté la publicité personnalisée sont ciblés : un public étroit réduit la portée.</p>
-            <div class="grid grid-cols-2 gap-2 mt-2">
-                <label class="text-xs text-muted">Genre<select id="boost-gender" class="input-field w-full"><option value="all">Tous</option><option value="female">Femmes</option><option value="male">Hommes</option></select></label>
-                <label class="text-xs text-muted">Ville<input id="boost-city" class="input-field w-full" placeholder="Ex. Cotonou" maxlength="60"></label>
-                <label class="text-xs text-muted">Âge min.<input id="boost-amin" type="number" min="13" max="90" class="input-field w-full"></label>
-                <label class="text-xs text-muted">Âge max.<input id="boost-amax" type="number" min="13" max="90" class="input-field w-full"></label>
-            </div></details>
+        <details class="mt-3" id="boost-target"><summary class="text-sm font-semibold" style="cursor:pointer">🎯 Choisir le public (facultatif)</summary>
+            <p class="text-[11px] text-muted mt-1">Sans choix, tout le monde peut voir la publication. Plus le public est précis, plus il est pertinent, mais moins il est large. Seuls les membres qui ont accepté la publicité personnalisée sont ciblés.</p>
+            <div id="boost-target-body" class="mt-2 text-sm text-muted">Chargement des options…</div>
+            <div class="mt-2 p-2 rounded-lg text-sm" id="boost-aud" style="background:var(--c-hover)">Public : tout le monde</div>
+        </details>
         <div class="mt-3 border rounded-lg p-3" style="border-color:var(--c-border)">
             <label class="flex items-center gap-2 text-sm font-semibold" style="cursor:pointer"><input type="checkbox" id="boost-wa-on"> Recevoir des messages sur WhatsApp</label>
             <p class="text-[11px] text-muted mt-1">Un bouton vert « Écrire sur WhatsApp » s'affiche sous votre publication sponsorisée : les personnes intéressées vous écrivent directement.</p>
@@ -1850,6 +1847,46 @@ window.openBoost = function (postId) {
     el.querySelectorAll('#boost-presets button').forEach((btn) => btn.addEventListener('click', () => { budget.value = btn.dataset.v; refresh(); }));
     budget.addEventListener('input', refresh); days.addEventListener('change', refresh); refresh();
     const close = () => el.remove();
+    // ── Public ciblé : lieu, catégorie de personnes, centres d'intérêt, genre, âge (estimation en direct) ──
+    const targetBody = el.querySelector('#boost-target-body'), audBox = el.querySelector('#boost-aud');
+    const chips = (g, list) => list.map((o) => `<label class="interest-chip" title="${(o.hint || '').replace(/"/g, '')}"><input type="checkbox" data-g="${g}" value="${o.key}"><span>${o.label}</span></label>`).join('');
+    const buildAudience = () => {
+        const a = {};
+        ['countries', 'regions', 'categories', 'interests'].forEach((g) => { const v = [...el.querySelectorAll(`input[data-g="${g}"]:checked`)].map((i) => i.value); if (v.length) a[g] = v; });
+        const gender = el.querySelector('#boost-gender')?.value; if (gender && gender !== 'all') a.gender = gender;
+        const amin = el.querySelector('#boost-amin')?.value, amax = el.querySelector('#boost-amax')?.value, city = el.querySelector('#boost-city')?.value.trim();
+        if (amin) a.age_min = parseInt(amin, 10); if (amax) a.age_max = parseInt(amax, 10); if (city) a.cities = [city];
+        return a;
+    };
+    let estTimer = null, estSeq = 0;
+    const estimateAudience = () => {
+        clearTimeout(estTimer);
+        estTimer = setTimeout(async () => {
+            const a = buildAudience(), seq = ++estSeq;
+            if (!Object.keys(a).length) { audBox.innerHTML = 'Public : <b>tout le monde</b>'; return; }
+            audBox.textContent = 'Calcul de l\'audience…';
+            try {
+                const r = await fetch('/ads/audience-estimate', { method: 'POST', headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': window.csrfToken }, credentials: 'same-origin', body: JSON.stringify({ audience: a }) });
+                if (seq !== estSeq) return; const d = await r.json();
+                audBox.innerHTML = `Audience estimée : <b>${d.match_label} personne${(d.match >= 2 || d.match_label === 'moins de 20') ? 's' : ''}</b> <span class="text-[11px] text-muted">sur ${Number(d.targetable).toLocaleString('fr-FR')} membres ciblables (${Number(d.total).toLocaleString('fr-FR')} membres au total)</span><br><span class="text-[11px] text-muted">${d.summary}</span>`;
+            } catch (e) { audBox.textContent = 'Audience : estimation indisponible.'; }
+        }, 400);
+    };
+    fetch('/ads/targeting-options', { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' }).then((r) => r.json()).then((o) => {
+        targetBody.className = 'mt-2 space-y-3';
+        targetBody.innerHTML = `
+            <div><p class="text-xs font-semibold mb-1">📍 Lieu : pays</p><div class="flex flex-wrap gap-1.5">${chips('countries', o.countries)}</div></div>
+            <div><p class="text-xs font-semibold mb-1">Région (Bénin)</p><div class="flex flex-wrap gap-1.5">${chips('regions', o.regions)}</div>
+                <label class="text-xs text-muted mt-2 block">Ou une ville précise<input id="boost-city" class="input-field w-full" placeholder="Ex. Cotonou" maxlength="60"></label></div>
+            <div><p class="text-xs font-semibold mb-1">👥 Catégorie de personnes</p><div class="flex flex-wrap gap-1.5">${chips('categories', o.categories)}</div></div>
+            <div><p class="text-xs font-semibold mb-1">❤️ Centres d'intérêt <span class="font-normal text-muted">(choisis à l'inscription ou déduits de ce que les membres regardent)</span></p><div class="flex flex-wrap gap-1.5">${chips('interests', o.interests)}</div></div>
+            <div class="grid grid-cols-3 gap-2">
+                <label class="text-xs text-muted">Genre<select id="boost-gender" class="input-field w-full"><option value="all">Tous</option><option value="female">Femmes</option><option value="male">Hommes</option></select></label>
+                <label class="text-xs text-muted">Âge min.<input id="boost-amin" type="number" min="13" max="90" class="input-field w-full"></label>
+                <label class="text-xs text-muted">Âge max.<input id="boost-amax" type="number" min="13" max="90" class="input-field w-full"></label>
+            </div>`;
+        targetBody.addEventListener('input', estimateAudience); targetBody.addEventListener('change', estimateAudience);
+    }).catch(() => { targetBody.textContent = 'Options indisponibles pour le moment.'; });
     const waOn = el.querySelector('#boost-wa-on'), waBox = el.querySelector('#boost-wa-box');
     waOn.addEventListener('change', () => { waBox.hidden = !waOn.checked; if (waOn.checked) el.querySelector('#boost-wa-number').focus(); });
     el.addEventListener('click', (e) => { if (e.target === el) close(); });
@@ -1857,10 +1894,7 @@ window.openBoost = function (postId) {
     el.querySelector('#boost-go').onclick = async () => {
         err.hidden = true; const b = parseFloat(budget.value);
         if (!(b >= min)) { err.textContent = `Le budget minimum est de ${min} XOF.`; err.hidden = false; return; }
-        const audience = {};
-        const g = el.querySelector('#boost-gender').value; if (g !== 'all') audience.gender = g;
-        const amin = el.querySelector('#boost-amin').value, amax = el.querySelector('#boost-amax').value, city = el.querySelector('#boost-city').value.trim();
-        if (amin) audience.age_min = parseInt(amin, 10); if (amax) audience.age_max = parseInt(amax, 10); if (city) audience.cities = [city];
+        const audience = buildAudience();
         let wa, waMsg;
         if (waOn.checked) {
             wa = el.querySelector('#boost-wa-number').value.trim(); waMsg = el.querySelector('#boost-wa-msg').value.trim();

@@ -67,6 +67,16 @@
         </form>
     </div>
 
+    {{-- Centres d'intérêt --}}
+    <div x-show="tab==='about'" x-cloak class="card card-body mt-4">
+        <h3 class="font-bold mb-1">Centres d'intérêt</h3>
+        <p class="text-xs text-muted mb-3">Au plus 8. Ils servent à vous montrer plus de ce qui vous plaît ; si vous acceptez la publicité personnalisée, ils aident aussi les annonceurs à vous proposer des boosts utiles.</p>
+        <form onsubmit="event.preventDefault();var v=[].map.call(this.querySelectorAll('input:checked'),function(i){return i.value});act('/profile/interests','PUT',{interests:v}).then(function(){toast('Centres d\'intérêt enregistrés.','success')}).catch(function(){})">
+            @include('partials.interests-picker', ['selected' => auth()->user()->interests ?? []])
+            <button type="submit" class="btn btn-primary mt-3">Enregistrer</button>
+        </form>
+    </div>
+
     {{-- Confidentialité --}}
     <div x-show="tab==='privacy'" x-cloak class="card card-body space-y-4">
         <a href="{{ route('settings.index') }}" class="btn btn-ghost">

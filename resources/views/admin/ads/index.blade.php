@@ -6,14 +6,7 @@
     $couleurs = ['pending_review'=>'badge-warning','active'=>'badge-success','rejected'=>'badge-danger'];
     $xof = fn ($n) => number_format((float) $n, 0, ',', ' ').' XOF';
     $objectifs = ['awareness'=>'Notoriété','reach'=>'Portée','traffic'=>'Trafic','engagement'=>'Interactions','video_views'=>'Vues vidéo','leads'=>'Prospects','conversions'=>'Conversions','app_installs'=>'Installations','messages'=>'Messages'];
-    $aud = function ($a) {
-        $a = (array) $a; if (! $a) return 'Tout le monde';
-        $p = [];
-        if (isset($a['gender'])) $p[] = $a['gender'] === 'male' ? 'Hommes' : 'Femmes';
-        if (isset($a['age_min']) || isset($a['age_max'])) $p[] = ($a['age_min'] ?? 13).'–'.($a['age_max'] ?? '90+').' ans';
-        if (! empty($a['cities'])) $p[] = implode(', ', (array) $a['cities']);
-        return $p ? implode(' · ', $p) : 'Tout le monde';
-    };
+    $aud = fn ($a) => \App\Services\Ads\AudienceTargeting::summary(is_array($a) ? $a : (array) $a);
     $ctr = fn ($c, $i) => $i > 0 ? number_format($c / $i * 100, 2, ',', ' ').' %' : '—';
 @endphp
 <div class="max-w-6xl mx-auto px-4 py-6" x-data="adsAdmin()">
