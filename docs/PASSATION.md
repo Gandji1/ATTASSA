@@ -61,6 +61,9 @@ vérifier la première sauvegarde nocturne `db:backup`.
   route `admin.users.role`, journal `admin_role_change` avec avant/après). Garde-fous : jamais soi-même ni un super-administrateur ; seul un
   super-administrateur nomme ou rétrograde un administrateur ; un administrateur gère membres et modérateurs ; « super-admin » n'est pas attribuable
   ici (commande artisan seulement). `AdminRolesTest`.
+- **Journal d'audit lisible** : `App\Support\AuditLabels` (action en français, détails « avant → après » avec libellés des réglages, jamais de secret),
+  recherche par acteur (nom, e-mail) ou IP, cible cliquable, **export CSV** (5 000 lignes max, protégé contre l'injection de formule, l'export est lui-même
+  journalisé `admin_audit_export`). **Modération** : lien « Voir le contenu dans le site » (`ModerationService::urlOf`).
 - Tests : `AdminParametresTest` (nouveau), `StatistiquesPublicationTest`, `LiveFavorisTest` étendus.
 
 ### 2026-12-29 — Icônes SVG, vidéo enregistrée à la caméra, publications audio (session Sonnet)

@@ -77,4 +77,33 @@ class AdminRolesTest extends TestCase
         $this->assertStringNotContainsString('value="admin"', explode('Rôle de '.$mod->full_name, $html)[1] ?? '');   // un admin ne propose pas « Administrateur »
         $this->assertStringContainsString('Administrateur</option>', $this->actingAs($super)->get('/admin/users')->getContent());
     }
+
+    public function test_journal_d_audit_lisible_recherche_et_export(): void
+    {
+        $super = $this->compte('super-admin'); $membre = $this->compte('user');
+        $this->actingAs($super)->postJson("/admin/users/{$membre->id}/role", ['role' => 'moderator'])->assertOk();
+        $this->actingAs($super)->putJson('/admin/settings', ['config' => ['star_price' => 40]])->assertOk();
+
+        $page = $this->actingAs($super)->get('/admin/audit')->assertOk();
+        $page->assertSee('Rôle modifié')->assertSee('Rôle : Membre → Modérateur')->assertSee('Paramètres modifiés')->assertSee('Prix d\'une étoile')->assertSee('→ 40', false);
+        $this->actingAs($super)->get('/admin/audit?q='.urlencode($super->first_name))->assertOk()->assertSee('Rôle : Membre → Modérateur');
+        $this->actingAs($super)->get('/admin/audit?q=personne-inconnue-xyz')->assertOk()->assertDontSee('Rôle : Membre → Modérateur');
+
+        $csv = $this->actingAs($super)->get('/admin/audit?export=csv');
+        $csv->assertOk();
+        $this->assertStringContainsString('text/csv', $csv->headers->get('Content-Type'));
+        $contenu = $csv->streamedContent();
+        $this->assertStringContainsString('Rôle : Membre → Modérateur', $contenu);
+        $this->assertStringContainsString('role_change', $contenu);
+        $this->assertDatabaseHas('activity_logs', ['action' => 'admin_audit_export']);
+        $this->actingAs($this->compte('moderator'))->get('/admin/audit?export=csv')->assertForbidden();
+    }
+
+    public function test_moderation_propose_le_lien_vers_le_contenu_signale(): void
+    {
+        $mod = $this->compte('moderator'); $auteur = $this->compte('user'); $lanceur = $this->compte('user');
+        $post = \App\Models\Post::create(['user_id' => $auteur->id, 'content' => 'Contenu douteux', 'type' => 'text', 'privacy' => 'public', 'published_at' => now()]);
+        \App\Models\Report::create(['reporter_id' => $lanceur->id, 'reportable_type' => \App\Models\Post::class, 'reportable_id' => $post->id, 'reason' => 'spam', 'status' => 'pending']);
+        $this->actingAs($mod)->get('/admin/moderation')->assertOk()->assertSee('Voir le contenu dans le site')->assertSee(route('posts.show', $post), false);
+    }
 }

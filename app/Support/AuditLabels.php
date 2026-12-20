@@ -1,0 +1,77 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\ActivityLog;
+use App\Models\Setting;
+use App\Services\SiteConfig;
+
+/** Libellés lisibles du journal d'audit : action en français, détails résumés (avant → après), jamais de secret. */
+class AuditLabels
+{
+    public const ACTIONS = [
+        'settings_update' => 'Paramètres modifiés', 'finance_rates_updated' => 'Taux et tarifs modifiés', 'role_change' => 'Rôle modifié',
+        'warn' => 'Avertissement', 'ban' => 'Suspension / bannissement', 'auto_suspend' => 'Suspension automatique', 'verify_user' => 'Compte vérifié',
+        'delete_user' => 'Compte supprimé', 'impersonate' => 'Connexion en tant que', 'remove_content' => 'Contenu retiré', 'report_resolved' => 'Signalement traité',
+        'appeal_decided' => 'Recours traité', 'verify_page' => 'Page vérifiée', 'suspend_page' => 'Page suspendue', 'restore_page' => 'Page rétablie', 'delete_page' => 'Page supprimée',
+        'suspend_group' => 'Groupe suspendu', 'restore_group' => 'Groupe rétabli', 'delete_group' => 'Groupe supprimé',
+        'withdrawal_paid' => 'Retrait payé', 'withdrawal_rejected' => 'Retrait refusé', 'withdrawal_retry' => 'Retrait relancé', 'wallet_grant' => 'Crédit accordé',
+        'campaign_approved' => 'Campagne pub approuvée', 'campaign_rejected' => 'Campagne pub refusée', 'boost_approved' => 'Boost approuvé', 'boost_rejected' => 'Boost refusé', 'boost_stopped' => 'Boost arrêté',
+        'announcement_create' => 'Annonce créée', 'announcement_update' => 'Annonce modifiée', 'announcement_delete' => 'Annonce supprimée',
+    ];
+
+    private const ROLES = ['user' => 'Membre', 'moderator' => 'Modérateur', 'admin' => 'Administrateur', 'super-admin' => 'Super-administrateur'];
+    private const SECRET = '/secret|password|token|passwd|api[_-]?key|pin/i';
+
+    public static function action(string $code): string
+    {
+        $code = preg_replace('/^admin_/', '', $code);
+        if (isset(self::ACTIONS[$code])) return self::ACTIONS[$code];
+        if (str_starts_with($code, 'verification_')) return 'Vérification d\'identité : '.substr($code, 13);
+        if (str_starts_with($code, 'marketplace_dispute_')) return 'Litige marketplace : '.substr($code, 20);
+        return ucfirst(str_replace('_', ' ', $code));
+    }
+
+    /** Libellé d'un réglage ('config.star_price', 'site_name'…). */
+    public static function settingLabel(string $key): string
+    {
+        if (str_starts_with($key, 'config.') && isset(SiteConfig::CATALOG[substr($key, 7)])) return SiteConfig::CATALOG[substr($key, 7)][1];
+        static $labels = null;
+        $labels ??= Setting::pluck('label', 'key')->all();
+        return $labels[$key] ?? $key;
+    }
+
+    private static function scalar(mixed $v): string
+    {
+        if (is_bool($v)) return $v ? 'oui' : 'non';
+        if ($v === null || $v === '') return '—';
+        if (is_array($v)) return implode(', ', array_map([self::class, 'scalar'], $v));
+        $s = (string) $v;
+        return mb_strlen($s) > 80 ? mb_substr($s, 0, 80).'…' : $s;
+    }
+
+    /** @return list<string> lignes de détail lisibles */
+    public static function details(ActivityLog $log): array
+    {
+        $m = (array) $log->metadata;
+        $lines = [];
+        if (isset($m['changes']) && is_array($m['changes'])) {
+            foreach ($m['changes'] as $key => $c) {
+                $label = self::settingLabel((string) $key);
+                $lines[] = preg_match(self::SECRET, (string) $key) ? $label.' : modifié'
+                    : (is_array($c) && array_key_exists('to', $c) ? $label.' : '.self::scalar($c['from'] ?? null).' → '.self::scalar($c['to']) : $label.' : '.self::scalar($c));
+            }
+            unset($m['changes']);
+        }
+        if (isset($m['from'], $m['to']) && str_ends_with((string) $log->action, 'role_change')) {
+            $from = implode(', ', array_map(fn ($r) => self::ROLES[$r] ?? $r, (array) $m['from']));
+            $lines[] = 'Rôle : '.($from ?: '—').' → '.(self::ROLES[$m['to']] ?? $m['to']);
+            unset($m['from'], $m['to']);
+        }
+        foreach ($m as $k => $v) {
+            if (preg_match(self::SECRET, (string) $k)) continue;
+            $lines[] = ucfirst(str_replace('_', ' ', (string) $k)).' : '.self::scalar($v);
+        }
+        return $lines;
+    }
+}

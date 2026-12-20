@@ -118,6 +118,29 @@ class ModerationService
     // ─── Signalements ────────────────────────────────────────────────────────
 
     /** Propriétaire (membre) du contenu signalé. */
+    /** Lien vers le contenu signalé (les messages privés n'ont pas de lien : le texte est déjà affiché). */
+    public function urlOf($t): ?string
+    {
+        if ($t === null || $t instanceof Message) return null;
+        $has = fn (string $name) => \Illuminate\Support\Facades\Route::has($name);
+        try {
+            return match (true) {
+                $t instanceof User => $has('profile.show') ? route('profile.show', $t->username) : null,
+                $t instanceof Post => $has('posts.show') ? route('posts.show', $t) : null,
+                $t instanceof Comment => $has('posts.show') && $t->post_id ? route('posts.show', $t->post_id).'#comment-'.$t->id : null,
+                $t instanceof \App\Models\Page => $has('pages.show') ? route('pages.show', $t) : null,
+                $t instanceof \App\Models\Group => $has('groups.show') ? route('groups.show', $t) : null,
+                $t instanceof \App\Models\Event => $has('events.show') ? route('events.show', $t) : null,
+                $t instanceof \App\Models\MarketplaceListing => $has('marketplace.show') ? route('marketplace.show', $t) : null,
+                $t instanceof \App\Models\Job => $has('jobs.show') ? route('jobs.show', $t) : null,
+                $t instanceof \App\Models\Live => $has('lives.show') ? route('lives.show', $t) : null,
+                default => null,
+            };
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
     public function ownerOf(Report $report): ?User
     {
         $t = $report->reportable;
@@ -147,7 +170,7 @@ class ModerationService
             default => null,
         };
         $trashed = $t && method_exists($t, 'trashed') && $t->trashed();
-        return ['label' => $labels[$type] ?? $type, 'excerpt' => $excerpt ? \Illuminate\Support\Str::limit($excerpt, 220) : null,
+        return ['url' => $this->urlOf($t), 'label' => $labels[$type] ?? $type, 'excerpt' => $excerpt ? \Illuminate\Support\Str::limit($excerpt, 220) : null,
             'missing' => $t === null, 'trashed' => $trashed, 'owner' => $this->ownerOf($report)];
     }
 

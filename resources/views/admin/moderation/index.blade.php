@@ -23,6 +23,7 @@
                         @if($n > 1 && $report->status === 'pending')<span class="badge" style="background:#ef4444">{{ $n }} signalements</span>@endif
                         @if($d['trashed'])<span class="badge badge-muted">retiré</span>@endif
                     </p>
+                    @if($d['url'] && ! $d['trashed'])<a href="{{ $d['url'] }}" target="_blank" rel="noopener" class="text-xs underline inline-flex items-center gap-1"><x-icon name="eye" class="w-3.5 h-3.5" /> Voir le contenu dans le site</a>@endif
                     @if($d['excerpt'])<blockquote class="text-sm my-2 p-2 rounded bg-surface whitespace-pre-line">{{ $d['excerpt'] }}</blockquote>
                     @elseif($d['missing'])<p class="text-sm text-muted my-1">Contenu introuvable (supprimé).</p>@endif
                     <p class="text-xs text-muted">Signalé par {{ $report->reporter?->full_name }} · {{ $report->created_at->diffForHumans() }}
