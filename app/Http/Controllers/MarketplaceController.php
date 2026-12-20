@@ -178,7 +178,9 @@ class MarketplaceController extends Controller
             'images'           => [$creating ? 'required' : 'nullable', 'array', 'max:10'],
             // Photos, et une vidéo courte : seules ses premières secondes sont gardées
             // (voir config('media.listing_video')), le vendeur n'a aucun montage à faire.
-            'images.*'         => 'file|mimes:jpg,jpeg,png,webp,gif,mp4,mov,webm|max:'.(int) (config('media.listing_video.max_upload') * 1024),
+            // Chaque type garde sa propre limite : une photo reste plafonnée à 10 Mo,
+            // seule la vidéo bénéficie d'une taille d'envoi plus large.
+            'images.*'         => ['file', 'mimes:jpg,jpeg,png,webp,gif,mp4,mov,webm', $this->tailleMediaAnnonce()],
         ];
     }
 
@@ -187,6 +189,23 @@ class MarketplaceController extends Controller
         if ($groupId === null) return;
         $group = Group::find($groupId);
         abort_unless($group && !$group->is_banned && $group->isMember(Auth::id()), 403, 'Vous devez être membre de ce groupe pour y publier une annonce.');
+    }
+
+    /** Limite de taille à l'envoi : 10 Mo par photo, config('media.listing_video.max_upload') pour la vidéo. */
+    private function tailleMediaAnnonce(): \Closure
+    {
+        return function (string $attribut, $fichier, \Closure $refuser) {
+            if (! $fichier instanceof \Illuminate\Http\UploadedFile) return;
+
+            $estVideo = str_starts_with((string) $fichier->getMimeType(), 'video/');
+            $maxMo    = $estVideo ? (int) config('media.listing_video.max_upload', 60) : 10;
+
+            if ($fichier->getSize() > $maxMo * 1024 * 1024) {
+                $refuser($estVideo
+                    ? "La vidéo ne doit pas dépasser {$maxMo} Mo."
+                    : "Chaque photo ne doit pas dépasser {$maxMo} Mo.");
+            }
+        };
     }
 
     private function storeImages(MarketplaceListing $listing, array $files, int $startOrder = 0): void

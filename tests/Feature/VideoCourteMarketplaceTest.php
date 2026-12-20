@@ -138,6 +138,26 @@ class VideoCourteMarketplaceTest extends TestCase
         $this->assertStringNotContainsString('.mp4', (string) $annonce->first_image_url);
     }
 
+    public function test_une_photo_reste_plafonnee_a_dix_megaoctets(): void
+    {
+        // Régression : en ouvrant l'envoi aux vidéos, la limite des photos était
+        // passée de 10 à 60 Mo. Chaque type garde sa propre limite.
+        $this->publier($this->vendeur(), [UploadedFile::fake()->create('enorme.jpg', 11 * 1024, 'image/jpeg')])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('images.0');
+
+        $this->assertSame(0, MarketplaceListing::count());
+    }
+
+    public function test_une_video_depassant_la_taille_denvoi_est_refusee(): void
+    {
+        $maxMo = (int) config('media.listing_video.max_upload');
+
+        $this->publier($this->vendeur(), [UploadedFile::fake()->create('film.mp4', ($maxMo + 5) * 1024, 'video/mp4')])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors('images.0');
+    }
+
     public function test_un_fichier_qui_nest_ni_image_ni_video_est_refuse(): void
     {
         $this->publier($this->vendeur(), [UploadedFile::fake()->create('facture.pdf', 120, 'application/pdf')])

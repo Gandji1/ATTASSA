@@ -309,7 +309,9 @@ $isSaved = $me && $isModel
                         <div class="dropdown-divider"></div>
                         <x-share-menu :subject="$shareTarget" variant="menu" />
                     @else
-                        <button onclick="navigator.clipboard?.writeText('{{ url('/posts/'.$postId) }}').then(()=>toast('Lien copié !','success'))" class="dropdown-item">🔗 Copier le lien</button>
+                        {{-- Publication non publique : comportement d'origine conservé
+                             (partage natif du téléphone, sinon copie du lien). --}}
+                        <button onclick="navigator.share?navigator.share({url:'{{ url('/posts/'.$postId) }}'}).catch(()=>{}):(navigator.clipboard?.writeText('{{ url('/posts/'.$postId) }}').then(()=>toast('Lien copié !','success')))" class="dropdown-item">🔗 Copier le lien</button>
                     @endif
                 </div>
             </div>

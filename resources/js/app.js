@@ -864,11 +864,13 @@ function noReactive(obj) { Object.defineProperty(obj, '__v_skip', { value: true,
 window.noReactive = noReactive;
 
 /** Connexion à une salle LiveKit + gestion des tuiles vidéo/audio dans `stage`. */
-async function lkOpen({ url, token, stage, audioHost, onState, onRemote, hostIdentity }) {
+async function lkOpen({ url, token, stage, audioHost, onState, onRemote, hostIdentity, tuning }) {
     const { Room, RoomEvent, Track, AudioPresets, VideoPresets } = await import('livekit-client');
-    const room = new Room({
-        adaptiveStream: true,
-        dynacast: true,
+
+    // Les réglages « conversation » ne valent que pour un appel : une voix, le plus vite
+    // possible. Un live peut diffuser de la musique et mérite sa pleine qualité, il garde
+    // donc les réglages d'origine.
+    const conversation = tuning === 'call' ? {
         // Sans suppression d'écho, chacun s'entend revenir par le haut-parleur de l'autre.
         // Ces réglages sont demandés au micro lui-même : c'est le matériel ou le système
         // qui traite le signal, bien mieux qu'un filtre logiciel ajouté après coup.
@@ -887,7 +889,9 @@ async function lkOpen({ url, token, stage, audioHost, onState, onRemote, hostIde
             red: true,
             audioPreset: AudioPresets.speech,
         },
-    });
+    } : {};
+
+    const room = new Room({ adaptiveStream: true, dynacast: true, ...conversation });
     const tiles = new Map();
 
     const tileFor = (participant) => {
@@ -987,6 +991,7 @@ Alpine.data('callRoom', (cfg) => ({
         if (!ok) { this.status = 'error'; this.error = data.message || 'Impossible de rejoindre l\'appel.'; return; }
         try {
             this.room = await lkOpen({
+                tuning: 'call',
                 url: data.url, token: data.token, stage: this.$refs.stage, audioHost: this.$refs.audio,
                 onState: (k, v) => { if (k === 'audio') this.audioBlocked = !v; if (k === 'connection' && v === 'disconnected' && this.status !== 'ended') this.finish('ended'); },
                 onRemote: () => { this.remote = this.room ? this.room.remoteParticipants.size : 0; this.refreshStatus(); },
