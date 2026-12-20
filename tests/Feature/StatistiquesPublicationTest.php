@@ -103,4 +103,32 @@ class StatistiquesPublicationTest extends TestCase
         $this->actingAs($auteur)->get(route('feed.index'))->assertSee('data-post-stats-btn', false);
         $this->actingAs($autre)->get(route('feed.index'))->assertSee('Texte visible')->assertDontSee('data-post-stats-btn', false);
     }
+
+    public function test_repartition_abonnes_non_abonnes_et_courbes(): void
+    {
+        $auteur = $this->membre(); $abonne = $this->membre(); $ami = $this->membre(); $inconnu = $this->membre(); $inconnu2 = $this->membre();
+        DB::table('follows')->insert(['follower_id' => $abonne->id, 'following_id' => $auteur->id, 'created_at' => now(), 'updated_at' => now()]);
+        Friendship::create(['sender_id' => $auteur->id, 'receiver_id' => $ami->id, 'status' => 'accepted']);
+        $p = $this->publication($auteur);
+        foreach ([$abonne, $ami, $inconnu, $inconnu2] as $v) $this->actingAs($v)->postJson('/posts/impressions', ['ids' => [$p->id]])->assertOk();
+        Reaction::create(['user_id' => $abonne->id, 'reactable_type' => Post::class, 'reactable_id' => $p->id, 'type' => 'like']);
+        Reaction::create(['user_id' => $inconnu->id, 'reactable_type' => Post::class, 'reactable_id' => $p->id, 'type' => 'like']);
+        SavedPost::create(['user_id' => $inconnu2->id, 'post_id' => $p->id]);
+
+        $j = $this->actingAs($auteur)->getJson('/posts/'.$p->id.'/stats')->assertOk()->json();
+        $a = $j['audience'];
+        $this->assertSame(2, $a['base']);                                   // 1 abonné + 1 ami
+        $this->assertSame(['followers' => 2, 'others' => 2], $a['reach']);
+        $this->assertSame(100, $a['reached_pct']);
+        $this->assertSame(['followers' => 1, 'others' => 2], $a['interactions']);
+        $this->assertSame(['followers' => 1, 'others' => 1], $a['by_type']['reactions']);
+        $last = end($j['timeline']);
+        $this->assertSame(2, $last['reach_f']); $this->assertSame(2, $last['reach_o']);
+        $this->assertSame(1, $last['interactions_f']); $this->assertSame(2, $last['interactions_o']);
+
+        // Courbe heure par heure : 48 points, les 4 nouveaux spectateurs sont dans la dernière heure
+        $this->assertCount(48, $j['hourly']);
+        $h = end($j['hourly']);
+        $this->assertSame(4, $h['total']); $this->assertSame(2, $h['followers']); $this->assertSame(2, $h['others']);
+    }
 }

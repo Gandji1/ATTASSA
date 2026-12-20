@@ -1900,12 +1900,13 @@ Alpine.data('groupOnline', (url, online) => ({
 
 // ─── Statistiques d'une publication (panneau) ───────────────────────────────
 Alpine.data('postStats', () => ({
-    show: false, loading: false, error: '', d: null, id: null, days: 7, metric: 'reach',
-    metrics: [{ key: 'reach', label: 'Portée' }, { key: 'impressions', label: 'Impressions' }, { key: 'reactions', label: 'Réactions' }, { key: 'comments', label: 'Commentaires' }, { key: 'saves', label: 'Favoris' }],
+    show: false, loading: false, error: '', d: null, id: null, days: 7, metric: 'reach', view: 'hours', cumul: false, hover: null,
+    G: { w: 320, h: 130, l: 24, r: 8, t: 8, b: 8 },
+    metrics: [{ key: 'reach', label: 'Portée' }, { key: 'impressions', label: 'Impressions' }, { key: 'interactions', label: 'Interactions' }],
     emoji: { like: '👍', love: '❤️', haha: '😂', wow: '😮', sad: '😢', angry: '😡', pray: '🙏' },
-    open(id) { this.id = id; this.d = null; this.show = true; this.load(this.days); },
+    open(id) { this.id = id; this.d = null; this.hover = null; this.view = 'hours'; this.show = true; this.load(this.days); },
     async load(days) {
-        this.days = days; this.loading = true; this.error = '';
+        this.days = days; this.loading = true; this.error = ''; this.hover = null;
         try {
             const r = await fetch(`/posts/${this.id}/stats?days=${days}`, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
             if (!r.ok) throw new Error((await r.json().catch(() => ({}))).message || 'Statistiques indisponibles.');
@@ -1913,10 +1914,49 @@ Alpine.data('postStats', () => ({
         } catch (e) { this.error = e.message; } finally { this.loading = false; }
     },
     n(v) { return new Intl.NumberFormat('fr-FR').format(Number(v) || 0); },
+    pct(a, t) { return t > 0 ? Math.round(a / t * 100) : 0; },
+    donut(x) { return this.pct(x.followers, x.followers + x.others); },
+    audRows() {
+        const a = this.d?.audience; if (!a) return [];
+        const t = a.by_type;
+        return [
+            { label: 'Impressions', f: a.impressions.followers, o: a.impressions.others },
+            { label: 'Réactions', f: t.reactions.followers, o: t.reactions.others },
+            { label: 'Commentaires', f: t.comments.followers, o: t.comments.others },
+            { label: 'Partages', f: t.shares.followers, o: t.shares.others },
+            { label: 'Favoris', f: t.saves.followers, o: t.saves.others },
+        ].filter((r) => r.f + r.o > 0);
+    },
     reactionList() { return Object.entries(this.d?.interactions.reactions || {}).map(([type, count]) => ({ type, count, emoji: this.emoji[type] || '👍' })).sort((a, b) => b.count - a.count); },
-    max() { return Math.max(1, ...(this.d?.timeline || []).map((t) => t[this.metric] || 0)); },
-    bar(v) { return Math.max(0, Math.round(((v || 0) / this.max()) * 100)); },
-    sum() { return (this.d?.timeline || []).reduce((a, t) => a + (t[this.metric] || 0), 0); },
+    // ── courbes ──
+    rows() { return this.view === 'hours' ? (this.d?.hourly || []) : (this.d?.timeline || []); },
+    val(row, k) {
+        if (!row) return 0;
+        if (this.view === 'hours') {
+            if (!this.cumul) return row[k] || 0;
+            let s = 0; for (const r of this.rows()) { s += r[k] || 0; if (r === row) break; } return s;
+        }
+        const m = this.metric;
+        return k === 'followers' ? (row[m + '_f'] || 0) : k === 'others' ? (row[m + '_o'] || 0) : (row[m + '_f'] || 0) + (row[m + '_o'] || 0);
+    },
+    sumOf(k) { return this.view === 'hours' && this.cumul ? this.val(this.rows()[this.rows().length - 1], k) : this.rows().reduce((a, r) => a + (this.view === 'hours' ? (r[k] || 0) : this.val(r, k)), 0); },
+    top() { const m = Math.max(0, ...this.rows().map((r) => this.val(r, 'total'))); return m <= 4 ? 4 : Math.ceil(m / 4) * 4; },
+    px(i) { const c = Math.max(1, this.rows().length - 1); return this.G.l + (i / c) * (this.G.w - this.G.l - this.G.r); },
+    py(v) { return this.G.h - this.G.b - (v / this.top()) * (this.G.h - this.G.t - this.G.b); },
+    line(k) { const r = this.rows(); return r.length ? r.map((row, i) => (i ? 'L' : 'M') + this.px(i).toFixed(1) + ' ' + this.py(this.val(row, k)).toFixed(1)).join(' ') : ''; },
+    area(k) { const r = this.rows(); return r.length ? this.line(k) + ` L${this.px(r.length - 1).toFixed(1)} ${this.G.h - this.G.b} L${this.px(0).toFixed(1)} ${this.G.h - this.G.b} Z` : ''; },
+    gridSvg() { return this.grid().map((g) => `<line x1="${this.G.l}" x2="${this.G.w - this.G.r}" y1="${g.y}" y2="${g.y}" stroke="currentColor" stroke-opacity=".12" stroke-width=".6"></line><text x="${this.G.l - 3}" y="${g.y + 2.5}" text-anchor="end" font-size="7" fill="currentColor" fill-opacity=".55">${g.v}</text>`).join(''); },
+    hoverSvg() {
+        const r = this.rows()[this.hover]; if (this.hover === null || !r) return '';
+        const x = this.px(this.hover);
+        return `<line x1="${x}" x2="${x}" y1="${this.G.t}" y2="${this.G.h - this.G.b}" stroke="currentColor" stroke-opacity=".35" stroke-width=".6"></line><circle cx="${x}" cy="${this.py(this.val(r, 'followers'))}" r="2.6" fill="#f97316"></circle><circle cx="${x}" cy="${this.py(this.val(r, 'others'))}" r="2.6" fill="#94a3b8"></circle>`;
+    },
+    grid() { const t = this.top(); return [0, 1, 2, 3, 4].map((i) => ({ v: this.n(Math.round(t * i / 4)), y: this.py(t * i / 4) })); },
+    move(e) {
+        const el = e.currentTarget, rc = el.getBoundingClientRect(), t = e.touches ? e.touches[0] : e;
+        const x = (t.clientX - rc.left) / rc.width * this.G.w, c = Math.max(1, this.rows().length - 1);
+        this.hover = Math.max(0, Math.min(c, Math.round((x - this.G.l) / (this.G.w - this.G.l - this.G.r) * c)));
+    },
 }));
 
 // ─── Impressions : une publication « vue » = visible à moitié pendant ≥ 1 s (une fois par chargement de page) ───

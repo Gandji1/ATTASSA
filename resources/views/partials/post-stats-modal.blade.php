@@ -1,7 +1,7 @@
 {{-- Panneau « Statistiques » d'une publication (ouvert par le bouton 📊 sous la publication) --}}
 <div x-data="postStats()" x-cloak @open-post-stats.window="open($event.detail.id)">
     <div x-show="show" x-transition.opacity class="modal-backdrop" style="z-index:9990" role="dialog" aria-modal="true" aria-labelledby="post-stats-title" data-post-stats-modal @keydown.escape.window="show=false">
-        <div class="modal" style="max-width:36rem;width:100%" @click.outside="show=false">
+        <div class="modal" style="max-width:40rem;width:100%" @click.outside="show=false">
             <div class="modal-header flex items-center justify-between">
                 <h2 id="post-stats-title" class="font-bold text-lg flex items-center gap-2"><x-icon name="chart" class="w-5 h-5" /> Statistiques de la publication</h2>
                 <button class="btn btn-icon btn-ghost" @click="show=false" aria-label="Fermer">✕</button>
@@ -21,8 +21,8 @@
                             </div>
                             <div x-show="d.reach.organic_share !== null" class="mt-2">
                                 <div class="h-2 rounded-full overflow-hidden flex" style="background:#e5e7eb">
-                                    <div class="h-full" style="background:var(--c-primary,#f97316)" :style="'width:'+(d.reach.organic_share||0)+'%'"></div>
-                                    <div class="h-full" style="background:#9333ea" :style="'width:'+(100-(d.reach.organic_share||0))+'%'"></div>
+                                    <div class="h-full" style="background:var(--c-primary,#f97316)" :style="{width:(d.reach.organic_share||0)+'%'}"></div>
+                                    <div class="h-full" style="background:#9333ea" :style="{width:(100-(d.reach.organic_share||0))+'%'}"></div>
                                 </div>
                                 <div class="text-[11px] text-muted mt-1"><span x-text="d.reach.organic_share"></span> % de la portée est organique (gratuite), le reste vient du boost.</div>
                             </div>
@@ -31,6 +31,34 @@
                                 <div class="flex justify-between border rounded-lg px-3 py-1.5" style="border-color:var(--c-border)"><span class="text-muted">Vues vidéo</span><b x-text="n(d.reach.video_views)"></b></div>
                                 <div class="flex justify-between border rounded-lg px-3 py-1.5" style="border-color:var(--c-border)"><span class="text-muted">Dans votre réseau</span><b x-text="n(d.reach.network.inside)"></b></div>
                                 <div class="flex justify-between border rounded-lg px-3 py-1.5" style="border-color:var(--c-border)"><span class="text-muted">Hors réseau</span><b x-text="n(d.reach.network.outside)"></b></div>
+                            </div>
+                        </section>
+
+                        {{-- Audience : abonnés / non-abonnés --}}
+                        <section x-show="d.audience">
+                            <div class="text-xs font-semibold text-muted uppercase tracking-wide mb-1">Qui voit votre publication ?</div>
+                            <div class="card card-body py-3">
+                                <div class="flex items-center gap-4">
+                                    <svg viewBox="0 0 42 42" class="w-24 h-24 flex-shrink-0" role="img" aria-label="Répartition de la portée organique">
+                                        <circle cx="21" cy="21" r="15.915" fill="none" stroke="#cbd5e1" stroke-width="6"></circle>
+                                        <circle cx="21" cy="21" r="15.915" fill="none" stroke="#f97316" stroke-width="6" :stroke-dasharray="donut(d.audience.reach)+' '+(100-donut(d.audience.reach))" stroke-dashoffset="25"></circle>
+                                        <text x="21" y="22.5" text-anchor="middle" font-size="7" font-weight="800" fill="currentColor" x-text="donut(d.audience.reach)+' %'"></text>
+                                    </svg>
+                                    <div class="flex-1 space-y-1.5 text-sm">
+                                        <div class="flex items-center justify-between"><span class="flex items-center gap-2"><i class="inline-block w-3 h-3 rounded-full" style="background:#f97316"></i><span x-text="'Vu par des '+d.audience.label"></span></span><b x-text="n(d.audience.reach.followers)"></b></div>
+                                        <div class="flex items-center justify-between"><span class="flex items-center gap-2"><i class="inline-block w-3 h-3 rounded-full" style="background:#cbd5e1"></i>Vu par des non-abonnés</span><b x-text="n(d.audience.reach.others)"></b></div>
+                                        <div class="text-[11px] text-muted pt-1" x-show="d.audience.reached_pct !== null"><b x-text="d.audience.reached_pct+' %'"></b> de vos <span x-text="n(d.audience.base)"></span> <span x-text="d.audience.label"></span> ont vu cette publication.</div>
+                                        <div class="text-[11px] text-muted pt-1" x-show="d.audience.reached_pct === null">Vous n'avez pas encore d'<span x-text="d.audience.label"></span> : tout le trafic vient de personnes extérieures.</div>
+                                    </div>
+                                </div>
+                                <div class="mt-3 space-y-2">
+                                    <template x-for="r in audRows()" :key="r.label">
+                                        <div>
+                                            <div class="flex justify-between text-xs mb-0.5"><span x-text="r.label"></span><span class="text-muted"><b x-text="n(r.f)"></b> abonnés · <b x-text="n(r.o)"></b> autres</span></div>
+                                            <div class="h-2 rounded-full overflow-hidden flex" style="background:#e5e7eb"><div class="h-full" style="background:#f97316" :style="{width:pct(r.f, r.f+r.o)+'%'}"></div><div class="h-full" style="background:#94a3b8" :style="{width:pct(r.o, r.f+r.o)+'%'}"></div></div>
+                                        </div>
+                                    </template>
+                                </div>
                             </div>
                         </section>
 
@@ -59,26 +87,46 @@
                             </div>
                         </section>
 
-                        {{-- Évolution --}}
+                        {{-- Courbes du trafic organique --}}
                         <section>
-                            <div class="flex items-center justify-between mb-1">
-                                <div class="text-xs font-semibold text-muted uppercase tracking-wide">Évolution</div>
+                            <div class="flex items-center justify-between mb-1 gap-2 flex-wrap">
+                                <div class="text-xs font-semibold text-muted uppercase tracking-wide">Trafic organique</div>
                                 <div class="flex gap-1 text-xs">
-                                    <template x-for="p in [7,14,30]" :key="p"><button class="px-2 py-0.5 rounded-full border" :class="days===p?'bg-primary text-white':''" style="border-color:var(--c-border)" @click="load(p)" x-text="p+' j'"></button></template>
+                                    <button class="px-2 py-0.5 rounded-full border" :class="view==='hours'?'bg-primary text-white':''" style="border-color:var(--c-border)" @click="view='hours'">48 heures</button>
+                                    <template x-for="p in [7,14,30]" :key="p"><button class="px-2 py-0.5 rounded-full border" :class="view==='days'&&days===p?'bg-primary text-white':''" style="border-color:var(--c-border)" @click="view='days'; load(p)" x-text="p+' j'"></button></template>
                                 </div>
                             </div>
-                            <div class="flex gap-1 text-xs mb-2">
+                            <div class="flex gap-1 text-xs mb-2 flex-wrap" x-show="view==='days'">
                                 <template x-for="m in metrics" :key="m.key"><button class="px-2 py-0.5 rounded-full" :class="metric===m.key?'bg-ink text-card':'bg-hover'" @click="metric=m.key" x-text="m.label"></button></template>
                             </div>
-                            <div class="flex items-end gap-[3px] h-28 border-b" style="border-color:var(--c-border)">
-                                <template x-for="t in d.timeline" :key="t.date">
-                                    <div class="flex-1 flex flex-col justify-end items-center h-full" :title="t.label+' : '+t[metric]">
-                                        <div class="w-full rounded-t" style="background:var(--c-primary,#f97316);min-height:2px" :style="'height:'+bar(t[metric])+'%;opacity:'+(t[metric]?1:.25)"></div>
-                                    </div>
-                                </template>
+                            <div class="flex gap-1 text-xs mb-2" x-show="view==='hours'">
+                                <button class="px-2 py-0.5 rounded-full" :class="!cumul?'bg-ink text-card':'bg-hover'" @click="cumul=false">Par heure</button>
+                                <button class="px-2 py-0.5 rounded-full" :class="cumul?'bg-ink text-card':'bg-hover'" @click="cumul=true">Cumulé</button>
                             </div>
-                            <div class="flex justify-between text-[10px] text-muted mt-1"><span x-text="d.timeline[0]?.label"></span><span x-text="d.timeline[d.timeline.length-1]?.label"></span></div>
-                            <div class="text-xs text-muted mt-1">Total sur la période : <b x-text="n(sum())"></b></div>
+                            <div class="card card-body p-2" @mouseleave="hover=null" @touchend="">
+                                <svg :viewBox="'0 0 '+G.w+' '+G.h" class="w-full" style="height:11rem;touch-action:pan-y" role="img" aria-label="Courbe du trafic organique" @mousemove="move($event)" @touchstart.passive="move($event)" @touchmove.passive="move($event)">
+                                    <g x-html="gridSvg()"></g>
+                                    <path :d="area('others')" fill="#94a3b8" fill-opacity=".18"></path>
+                                    <path :d="area('followers')" fill="#f97316" fill-opacity=".20"></path>
+                                    <path :d="line('others')" fill="none" stroke="#94a3b8" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"></path>
+                                    <path :d="line('followers')" fill="none" stroke="#f97316" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"></path>
+                                    <path :d="line('total')" fill="none" stroke="currentColor" stroke-opacity=".75" stroke-width="1.2" stroke-dasharray="3 2.5"></path>
+                                    <g x-html="hoverSvg()"></g>
+                                </svg>
+                                <div class="flex justify-between text-[10px] text-muted px-1"><span x-text="rows()[0]?.label"></span><span x-text="rows()[Math.floor(rows().length/2)]?.label"></span><span x-text="rows()[rows().length-1]?.label"></span></div>
+                                <div class="text-xs mt-2 px-1 min-h-[1.25rem]" x-show="hover!==null && rows()[hover]">
+                                    <b x-text="rows()[hover]?.label"></b> ·
+                                    <span style="color:#f97316">abonnés <b x-text="n(val(rows()[hover],'followers'))"></b></span> ·
+                                    <span style="color:#64748b">autres <b x-text="n(val(rows()[hover],'others'))"></b></span> ·
+                                    total <b x-text="n(val(rows()[hover],'total'))"></b>
+                                </div>
+                                <div class="flex flex-wrap gap-x-4 gap-y-1 text-[11px] mt-2 px-1">
+                                    <span class="flex items-center gap-1"><i class="inline-block w-3 h-[3px]" style="background:#f97316"></i>Abonnés <b x-text="n(sumOf('followers'))"></b></span>
+                                    <span class="flex items-center gap-1"><i class="inline-block w-3 h-[3px]" style="background:#94a3b8"></i>Non-abonnés <b x-text="n(sumOf('others'))"></b></span>
+                                    <span class="flex items-center gap-1 text-muted"><i class="inline-block w-3 border-t border-dashed" style="border-color:currentColor"></i>Total <b x-text="n(sumOf('total'))"></b></span>
+                                </div>
+                            </div>
+                            <p class="text-[11px] text-muted mt-1" x-show="view==='hours'">Chaque point = nouveaux spectateurs de la publication pendant l'heure (première vue du jour). Idéal pour voir le pic juste après la publication.</p>
                         </section>
                         <p class="text-[11px] text-muted">La portée organique compte chaque membre une fois par jour. Les statistiques d'affichage démarrent à la mise en service de cette fonction.</p>
                     </div>

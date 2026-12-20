@@ -34,7 +34,7 @@ class PostStatsController extends Controller
         foreach ($visibles as $id) {
             $row = ['post_id' => $id, 'user_id' => $me->id, 'day' => $day];
             // Première impression du jour : nouvelle ligne ; sinon on ajoute un affichage (compatible PostgreSQL et MySQL)
-            if (DB::table('post_impressions')->insertOrIgnore($row + ['hits' => 1]) === 0) {
+            if (DB::table('post_impressions')->insertOrIgnore($row + ['hits' => 1, 'first_seen_at' => now()]) === 0) {
                 DB::table('post_impressions')->where($row)->where('hits', '<', 30000)->increment('hits');
             }
         }
@@ -88,6 +88,65 @@ class PostStatsController extends Controller
                 + collect($series)->map(fn ($s) => (int) ($s[$d] ?? 0))->all();
         }
 
+        // Abonnés / non-abonnés : même découpage pour la portée, les impressions, les interactions, les jours et les heures
+        $fol = $this->followerIds($post);   // requête réutilisée dans les whereIn ci-dessous
+        $folCount = (int) DB::query()->fromSub($this->followerQuery($post), 'f')->count();
+        $impF = DB::table('post_impressions')->where('post_id', $post->id)->whereIn('user_id', $fol);
+        $reachF = (int) (clone $impF)->distinct()->count('user_id');
+        $hitsF = (int) (clone $impF)->sum('hits');
+        $split = fn (int $all, int $f) => ['followers' => min($f, $all), 'others' => max(0, $all - $f)];
+        $inter = [
+            'reactions' => $split(array_sum($reactions), (int) $post->reactions()->whereIn('user_id', $fol)->count()),
+            'comments'  => $split($comments, (int) $post->allComments()->whereIn('user_id', $fol)->count()),
+            'saves'     => $split($saves, (int) $post->savedBy()->whereIn('user_id', $fol)->count()),
+            'shares'    => $split($shares, (int) Post::where('shared_post_id', $post->id)->whereIn('user_id', $fol)->count()),
+        ];
+        $interF = array_sum(array_column($inter, 'followers'));
+        $audience = [
+            'label' => $post->postable_type === Page::class ? 'abonnés de la page' : ($post->postable_type === Group::class ? 'membres du groupe' : 'abonnés et amis'),
+            'base' => $folCount,
+            'reach' => $split($organicReach, $reachF),
+            'impressions' => $split($organicImpressions, $hitsF),
+            'interactions' => ['followers' => $interF, 'others' => max(0, $interactions - $interF)],
+            'by_type' => $inter,
+            'reached_pct' => $folCount > 0 ? min(100, (int) round($reachF / $folCount * 100)) : null,
+        ];
+
+        // Séries par jour, séparées abonnés / autres
+        $dayF = $perDay(DB::table('post_impressions')->where('post_id', $post->id)->where('day', '>=', $from->toDateString())->whereIn('user_id', $fol)->selectRaw('day as d, COUNT(*) as n')->groupBy('day')->get());
+        $hitsDayF = $perDay(DB::table('post_impressions')->where('post_id', $post->id)->where('day', '>=', $from->toDateString())->whereIn('user_id', $fol)->selectRaw('day as d, SUM(hits) as n')->groupBy('day')->get());
+        $interDayF = collect();
+        foreach ([$post->reactions(), $post->allComments(), $post->savedBy()] as $q) {
+            $rows = $perDay($q->whereIn('user_id', $fol)->where('created_at', '>=', $from)->selectRaw("$date as d, COUNT(*) as n")->groupBy(DB::raw($date))->get());
+            foreach ($rows as $k => $n) $interDayF[$k] = ($interDayF[$k] ?? 0) + $n;
+        }
+        foreach ($timeline as &$t) {
+            $d = $t['date'];
+            $interAll = $t['reactions'] + $t['comments'] + $t['saves'];
+            $t['reach_f'] = min($t['reach'], (int) ($dayF[$d] ?? 0));                 $t['reach_o'] = $t['reach'] - $t['reach_f'];
+            $t['impressions_f'] = min($t['impressions'], (int) ($hitsDayF[$d] ?? 0)); $t['impressions_o'] = $t['impressions'] - $t['impressions_f'];
+            $t['interactions'] = $interAll;
+            $t['interactions_f'] = min($interAll, (int) ($interDayF[$d] ?? 0));       $t['interactions_o'] = $interAll - $t['interactions_f'];
+        }
+        unset($t);
+
+        // Trafic heure par heure sur 48 h : nouveaux spectateurs (première vue du jour), abonnés / autres
+        $h0 = now()->subHours(47)->startOfHour();
+        $hourly = [];
+        for ($i = 0; $i < 48; $i++) $hourly[$h0->copy()->addHours($i)->format('Y-m-d H')] = ['f' => 0, 'o' => 0];
+        $base48 = fn () => DB::table('post_impressions')->where('post_id', $post->id)->where('first_seen_at', '>=', $h0);
+        foreach ([['f', $base48()->whereIn('user_id', $fol)], ['o', $base48()->whereNotIn('user_id', $fol)]] as [$k, $q]) {
+            foreach ($q->limit(50000)->pluck('first_seen_at') as $ts) {
+                $key = Carbon::parse($ts)->format('Y-m-d H');
+                if (isset($hourly[$key])) $hourly[$key][$k]++;
+            }
+        }
+        $hourlyOut = [];
+        foreach ($hourly as $key => $v) {
+            $c = Carbon::createFromFormat('Y-m-d H', $key);
+            $hourlyOut[] = ['label' => $c->translatedFormat('j M H\h'), 'hour' => (int) $c->format('H'), 'followers' => $v['f'], 'others' => $v['o'], 'total' => $v['f'] + $v['o']];
+        }
+
         return response()->json([
             'post_id' => $post->id, 'days' => $days, 'type' => $post->type, 'published_at' => $post->published_at ?? $post->created_at,
             'reach' => [
@@ -102,6 +161,8 @@ class PostStatsController extends Controller
                 'comments' => $comments, 'shares' => $shares, 'saves' => $saves,
                 'rate' => $totalReach > 0 ? round($interactions / $totalReach * 100, 1) : null,
             ],
+            'audience' => $audience,
+            'hourly' => $hourlyOut,
             'timeline' => $timeline,
         ]);
     }
@@ -129,5 +190,23 @@ class PostStatsController extends Controller
         };
         $all = (int) DB::table('post_impressions')->where('post_id', $post->id)->distinct()->count('user_id');
         return ['inside' => (int) $inside, 'outside' => max(0, $all - (int) $inside)];
+    }
+
+    /** Requête des identifiants du public « de base » (utilisable dans whereIn) : abonnés + amis d'un profil, abonnés d'une page, membres d'un groupe. */
+    private function followerIds(Post $post)
+    {
+        return $this->followerQuery($post);
+    }
+
+    private function followerQuery(Post $post)
+    {
+        $uid = (int) $post->user_id;
+        return match ($post->postable_type) {
+            Page::class  => DB::table('page_followers')->select('user_id')->where('page_id', $post->postable_id),
+            Group::class => DB::table('group_members')->select('user_id')->where('group_id', $post->postable_id)->where('status', 'approved'),
+            default      => DB::table('follows')->select('follower_id as user_id')->where('following_id', $uid)
+                ->union(DB::table('friendships')->select('receiver_id as user_id')->where('sender_id', $uid)->where('status', 'accepted'))
+                ->union(DB::table('friendships')->select('sender_id as user_id')->where('receiver_id', $uid)->where('status', 'accepted')),
+        };
     }
 }

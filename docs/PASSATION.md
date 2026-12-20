@@ -37,6 +37,28 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2026-12-30 — Paramètres admin refaits, caméra arrière en live, statistiques abonnés/non-abonnés (session Sonnet)
+
+- **Administration → Paramètres** (`/admin/settings`) : page refaite, chaque réglage est réellement lu par le code. Nouveau `App\Services\SiteConfig`
+  (catalogue de réglages d'exploitation : recharge/envoi min-max, retraits auto, prix de l'étoile, abonnement de page, billets, marketplace, programme
+  créateur, pubs dans les vidéos, durée du boost) stocké dans UNE ligne `settings` (`site.config`, JSON) et appliqué à `config()` au démarrage et avant
+  chaque job (comme `FinanceRates`) ; seules les valeurs différentes du défaut sont stockées, « Remettre les valeurs par défaut » par section.
+  Commissions/tarifs pub restent dans Finances. Réglages simples câblés : nom du site (`config('app.name')`), message de maintenance (seedé),
+  modules dont **Jeux** (`games_enabled`, préfixe `games.`), limites médias (`MediaService::limits()` : image 1–50 Mo, vidéo/audio/PDF 5–300 Mo,
+  1–20 fichiers ; côté serveur dans `CreatePostRequest` ET côté composeur via `window.__mediaLimits`). Réglages décoratifs supprimés (migration + seeder).
+  Validation par champ (422 + aucun enregistrement partiel), journal d'audit avec avant/après, historique des dernières modifications sur la page.
+- **Lives, caméra arrière** : le bouton « Retourner » retombait silencieusement sur la caméra avant (repli `getUserMedia({video:true})`) et ouvrait
+  la 2ᵉ caméra avant de libérer la 1ʳᵉ (refusé sur la plupart des téléphones). `FilteredCamera.flip()` libère d'abord l'ancienne, exige la caméra
+  demandée (`facingMode exact` → `deviceId` d'après le libellé → `ideal`), et rouvre l'ancienne en cas d'échec. Nouveau mode **2 caméras**
+  (bouton « 2 caméras », incrustation à gauche, « Échanger ») dans le studio et pendant le live ; si l'appareil n'autorise qu'une caméra à la fois,
+  un message l'explique. Vérifié dans Chromium avec 2 caméras factices ; PAS testé sur de vrais iPhone/Android.
+- **Statistiques de publication** (`PostStatsController`) : répartition abonnés / non-abonnés (abonnés + amis d'un profil, abonnés d'une page, membres
+  d'un groupe) pour la portée, les impressions, les réactions/commentaires/partages/favoris ; % de la base touchée ; courbes (SVG, sans dépendance)
+  par jour (7/14/30 j, portée/impressions/interactions) et **heure par heure sur 48 h** (nouvelle colonne `post_impressions.first_seen_at`, migration
+  `2026_12_29_110000`) avec vue cumulée. Les heures n'existent que pour les impressions enregistrées après ce déploiement. Corrigé : les barres
+  `:style` string effaçaient leur couleur (passage à la syntaxe objet).
+- Tests : `AdminParametresTest` (nouveau), `StatistiquesPublicationTest`, `LiveFavorisTest` étendus.
+
 ### 2026-12-29 — Icônes SVG, vidéo enregistrée à la caméra, publications audio (session Sonnet)
 - **Icônes** : composant `<x-icon name="…" />` (`resources/views/components/icon.blade.php`, jeu de tracés dans `resources/icons.php`, style Lucide/ISC). Remplace les emojis du
   composeur, du menu latéral, du menu mobile, du menu du compte, des boutons d'appel (messagerie), de la salle d'appel et du bouton Statistiques. Ajouter une icône = une ligne dans `icons.php`.
