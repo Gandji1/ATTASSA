@@ -219,7 +219,7 @@ sauvegarde. `✗` = bloquant (code de sortie 1), `⚠` = à regarder, `·` = inf
 Elle affiche aussi les adresses de webhook à déclarer chez CinetPay et LiveKit.
 
 Variables de pilotage du conteneur : `RUN_MIGRATIONS` (`true`/`false`), `RUN_SEEDERS`, `DB_MIGRATION_HOST`,
-`FPM_MAX_CHILDREN` (défaut 20), `QUEUE_NAMES` (défaut `default,media` : la file `media` convertit les vidéos avec ffmpeg, présent dans l'image), `REVERB_SERVER_PORT`.
+`FPM_MAX_CHILDREN` (défaut 20), `QUEUE_NAMES` (défaut `REDIS_QUEUE,default,media` : la file `media` convertit les vidéos avec ffmpeg, présent dans l'image), `REVERB_SERVER_PORT`.
 La commande d'un conteneur peut aussi être remplacée : `attasa-entrypoint php artisan app:preflight`.
 
 > **Plusieurs instances web** : possible (sessions et cache sont dans Redis, médias dans R2/S3). Garder **une seule**
