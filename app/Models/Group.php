@@ -32,4 +32,20 @@ class Group extends Model {
     public function isStaff(int $userId): bool { return in_array($this->userRole($userId), ['admin', 'moderator'], true); }
 
     public function scopePublic($query) { return $query->where('privacy', 'public'); }
+
+    /** « En ligne » = actif depuis moins de 5 minutes, et la personne n'a pas masqué son statut (même règle que User::is_online). */
+    public const ONLINE_MINUTES = 5;
+
+    public function onlineMembersQuery()
+    {
+        return User::query()->where('users.show_online_status', true)
+            ->where('users.last_seen_at', '>=', now()->subMinutes(self::ONLINE_MINUTES))
+            ->whereIn('users.id', $this->approvedMembers()->select('group_members.user_id'));
+    }
+
+    /** Membres connectés en ce moment (gardé 30 s en cache : le groupe peut compter des milliers de membres). */
+    public function onlineMembersCount(): int
+    {
+        return (int) \Illuminate\Support\Facades\Cache::remember('group-online-'.$this->id, 30, fn () => $this->onlineMembersQuery()->count());
+    }
 }

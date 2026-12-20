@@ -13,7 +13,16 @@
         <div class="flex flex-col md:flex-row md:items-end justify-between gap-3">
             <div>
                 <h1 class="text-2xl font-bold">{{ $group->name }}</h1>
-                <p class="text-sm text-muted">{{ $group->privacy === 'public' ? '🌍 Public' : '🔒 Privé' }} · {{ number_format($membersCount) }} membres</p>
+                <p class="text-sm text-muted flex items-center gap-1.5 flex-wrap" x-data="groupOnline('{{ route('groups.online', $group) }}', {{ $group->onlineMembersCount() }})" x-init="init()">
+                    <span>{{ $group->privacy === 'public' ? '🌍 Public' : '🔒 Privé' }} · {{ number_format($membersCount) }} membres</span>
+                    <span>·</span>
+                    <a href="{{ route('groups.members', $group) }}" class="inline-flex items-center gap-1 font-semibold text-green-700 hover:underline" data-group-online title="Membres actifs ces 5 dernières minutes">
+                        <span class="inline-block w-2 h-2 rounded-full bg-green-500"></span><span x-text="online">{{ $group->onlineMembersCount() }}</span> en ligne
+                    </a>
+                    <span class="flex -space-x-2 ml-1" x-show="faces.length" x-cloak>
+                        <template x-for="f in faces" :key="f.url"><a :href="f.url" :title="f.name"><img :src="f.avatar" class="w-5 h-5 rounded-full border-2 border-white object-cover" alt=""></a></template>
+                    </span>
+                </p>
             </div>
             <div class="flex gap-2">
                 @if($ban)

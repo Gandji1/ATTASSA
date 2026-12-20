@@ -32,6 +32,7 @@ class PageReviewController extends Controller
             ['rating' => $data['rating'], 'comment' => $data['comment'] ?? null],
         );
         $page->refreshRating();
+        app(\App\Services\FeedAnnouncementService::class)->publishSafely($review);
 
         return response()->json($review->load('user'), $review->wasRecentlyCreated ? 201 : 200);
     }

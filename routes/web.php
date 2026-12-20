@@ -15,7 +15,7 @@ use App\Http\Controllers\{
     FeedController, FriendController, FriendListController, GamesController, GroupController, HashtagController,
     JobController, LiveBadgeController, LiveController, LiveModerationController, MarketplaceController, MarketplaceOrderController, MessageController,
     NotificationController, PageController, PageReviewController, PageSubscriptionController,
-    PaymentMethodController, PollController, PostController, PostViewController, ProfileController, ReelController,
+    PaymentMethodController, PollController, PostController, PostStatsController, PostViewController, ProfileController, ReelController,
     StoryHighlightController, ReportController, SearchController, SearchHistoryController, SettingsController, StarController,
     StoryController, TipController, WalletController, WatchController, WorkEducationController
 };
@@ -133,6 +133,8 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     // ─── Publications ─────────────────────────────────────────────────────
     Route::post('/posts', [PostController::class, 'store'])->middleware('throttle:posts')->name('posts.store');
     Route::get('/posts/saved', [PostController::class, 'saved'])->name('posts.saved');
+    Route::post('/posts/impressions', [PostStatsController::class, 'impressions'])->middleware('throttle:60,1')->name('posts.impressions');
+    Route::get('/posts/{post}/stats', [PostStatsController::class, 'show'])->name('posts.stats');
     Route::get('/posts/{post}', [PostController::class, 'show'])->name('posts.show');
     Route::put('/posts/{post}', [PostController::class, 'update'])->name('posts.update');
     Route::delete('/posts/{post}', [PostController::class, 'destroy'])->name('posts.destroy');
@@ -268,6 +270,7 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::post('/groups/{group}/members/{member}/approve', [GroupController::class, 'approveRequest'])->name('groups.approve');
     Route::post('/groups/{group}/members/{member}/reject', [GroupController::class, 'rejectRequest'])->name('groups.reject');
     Route::get('/groups/{group}/members', [GroupController::class, 'members'])->name('groups.members');
+    Route::get('/groups/{group}/online', [GroupController::class, 'online'])->name('groups.online');
     Route::post('/groups/{group}/users/{user}/ban', [GroupController::class, 'ban'])->name('groups.ban');
     Route::delete('/groups/{group}/users/{user}/ban', [GroupController::class, 'unban'])->name('groups.unban');
     Route::post('/groups/{group}/sections', [GroupController::class, 'storeSection'])->middleware('throttle:social')->name('groups.sections.store');

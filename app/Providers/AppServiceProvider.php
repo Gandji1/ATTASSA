@@ -27,6 +27,17 @@ class AppServiceProvider extends ServiceProvider
             $model::deleted(fn () => \App\Services\Ads\AdService::bumpCandidates());
         }
 
+        // Fil d'actualité : annonces, offres d'emploi, avis et événements publiés sont repris dans le fil ; leur modification
+        // met la carte à jour, leur suppression (ou archivage / fermeture / passage en privé) la retire.
+        $annonces = fn () => app(\App\Services\FeedAnnouncementService::class);
+        foreach ([\App\Models\MarketplaceListing::class, \App\Models\Job::class, \App\Models\PageReview::class, \App\Models\Event::class] as $model) {
+            $model::saved(function ($m) use ($annonces) {
+                if ($m->wasRecentlyCreated || ! $m->wasChanged(['title', 'description', 'comment', 'rating', 'status', 'is_active', 'privacy', 'expires_at', 'is_cancelled', 'group_id', 'eventable_id'])) return;
+                if (\App\Models\Post::where('attachable_type', $m::class)->where('attachable_id', $m->getKey())->exists()) $annonces()->publishSafely($m);
+            });
+            $model::deleted(fn ($m) => $annonces()->retract($m));
+        }
+
         // HTTPS en production
         if ($this->app->environment('production')) {
             URL::forceScheme('https');

@@ -1,0 +1,106 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Friendship;
+use App\Models\Post;
+use App\Models\PostBoost;
+use App\Models\Reaction;
+use App\Models\SavedPost;
+use App\Models\User;
+use Database\Seeders\RolesSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\TestCase;
+
+/** Statistiques sous chaque publication : impressions organiques, portée boostée, interactions, évolution. */
+class StatistiquesPublicationTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(RolesSeeder::class);
+    }
+
+    private function membre(): User
+    {
+        $u = User::factory()->create();
+        $u->assignRole('user');
+        return $u;
+    }
+
+    private function publication(User $a, array $x = []): Post
+    {
+        return Post::create(array_merge(['user_id' => $a->id, 'content' => 'Bonjour', 'type' => 'text', 'privacy' => 'public', 'published_at' => now()], $x));
+    }
+
+    public function test_les_impressions_sont_comptees_par_membre_et_jamais_pour_l_auteur(): void
+    {
+        $auteur = $this->membre(); $a = $this->membre(); $b = $this->membre();
+        $p = $this->publication($auteur);
+        $this->actingAs($a)->postJson('/posts/impressions', ['ids' => [$p->id]])->assertOk()->assertJson(['counted' => 1]);
+        $this->actingAs($a)->postJson('/posts/impressions', ['ids' => [$p->id, $p->id]])->assertOk();   // même membre : une seule ligne, hits +1
+        $this->actingAs($b)->postJson('/posts/impressions', ['ids' => [$p->id]])->assertOk();
+        $this->actingAs($auteur)->postJson('/posts/impressions', ['ids' => [$p->id]])->assertOk()->assertJson(['counted' => 0]);
+
+        $this->assertSame(2, DB::table('post_impressions')->where('post_id', $p->id)->count());
+        $this->assertSame(3, (int) DB::table('post_impressions')->where('post_id', $p->id)->sum('hits'));
+    }
+
+    public function test_publication_invisible_n_est_pas_comptee(): void
+    {
+        $auteur = $this->membre(); $autre = $this->membre();
+        $p = $this->publication($auteur, ['privacy' => 'only_me']);
+        $this->actingAs($autre)->postJson('/posts/impressions', ['ids' => [$p->id]])->assertOk()->assertJson(['counted' => 0]);
+        $this->assertSame(0, DB::table('post_impressions')->count());
+    }
+
+    public function test_statistiques_completes_pour_l_auteur(): void
+    {
+        $auteur = $this->membre(); $ami = $this->membre(); $inconnu = $this->membre(); $inconnu2 = $this->membre();
+        Friendship::create(['sender_id' => $auteur->id, 'receiver_id' => $ami->id, 'status' => 'accepted']);
+        $p = $this->publication($auteur);
+        foreach ([$ami, $inconnu, $inconnu2] as $v) $this->actingAs($v)->postJson('/posts/impressions', ['ids' => [$p->id]])->assertOk();
+        Reaction::create(['user_id' => $ami->id, 'reactable_type' => Post::class, 'reactable_id' => $p->id, 'type' => 'love']);
+        Reaction::create(['user_id' => $inconnu->id, 'reactable_type' => Post::class, 'reactable_id' => $p->id, 'type' => 'like']);
+        SavedPost::create(['user_id' => $ami->id, 'post_id' => $p->id]);
+        $p->update(['shares_count' => 2]);
+        PostBoost::create(['post_id' => $p->id, 'user_id' => $auteur->id, 'budget' => 1000, 'currency' => 'XOF', 'duration_days' => 3, 'status' => 'active', 'reach' => 40, 'impressions' => 100, 'clicks' => 5, 'spent' => 300]);
+
+        $j = $this->actingAs($auteur)->getJson('/posts/'.$p->id.'/stats')->assertOk()->json();
+        $this->assertSame(3, $j['reach']['organic']);
+        $this->assertSame(40, $j['reach']['boosted']);
+        $this->assertSame(43, $j['reach']['total']);
+        $this->assertSame(['inside' => 1, 'outside' => 2], $j['reach']['network']);
+        $this->assertSame(103, $j['reach']['impressions_total']);
+        $this->assertSame(2, $j['interactions']['reactions_total']);
+        $this->assertEquals(['love' => 1, 'like' => 1], $j['interactions']['reactions']);
+        $this->assertSame(1, $j['interactions']['saves']);
+        $this->assertSame(2, $j['interactions']['shares']);
+        $this->assertSame(5, $j['interactions']['total']);
+        $this->assertSame(5, $j['boost']['clicks']);
+        $this->assertSame(5.0, (float) $j['boost']['ctr']);
+        $this->assertCount(7, $j['timeline']);
+        $this->assertSame(3, end($j['timeline'])['reach']);
+        $this->assertSame(2, end($j['timeline'])['reactions']);
+        $this->assertCount(30, $this->actingAs($auteur)->getJson('/posts/'.$p->id.'/stats?days=30')->json('timeline'));
+    }
+
+    public function test_les_autres_membres_n_y_ont_pas_acces(): void
+    {
+        $auteur = $this->membre(); $autre = $this->membre();
+        $p = $this->publication($auteur);
+        $this->actingAs($autre)->getJson('/posts/'.$p->id.'/stats')->assertForbidden();
+        $this->actingAs($auteur)->getJson('/posts/'.$p->id.'/stats')->assertOk();
+    }
+
+    public function test_le_bouton_statistiques_n_est_affiche_qu_a_l_auteur(): void
+    {
+        $auteur = $this->membre(); $autre = $this->membre();
+        $this->publication($auteur, ['content' => 'Texte visible']);
+        $this->actingAs($auteur)->get(route('feed.index'))->assertSee('data-post-stats-btn', false);
+        $this->actingAs($autre)->get(route('feed.index'))->assertSee('Texte visible')->assertDontSee('data-post-stats-btn', false);
+    }
+}

@@ -1698,6 +1698,74 @@ window.openBoost = function (postId) {
 /* ─────────────────────────────────────────────────────────────
    LANCEMENT ALPINE
 ───────────────────────────────────────────────────────────── */
+// ─── Groupe : membres connectés (actualisé chaque minute tant que l'onglet est visible) ───
+Alpine.data('groupOnline', (url, online) => ({
+    online, faces: [], timer: null,
+    init() {
+        this.refresh();
+        this.timer = setInterval(() => { if (document.visibilityState === 'visible') this.refresh(); }, 60000);
+    },
+    async refresh() {
+        try {
+            const r = await fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+            if (!r.ok) return;
+            const d = await r.json(); this.online = d.online; this.faces = d.faces || [];
+        } catch (e) { /* réseau coupé : on garde le dernier chiffre */ }
+    },
+}));
+
+// ─── Statistiques d'une publication (panneau) ───────────────────────────────
+Alpine.data('postStats', () => ({
+    show: false, loading: false, error: '', d: null, id: null, days: 7, metric: 'reach',
+    metrics: [{ key: 'reach', label: 'Portée' }, { key: 'impressions', label: 'Impressions' }, { key: 'reactions', label: 'Réactions' }, { key: 'comments', label: 'Commentaires' }, { key: 'saves', label: 'Favoris' }],
+    emoji: { like: '👍', love: '❤️', haha: '😂', wow: '😮', sad: '😢', angry: '😡', pray: '🙏' },
+    open(id) { this.id = id; this.d = null; this.show = true; this.load(this.days); },
+    async load(days) {
+        this.days = days; this.loading = true; this.error = '';
+        try {
+            const r = await fetch(`/posts/${this.id}/stats?days=${days}`, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
+            if (!r.ok) throw new Error((await r.json().catch(() => ({}))).message || 'Statistiques indisponibles.');
+            this.d = await r.json();
+        } catch (e) { this.error = e.message; } finally { this.loading = false; }
+    },
+    n(v) { return new Intl.NumberFormat('fr-FR').format(Number(v) || 0); },
+    reactionList() { return Object.entries(this.d?.interactions.reactions || {}).map(([type, count]) => ({ type, count, emoji: this.emoji[type] || '👍' })).sort((a, b) => b.count - a.count); },
+    max() { return Math.max(1, ...(this.d?.timeline || []).map((t) => t[this.metric] || 0)); },
+    bar(v) { return Math.max(0, Math.round(((v || 0) / this.max()) * 100)); },
+    sum() { return (this.d?.timeline || []).reduce((a, t) => a + (t[this.metric] || 0), 0); },
+}));
+
+// ─── Impressions : une publication « vue » = visible à moitié pendant ≥ 1 s (une fois par chargement de page) ───
+if (!window.isGuest && 'IntersectionObserver' in window) {
+    const seen = new Set(), queue = new Set(), timers = new Map();
+    const flush = () => {
+        if (!queue.size) return;
+        const ids = [...queue].slice(0, 40); ids.forEach((i) => queue.delete(i));
+        fetch('/posts/impressions', {
+            method: 'POST', keepalive: true, credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': window.csrfToken },
+            body: JSON.stringify({ ids }),
+        }).catch(() => {});
+    };
+    const io = new IntersectionObserver((entries) => {
+        for (const en of entries) {
+            const id = Number((en.target.id || '').replace('post-', ''));
+            if (!id || seen.has(id)) continue;
+            if (en.isIntersecting) {
+                if (!timers.has(id)) timers.set(id, setTimeout(() => { timers.delete(id); seen.add(id); queue.add(id); io.unobserve(en.target); if (queue.size >= 10) flush(); }, 1000));
+            } else if (timers.has(id)) { clearTimeout(timers.get(id)); timers.delete(id); }
+        }
+    }, { threshold: 0.5 });
+    const watch = (root) => (root.matches?.('article.post-card') ? [root] : [...(root.querySelectorAll?.('article.post-card[id^="post-"]') || [])]).forEach((el) => { if (el.id.startsWith('post-')) io.observe(el); });
+    document.addEventListener('DOMContentLoaded', () => {
+        watch(document);
+        new MutationObserver((muts) => muts.forEach((m) => m.addedNodes.forEach((n) => n.nodeType === 1 && watch(n)))).observe(document.body, { childList: true, subtree: true });
+        setInterval(flush, 5000);
+    });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
+    window.addEventListener('pagehide', flush);
+}
+
 // window.Alpine doit exister AVANT start() : les scripts de page enregistrent leurs composants sur « alpine:init »
 window.Alpine = Alpine;
 registerPwa(Alpine);

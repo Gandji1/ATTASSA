@@ -12,7 +12,7 @@ class Post extends Model {
         'location_name','location_lat','location_lng','link_url','link_title',
         'link_description','link_image','shared_post_id','shared_message',
         'is_pinned','is_sponsored','comments_disabled','reactions_disabled',
-        'tagged_with','tagged_users','views_count','shares_count','published_at','edited_at','subscribers_only','group_section_id',
+        'tagged_with','tagged_users','attachable_type','attachable_id','views_count','shares_count','published_at','edited_at','subscribers_only','group_section_id',
     ];
     protected $casts = [
         'privacy_custom'=>'array','tagged_users'=>'array','is_pinned'=>'boolean',
@@ -34,6 +34,8 @@ class Post extends Model {
 
     public function user()       { return $this->belongsTo(User::class); }
     public function postable()   { return $this->morphTo(); }
+    /** Objet publié dans le fil (annonce, offre d'emploi, avis de page, événement). */
+    public function attachable() { return $this->morphTo(); }
     public function media()      { return $this->hasMany(PostMedia::class)->orderBy('sort_order'); }
     public function comments()   { return $this->hasMany(Comment::class)->whereNull('parent_id')->orderBy('created_at','desc'); }
     public function allComments(){ return $this->hasMany(Comment::class); }

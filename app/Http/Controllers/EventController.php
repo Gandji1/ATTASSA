@@ -139,6 +139,7 @@ class EventController extends Controller
             $event->recount();
             return $event;
         });
+        app(\App\Services\FeedAnnouncementService::class)->publishSafely($event);
         return response()->json(['event_id' => $event->id, 'slug' => $event->slug], 201);
     }
 

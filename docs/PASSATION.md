@@ -37,6 +37,29 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2026-12-27 — Jeux (course + football), annonces/emplois/avis/événements dans le fil, statistiques de publication, membres en ligne des groupes (session Sonnet)
+- **Compteur de notifications (K2)** : le chiffre disparaît à l'ouverture de la cloche, de la page notifications et d'une conversation (commit e642d56, déployé).
+- **Jeux (commit 7d39f74)** : `/games` = Course, Football, Échecs. Moteurs canvas dans `resources/js/games/` (`gamekit`, `race`, `football`, `arcade`),
+  chargés à la demande (`window.loadArcade`). Solo contre l'IA (facilité, tours/minutes) ou **invitation d'un ami** : table `game_rooms`
+  (`GameRoom`, `ArcadeController`, notif `GameRoomInvited`, catégorie `games`), canal privé `game.{id}` (routes/channels.php), synchro par *whispers* Echo
+  (course : positions ; football : l'hôte simule et envoie des instantanés ~15 Hz, l'invité envoie ses touches). Résultat officiel calculé côté serveur
+  (course : meilleur temps ; football : score de l'hôte ; abandon = victoire de l'autre). Commandes clavier + tactile (boutons, joystick flottant).
+  **Limites** : jeux 2D arcade, pas de qualité PS5 ; résultats rapportés par les clients (pas d'enjeu d'argent à ce stade) ; le multijoueur exige que
+  Reverb soit joignable en wss ; non testé à deux navigateurs réels (pas de Reverb local) — à essayer avec 2 téléphones.
+- **Fil d'actualité (F2)** : annonce Marketplace, offre d'emploi, avis de page, événement public/amis → une vraie publication (`posts.type` =
+  listing|job|review|event + `attachable_type/id`) créée par `FeedAnnouncementService` (appelé par les contrôleurs de création ; `AppServiceProvider` met à jour
+  / retire la carte quand l'objet est modifié, supprimé, archivé, fermé, annulé…). La carte (`components/post-attachment`) renvoie vers la page d'origine.
+  Visibilité = règles habituelles des publications (blocages, groupes, pages). Événement privé = jamais dans le fil. Rattrapage des 30 derniers jours
+  à la migration (`php artisan feed:annonces-rattrapage`). Migration : `posts.type` n'est plus un enum (varchar 20).
+- **Statistiques (S2)** : bouton 📊 « Statistiques » sous chaque publication (auteur, équipe « insights » de la page, admins) → panneau : portée
+  organique / boostée, impressions, réseau vs hors réseau, boost (clics, CTR, dépensé, coût pour 1 000), réactions par type, commentaires, partages,
+  favoris, taux d'engagement, courbe 7/14/30 jours. Le fil envoie les impressions (`POST /posts/impressions`, publication ≥ 50 % visible 1 s,
+  table `post_impressions`, un membre = une portée par jour). **Les chiffres d'impressions démarrent au déploiement** (pas d'historique).
+- **Groupes (G2)** : « N en ligne » dans l'en-tête du groupe (actualisé chaque minute, 6 visages) et page Membres (pastille verte). « En ligne » =
+  actif < 5 min et statut non masqué. `GET /groups/{g}/online`.
+- **Tests** : 809 OK. **À faire / idées** : essayer les jeux à deux ; compte super-admin = `admin@attasabook.com`, mot de passe = variable Coolify `ADMIN_PASSWORD`
+  (à changer après la première connexion).
+
 ### 2026-12-26 — Notifications : cause racine corrigée (file d'attente), messages, publications, hashtags suivis, invitation push (session Sonnet)
 - **Cause racine** : en production `REDIS_QUEUE=attasa_queue`, mais le worker n'écoutait que `default,media` → AUCUNE tâche mise en file
   (notifications, e-mails, push, diffusion temps réel, envois de retrait) n'était traitée. `docker/entrypoint.sh` écoute désormais

@@ -50,6 +50,16 @@ class GroupController extends Controller
         ]);
     }
 
+    /** Nombre de membres connectés et quelques visages (actualisé par la page du groupe toutes les minutes). */
+    public function online(Group $group) {
+        $user = Auth::user();
+        abort_unless($group->privacy === 'public' || $group->isMember($user->id), 404);
+        $faces = $group->onlineMembersQuery()->where('users.id', '!=', $user->id)->orderByDesc('users.last_seen_at')->limit(6)
+            ->get(['users.id', 'users.first_name', 'users.last_name', 'users.username', 'users.avatar'])
+            ->map(fn ($u) => ['name' => $u->full_name, 'avatar' => $u->avatar_url, 'url' => $u->profile_url]);
+        return response()->json(['online' => $group->onlineMembersCount(), 'members' => (int) $group->members_count, 'faces' => $faces]);
+    }
+
     public function members(Group $group) {
         $user = Auth::user();
         abort_unless($group->privacy !== 'secret' || $group->isMember($user->id), 404);

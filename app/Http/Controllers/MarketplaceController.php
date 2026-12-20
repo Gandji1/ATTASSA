@@ -299,6 +299,7 @@ class MarketplaceController extends Controller
             $this->storeImages($l, $request->file('images', []));
             return $l;
         });
+        app(\App\Services\FeedAnnouncementService::class)->publishSafely($listing);
         try { broadcast(new \App\Events\FeedUpdated('listing', $listing->id, $listing->user_id, $listing->group_id ? 'group:'.$listing->group_id : null))->toOthers(); } catch (\Throwable $e) { report($e); }
         return response()->json(['listing_id' => $listing->id], 201);
     }

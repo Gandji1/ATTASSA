@@ -52,6 +52,8 @@ if ($pageEntity) {
     $userName   = $pageEntity->name;
     $userAvatar = $pageEntity->avatar_url;
 }
+// Statistiques de la publication : auteur, équipe « insights » de la page, administrateurs de la plateforme
+$canStats = $me && $isModel && ($isMine || $me->hasRole(['super-admin', 'admin']) || ($pageEntity && $pageEntity->userCan($me->id, 'insights')));
 // « Enregistré » est déjà dans la requête du fil (Post::forViewer) ; sinon on interroge la base.
 $isSaved = $me && $isModel
     ? (array_key_exists('is_saved', $post->getAttributes()) ? (bool) $post->is_saved : \App\Models\SavedPost::where(['user_id' => $me->id, 'post_id' => $postId])->exists())
@@ -157,6 +159,11 @@ $isSaved = $me && $isModel
         @endif
         @endif
     </div>
+
+    {{-- Objet publié ailleurs (annonce, offre d'emploi, avis, événement) --}}
+    @if($isModel && in_array($post->type, \App\Services\FeedAnnouncementService::TYPES, true))
+        <x-post-attachment :post="$post" />
+    @endif
 
     {{-- Médias --}}
     @if($mCount > 0 && ! $hideMedia)
@@ -354,6 +361,12 @@ $isSaved = $me && $isModel
             @endif
 
             @endauth
+            {{-- Statistiques : auteur, équipe de la page, administrateurs --}}
+            @if($canStats)
+            <button type="button" class="post-action-btn" data-post-stats-btn @click="$dispatch('open-post-stats', { id: {{ $postId }} })" title="Statistiques de la publication" aria-label="Statistiques">
+                <span class="text-lg leading-none">📊</span> <span class="hidden sm:inline">Statistiques</span>
+            </button>
+            @endif
             {{-- Favori --}}
             @auth
             <button type="button" class="post-action-btn" :class="saved ? 'text-amber-500 font-semibold' : ''" @click="toggleSave()" :aria-pressed="saved" title="Ajouter aux favoris">

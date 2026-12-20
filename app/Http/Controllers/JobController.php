@@ -226,6 +226,7 @@ class JobController extends Controller
         abort_if($page->is_banned || !$page->is_published, 422, 'Cette page n\'est pas publiée.');
 
         $job = Job::create([...$data, 'page_id' => $page->id, 'user_id' => Auth::id(), 'is_active' => true]);
+        app(\App\Services\FeedAnnouncementService::class)->publishSafely($job);
         return response()->json(['job_id' => $job->id], 201);
     }
 

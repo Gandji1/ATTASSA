@@ -6,7 +6,7 @@
         <img src="{{ $group->avatar_url }}" class="avatar avatar-lg rounded-xl">
         <div>
             <h1 class="text-xl font-bold">{{ $group->name }}</h1>
-            <p class="text-muted text-sm">{{ number_format($group->members_count) }} membres</p>
+            <p class="text-muted text-sm">{{ number_format($group->members_count) }} membres · <span class="text-green-700 font-semibold">🟢 {{ number_format($group->onlineMembersCount()) }} en ligne</span></p>
         </div>
     </div>
 
@@ -53,7 +53,7 @@
         <div class="space-y-3">
             @forelse($members as $member)
             <div class="flex items-center gap-3">
-                <img src="{{ $member->user->avatar_url }}" class="avatar avatar-sm">
+                <span class="relative"><img src="{{ $member->user->avatar_url }}" class="avatar avatar-sm">@if($member->user->is_online)<span class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-green-500 border-2 border-white" title="En ligne"></span>@endif</span>
                 <div class="flex-1 min-w-0">
                     <a href="{{ $member->user->profile_url }}" class="font-semibold text-sm hover:underline" data-member-name>{{ $member->user->full_name }}</a>
                     @if($member->role !== 'member')<span class="badge text-xs ml-2">{{ ucfirst($member->role) }}</span>@endif

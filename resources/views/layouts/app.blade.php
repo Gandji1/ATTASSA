@@ -462,6 +462,7 @@ $navLinks = [
 @include('partials.cookie-consent')
 @include('partials.pwa')
 @auth @include('partials.push-prompt') @endauth
+@auth @include('partials.post-stats-modal') @endauth
 
 {{-- Stacks globaux --}}
 @stack('modals')
