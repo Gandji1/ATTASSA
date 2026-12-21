@@ -23,7 +23,7 @@ android {
             siteUrl : siteUrl,
             siteHost: siteHost,
         ]
-        resValue 'string', 'app_name', (findProperty('APP_NAME') ?: 'Attasa Book').toString()
+        resValue 'string', 'app_name', (findProperty('APP_NAME') ?: 'Attasa').toString()
         resValue 'color', 'theme_color', (findProperty('THEME_COLOR') ?: '#F97316').toString()
         resValue 'color', 'background_color', (findProperty('BACKGROUND_COLOR') ?: '#FFFFFF').toString()
         // Déclaration qui lie l'application au site (voir aussi /.well-known/assetlinks.json côté site)

@@ -39,7 +39,7 @@ function resolveAppUrl(pkgUrl, envUrl, isPackaged) {
   return u.origin;
 }
 
-/** Nombre de notifications non lues d'après le titre de la page « (3) Attasa Book ». */
+/** Nombre de notifications non lues d'après le titre de la page « (3) Attasa ». */
 function unreadFromTitle(title) {
   const m = /^\((\d{1,3})\+?\)/.exec(title || '');
   return m ? Number(m[1]) : 0;

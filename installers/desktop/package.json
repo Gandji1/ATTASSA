@@ -1,12 +1,12 @@
 {
   "name": "attasa-book-desktop",
-  "productName": "Attasa Book",
+  "productName": "Attasa",
   "version": "1.0.0",
-  "description": "Application de bureau Attasa Book (Windows, macOS, Linux) : le site complet dans une fenêtre dédiée.",
+  "description": "Application de bureau Attasa (Windows, macOS, Linux) : le site complet dans une fenêtre dédiée.",
   "homepage": "https://attasabook.com",
   "main": "src/main.js",
   "author": {
-    "name": "Attasa Book",
+    "name": "Attasa",
     "email": "noreply@attasabook.com"
   },
   "license": "UNLICENSED",
@@ -35,8 +35,8 @@
   },
   "build": {
     "appId": "com.attasabook.desktop",
-    "productName": "Attasa Book",
-    "copyright": "© Attasa Book",
+    "productName": "Attasa",
+    "copyright": "© Attasa",
     "directories": {
       "output": "dist",
       "buildResources": "build"
@@ -61,7 +61,7 @@
           ]
         }
       ],
-      "artifactName": "Attasa-Book-Setup.${ext}"
+      "artifactName": "Attasa-Setup.${ext}"
     },
     "nsis": {
       "oneClick": false,
@@ -69,7 +69,7 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Attasa Book",
+      "shortcutName": "Attasa",
       "language": "1036",
       "deleteAppDataOnUninstall": false
     },
@@ -83,18 +83,18 @@
           ]
         }
       ],
-      "artifactName": "Attasa-Book.${ext}",
+      "artifactName": "Attasa.${ext}",
       "hardenedRuntime": true,
       "gatekeeperAssess": false,
       "entitlements": "build/entitlements.mac.plist",
       "entitlementsInherit": "build/entitlements.mac.plist",
       "extendInfo": {
-        "NSCameraUsageDescription": "Attasa Book utilise la caméra pour vos lives et appels vidéo.",
-        "NSMicrophoneUsageDescription": "Attasa Book utilise le micro pour vos lives et appels."
+        "NSCameraUsageDescription": "Attasa utilise la caméra pour vos lives et appels vidéo.",
+        "NSMicrophoneUsageDescription": "Attasa utilise le micro pour vos lives et appels."
       }
     },
     "dmg": {
-      "title": "Attasa Book",
+      "title": "Attasa",
       "icon": "build/icon.png"
     },
     "linux": {
@@ -103,9 +103,9 @@
         "deb"
       ],
       "category": "Network;InstantMessaging;",
-      "synopsis": "Réseau social Attasa Book",
-      "artifactName": "Attasa-Book.${ext}",
-      "maintainer": "Attasa Book <noreply@attasabook.com>",
+      "synopsis": "Réseau social Attasa",
+      "artifactName": "Attasa.${ext}",
+      "maintainer": "Attasa <noreply@attasabook.com>",
       "syncDesktopName": true
     }
   },

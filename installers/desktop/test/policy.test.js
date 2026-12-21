@@ -36,8 +36,8 @@ test('adresse du site : HTTPS imposé, variable d\'environnement ignorée une fo
 });
 
 test('pastille de notifications', () => {
-  assert.equal(p.unreadFromTitle('(3) Attasa Book'), 3);
-  assert.equal(p.unreadFromTitle('(99+) Attasa Book'), 99);
-  assert.equal(p.unreadFromTitle('Attasa Book'), 0);
+  assert.equal(p.unreadFromTitle('(3) Attasa'), 3);
+  assert.equal(p.unreadFromTitle('(99+) Attasa'), 99);
+  assert.equal(p.unreadFromTitle('Attasa'), 0);
   assert.equal(p.unreadFromTitle(undefined), 0);
 });

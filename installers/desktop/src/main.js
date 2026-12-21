@@ -45,7 +45,7 @@ function createWindow() {
   const st = loadState();
   win = new BrowserWindow({
     width: st.width || 1280, height: st.height || 820, x: st.x, y: st.y, minWidth: 380, minHeight: 560,
-    show: false, backgroundColor: '#fff7ed', title: 'Attasa Book', icon: ICON, autoHideMenuBar: true,
+    show: false, backgroundColor: '#fff7ed', title: 'Attasa', icon: ICON, autoHideMenuBar: true,
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: true, backgroundThrottling: false },
   });
   if (st.maximized) win.maximize();
@@ -72,7 +72,7 @@ function createWindow() {
     win.loadFile(path.join(__dirname, 'offline.html'), { query: { target: APP_URL, reason: `${desc} (${code})` } });
   });
 
-  // Pastille de notifications non lues : « (3) Attasa Book »
+  // Pastille de notifications non lues : « (3) Attasa »
   win.webContents.on('page-title-updated', (_e, title) => app.setBadgeCount(policy.unreadFromTitle(title)));
 
   win.on('resize', saveState); win.on('move', saveState);
@@ -123,9 +123,9 @@ function setupTray() {
   try {
     const img = nativeImage.createFromPath(ICON).resize({ width: 22, height: 22 });
     tray = new Tray(img);
-    tray.setToolTip('Attasa Book');
+    tray.setToolTip('Attasa');
     tray.setContextMenu(Menu.buildFromTemplate([
-      { label: 'Ouvrir Attasa Book', click: showWindow },
+      { label: 'Ouvrir Attasa', click: showWindow },
       { label: 'Quitter', click: () => { quitting = true; app.quit(); } },
     ]));
     tray.on('click', showWindow);
@@ -155,7 +155,7 @@ function setupUpdates() {
     autoUpdater.on('update-downloaded', async (info) => {
       const r = await dialog.showMessageBox(win ?? undefined, {
         type: 'info', buttons: ['Redémarrer maintenant', 'Plus tard'], defaultId: 0, cancelId: 1,
-        title: 'Mise à jour prête', message: `Attasa Book ${info.version} est prête.`, detail: 'Redémarrez l\'application pour l\'installer.',
+        title: 'Mise à jour prête', message: `Attasa ${info.version} est prête.`, detail: 'Redémarrez l\'application pour l\'installer.',
       });
       if (r.response === 0) { quitting = true; autoUpdater.quitAndInstall(); }
     });

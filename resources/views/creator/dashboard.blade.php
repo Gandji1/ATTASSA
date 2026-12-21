@@ -5,7 +5,7 @@
     <div class="flex items-center justify-between mb-6">
         <div>
             <h1 class="text-2xl font-bold"><x-icon name="star" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Programme Créateur</h1>
-            <p class="text-muted text-sm">Gagnez de l'argent avec votre contenu sur Attasa Book</p>
+            <p class="text-muted text-sm">Gagnez de l'argent avec votre contenu sur Attasa</p>
         </div>
         @if(!$program)
         <button onclick="act('/creator/apply','POST').then(()=>location.reload()).catch(()=>{})" class="btn-primary">Postuler au programme</button>
@@ -96,7 +96,7 @@
     {{-- Pas encore dans le programme --}}
     <div class="card text-center py-12">
         <p class="text-5xl mb-4"><x-icon name="star" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </p>
-        <h3 class="text-xl font-bold mb-2">Devenez créateur Attasa Book</h3>
+        <h3 class="text-xl font-bold mb-2">Devenez créateur Attasa</h3>
         <p class="text-muted text-sm mb-6 max-w-md mx-auto">Monétisez votre contenu, recevez des étoiles de vos fans, et gagnez de l'argent avec vos Reels et vidéos Watch.</p>
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8 text-left max-w-2xl mx-auto">
             <div class="p-4 bg-surface rounded-xl"><div class="text-2xl mb-2"><x-icon name="clapper" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </div><p class="font-semibold text-sm">Reels & Watch</p><p class="text-xs text-muted">Gagnez par vue sur vos vidéos</p></div>

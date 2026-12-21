@@ -392,8 +392,8 @@ class ModerationTest extends TestCase
         $this->actingAs($mod)->get('/admin/audit')->assertForbidden();
         $this->actingAs($mod)->get('/admin/settings')->assertForbidden();                                   // réglages : administrateurs seulement
         $this->actingAs($mod)->putJson('/admin/settings', ['settings' => ['site_name' => 'Piraté']])->assertForbidden();
-        $this->actingAs($admin)->putJson('/admin/settings', ['settings' => ['site_name' => 'Attasa', 'cle_inconnue' => 'x']])->assertOk();
-        $this->assertSame('Attasa', \App\Models\Setting::where('key', 'site_name')->value('value'));
+        $this->actingAs($admin)->putJson('/admin/settings', ['settings' => ['site_name' => 'Attasa Test', 'cle_inconnue' => 'x']])->assertOk();
+        $this->assertSame('Attasa Test', \App\Models\Setting::where('key', 'site_name')->value('value'));
         $this->assertDatabaseMissing('settings', ['key' => 'cle_inconnue']);
 
         $this->actingAs($admin)->get('/admin/audit')->assertOk()->assertSee('warn')->assertSee('verify_user')->assertSee('settings_update');

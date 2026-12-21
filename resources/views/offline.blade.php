@@ -51,7 +51,7 @@
                 const ul = document.getElementById('cached-list');
                 for (const r of rows.slice(0, 12)) {
                     const a = document.createElement('a'); a.href = r.url;
-                    const t = document.createElement('span'); t.textContent = r.title.replace(/\s*[–-]\s*Attasa Book$/, '');
+                    const t = document.createElement('span'); t.textContent = r.title.replace(/\s*[–-]\s*Attasa$/, '');
                     const m = document.createElement('small'); m.textContent = 'encore ' + r.left + ' min';
                     a.append(t, m); const li = document.createElement('li'); li.appendChild(a); ul.appendChild(li);
                 }

@@ -6,7 +6,7 @@
     <p class="text-muted mb-8">Nos valeurs et règles pour une communauté saine et respectueuse.</p>
     @foreach([
         ['icon'=>'🤝','title'=>'Respect mutuel','content'=>'Traitez tous les membres avec respect. Les attaques personnelles, le harcèlement et la discrimination ne sont pas tolérés, quelles que soient les origines, l\'identité de genre, la religion ou l\'orientation sexuelle.'],
-        ['icon'=>'✅','title'=>'Authenticité','content'=>'Soyez vous-même. Les faux comptes, l\'usurpation d\'identité et la désinformation délibérée sont interdits. Attasa Book est un espace de connexions authentiques.'],
+        ['icon'=>'✅','title'=>'Authenticité','content'=>'Soyez vous-même. Les faux comptes, l\'usurpation d\'identité et la désinformation délibérée sont interdits. Attasa est un espace de connexions authentiques.'],
         ['icon'=>'🛡️','title'=>'Sécurité','content'=>'Nous ne tolérons pas le contenu qui met en danger la sécurité des personnes : menaces, incitation à la violence, contenu impliquant des mineurs, ou partage d\'informations personnelles sans consentement.'],
         ['icon'=>'🚫','title'=>'Contenu interdit','content'=>'Sont strictement interdits : nudité non sollicitée, violence gratuite, spam, arnaques, activités illégales, vente d\'articles prohibés, propagande terroriste ou extrémiste.'],
         ['icon'=>'💬','title'=>'Discours haineux','content'=>'Le discours haineux basé sur la race, l\'ethnie, la religion, l\'origine nationale, le genre, l\'orientation sexuelle, le handicap ou la maladie est interdit.'],

@@ -3,7 +3,7 @@
 use Illuminate\Support\Facades\Facade;
 
 return [
-    'name'     => env('APP_NAME', 'Attasa Book'),
+    'name'     => env('APP_NAME', 'Attasa'),
     'env'      => env('APP_ENV', 'production'),
     'debug'    => (bool) env('APP_DEBUG', false),
     'url'      => env('APP_URL', 'https://attasabook.com'),

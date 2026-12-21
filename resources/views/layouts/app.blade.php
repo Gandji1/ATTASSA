@@ -89,7 +89,7 @@ $navLinks = [
             <path d="M14 20h12M20 14v12" stroke="white" stroke-width="3" stroke-linecap="round"/>
             <circle cx="20" cy="20" r="6" stroke="white" stroke-width="2.5" fill="none"/>
         </svg>
-        <span class="font-brand hidden sm:inline">attasabook</span>
+        <span class="font-brand hidden sm:inline">attasa</span>
     </a>
 
     {{-- Barre de recherche --}}
@@ -378,7 +378,7 @@ $navLinks = [
         </div>
         <div class="px-3 py-4 text-xs text-muted">
             <a href="{{ route('terms') }}" class="hover:underline">Conditions</a> · <a href="{{ route('privacy') }}" class="hover:underline">Confidentialité</a> · <a href="{{ route('cookies') }}" class="hover:underline">Cookies</a>
-            <p class="mt-2">© {{ date('Y') }} Attasa Book</p>
+            <p class="mt-2">© {{ date('Y') }} Attasa</p>
         </div>
         @endguest
         @auth
@@ -409,7 +409,7 @@ $navLinks = [
             <a href="{{ route('privacy') }}" class="hover:underline">{{ __('app.privacy') }}</a> ·
             <a href="{{ route('cookies') }}" class="hover:underline">Cookies</a> ·
             <a href="#" class="hover:underline" onclick="event.preventDefault();window.dispatchEvent(new Event('cookie-settings'))">Mes choix</a>
-            <p class="mt-2">© {{ date('Y') }} Attasa Book</p>
+            <p class="mt-2">© {{ date('Y') }} Attasa</p>
         </div>
         @endauth
     </aside>

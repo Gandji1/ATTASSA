@@ -6,7 +6,7 @@
         <h1 class="text-2xl font-bold"><x-icon name="target" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Pixels de suivi</h1>
         <a href="{{ route('ads.dashboard') }}" class="btn-ghost text-sm">← Gestionnaire de publicités</a>
     </div>
-    <p class="text-sm text-muted mb-6">Collez le code d'un pixel sur votre site : Attasa Book compte les visites et les conversions (achat, inscription…) et les rattache à la publicité dont le visiteur est venu. Aucune adresse IP n'est conservée.</p>
+    <p class="text-sm text-muted mb-6">Collez le code d'un pixel sur votre site : Attasa compte les visites et les conversions (achat, inscription…) et les rattache à la publicité dont le visiteur est venu. Aucune adresse IP n'est conservée.</p>
 
     <form class="card card-body flex gap-2 mb-6" x-on:submit.prevent="busy=true;act('{{ route('ads.pixels.store') }}','POST',{name}).then(()=>location.reload()).catch(()=>busy=false)">
         <input x-model="name" maxlength="80" class="input-field flex-1" placeholder="Nom du pixel (ex. Boutique en ligne)" required data-pixel-name>

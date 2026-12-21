@@ -1,4 +1,4 @@
-/* Service worker d'Attasa Book.
+/* Service worker d'Attasa.
    1. Notifications push : affichage et ouverture de la bonne page au clic.
    2. Installation (PWA) : fichiers statiques (/build, /icons, /images) mis en cache, page « hors ligne » de secours.
    3. MODE HORS LIGNE (membre connecté ou visiteur : pages publiques) : les pages, images et vidéos consultées restent disponibles jusqu'à 1 h après
@@ -336,7 +336,7 @@ self.addEventListener('push', (event) => {
   // Si le site est ouvert et visible, l'information arrive déjà en temps réel : pas de notification en double
   event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
     if (list.some((c) => c.visibilityState === 'visible' && c.focused)) return;
-    return self.registration.showNotification(d.title || 'Attasa Book', {
+    return self.registration.showNotification(d.title || 'Attasa', {
     body: d.body || '',
     icon: d.icon || '/icons/icon-192.png',
     badge: '/icons/badge-96.png',

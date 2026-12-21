@@ -79,7 +79,7 @@
         @empty
         <div class="card text-center py-16">
             <div class="text-6xl mb-4"><x-icon name="globe" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </div>
-            <h3 class="text-xl font-bold mb-2">Bienvenue sur Attasa Book !</h3>
+            <h3 class="text-xl font-bold mb-2">Bienvenue sur Attasa !</h3>
             <p class="text-muted mb-6 max-w-xs mx-auto">{{ __('feed.no_feed') }}</p>
             <a href="{{ route('friends.index') }}" class="btn btn-primary"><x-icon name="users" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Trouver des amis</a>
         </div>

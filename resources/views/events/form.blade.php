@@ -39,7 +39,7 @@
             <label class="flex items-center gap-2 text-sm cursor-pointer self-end pb-3"><input type="checkbox" x-model="paid"> Événement payant</label>
         </div>
         <div x-show="paid" x-cloak class="space-y-2 rounded-lg bg-gray-50 p-3">
-            <div class="flex gap-4 text-sm"><label><input type="radio" value="wallet" x-model="mode"> Billet payé sur Attasa Book</label><label><input type="radio" value="external" x-model="mode"> Billetterie externe</label></div>
+            <div class="flex gap-4 text-sm"><label><input type="radio" value="wallet" x-model="mode"> Billet payé sur Attasa</label><label><input type="radio" value="external" x-model="mode"> Billetterie externe</label></div>
             <div x-show="mode==='wallet'"><input type="number" name="ticket_price" min="{{ config('monetization.event_ticket_min') }}" class="input-field" value="{{ $v('ticket_price') ? (int) $v('ticket_price') : '' }}" placeholder="Prix du billet (XOF, min. {{ config('monetization.event_ticket_min') }})">
                 <p class="text-xs text-muted mt-1">Le montant est débité à l'achat et mis de côté ; il vous est reversé (moins {{ 100 - (int) round(config('monetization.event_ticket_share') * 100) }} % de commission) au début de l'événement, et remboursé si vous annulez.</p></div>
             <div x-show="mode==='external'"><input type="url" name="ticket_url" class="input-field" value="{{ $v('ticket_url') }}" placeholder="https://billetterie.exemple/…"></div>

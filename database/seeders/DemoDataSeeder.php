@@ -84,7 +84,7 @@ class DemoDataSeeder extends Seeder
 
         // Publications
         $postContents = [
-            "Bonjour à tous ! Ravi d'être sur Attasa Book 🎉 #AttasaBook",
+            "Bonjour à tous ! Ravi d'être sur Attasa 🎉 #Attasa",
             "Belle journée aujourd'hui à {$users[0]->current_city} ! Le soleil brille 🌞 #BelleVie",
             "Je viens de publier un nouvel article sur l'entrepreneuriat en Afrique. N'hésitez pas à le lire et à partager vos avis ! 💼 #Business #Afrique",
             "Qui est intéressé par un groupe de lecture ? Nous pouvons commencer par un roman africain contemporain 📚 #Lecture #Culture",
@@ -247,7 +247,7 @@ class DemoDataSeeder extends Seeder
         // ─── Stories ──────────────────────────────────────────────────────
         $story = Story::firstOrCreate(
             ['user_id' => $users[0]->id, 'type' => 'text'],
-            ['text_content' => 'Bonjour la communauté Attasa Book ! 👋', 'background_color' => '#F97316',
+            ['text_content' => 'Bonjour la communauté Attasa ! 👋', 'background_color' => '#F97316',
              'text_color' => '#FFFFFF', 'privacy' => 'friends', 'expires_at' => now()->addDay()]
         );
         foreach (array_slice($users, 1, 4) as $spectateur) {

@@ -1,12 +1,12 @@
-# Installateurs Attasa Book
+# Installateurs Attasa
 
 Trois façons d'installer l'application, toutes branchées sur le **même site** (mêmes comptes, mêmes données, mêmes fonctions : lives, appels, messages, Attasa Pay, notifications). La page publique **`/installer`** détecte l'appareil et propose la bonne option.
 
 | Plateforme | Dossier | Technologie | Fichier publié |
 |---|---|---|---|
 | Tous (navigateur) | `public/` (manifeste, `sw.js`) | PWA installable | – |
-| Android | `android/` | Activité web de confiance (Chrome plein écran) | `Attasa-Book.apk`, `Attasa-Book.aab` |
-| Windows / macOS / Linux | `desktop/` | Electron | `Attasa-Book-Setup.exe`, `Attasa-Book.dmg`, `Attasa-Book.AppImage`, `Attasa-Book.deb` |
+| Android | `android/` | Activité web de confiance (Chrome plein écran) | `Attasa.apk`, `Attasa.aab` |
+| Windows / macOS / Linux | `desktop/` | Electron | `Attasa-Setup.exe`, `Attasa.dmg`, `Attasa.AppImage`, `Attasa.deb` |
 | iPhone / iPad | – | PWA (« Sur l'écran d'accueil ») | – |
 
 ## Ce qui est vérifié, et ce qui demande vos comptes
@@ -37,7 +37,7 @@ Un membre connecté peut, **sans réseau**, revoir pendant **1 heure** (le déla
    ```
 2. Enregistrez les 4 secrets affichés dans GitHub (Settings → Secrets and variables → Actions) : `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
 3. Dans Coolify (variables du site) : `ANDROID_SHA256_FINGERPRINTS=<empreinte affichée>` et `ANDROID_PACKAGE=com.attasabook.app`. Le site publie alors `/.well-known/assetlinks.json` : **sans lui, Android affiche une barre d'adresse** au lieu du plein écran.
-4. Google Play (facultatif, recommandé pour inspirer confiance) : créez un compte développeur (25 $, une fois), envoyez `Attasa-Book.aab`, puis renseignez `INSTALLER_PLAY_URL`. Si vous activez la signature par Google Play, ajoutez aussi l'empreinte « Signature de l'application » de la console Play à `ANDROID_SHA256_FINGERPRINTS`.
+4. Google Play (facultatif, recommandé pour inspirer confiance) : créez un compte développeur (25 $, une fois), envoyez `Attasa.aab`, puis renseignez `INSTALLER_PLAY_URL`. Si vous activez la signature par Google Play, ajoutez aussi l'empreinte « Signature de l'application » de la console Play à `ANDROID_SHA256_FINGERPRINTS`.
 
 Sans ces secrets, le workflow compile et contrôle (debug + lint) mais ne produit **aucun** APK publiable : il le signale par un message clair.
 

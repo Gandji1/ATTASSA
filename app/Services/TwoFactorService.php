@@ -70,7 +70,7 @@ class TwoFactorService
      */
     public function getQrUrl(User $user, string $secret): string
     {
-        $issuer  = rawurlencode(config('app.name', 'Attasa Book'));
+        $issuer  = rawurlencode(config('app.name', 'Attasa'));
         $account = rawurlencode($user->email ?? $user->phone ?? 'user');
         return "otpauth://totp/{$issuer}:{$account}?secret={$secret}&issuer={$issuer}&algorithm=SHA1&digits=6&period=30";
     }

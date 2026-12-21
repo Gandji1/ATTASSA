@@ -336,7 +336,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
         },
         async share() {
             const url = window.location.origin + '/live/' + this.id, title = cfg.title || ('Live de ' + this.hostName);
-            if (navigator.share) { try { await navigator.share({ title, text: title + ' — en direct sur Attasa Book', url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+            if (navigator.share) { try { await navigator.share({ title, text: title + ' — en direct sur Attasa', url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
             try { await navigator.clipboard.writeText(url); window.toast?.('Lien du live copié', 'success'); } catch { window.prompt('Copiez le lien du live :', url); }
         },
         report() { window.reportContent('App\\Models\\Live', this.id); this.panel = null; },

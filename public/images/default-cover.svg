@@ -7,5 +7,5 @@
     </linearGradient>
   </defs>
   <rect width="1200" height="400" fill="url(#g)"/>
-  <text x="600" y="210" font-family="Arial" font-size="48" font-weight="bold" fill="rgba(255,255,255,0.3)" text-anchor="middle">Attasa Book</text>
+  <text x="600" y="210" font-family="Arial" font-size="48" font-weight="bold" fill="rgba(255,255,255,0.3)" text-anchor="middle">Attasa</text>
 </svg>

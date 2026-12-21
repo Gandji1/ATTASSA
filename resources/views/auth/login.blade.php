@@ -3,7 +3,7 @@
 @section('title', 'Connexion – '.config('app.name'))
 @section('content')
 <div class="card card-body space-y-4">
-    <h2 class="text-2xl font-bold text-center md:hidden font-brand gradient-text-brand">attasabook</h2>
+    <h2 class="text-2xl font-bold text-center md:hidden font-brand gradient-text-brand">attasa</h2>
     <form method="POST" action="{{ route('auth.login.post') }}" class="space-y-3">
         @csrf
         <input type="text" name="login" value="{{ old('login') }}" class="input w-full" placeholder="Numéro de téléphone" autocomplete="username" inputmode="tel" required autofocus>

@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="fr" data-theme="orange">
-<head><meta charset="UTF-8"><title>Session expirée · Attasa Book</title>@vite(['resources/css/app.css'])<style>body{min-height:100vh;display:flex;align-items:center;justify-content:center;background:var(--c-bg)}</style></head>
+<head><meta charset="UTF-8"><title>Session expirée · Attasa</title>@vite(['resources/css/app.css'])<style>body{min-height:100vh;display:flex;align-items:center;justify-content:center;background:var(--c-bg)}</style></head>
 <body>
 <div class="text-center px-6 max-w-sm mx-auto">
     <div class="text-7xl mb-4"><x-icon name="clock" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </div>

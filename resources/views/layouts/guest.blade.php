@@ -18,7 +18,7 @@
 <body class="min-h-full flex items-center justify-center p-4" style="background:var(--c-bg)">
     <div class="w-full max-w-5xl grid md:grid-cols-2 gap-10 items-center">
         <div class="hidden md:block">
-            <h1 class="font-brand text-5xl font-extrabold gradient-text-brand mb-4">attasabook</h1>
+            <h1 class="font-brand text-5xl font-extrabold gradient-text-brand mb-4">attasa</h1>
             <p class="text-xl text-muted leading-relaxed">Restez connecté avec vos proches, partagez vos moments et découvrez votre communauté.</p>
         </div>
         <div>
@@ -26,7 +26,7 @@
             @if(session('status'))<div class="alert alert-success mb-4">{{ session('status') }}</div>@endif
             @yield('content')
             <p class="text-center text-xs text-muted mt-6">
-                <a href="{{ route('terms') }}">Conditions</a> · <a href="{{ route('privacy') }}">Confidentialité</a> · <a href="{{ route('cookies') }}">Cookies</a> · <a href="{{ route('installer') }}">Installer l'application</a> · <a href="#" onclick="event.preventDefault();window.dispatchEvent(new Event('cookie-settings'))">Mes choix</a> · © {{ date('Y') }} Attasa Book
+                <a href="{{ route('terms') }}">Conditions</a> · <a href="{{ route('privacy') }}">Confidentialité</a> · <a href="{{ route('cookies') }}">Cookies</a> · <a href="{{ route('installer') }}">Installer l'application</a> · <a href="#" onclick="event.preventDefault();window.dispatchEvent(new Event('cookie-settings'))">Mes choix</a> · © {{ date('Y') }} Attasa
             </p>
         </div>
     </div>

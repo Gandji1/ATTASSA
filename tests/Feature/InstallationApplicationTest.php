@@ -112,8 +112,8 @@ class InstallationApplicationTest extends TestCase
         putenv('INSTALLERS_GITHUB_REPO=acme/app'); $_ENV['INSTALLERS_GITHUB_REPO'] = 'acme/app';
         try {
             $cfg = require config_path('installers.php');
-            $this->assertSame('https://github.com/acme/app/releases/latest/download/Attasa-Book-Setup.exe', $cfg['downloads']['windows']);
-            $this->assertSame('https://github.com/acme/app/releases/latest/download/Attasa-Book.apk', $cfg['downloads']['android']);
+            $this->assertSame('https://github.com/acme/app/releases/latest/download/Attasa-Setup.exe', $cfg['downloads']['windows']);
+            $this->assertSame('https://github.com/acme/app/releases/latest/download/Attasa.apk', $cfg['downloads']['android']);
             $this->assertNull($cfg['downloads']['play']);
         } finally {
             putenv('INSTALLERS_GITHUB_REPO'); unset($_ENV['INSTALLERS_GITHUB_REPO']);

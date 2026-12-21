@@ -152,7 +152,7 @@ class EventController extends Controller
             $d['ticket_price'] = null; $d['ticket_url'] = null;
         } else {
             abort_if(empty($d['ticket_price']) && empty($d['ticket_url']), 422, 'Un événement payant a besoin d\'un prix de billet ou d\'un lien de billetterie.');
-            abort_if(! empty($d['ticket_price']) && ! empty($d['ticket_url']), 422, 'Choisissez : billet payé sur Attasa Book (prix) ou billetterie externe (lien).');
+            abort_if(! empty($d['ticket_price']) && ! empty($d['ticket_url']), 422, 'Choisissez : billet payé sur Attasa (prix) ou billetterie externe (lien).');
         }
         if ($d['type'] === 'online') $d['location_address'] = null;
         foreach (['description', 'location_name', 'online_link', 'ends_at', 'ticket_quantity'] as $k) if (($d[$k] ?? null) === '') $d[$k] = null;

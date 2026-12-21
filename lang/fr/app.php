@@ -1,8 +1,8 @@
 <?php
 return [
-    'name'                => 'Attasa Book',
+    'name'                => 'Attasa',
     'tagline'             => 'Connectez-vous à votre communauté africaine et mondiale',
-    'welcome'             => 'Bienvenue sur Attasa Book !',
+    'welcome'             => 'Bienvenue sur Attasa !',
     'logout'              => 'Déconnexion',
     'login'               => 'Connexion',
     'register'            => 'Inscription',

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>403 — Accès refusé · Attasa Book</title>
+    <title>403 — Accès refusé · Attasa</title>
     @vite(['resources/css/app.css'])
     <style>
         body{min-height:100vh;display:flex;align-items:center;justify-content:center;background:var(--color-bg,#F0F2F5)}

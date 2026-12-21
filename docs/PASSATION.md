@@ -37,6 +37,16 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2027-01-05 (suite) — Nom public « Attasa » (session Sonnet)
+- Demande du propriétaire : le public ne voit plus « Attasa Book » (pour qu'on ne dise pas que le nom copie Facebook) ; le dépôt, le code,
+  les commentaires et la documentation gardent « Attasa Book » (racine). Remplacé partout où c'est visible : pages et erreurs, pied de page,
+  cookies, titres, manifeste PWA, e-mails (expéditeur `MAIL_FROM_NAME` = « Attasa » sur Coolify), notifications push, calendrier .ics,
+  application de bureau/Android (nom affiché), fichiers téléchargeables `Attasa.apk`, `Attasa-Setup.exe`, `Attasa.dmg`… (config/installers.php + workflow), logo texte « attasa ».
+- **Piège évité** : la variable `APP_NAME` n'a PAS été changée en production (elle nomme le cookie de session et les préfixes Redis : la changer
+  déconnecterait tout le monde et perdrait les tâches en attente). Le nom affiché vient du réglage admin « Nom du site » (`site_name`), mis à
+  « Attasa » par la migration `2027_01_05_100000_nom_public_attasa` (un nom personnalisé n'est jamais écrasé). Tests : `NomPublicAttasaTest`.
+- Adresses e-mail `support@/noreply@attasabook.com` inchangées (domaine à décider par le propriétaire).
+
 ### 2027-01-05 — Garde-fous de retrait + guide CinetPay (session Sonnet)
 - **Analyse des flux d'argent** faite avec le propriétaire (modèle voulu = portefeuille Attasa Pay rechargé par Mobile Money/carte via CinetPay,
   retrait vers Mobile Money ; c'est déjà ce que fait le code). **Constat : aucune clé CinetPay n'est saisie en production** (vérifié sur Coolify) →

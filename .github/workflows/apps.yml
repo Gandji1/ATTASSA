@@ -72,9 +72,9 @@ jobs:
           VN="${GITHUB_REF_NAME#v}"; case "$GITHUB_REF" in refs/tags/v*) ;; *) VN="0.0.${{ github.run_number }}";; esac
           gradle --no-daemon --console=plain -PSITE_URL="$SITE_URL" -PVERSION_CODE="$VC" -PVERSION_NAME="$VN" assembleRelease bundleRelease
           mkdir -p ../../out
-          cp app/build/outputs/apk/release/app-release.apk ../../out/Attasa-Book.apk
-          cp app/build/outputs/bundle/release/app-release.aab ../../out/Attasa-Book.aab
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs ../../out/Attasa-Book.apk | grep -E "SHA-256|Verifies"
+          cp app/build/outputs/apk/release/app-release.apk ../../out/Attasa.apk
+          cp app/build/outputs/bundle/release/app-release.aab ../../out/Attasa.aab
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs ../../out/Attasa.apk | grep -E "SHA-256|Verifies"
 
       - uses: actions/upload-artifact@v4
         if: steps.key.outputs.present == 'true'
@@ -128,7 +128,7 @@ jobs:
         with:
           name: desktop-${{ matrix.label }}
           path: |
-            installers/desktop/dist/Attasa-Book*
+            installers/desktop/dist/Attasa*
             installers/desktop/dist/latest*.yml
           if-no-files-found: error
 

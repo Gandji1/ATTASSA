@@ -1,8 +1,8 @@
 <?php
 return [
-    'name'                => 'Attasa Book',
+    'name'                => 'Attasa',
     'tagline'             => 'Connect with your African and global community',
-    'welcome'             => 'Welcome to Attasa Book!',
+    'welcome'             => 'Welcome to Attasa!',
     'logout'              => 'Log out',
     'login'               => 'Log in',
     'register'            => 'Sign up',

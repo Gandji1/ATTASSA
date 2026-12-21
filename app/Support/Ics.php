@@ -12,7 +12,7 @@ class Ics
         $where = $e->type === 'online' ? ($e->online_link ?: 'En ligne') : trim(($e->location_name ?? '') . ($e->location_address ? ', ' . $e->location_address : ''));
         $desc = trim(($e->description ?? '') . "\n\n" . url('/events/' . $e->slug));
         $lines = [
-            'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Attasa Book//Evenements//FR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
+            'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Attasa//Evenements//FR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
             'BEGIN:VEVENT',
             'UID:event-' . $e->id . '@' . (parse_url(config('app.url'), PHP_URL_HOST) ?: 'attasa.local'),
             'DTSTAMP:' . $fmt(now()),

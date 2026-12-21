@@ -113,7 +113,7 @@
                 <a href="{{ route('terms') }}" class="hover:underline">CGU</a> ·
                 <a href="{{ route('privacy') }}" class="hover:underline">{{ __('app.privacy') }}</a> ·
                 <a href="{{ route('cookies') }}" class="hover:underline">Cookies</a>
-                <p class="mt-1">© {{ date('Y') }} Attasa Book</p>
+                <p class="mt-1">© {{ date('Y') }} Attasa</p>
             </div>
 
             <form method="POST" action="{{ route('auth.logout') }}">

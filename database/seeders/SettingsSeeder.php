@@ -9,8 +9,8 @@ class SettingsSeeder extends Seeder
     public function run(): void
     {
         $settings = [
-            ['key'=>'site_name',               'value'=>'Attasa Book',         'type'=>'string', 'group'=>'general', 'label'=>'Nom du site'],
-            ['key'=>'maintenance_message',      'value'=>'Attasa Book est momentanément en maintenance. Nous revenons très vite.','type'=>'text','group'=>'general','label'=>'Message de maintenance'],
+            ['key'=>'site_name',               'value'=>'Attasa',         'type'=>'string', 'group'=>'general', 'label'=>'Nom du site'],
+            ['key'=>'maintenance_message',      'value'=>'Attasa est momentanément en maintenance. Nous revenons très vite.','type'=>'text','group'=>'general','label'=>'Message de maintenance'],
             ['key'=>'maintenance_mode',         'value'=>'0',                   'type'=>'boolean','group'=>'general', 'label'=>'Mode maintenance'],
             ['key'=>'allow_register',           'value'=>'1',                   'type'=>'boolean','group'=>'general', 'label'=>'Inscription ouverte'],
             ['key'=>'require_email_verification','value'=>'0',                  'type'=>'boolean','group'=>'general', 'label'=>'Vérification email'],

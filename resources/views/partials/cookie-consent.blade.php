@@ -9,7 +9,7 @@
     <div class="card card-body max-w-3xl mx-auto shadow-2xl">
         <h2 id="cookie-title" class="font-bold mb-1"><x-icon name="cookie" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Vos choix de confidentialité</h2>
         <p class="text-sm text-muted">
-            Attasa Book utilise des cookies <strong>indispensables</strong> (connexion, sécurité, langue, thème) qui ne demandent pas de consentement.
+            Attasa utilise des cookies <strong>indispensables</strong> (connexion, sécurité, langue, thème) qui ne demandent pas de consentement.
             Avec votre accord, nous utilisons aussi votre genre, votre âge et votre ville pour vous montrer des <strong>publicités personnalisées</strong>.
             Sans accord, vous voyez quand même des publicités, mais non ciblées. <a href="{{ route('cookies') }}" class="underline">En savoir plus</a>
         </p>

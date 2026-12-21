@@ -12,5 +12,5 @@ return [
         'log'      => ['transport' => 'log', 'channel' => env('MAIL_LOG_CHANNEL')],
         'array'    => ['transport' => 'array'],
     ],
-    'from' => ['address' => env('MAIL_FROM_ADDRESS', 'noreply@attasabook.com'), 'name' => env('MAIL_FROM_NAME', 'Attasa Book')],
+    'from' => ['address' => env('MAIL_FROM_ADDRESS', 'noreply@attasabook.com'), 'name' => env('MAIL_FROM_NAME', 'Attasa')],
 ];

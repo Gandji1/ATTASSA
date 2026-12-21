@@ -51,7 +51,7 @@ class EnforceSiteSettings
             && ! $this->matches($name, self::OPEN_DURING_MAINTENANCE)
             && ! ($user && $user->hasAnyRole(['super-admin', 'admin', 'moderator']))
             && ! $request->is('up')) {
-            return $this->refuse($request, 503, 'Maintenance en cours', Setting::get('maintenance_message') ?: 'Attasa Book est momentanément en maintenance. Nous revenons très vite.');
+            return $this->refuse($request, 503, 'Maintenance en cours', Setting::get('maintenance_message') ?: 'Attasa est momentanément en maintenance. Nous revenons très vite.');
         }
 
         if (in_array($name, ['auth.register', 'auth.register.post'], true) && ! Setting::enabled('allow_register', true)) {

@@ -14,11 +14,11 @@ $repo = env('INSTALLERS_GITHUB_REPO');
 $github = fn (string $file) => $repo ? "https://github.com/{$repo}/releases/latest/download/{$file}" : null;
 
 $files = [
-    'android'  => 'Attasa-Book.apk',
-    'windows'  => 'Attasa-Book-Setup.exe',
-    'macos'    => 'Attasa-Book.dmg',
-    'linux'    => 'Attasa-Book.AppImage',
-    'linux_deb' => 'Attasa-Book.deb',
+    'android'  => 'Attasa.apk',
+    'windows'  => 'Attasa-Setup.exe',
+    'macos'    => 'Attasa.dmg',
+    'linux'    => 'Attasa.AppImage',
+    'linux_deb' => 'Attasa.deb',
 ];
 
 return [
