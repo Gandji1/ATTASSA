@@ -2,8 +2,18 @@
 namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 class Live extends Model {
-    protected $fillable = ['user_id','liveable_type','liveable_id','title','description','thumbnail','stream_key','stream_url','playback_url','status','privacy','scheduled_at','started_at','ended_at','recording_path','peak_viewers','total_viewers','reactions_count','allow_comments','allow_reactions','is_multi','gifts_total','goal_label','goal_amount','pinned_message_id','slow_mode_seconds'];
-    protected $casts = ['scheduled_at'=>'datetime','started_at'=>'datetime','ended_at'=>'datetime','allow_comments'=>'boolean','allow_reactions'=>'boolean','is_multi'=>'boolean','gifts_total'=>'decimal:2','goal_amount'=>'decimal:2'];
+    protected $fillable = ['user_id','liveable_type','liveable_id','title','description','thumbnail','stream_key','stream_url','playback_url','status','privacy','scheduled_at','started_at','ended_at','recording_path','peak_viewers','total_viewers','reactions_count','allow_comments','allow_reactions','is_multi','gifts_total','goal_label','goal_amount','pinned_message_id','slow_mode_seconds','record','allow_download','rec_key','rec_mime','rec_last_at','replay_status','replay_duration','replay_size','replay_views','replay_thumbnail'];
+    protected $casts = ['scheduled_at'=>'datetime','started_at'=>'datetime','ended_at'=>'datetime','allow_comments'=>'boolean','allow_reactions'=>'boolean','is_multi'=>'boolean','gifts_total'=>'decimal:2','goal_amount'=>'decimal:2','record'=>'boolean','allow_download'=>'boolean','rec_last_at'=>'datetime'];
+
+    protected static function booted(): void
+    {
+        // Fin du live (par n'importe quel chemin) : on assemble la rediffusion quand les derniers morceaux sont arrivés
+        static::updated(function (Live $live) {
+            if ($live->wasChanged('status') && $live->status === 'ended' && $live->rec_key && $live->replay_status === 'recording') {
+                \App\Jobs\AssembleLiveReplayJob::dispatch($live->id)->delay(now()->addSeconds((int) config('live.replay.assemble_delay', 20)));
+            }
+        });
+    }
     public function user()     { return $this->belongsTo(User::class); }
     public function liveable() { return $this->morphTo(); }
     public function guests()   { return $this->hasMany(LiveGuest::class); }
@@ -17,6 +27,44 @@ class Live extends Model {
     public function isFavoriteOf(User $user): bool { return $this->favorites()->where('user_id', $user->id)->exists(); }
     public function getThumbnailUrlAttribute(): ?string { return $this->thumbnail ? media_url($this->thumbnail) : null; }
     public function isLive(): bool { return $this->status === 'live'; }
+
+    // ── Rediffusion ──────────────────────────────────────────────
+    public function hasReplay(): bool { return $this->replay_status === 'ready' && filled($this->recording_path); }
+    public function getReplayUrlAttribute(): ?string { return $this->hasReplay() ? media_url($this->recording_path) : null; }
+    public function getReplayThumbUrlAttribute(): ?string { return media_url($this->replay_thumbnail ?: $this->thumbnail); }
+
+    /** Qui peut regarder la rediffusion : mêmes règles que le live (confidentialité, blocages), visiteur sans compte = lives publics. */
+    public function replayVisibleTo(?User $viewer): bool
+    {
+        if (! $this->hasReplay()) return false;
+        if (! $this->user || $this->user->is_banned || ! $this->user->is_active) return $viewer?->id === $this->user_id;
+        if (! $viewer) return $this->privacy === 'public';
+        if ($viewer->id === $this->user_id) return true;
+        if (! $this->canBeWatchedBy($viewer)) return false;
+        return true;
+    }
+
+    /** Téléchargement : l'hôte l'autorise, ou on est l'hôte / l'équipe de modération. */
+    public function replayDownloadableBy(?User $viewer): bool
+    {
+        if (! $viewer) return false;
+        return $this->allow_download || $viewer->id === $this->user_id || $viewer->hasAnyRole(['admin', 'moderator', 'super-admin']);
+    }
+
+    /** Rediffusions prêtes que ce membre (ou un visiteur) peut voir, les plus récentes d'abord. */
+    public static function replaysFor(?User $me, int $limit = 24)
+    {
+        $q = static::where('replay_status', 'ready')->whereNotNull('recording_path')->with('user')
+            ->whereIn('user_id', User::query()->where('is_banned', false)->where('is_active', true)->select('id'));
+        if (! $me) return $q->where('privacy', 'public')->latest('ended_at')->limit($limit)->get();
+        $amis = app(\App\Services\FeedService::class)->friendIds($me);
+        return $q
+            ->whereNotIn('user_id', fn ($b) => $b->select('blocked_id')->from('user_blocks')->where('blocker_id', $me->id))
+            ->whereNotIn('user_id', fn ($b) => $b->select('blocker_id')->from('user_blocks')->where('blocked_id', $me->id))
+            ->where(fn ($w) => $w->where('privacy', 'public')->orWhere('user_id', $me->id)
+                ->orWhere(fn ($f) => $f->where('privacy', 'friends')->whereIn('user_id', $amis)))
+            ->latest('ended_at')->limit($limit)->get();
+    }
 
     /** Peut-on regarder (et discuter dans) ce live ? Hôte, invités acceptés, puis confidentialité + blocages. */
     public function canBeWatchedBy(User $viewer): bool

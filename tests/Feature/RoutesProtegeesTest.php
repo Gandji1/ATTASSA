@@ -17,7 +17,7 @@ class RoutesProtegeesTest extends TestCase
     /** Routes volontairement publiques (méthode + uri). */
     private const PUBLIQUES = [
         'GET /', 'GET decouvrir/plus', 'GET recherche', 'GET annonces', 'GET videos', 'GET {identifier}', 'GET sitemap.xml', 'GET robots.txt',
-        'GET live', 'GET live/{live}', 'POST live/{live}/visiteur', 'GET live/{live}/apercu', 'GET hashtag/{name}', 'GET pages', 'GET pages/{page}',   // lives, hashtags et pages en lecture seule pour un visiteur (VisiteursLivesHashtagsPagesTest)   // parcours d'un visiteur sans compte : contenu public uniquement (VisiteursTest)
+        'GET live', 'GET live/{live}', 'GET live/{live}/rediffusion', 'POST live/{live}/visiteur', 'GET live/{live}/apercu', 'GET hashtag/{name}', 'GET pages', 'GET pages/{page}',   // lives, hashtags et pages en lecture seule pour un visiteur (VisiteursLivesHashtagsPagesTest)   // parcours d'un visiteur sans compte : contenu public uniquement (VisiteursTest)
         'GET appeal',                  // recours d'un membre suspendu (le mot de passe est exigé à l'envoi)
         'GET community-standards', 'GET privacy', 'GET terms', 'GET cookies', 'POST cookies/consent',   // pages légales et journal de consentement (visiteurs inclus)
         'GET installer', 'GET installer/telecharger/{platform}', 'GET manifest.webmanifest', 'GET .well-known/assetlinks.json', 'GET offline',   // installation de l'application (PWA, téléchargements)

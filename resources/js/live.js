@@ -3,6 +3,7 @@
  * duels, message épinglé, mode lent, modération, glisser pour changer de live, studio de l'hôte (filtres, caméra).
  */
 import { floatHeart, heartBurst, emojiBurst, confetti } from './live-fx.js';
+import { LiveRecorder, recorderSupported } from './live-recorder.js';
 import { FILTERS, PUBLISH_VIDEO, cameraPipelineSupported, filtersSupported, FilteredCamera, videoSnapshot } from './live-camera.js';
 
 const REACTION_EMOJI = { like: '👍', love: '❤️', haha: '😂', wow: '😮', sad: '😢', angry: '😡' };
@@ -37,6 +38,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
         // ── hôte ─────────────────────────────────────────────────────
         summary: null, ended: false, filterKey: 'none', filters: FILTERS, filtersOk: filtersSupported(), facing: 'user', camPipeline: cameraPipelineSupported(),
         mirror: true, zoom: 1, zoomOpen: false, zoomFlash: false, flipping: false, _pinch: null, dual: false, dualBusy: false, canDual: false,
+        recState: 'off', recorder: null,
         cam: null, camTrack: null, countdown: 0, settingsForm: { goal_label: '', goal_amount: '', slow: 0 }, battleForm: { opponent: '', duration: 180 },
         // ── navigation ───────────────────────────────────────────────
         navLock: false, touch: null,
@@ -418,7 +420,19 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
                 else await this.room.localParticipant.setCameraEnabled(true, { facingMode: this.facing, resolution: { width: PUBLISH_VIDEO.width, height: PUBLISH_VIDEO.height, frameRate: PUBLISH_VIDEO.fps } },
                     { videoEncoding: PUBLISH_VIDEO.encoding, simulcast: true });
                 if (this.isHost) this.thumbLoop();
+                if (this.isHost) await this.startRecording();
             } catch (e) { this.error = lkErrorMessage(e); }
+        },
+        /** Enregistre ce que l'hôte diffuse (image + micro) pour la rediffusion ; voir live-recorder.js. */
+        async startRecording() {
+            if (!cfg.record) return;
+            if (!recorderSupported()) { window.toast?.('Ce navigateur ne permet pas d\'enregistrer : ce live n\'aura pas de rediffusion.', 'warning'); return; }
+            const lp = this.room.localParticipant;
+            const video = this.cam ? this.cam.track : lp.getTrackPublication('camera')?.videoTrack?.mediaStreamTrack;
+            const audio = lp.getTrackPublication('microphone')?.audioTrack?.mediaStreamTrack;
+            if (!video) return;
+            if (!this.recorder) this.recorder = window.noReactive(new LiveRecorder({ url: `/live/${this.id}/enregistrement`, csrf: window.csrfToken, onState: (st) => { this.recState = st; } }));
+            this.recorder.active ? await this.recorder.restart(video, audio) : this.recorder.start(video, audio);
         },
         /** Une seule piste (flux d'un canvas 540×960 à 24 i/s) publiée pour tout le live : voir live-camera.js. */
         async publishCamera() {
@@ -513,6 +527,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
         },
         async end() {
             if (!window.confirm('Terminer ce live ?')) return;
+            if (this.recorder) { window.toast?.('Envoi de la rediffusion…', 'info'); await this.recorder.stop(); }
             const { ok, data } = await postJson(`/live/${this.id}/end`);
             if (!ok) { window.toast?.(data.message || 'Impossible de terminer le live', 'error'); return; }
             clearInterval(this._thumb);
@@ -604,7 +619,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
     })),
 
     Alpine.data('liveStudio', () => ({
-        form: { title: '', description: '', privacy: 'public', scheduled_at: '', goal_label: '', goal_amount: '', slow_mode_seconds: 0, allow_comments: true, allow_reactions: true },
+        form: { title: '', description: '', privacy: 'public', scheduled_at: '', goal_label: '', goal_amount: '', slow_mode_seconds: 0, allow_comments: true, allow_reactions: true, record: true, allow_download: true },
         cam: null, camState: 'loading', camError: '', filters: FILTERS, filtersOk: filtersSupported(), filterKey: sessionStorage.getItem('lv_filter') || 'none',
         facing: sessionStorage.getItem('lv_facing') || 'user', more: false, countdown: 0, starting: false, err: '',
         mirror: true, zoom: 1, zoomOpen: false, zoomFlash: false, _pinch: null, dual: false, dualBusy: false, canDual: false,
@@ -678,6 +693,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
                 title: f.title || null, description: f.description || null, privacy: f.privacy, scheduled_at: f.scheduled_at || null,
                 goal_label: f.goal_amount ? (f.goal_label || null) : null, goal_amount: f.goal_amount ? Number(f.goal_amount) : null,
                 slow_mode_seconds: Number(f.slow_mode_seconds), allow_comments: !!f.allow_comments, allow_reactions: !!f.allow_reactions,
+                record: !!f.record, allow_download: !!f.record && !!f.allow_download,
             };
             const { ok, data } = await postJson('/live', body);
             if (!ok) { this.starting = false; this.err = data.message || (data.errors ? Object.values(data.errors).flat()[0] : 'Impossible de démarrer le live.'); return; }

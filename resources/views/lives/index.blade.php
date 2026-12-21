@@ -17,7 +17,10 @@
     <div class="tabs mb-4">
         <button type="button" class="tab" :class="{ active: tab==='all' }" @click="tab='all'">Tous les lives</button>
         <button type="button" class="tab" :class="{ active: tab==='fav' }" @click="tab='fav'"><svg class="lv-i lv-i-sm lv-c-star lv-i-fill"><use href="#i-star"/></svg> Favoris</button>
+        <button type="button" class="tab" :class="{ active: tab==='replay' }" @click="tab='replay'"><svg class="lv-i lv-i-sm"><use href="#i-play"/></svg> Rediffusions</button>
     </div>
+
+    <div x-show="tab==='replay'" x-cloak data-replays>@include('partials.live-replays-grid')</div>
 
     @if($scheduled->count())
     <div class="card card-body mb-5">
@@ -31,6 +34,7 @@
     </div>
     @endif
 
+    <div x-show="tab!=='replay'">
     @if($lives->count())
     <div class="lv-grid">
         @foreach($lives as $live)
@@ -61,5 +65,6 @@
         <a href="{{ route('lives.create') }}" class="btn btn-primary mx-auto">Passer en direct</a>
     </div>
     @endif
+    </div>
 </div>
 @endsection

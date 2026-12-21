@@ -10,7 +10,8 @@
     snapshot: @js($snapshot), recent: @js($recent), gifts: @js($gifts), balance: {{ $balance }},
     invite: @js($invite ? ['status' => $invite->status] : null),
     guests: @js($guests->map(fn($g) => ['id' => $g->user_id, 'name' => $g->user->full_name, 'status' => $g->status])->values()),
-    favorite: @js($isFavorite ?? false)
+    favorite: @js($isFavorite ?? false),
+    record: @js($isHost && $live->record)
 })" @click="tap($event)" @pointerdown="holdStart($event)" @pointermove="holdMove($event)" @pointerup="holdEnd()" @pointercancel="holdEnd()" @contextmenu="if(!$event.target.closest('input,textarea')) $event.preventDefault()" @touchstart.passive="touchStart($event)" @touchmove.passive="touchMove($event)" @touchend.passive="touchEnd($event)" @wheel.passive="wheel($event)">
   <div class="lv-stage {{ $isHost ? 'lv-is-host' : '' }}" :class="{ 'lv-ui-off': uiHidden }">
 
@@ -49,6 +50,7 @@
             <button class="lv-gifters" x-show="topGifters.length" x-cloak @click.stop="panel='top'" title="Meilleurs donateurs">
                 <template x-for="(g,i) in topGifters" :key="g.id"><img :src="g.avatar" :class="'lv-gifter lv-gifter-'+i" alt=""></template>
             </button>
+            @if($isHost)<span class="lv-rec-chip" :class="{ warn: recState==='warn' }" x-show="recState==='rec' || recState==='warn'" x-cloak :title="recState==='warn' ? 'Réseau lent : l\'envoi de l\'enregistrement prend du retard' : 'Ce live est enregistré pour la rediffusion'"><i></i>REC</span>@endif
             <span class="lv-viewers" title="Spectateurs"><svg class="lv-i lv-i-sm"><use href="#i-eye"/></svg> <span x-text="fmt(viewers)"></span></span>
             @if($isHost)
             <button class="lv-end-pill" x-show="status==='live'" x-cloak @click.stop="end()" aria-label="Terminer le live"><i></i>Terminer</button>
@@ -367,6 +369,13 @@
         </div>
         <div class="p-3" x-show="summary && summary.top_gifters.length"><p class="text-sm font-semibold mb-1"><svg class="lv-i lv-i-sm lv-c-star"><use href="#i-trophy"/></svg> Vos plus grands fans</p>
             <template x-for="(g,i) in (summary?.top_gifters||[])" :key="g.id"><div class="lv-row"><span class="lv-rank" x-text="i+1"></span><img :src="g.avatar" class="lv-row-avatar" alt=""><span class="flex-1" x-text="g.name"></span><b x-text="fmt(g.total)+' XOF'"></b></div></template></div>
+        <div class="p-3" x-show="summary && summary.replay">
+            <div class="rounded-xl p-3" style="background:rgba(59,130,246,.14)">
+                <p class="text-sm font-semibold">Rediffusion en préparation</p>
+                <p class="text-xs opacity-80 mt-1">Elle sera disponible dans quelques minutes dans l'onglet « Rediffusions » de la page Lives ; vous serez prévenu(e). Vous pourrez y autoriser ou interdire le téléchargement, ou la supprimer.</p>
+                <a :href="summary?.replay_url" class="btn btn-ghost btn-sm mt-2">Ouvrir la page de rediffusion</a>
+            </div>
+        </div>
         <div class="p-3"><a href="{{ route('lives.index') }}" class="btn btn-primary w-full">Terminer</a></div>
     </div>
     @endif

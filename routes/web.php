@@ -111,6 +111,7 @@ Route::middleware('throttle:global')->group(function () {
     // Lives, hashtags et pages : lecture seule pour un visiteur (les actions demandent la connexion)
     Route::get('/live', [LiveController::class, 'index'])->name('lives.index');
     Route::get('/live/{live}', [LiveController::class, 'show'])->whereNumber('live')->name('lives.show');
+    Route::get('/live/{live}/rediffusion', [\App\Http\Controllers\LiveReplayController::class, 'show'])->whereNumber('live')->name('lives.replay');
     Route::post('/live/{live}/visiteur', [LiveController::class, 'visitorToken'])->whereNumber('live')->middleware('throttle:calls')->name('lives.visitor.token');
     Route::get('/live/{live}/apercu', [LiveController::class, 'visitorPeek'])->whereNumber('live')->middleware('throttle:live-snapshot')->name('lives.visitor.peek');
     Route::get('/hashtag/{name}', [HashtagController::class, 'show'])->name('hashtags.show');
@@ -332,6 +333,10 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::post('/live/{live}/battle', [LiveModerationController::class, 'battleStart'])->name('lives.battle.start');
     Route::post('/live/{live}/battle/end', [LiveModerationController::class, 'battleEnd'])->name('lives.battle.end');
     Route::post('/live/{live}/end', [LiveController::class, 'end'])->name('lives.end');
+    Route::post('/live/{live}/enregistrement', [\App\Http\Controllers\LiveReplayController::class, 'chunk'])->whereNumber('live')->middleware('throttle:live-rec')->name('lives.rec.chunk');
+    Route::get('/live/{live}/rediffusion/telecharger', [\App\Http\Controllers\LiveReplayController::class, 'download'])->whereNumber('live')->middleware('throttle:60,1')->name('lives.replay.download');
+    Route::patch('/live/{live}/rediffusion', [\App\Http\Controllers\LiveReplayController::class, 'update'])->whereNumber('live')->name('lives.replay.update');
+    Route::delete('/live/{live}/rediffusion', [\App\Http\Controllers\LiveReplayController::class, 'destroy'])->whereNumber('live')->name('lives.replay.destroy');
     Route::post('/live/{live}/invite', [LiveController::class, 'inviteGuest'])->name('lives.invite');
     Route::get('/live/{live}/audience', [LiveBadgeController::class, 'audience'])->name('lives.audience');
     Route::post('/live/{live}/badges', [LiveBadgeController::class, 'buy'])->middleware('throttle:live-gift')->name('lives.badges.buy');

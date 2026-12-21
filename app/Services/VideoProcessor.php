@@ -121,6 +121,41 @@ class VideoProcessor
         if (! is_file($out) || filesize($out) === 0) throw new RuntimeException('La découpe de la vidéo a échoué.');
     }
 
+    /**
+     * Met bout à bout plusieurs MP4 (segments d'un même live). Tous sont ramenés à la taille du premier,
+     * et un segment sans son reçoit un silence pour que le montage reste synchronisé.
+     *
+     * @param  string[]  $files
+     */
+    public function concat(array $files, string $out): void
+    {
+        $ff = config('media.video.ffmpeg');
+        $first = $this->probe($files[0]);
+        $w = max(2, (int) ($first['width'] ?? 540)); $h = max(2, (int) ($first['height'] ?? 960));
+        $w -= $w % 2; $h -= $h % 2;
+        $cmd = [$ff, '-y', '-v', 'error'];
+        $parts = []; $n = count($files);
+        foreach ($files as $i => $f) {
+            $cmd[] = '-i'; $cmd[] = $f;
+        }
+        $labels = '';
+        foreach ($files as $i => $f) {
+            $info = $this->probe($f);
+            $dur = max(0.1, (float) ($info['duration'] ?? 1));
+            $parts[] = "[{$i}:v]scale={$w}:{$h}:force_original_aspect_ratio=decrease,pad={$w}:{$h}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=24[v{$i}]";
+            $parts[] = $info['audio_codec'] !== null
+                ? "[{$i}:a]aresample=48000,aformat=channel_layouts=stereo[a{$i}]"
+                : "anullsrc=channel_layout=stereo:sample_rate=48000,atrim=duration={$dur}[a{$i}]";
+            $labels .= "[v{$i}][a{$i}]";
+        }
+        $parts[] = "{$labels}concat=n={$n}:v=1:a=1[v][a]";
+        array_push($cmd, '-filter_complex', implode(';', $parts), '-map', '[v]', '-map', '[a]', '-map_metadata', '-1',
+            '-c:v', 'libx264', '-preset', 'veryfast', '-crf', (string) (int) config('media.video.crf'), '-pix_fmt', 'yuv420p',
+            '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', $out);
+        $this->run($cmd, (int) config('media.video.timeout'));
+        if (! is_file($out) || filesize($out) === 0) throw new RuntimeException('L\'assemblage des segments a échoué.');
+    }
+
     /** Exécute une commande ; renvoie la sortie standard (null en cas d'échec si $throw est faux). */
     private function run(array $cmd, int $timeout, bool $throw = true): ?string
     {

@@ -37,6 +37,18 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2027-01-03 — Rediffusion des lives (enregistrement, lecture, téléchargement décidé par l'hôte) (session Sonnet)
+
+- **Principe** : le navigateur de l'hôte enregistre ce qu'il diffuse (`live-recorder.js`, MediaRecorder sur la piste du canvas caméra + micro) et envoie un morceau toutes les ~5 s (`POST /live/{id}/enregistrement`, stocké sous `live-rec/<clé aléatoire>/<segment>-<n>.part` sur le disque média). Aucune infrastructure LiveKit supplémentaire (pas d'Egress). À la fin du live, `AssembleLiveReplayJob` (file `media`) recolle les morceaux, convertit en MP4 H.264/AAC, crée l'aperçu, notifie l'hôte (`LiveReplayReady`) et supprime les morceaux. Plusieurs segments (hôte reconnecté) sont mis bout à bout par `VideoProcessor::concat`.
+- **Colonnes `lives`** (migration `2027_01_03_100000`) : `record`, `allow_download`, `rec_key`, `rec_mime`, `rec_last_at`, `replay_status` (recording|processing|ready|failed|expired|deleted), `replay_duration`, `replay_size`, `replay_views`, `replay_thumbnail` ; le fichier final est dans `recording_path`.
+- **Choix de l'hôte** : à la création du live, « Enregistrer pour la rediffusion » et « Autoriser le téléchargement de la rediffusion » (cochés par défaut) ; ensuite, sur la page de rediffusion, il peut changer l'autorisation ou supprimer la rediffusion (la modération aussi peut supprimer).
+- **Lecture** : `/live/{id}/rediffusion` (visiteurs inclus pour les lives publics ; confidentialité et blocages du live respectés) ; `/live/{id}` d'un live terminé y redirige (sauf pour l'hôte, qui garde son bilan). Onglet « Rediffusions » sur `/live` (membres) et section sur la page visiteurs ; colonne « Rediffusion » dans « Mes statistiques ».
+- **Téléchargement** : `GET /live/{id}/rediffusion/telecharger` → 403 si l'hôte l'interdit (hôte et modération gardent l'accès) ; sans bouton natif ni clic droit sur le lecteur. Même limite que pour les publications : l'URL du fichier reste publique sur le stockage (meilleur effort).
+- **Entretien** : `lives:replays-entretien` (toutes les 5 min) clôt un live enregistré dont l'hôte a disparu (plus de morceau depuis 10 min), relance un assemblage oublié, passe en « échec » un assemblage bloqué > 1 h, supprime les rediffusions de plus de `LIVE_REPLAY_DAYS` (30 par défaut, 0 = jamais).
+- **Limites connues** : la rediffusion montre l'image et la voix de l'HÔTE (ce qu'il diffuse) ; la voix et l'image des invités montés sur scène ne sont pas enregistrées. Si l'hôte ferme l'onglet, seuls les morceaux déjà envoyés sont conservés. Non testé sur de vrais téléphones (Safari iOS enregistre en MP4 fragmenté : géré par l'assemblage, mais non vérifié).
+- Tests : `LiveRediffusionTest` (15, avec ffmpeg réel). Vérifié dans le navigateur avec un vrai serveur LiveKit local : live de ~23 s enregistré → 6 morceaux envoyés → MP4 prêt → lecture, interdiction du téléchargement (403 pour un autre membre, 200 pour l'hôte).
+
+
 ### 2027-01-02 — Téléchargement décidé par l'auteur ; barre de découpe aussi sur « Créer un reel » (session Sonnet)
 
 - **`posts.allow_download`** (booléen, défaut vrai ; migration `2027_01_02_100000`). Case « Autoriser le téléchargement » dans le compositeur (photo, vidéo, audio, vidéo enregistrée), dans « Créer un reel » et dans la modification d'une publication / les infos d'un reel (l'auteur peut changer d'avis).

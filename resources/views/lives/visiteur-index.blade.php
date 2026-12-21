@@ -37,5 +37,10 @@
         <a href="{{ route('auth.register', ['next' => '/live/create']) }}" class="btn btn-primary mx-auto">Créer un compte</a>
     </div>
     @endif
+
+    @if($replays->count())
+    <h2 class="text-xl font-bold mt-8 mb-3">Rediffusions</h2>
+    @include('partials.live-replays-grid')
+    @endif
 </div>
 @endsection

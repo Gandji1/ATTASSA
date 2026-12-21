@@ -27,7 +27,7 @@ class LiveController extends Controller
     public function __construct(private LiveKitService $livekit, private LiveStateService $state) {}
 
     public function index() {
-        if (! Auth::check()) return view('lives.visiteur-index', ['lives' => Live::discoverPublic()]);
+        if (! Auth::check()) return view('lives.visiteur-index', ['lives' => Live::discoverPublic(), 'replays' => Live::replaysFor(null)]);
         $lives = Live::discoverFor(Auth::user());
         $amis = Auth::user()->friends()->pluck('users.id');
         $scheduled = Auth::user()->lives()->where('status', 'scheduled')->orderBy('scheduled_at')->get();
@@ -35,7 +35,8 @@ class LiveController extends Controller
         $favoriteHosts = \App\Models\LiveFavorite::where('live_favorites.user_id', Auth::id())
             ->join('lives', 'lives.id', '=', 'live_favorites.live_id')->pluck('lives.user_id')->unique()->values();
         $favoriteLiveIds = \App\Models\LiveFavorite::where('user_id', Auth::id())->pluck('live_id');
-        return view('lives.index', compact('lives', 'amis', 'scheduled', 'favoriteHosts', 'favoriteLiveIds'));
+        $replays = Live::replaysFor(Auth::user());
+        return view('lives.index', compact('lives', 'amis', 'scheduled', 'favoriteHosts', 'favoriteLiveIds', 'replays'));
     }
 
     /** Live suivant / précédent (glisser vers le haut / le bas, façon TikTok). */
@@ -92,6 +93,7 @@ class LiveController extends Controller
 
     private function visitorShow(Live $live) {
         $this->visitorLive($live);
+        if ($live->status === 'ended' && $live->hasReplay()) return redirect()->route('lives.replay', $live);
         $recent = LiveMessageEvent::payloads($live, $live->messages()->reorder()->with('user')->latest('id')->limit(25)->get()->reverse()->values());
         return view('lives.visiteur', ['live' => $live->load('user'), 'ready' => $this->livekit->isConfigured(), 'snapshot' => $this->state->snapshot($live), 'recent' => $recent]);
     }
@@ -116,6 +118,7 @@ class LiveController extends Controller
         abort_unless($live->canBeWatchedBy(Auth::user()), 403, 'Ce live n\'est pas accessible.');
         $me = Auth::user();
         $isHost  = $live->user_id === $me->id;
+        if ($live->status === 'ended' && $live->hasReplay() && ! $isHost) return redirect()->route('lives.replay', $live);
         $invite  = $isHost ? null : $live->guests()->where('user_id', $me->id)->first();
         $guests  = $live->guests()->with('user')->whereIn('status', ['invited', 'joined'])->get();
         $amis    = $isHost ? $me->friends()->select('users.id', 'first_name', 'last_name', 'username')->limit(100)->get() : collect();
@@ -146,9 +149,11 @@ class LiveController extends Controller
             'goal_amount' =>'nullable|numeric|min:100|max:'.(int) config('live.max_goal'),
             'allow_comments' =>'nullable|boolean',
             'allow_reactions'=>'nullable|boolean',
+            'record'=>'nullable|boolean',
+            'allow_download'=>'nullable|boolean',
             'slow_mode_seconds'=>['nullable', 'integer', \Illuminate\Validation\Rule::in(config('live.slow_mode_options'))],
         ]);
-        foreach (['goal_label', 'goal_amount', 'allow_comments', 'allow_reactions', 'slow_mode_seconds'] as $k) {
+        foreach (['goal_label', 'goal_amount', 'allow_comments', 'allow_reactions', 'slow_mode_seconds', 'record', 'allow_download'] as $k) {
             if (array_key_exists($k, $validated) && $validated[$k] === null) unset($validated[$k]);
         }
         $filter = app(\App\Services\WordFilterService::class);

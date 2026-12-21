@@ -30,6 +30,7 @@
                 <th class="text-right p-3">Pic</th>
                 <th class="text-right p-3">Messages</th>
                 <th class="text-left p-3">État</th>
+                <th class="text-left p-3">Rediffusion</th>
             </tr></thead>
             <tbody>
             @forelse($lives as $live)
@@ -41,9 +42,16 @@
                     <td class="p-3 text-right">{{ number_format($live->messages_count) }}</td>
                     <td class="p-3"><span class="badge {{ $live->status === 'live' ? 'badge-danger' : 'badge-muted' }}">
                         {{ ['live'=>'En direct','ended'=>'Terminé','scheduled'=>'Programmé'][$live->status] ?? $live->status }}</span></td>
+                    <td class="p-3 whitespace-nowrap">
+                        @if($live->hasReplay())<a href="{{ route('lives.replay', $live) }}" class="text-primary font-semibold">Voir · {{ number_format($live->replay_views) }} vue{{ $live->replay_views > 1 ? 's' : '' }}</a>
+                        @elseif(in_array($live->replay_status, ['recording', 'processing'], true))<span class="text-muted">En préparation…</span>
+                        @elseif($live->replay_status === 'failed')<span class="text-muted">Échec de l'assemblage</span>
+                        @elseif(in_array($live->replay_status, ['deleted', 'expired'], true))<span class="text-muted">{{ $live->replay_status === 'deleted' ? 'Supprimée' : 'Expirée' }}</span>
+                        @else<span class="text-muted">—</span>@endif
+                    </td>
                 </tr>
             @empty
-                <tr><td colspan="6" class="p-10 text-center text-muted">Vous n'avez encore diffusé aucun live.</td></tr>
+                <tr><td colspan="7" class="p-10 text-center text-muted">Vous n'avez encore diffusé aucun live.</td></tr>
             @endforelse
             </tbody>
         </table>

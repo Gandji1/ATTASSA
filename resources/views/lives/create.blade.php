@@ -61,6 +61,9 @@
             <select x-model="form.slow_mode_seconds" class="lv-input"><option value="0">Mode lent : désactivé</option>@foreach(config('live.slow_mode_options') as $s)@if($s>0)<option value="{{ $s }}">Mode lent : {{ $s }} s</option>@endif @endforeach</select>
             <label class="lv-switch"><input type="checkbox" x-model="form.allow_comments"> Commentaires</label>
             <label class="lv-switch"><input type="checkbox" x-model="form.allow_reactions"> Cœurs</label>
+            <label class="lv-switch" data-rec-option><input type="checkbox" x-model="form.record"> Enregistrer pour la rediffusion</label>
+            <label class="lv-switch" data-allow-download x-show="form.record" x-cloak><input type="checkbox" x-model="form.allow_download"> Autoriser le téléchargement de la rediffusion</label>
+            <p class="text-xs opacity-70" x-show="form.record" x-cloak>La rediffusion garde ce que vous diffusez (votre image et votre micro) ; vous pourrez la supprimer ou changer l'autorisation de téléchargement à tout moment.</p>
             <label class="block text-xs opacity-80">Programmer pour plus tard (optionnel)<input x-model="form.scheduled_at" type="datetime-local" class="lv-input"></label>
         </div>
         <p x-show="err" x-text="err" class="text-sm" style="color:#fca5a5"></p>
