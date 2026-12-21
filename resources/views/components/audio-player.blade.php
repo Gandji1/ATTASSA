@@ -1,8 +1,8 @@
 {{-- Lecteur audio de publication, grand format : pochette pleine largeur, icône lecture au centre, barre de progression visible seulement une fois la lecture lancée.
      <x-audio-player :src="$url" :cover="$thumb" :title="..." :post-id="..."/> --}}
-@props(['src', 'cover' => null, 'title' => 'Audio', 'postId' => null])
+@props(['src', 'cover' => null, 'title' => 'Audio', 'postId' => null, 'download' => true])
 <div x-data="audioPlayer()" class="audio-player relative w-full overflow-hidden select-none" style="aspect-ratio:16/9;max-height:34rem;background:linear-gradient(135deg,var(--c-primary,#F97316),#8B5CF6)"
-     @if($postId) data-post-audio="{{ $postId }}" @endif>
+     @if($postId) data-post-audio="{{ $postId }}" @endif @unless($download) oncontextmenu="return false" @endunless>
     @if($cover)
     <img src="{{ $cover }}" alt="" class="absolute inset-0 w-full h-full object-cover" loading="lazy">
     @else
@@ -31,6 +31,6 @@
         <div class="flex justify-between text-xs tabular-nums mt-1"><span x-text="fmt(current)">0:00</span><span x-text="fmt(duration)">0:00</span></div>
     </div>
 
-    <audio x-ref="a" src="{{ $src }}" preload="metadata" class="hidden"
+    <audio x-ref="a" src="{{ $src }}" preload="metadata" class="hidden" @unless($download) controlsList="nodownload noremoteplayback" @endunless
            @if($postId) x-on:play.once="fetch('/posts/{{ $postId }}/view',{method:'POST',headers:{'X-CSRF-TOKEN':window.csrfToken,'Accept':'application/json'}}).catch(()=>{})" @endif></audio>
 </div>

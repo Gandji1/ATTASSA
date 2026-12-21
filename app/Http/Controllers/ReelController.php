@@ -81,6 +81,9 @@ class ReelController extends Controller
             'duration'         => 'required|integer|min:1|max:180',     // 3 minutes maximum
             'privacy'          => 'nullable|in:public,friends,only_me',
             'allow_remix'      => 'nullable|boolean',
+            'allow_download'   => 'nullable|boolean',
+            'trim_start'       => 'nullable|numeric|min:0|max:86400',
+            'trim_end'         => 'nullable|numeric|gt:trim_start|max:86400',
             'original_reel_id' => 'nullable|integer|exists:reels,id',
         ]);
 
@@ -94,6 +97,8 @@ class ReelController extends Controller
             $post = $posts->create($me, [
                 'content' => $data['content'] ?? null,
                 'privacy' => $data['privacy'] ?? 'public',
+                'allow_download' => $request->boolean('allow_download', true),
+                'trim_start' => $data['trim_start'] ?? null, 'trim_end' => $data['trim_end'] ?? null,
             ], [$request->file('video')]);
             $post->update(['type' => 'reel']);
 

@@ -302,9 +302,124 @@ Alpine.data('audioPlayer', () => ({
 }));
 
 /* ─────────────────────────────────────────────────────────────
+   BARRE DE DÉCOUPE D'UNE VIDÉO (façon TikTok) — partagée par le composeur de publication et « Créer un reel »
+   État : partie gardée [start ; end], position de lecture, images de la bande. Le serveur applique la coupe (ffmpeg).
+───────────────────────────────────────────────────────────── */
+const trimMixin = () => ({
+    trim: { dur: 0, start: 0, end: 0, cur: 0, frames: [], playing: false, drag: null },
+    trimReset() { this._trimTok = (this._trimTok || 0) + 1; this._trimEl = null; this.trim = { dur: 0, start: 0, end: 0, cur: 0, frames: [], playing: false, drag: null }; },
+    trimFmt(t) { t = Math.max(0, t || 0); const m = Math.floor(t / 60), s = Math.floor(t % 60); return m + ':' + String(s).padStart(2, '0'); },
+    get trimmed() { return this.trim.dur > 0 && (this.trim.start > 0.15 || this.trim.end < this.trim.dur - 0.15); },
+    pct(t) { return this.trim.dur ? Math.min(100, Math.max(0, t / this.trim.dur * 100)) : 0; },
+
+    /** La vidéo est chargée : on lit sa durée réelle, on prépare la bande d'images. */
+    async trimInit(video) {
+        this._trimEl = video;
+        let d = video.duration;
+        if (!isFinite(d) || d <= 0) {
+            // Enregistrements du navigateur (webm) : durée inconnue tant qu'on n'a pas lu jusqu'au bout
+            await new Promise((res) => { const f = () => { video.removeEventListener('timeupdate', f); res(); }; video.addEventListener('timeupdate', f); video.currentTime = 1e7; setTimeout(res, 2500); });
+            d = video.duration; try { video.currentTime = 0; } catch {}
+        }
+        if (!isFinite(d) || d <= 0) d = (this.rec && this.rec.secs) || 0;
+        if (!d) return;
+        this.trim = { dur: d, start: 0, end: d, cur: 0, frames: [], playing: false, drag: null };
+        this.trimFrames(video.currentSrc || video.src, d);
+    },
+
+    /** Dix images réparties sur toute la durée : la bande sur laquelle on place les poignées. */
+    async trimFrames(src, d) {
+        const tok = this._trimTok = (this._trimTok || 0) + 1;
+        const v = document.createElement('video');
+        v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = src;
+        await new Promise((r) => { v.onloadeddata = r; v.onerror = r; setTimeout(r, 4000); });
+        const w = 72, h = Math.round(w * ((v.videoHeight || 9) / (v.videoWidth || 16))) || 40;
+        const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d');
+        const frames = [];
+        for (let i = 0; i < 10; i++) {
+            if (tok !== this._trimTok) return;
+            await new Promise((r) => { v.onseeked = r; setTimeout(r, 1500); try { v.currentTime = Math.min(Math.max(d - 0.05, 0), (i + 0.5) * d / 10); } catch { r(); } });
+            try { x.drawImage(v, 0, 0, w, h); frames.push(c.toDataURL('image/jpeg', 0.5)); } catch { frames.push(''); }
+            this.trim.frames = frames.slice();
+        }
+        v.removeAttribute('src'); v.load();
+    },
+
+    /** Lecture : on reste dans la partie gardée (début → fin), puis on revient au début. */
+    trimTick(el) {
+        this.trim.cur = el.currentTime;
+        if (this.trim.drag || !this.trim.dur) return;
+        if (el.currentTime >= this.trim.end - 0.03) { el.pause(); el.currentTime = this.trim.start; this.trim.cur = this.trim.start; }
+        else if (el.currentTime < this.trim.start - 0.2) { el.currentTime = this.trim.start; }
+    },
+    trimToggle() {
+        const el = this._trimEl; if (!el) return;
+        if (!el.paused) { el.pause(); return; }
+        if (el.currentTime < this.trim.start || el.currentTime >= this.trim.end - 0.05) el.currentTime = this.trim.start;
+        el.play().catch(() => {});
+    },
+    /** Un doigt (ou la souris) sur la bande : poignée de début, poignée de fin, ou simple déplacement de la lecture. */
+    trimDown(e, which) {
+        e.preventDefault(); e.stopPropagation();
+        const bar = e.currentTarget.closest('[data-trimbar]'); if (!bar || !this.trim.dur) return;
+        this._trimBar = bar; this.trim.drag = which; this._trimEl?.pause();
+        this.trimMove(e);
+        this._tm = (ev) => this.trimMove(ev);
+        this._tu = () => this.trimUp();
+        window.addEventListener('pointermove', this._tm); window.addEventListener('pointerup', this._tu); window.addEventListener('pointercancel', this._tu);
+    },
+    trimMove(ev) {
+        const r = this._trimBar.getBoundingClientRect(); if (!r.width) return;
+        const t = Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)) * this.trim.dur;
+        const gap = Math.min(1, this.trim.dur / 2);
+        let at = t;
+        if (this.trim.drag === 'start') { this.trim.start = Math.min(t, this.trim.end - gap); at = this.trim.start; }
+        else if (this.trim.drag === 'end') { this.trim.end = Math.max(t, this.trim.start + gap); at = this.trim.end - 0.05; }
+        else { at = Math.min(this.trim.end - 0.05, Math.max(this.trim.start, t)); }
+        this.trim.cur = at;
+        try { if (this._trimEl) this._trimEl.currentTime = Math.max(0, at); } catch {}
+    },
+    trimUp() {
+        window.removeEventListener('pointermove', this._tm); window.removeEventListener('pointerup', this._tu); window.removeEventListener('pointercancel', this._tu);
+        const was = this.trim.drag; this.trim.drag = null;
+        if (was === 'start' && this._trimEl) { this._trimEl.currentTime = this.trim.start; this.trim.cur = this.trim.start; }
+    },
+    trimAll() { this.trim.start = 0; this.trim.end = this.trim.dur; if (this._trimEl) this._trimEl.currentTime = 0; },
+});
+/** Ajoute la barre de découpe aux données d'un composant Alpine (les accesseurs « get » sont copiés tels quels). */
+const withTrim = (obj) => Object.defineProperties(obj, Object.getOwnPropertyDescriptors(trimMixin()));
+
+/* ─────────────────────────────────────────────────────────────
    COMPOSANT : CREATE POST MODAL
 ───────────────────────────────────────────────────────────── */
-Alpine.data('createPost', () => ({
+/** « Créer un reel » : choix de la vidéo, découpe (début/fin), réglages, envoi. */
+Alpine.data('reelCreate', (storeUrl) => withTrim({
+    apercu: null, err: '', envoi: false, duration: 0, thumbBlob: null,
+    get kept() { return this.trim.dur ? Math.max(1, Math.round(this.trim.end - this.trim.start)) : this.duration; },
+    pick(e) {
+        const f = e.target.files[0]; this.err = ''; this.thumbBlob = null; this.duration = 0; this.trimReset();
+        if (!f) { this.apercu = null; return; }
+        this.apercu = URL.createObjectURL(f);
+        const v = document.createElement('video'); v.preload = 'metadata'; v.muted = true; v.src = this.apercu;
+        v.onloadedmetadata = () => { this.duration = Math.max(1, Math.round(v.duration)); v.currentTime = Math.min(1, v.duration / 2); };
+        v.onseeked = () => { try { const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight; c.getContext('2d').drawImage(v, 0, 0); c.toBlob((b) => this.thumbBlob = b, 'image/jpeg', 0.8); } catch (_) {} };
+        v.onerror = () => { this.err = 'Impossible de lire cette vidéo.'; };
+    },
+    submit(el) {
+        if (!this.duration) { this.err = 'Choisissez une vidéo.'; return; }
+        if (this.kept > 180) { this.err = 'La partie gardée dépasse 3 minutes : raccourcissez-la avec la barre ci-dessous.'; return; }
+        this.envoi = true; this.err = '';
+        const fd = new FormData(el);
+        fd.set('duration', this.kept); fd.set('allow_remix', el.allow_remix.checked ? 1 : 0); fd.set('allow_download', el.allow_download.checked ? 1 : 0);
+        if (this.trimmed) { fd.set('trim_start', this.trim.start.toFixed(2)); fd.set('trim_end', this.trim.end.toFixed(2)); }
+        if (this.thumbBlob) fd.set('thumbnail', this.thumbBlob, 'thumb.jpg');
+        fetch(storeUrl, { method: 'POST', headers: { 'X-CSRF-TOKEN': window.csrfToken, 'Accept': 'application/json' }, body: fd })
+            .then((r) => r.json().then((d) => { if (!r.ok) throw new Error(d.message || (d.errors ? Object.values(d.errors)[0][0] : 'Erreur')); location.href = d.url; }))
+            .catch((e) => { this.err = e.message; this.envoi = false; });
+    },
+}));
+
+Alpine.data('createPost', () => withTrim({
     open:         false,
     content:      '',
     type:         'text',
@@ -319,6 +434,7 @@ Alpine.data('createPost', () => ({
     pollOptions:  ['', ''],
     pollEndsAt:   '',
     pollMultiple: false,
+    allowDownload: true,   // l'auteur autorise (ou non) le téléchargement de ses fichiers
     loading:      false,
     charLimit:    63206,
     tab:          'text', // text|photo|video|audio|feeling|checkin|poll|gif
@@ -326,8 +442,6 @@ Alpine.data('createPost', () => ({
     coverUrl:     '',
     // Enregistrement direct (caméra ou micro)
     rec: { mode: '', state: 'idle', max: 60, secs: 0, facing: 'user', error: '' },
-    // Barre de découpe de la vidéo (façon TikTok) : partie gardée [start ; end], position de lecture, images de la bande
-    trim: { dur: 0, start: 0, end: 0, cur: 0, frames: [], playing: false, drag: null },
     _stream: null, _mr: null, _chunks: [], _timer: null, _mime: '',
     durations: [{ s: 30, l: '30 s' }, { s: 60, l: '1 min' }, { s: 180, l: '3 min' }, { s: 300, l: '5 min' }, { s: 600, l: '10 min' }],
 
@@ -404,7 +518,7 @@ Alpine.data('createPost', () => ({
         this.feeling=''; this.feelingEmoji=''; this.bgColor='';
         this.files=[]; this.previews=[]; this.location=''; this.cover=null; this.coverUrl='';
         this.rec = { mode: '', state: 'idle', max: 60, secs: 0, facing: 'user', error: '' };
-        this.trimReset();
+        this.trimReset(); this.allowDownload = true;
         this.pollOptions=['','']; this.pollEndsAt=''; this.pollMultiple=false; this.tab='text'; this.loading=false;
     },
 
@@ -559,85 +673,6 @@ Alpine.data('createPost', () => ({
 
     removeAllFiles() { this.files = []; this.previews = []; this.type = 'text'; this.trimReset(); },
 
-    /* ── Barre de découpe de la vidéo ── */
-    trimReset() { this._trimTok = (this._trimTok || 0) + 1; this._trimEl = null; this.trim = { dur: 0, start: 0, end: 0, cur: 0, frames: [], playing: false, drag: null }; },
-    trimFmt(t) { t = Math.max(0, t || 0); const m = Math.floor(t / 60), s = Math.floor(t % 60); return m + ':' + String(s).padStart(2, '0'); },
-    get trimmed() { return this.trim.dur > 0 && (this.trim.start > 0.15 || this.trim.end < this.trim.dur - 0.15); },
-    pct(t) { return this.trim.dur ? Math.min(100, Math.max(0, t / this.trim.dur * 100)) : 0; },
-
-    /** La vidéo est chargée : on lit sa durée réelle, on prépare la bande d'images. */
-    async trimInit(video) {
-        this._trimEl = video;
-        let d = video.duration;
-        if (!isFinite(d) || d <= 0) {
-            // Enregistrements du navigateur (webm) : durée inconnue tant qu'on n'a pas lu jusqu'au bout
-            await new Promise((res) => { const f = () => { video.removeEventListener('timeupdate', f); res(); }; video.addEventListener('timeupdate', f); video.currentTime = 1e7; setTimeout(res, 2500); });
-            d = video.duration; try { video.currentTime = 0; } catch {}
-        }
-        if (!isFinite(d) || d <= 0) d = this.rec.secs || 0;
-        if (!d) return;
-        this.trim = { dur: d, start: 0, end: d, cur: 0, frames: [], playing: false, drag: null };
-        this.trimFrames(video.currentSrc || video.src, d);
-    },
-
-    /** Dix images réparties sur toute la durée : la bande sur laquelle on place les poignées. */
-    async trimFrames(src, d) {
-        const tok = this._trimTok = (this._trimTok || 0) + 1;
-        const v = document.createElement('video');
-        v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = src;
-        await new Promise((r) => { v.onloadeddata = r; v.onerror = r; setTimeout(r, 4000); });
-        const w = 72, h = Math.round(w * ((v.videoHeight || 9) / (v.videoWidth || 16))) || 40;
-        const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d');
-        const frames = [];
-        for (let i = 0; i < 10; i++) {
-            if (tok !== this._trimTok) return;
-            await new Promise((r) => { v.onseeked = r; setTimeout(r, 1500); try { v.currentTime = Math.min(Math.max(d - 0.05, 0), (i + 0.5) * d / 10); } catch { r(); } });
-            try { x.drawImage(v, 0, 0, w, h); frames.push(c.toDataURL('image/jpeg', 0.5)); } catch { frames.push(''); }
-            this.trim.frames = frames.slice();
-        }
-        v.removeAttribute('src'); v.load();
-    },
-
-    /** Lecture : on reste dans la partie gardée (début → fin), puis on revient au début. */
-    trimTick(el) {
-        this.trim.cur = el.currentTime;
-        if (this.trim.drag || !this.trim.dur) return;
-        if (el.currentTime >= this.trim.end - 0.03) { el.pause(); el.currentTime = this.trim.start; this.trim.cur = this.trim.start; }
-        else if (el.currentTime < this.trim.start - 0.2) { el.currentTime = this.trim.start; }
-    },
-    trimToggle() {
-        const el = this._trimEl; if (!el) return;
-        if (!el.paused) { el.pause(); return; }
-        if (el.currentTime < this.trim.start || el.currentTime >= this.trim.end - 0.05) el.currentTime = this.trim.start;
-        el.play().catch(() => {});
-    },
-    /** Un doigt (ou la souris) sur la bande : poignée de début, poignée de fin, ou simple déplacement de la lecture. */
-    trimDown(e, which) {
-        e.preventDefault(); e.stopPropagation();
-        const bar = e.currentTarget.closest('[data-trimbar]'); if (!bar || !this.trim.dur) return;
-        this._trimBar = bar; this.trim.drag = which; this._trimEl?.pause();
-        this.trimMove(e);
-        this._tm = (ev) => this.trimMove(ev);
-        this._tu = () => this.trimUp();
-        window.addEventListener('pointermove', this._tm); window.addEventListener('pointerup', this._tu); window.addEventListener('pointercancel', this._tu);
-    },
-    trimMove(ev) {
-        const r = this._trimBar.getBoundingClientRect(); if (!r.width) return;
-        const t = Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)) * this.trim.dur;
-        const gap = Math.min(1, this.trim.dur / 2);
-        let at = t;
-        if (this.trim.drag === 'start') { this.trim.start = Math.min(t, this.trim.end - gap); at = this.trim.start; }
-        else if (this.trim.drag === 'end') { this.trim.end = Math.max(t, this.trim.start + gap); at = this.trim.end - 0.05; }
-        else { at = Math.min(this.trim.end - 0.05, Math.max(this.trim.start, t)); }
-        this.trim.cur = at;
-        try { if (this._trimEl) this._trimEl.currentTime = Math.max(0, at); } catch {}
-    },
-    trimUp() {
-        window.removeEventListener('pointermove', this._tm); window.removeEventListener('pointerup', this._tu); window.removeEventListener('pointercancel', this._tu);
-        const was = this.trim.drag; this.trim.drag = null;
-        if (was === 'start' && this._trimEl) { this._trimEl.currentTime = this.trim.start; this.trim.cur = this.trim.start; }
-    },
-    trimAll() { this.trim.start = 0; this.trim.end = this.trim.dur; if (this._trimEl) this._trimEl.currentTime = 0; },
 
     stopStream() { try { this._stream?.getTracks().forEach(t => t.stop()); } catch {} this._stream = null; },
     stopMedia() {
@@ -664,6 +699,7 @@ Alpine.data('createPost', () => ({
             if (this.location)     fd.append('location_name', this.location);
             this.files.forEach((f, i) => fd.append(`attachments[${i}]`, f));
             if (this.cover && this.type === 'audio') fd.append('audio_cover', this.cover);
+            if (this.files.length && ['photo', 'video', 'audio'].includes(this.type)) fd.append('allow_download', this.allowDownload ? '1' : '0');
             if (this.type === 'video' && this.trimmed) { fd.append('trim_start', this.trim.start.toFixed(2)); fd.append('trim_end', this.trim.end.toFixed(2)); }
             if (this.tab === 'poll') {
                 this.pollOptions.filter(o => o.trim()).forEach((o,i) => fd.append(`poll_options[${i}]`, o));
@@ -1001,6 +1037,7 @@ Alpine.data('postManager', (init) => ({
     privacy: init.privacy || 'friends',
     commentsDisabled: !!init.commentsDisabled,
     reactionsDisabled: !!init.reactionsDisabled,
+    allowDownload: init.allowDownload !== false,
     canChangePrivacy: !!init.canChangePrivacy,
     selLists: init.lists || [],
     selExcept: init.except || [],
@@ -1025,7 +1062,7 @@ Alpine.data('postManager', (init) => ({
         }
         this.saving = true;
         try {
-            const body = { content: this.content, comments_disabled: this.commentsDisabled, reactions_disabled: this.reactionsDisabled };
+            const body = { content: this.content, comments_disabled: this.commentsDisabled, reactions_disabled: this.reactionsDisabled, allow_download: this.allowDownload };
             if (this.canChangePrivacy) {
                 body.privacy = this.privacy;
                 if (this.privacy === 'custom') body.privacy_custom = { lists: this.selLists, except: this.selExcept };

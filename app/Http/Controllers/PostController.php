@@ -52,11 +52,28 @@ class PostController extends Controller
         return view('feed.post', ['post' => $full]);
     }
 
+    /**
+     * Téléchargement d'un fichier de la publication (bouton « Télécharger »).
+     * Refusé (403) quand l'auteur n'a pas autorisé le téléchargement ; l'auteur et la modération gardent l'accès.
+     */
+    public function download(Post $post, ?int $media = null)
+    {
+        $this->authorize('view', $post);
+        $user = Auth::user();
+        abort_unless($post->allow_download || $post->user_id === $user->id || $user->hasRole(['super-admin', 'admin', 'moderator']), 403, "L'auteur n'autorise pas le téléchargement de ce fichier.");
+        $m = $post->media()->whereIn('type', ['image', 'video', 'audio'])->when($media, fn ($q) => $q->whereKey($media))->orderBy('sort_order')->first();
+        abort_unless($m, 404);
+        $disk = \Illuminate\Support\Facades\Storage::disk(media_disk());
+        abort_unless($disk->exists($m->path), 404);
+        $ext = strtolower(pathinfo($m->path, PATHINFO_EXTENSION)) ?: 'bin';
+        return $disk->download($m->path, config('app.name').'-'.$post->id.'-'.$m->id.'.'.$ext);
+    }
+
     public function update(Request $request, Post $post)
     {
         $this->authorize('update', $post);
         $data = $request->validate([
-            'content'            => 'required_without_all:privacy,comments_disabled,reactions_disabled|nullable|string|max:63206',
+            'content'            => 'required_without_all:privacy,comments_disabled,reactions_disabled,allow_download|nullable|string|max:63206',
             'privacy'            => 'nullable|in:public,friends,only_me,custom',
             'privacy_custom'     => 'nullable|array',
             'privacy_custom.lists'    => 'nullable|array|max:30',
@@ -65,6 +82,7 @@ class PostController extends Controller
             'privacy_custom.except.*' => 'integer',
             'comments_disabled'  => 'nullable|boolean',
             'reactions_disabled' => 'nullable|boolean',
+            'allow_download'     => 'nullable|boolean',
         ]);
         // Une publication de groupe ou de page garde la visibilité de son espace
         if ($post->postable_type !== \App\Models\User::class) {
@@ -74,7 +92,7 @@ class PostController extends Controller
         $contentChanged = array_key_exists('content', $data) && $data['content'] !== $post->content;
         $mentions = app(\App\Services\MentionService::class);
         $dejaMentionnes = collect($mentions->resolve($post->content, Auth::user()))->pluck('id')->all();
-        $post->fill(collect($data)->only(['content', 'privacy', 'comments_disabled', 'reactions_disabled'])->all());
+        $post->fill(collect($data)->only(['content', 'privacy', 'comments_disabled', 'reactions_disabled', 'allow_download'])->all());
         if ($contentChanged) $post->edited_at = now();
         $post->save();
 

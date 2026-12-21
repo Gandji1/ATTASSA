@@ -17,6 +17,7 @@ class CreatePostRequest extends FormRequest
             'privacy_custom.except'   => 'nullable|array|max:30',
             'privacy_custom.except.*' => 'integer',
             'comments_disabled'  => 'nullable|boolean',
+            'allow_download'     => 'nullable|boolean',   // l'auteur autorise (1) ou non (0) le téléchargement de ses fichiers
             'reactions_disabled' => 'nullable|boolean',
             'background_color' => 'nullable|string|max:20',
             'feeling'          => 'nullable|string|max:50',

@@ -138,6 +138,7 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::get('/posts/{post}/stats', [PostStatsController::class, 'show'])->name('posts.stats');
     Route::get('/posts/{post}', [PostController::class, 'show'])->name('posts.show');
     Route::put('/posts/{post}', [PostController::class, 'update'])->name('posts.update');
+    Route::get('/posts/{post}/download/{media?}', [PostController::class, 'download'])->middleware('throttle:60,1')->whereNumber('media')->name('posts.download');
     Route::delete('/posts/{post}', [PostController::class, 'destroy'])->name('posts.destroy');
     Route::post('/posts/{post}/react', [PostController::class, 'react'])->name('posts.react');
     Route::post('/posts/{post}/share', [PostController::class, 'share'])->name('posts.share');

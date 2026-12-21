@@ -8,7 +8,7 @@
         <div class="lg:col-span-2">
             <div class="video-wrapper bg-black rounded-lg overflow-hidden aspect-16-9">
                 @if($m)
-                <video x-ref="player" src="{{ $m->url }}" @if($m->thumbnail_url) poster="{{ $m->thumbnail_url }}" @endif controls @unless($preroll) autoplay @endunless playsinline class="w-full h-full"
+                <video x-ref="player" src="{{ $m->url }}" @if($m->thumbnail_url) poster="{{ $m->thumbnail_url }}" @endif controls @unless($preroll) autoplay @endunless playsinline @unless($post->allow_download) controlsList="nodownload noremoteplayback" disablepictureinpicture oncontextmenu="return false" @endunless class="w-full h-full"
                        x-on:loadedmetadata="resume()" x-on:timeupdate.throttle.10000ms="report(false)" x-on:pause="report(false)" x-on:ended="ended()"></video>
                 @if($preroll)
                 @php $pAd = $preroll['ad']; $pAdv = $pAd->adSet->campaign->user; @endphp

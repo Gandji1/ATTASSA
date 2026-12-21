@@ -32,6 +32,8 @@ $postable  = data_get($post, 'postable_type');
 $isProfilePost = ! $isModel || $postable === \App\Models\User::class;
 $commentsOff  = (bool) data_get($post, 'comments_disabled');
 $reactionsOff = (bool) data_get($post, 'reactions_disabled');
+// L'auteur choisit si les fichiers de sa publication (photo, vidéo, audio) peuvent être téléchargés
+$allowDl      = (bool) data_get($post, 'allow_download', true);
 $canComment = $me && ! $commentsOff && ($isModel ? $me->can('comment', $post) : true);
 $canReact   = $me && ! $reactionsOff && ($isModel ? $me->can('react', $post) : true);
 $canDelete  = $me && ($isModel ? $me->can('delete', $post) : (bool) data_get($post, 'can_delete'));
@@ -61,7 +63,7 @@ $isSaved = $me && $isModel
 @endphp
 
 <article class="post-card mb-3" id="post-{{ $postId }}"
-         x-data="{...postManager({id:{{ $postId }}, content:@js($content), editedAt:@js($editedAt ? (string) $editedAt : null), privacy:@js($privacy), commentsDisabled:@js($commentsOff), reactionsDisabled:@js($reactionsOff), canChangePrivacy:@js($isMine && $isProfilePost), lists:@js(array_map('intval', $custom['lists'] ?? [])), except:@js(array_map('intval', $custom['except'] ?? [])), defaultPrivacy:@js($me?->privacy_posts_default ?? 'friends'), saved:@js($isSaved)}),
+         x-data="{...postManager({id:{{ $postId }}, content:@js($content), editedAt:@js($editedAt ? (string) $editedAt : null), privacy:@js($privacy), commentsDisabled:@js($commentsOff), reactionsDisabled:@js($reactionsOff), allowDownload:@js($allowDl), canChangePrivacy:@js($isMine && $isProfilePost), lists:@js(array_map('intval', $custom['lists'] ?? [])), except:@js(array_map('intval', $custom['except'] ?? [])), defaultPrivacy:@js($me?->privacy_posts_default ?? 'friends'), saved:@js($isSaved)}),
                   showComments:false, showShareMenu:false, rxnTotal:{{ $rxnCount }}, cmtTotal:{{ $cmtCount }}, shares:{{ $shCount }},
                   get privIcon(){ return ({public:'globe',friends:'users',only_me:'lock',custom:'settings'})[this.privacy] || '{{ $privIcon }}' } }"
          x-on:reactions-changed="rxnTotal=$event.detail.total"
@@ -135,6 +137,11 @@ $isSaved = $me && $isModel
                     @endif
                     <button onclick="openBoost({{ $postId }})" data-min="{{ config('monetization.ads.boost_min_budget') }}" data-cpm="{{ config('monetization.ads.cpm') }}" data-phone="{{ $me->phone }}" class="dropdown-item boost-open"><x-icon name="rocket" class="w-4 h-4" /> Booster</button>
                 @endif
+                @if($me && ($allowDl || $isMine))
+                    @foreach(array_slice(array_values(array_filter($mediaArr, fn ($mm) => in_array($mm['type'] ?? '', ['image','video','audio'], true))), 0, 4) as $di => $dm)
+                    <a href="/posts/{{ $postId }}/download/{{ $dm['id'] }}" class="dropdown-item" data-no-progress download><x-icon name="download" class="w-4 h-4" /> Télécharger {{ ['video' => 'la vidéo', 'audio' => "l'audio", 'image' => "l'image"][$dm['type']] }}@if($mCount > 1) {{ $di + 1 }}@endif</a>
+                    @endforeach
+                @endif
                 <button @click="toggleSave()" class="dropdown-item"><x-icon name="star" class="w-4 h-4" /><span x-text="saved ? 'Retirer des favoris' : 'Ajouter aux favoris'">Ajouter aux favoris</span></button>
                 @if(! $isMine)
                     <button @click="hide()" class="dropdown-item"><x-icon name="eye-off" class="w-4 h-4" /> Masquer cette publication</button>
@@ -183,11 +190,12 @@ $isSaved = $me && $isModel
         @endphp
         <div class="{{ $mCount === 1 || $isAudio ? '' : 'aspect-1-1' }} overflow-hidden {{ $mCount > 1 ? 'rounded-lg' : '' }} relative">
             @if($isAudio)
-            <x-audio-player :src="$url" :cover="($media['thumbnail_url'] ?? $media->thumbnail_url ?? null)" :title="\Illuminate\Support\Str::limit(pathinfo((string) ($media['original_name'] ?? $media->original_name ?? 'Audio'), PATHINFO_FILENAME) ?: 'Audio', 60)" :post-id="$postId" />
+            <x-audio-player :src="$url" :cover="($media['thumbnail_url'] ?? $media->thumbnail_url ?? null)" :title="\Illuminate\Support\Str::limit(pathinfo((string) ($media['original_name'] ?? $media->original_name ?? 'Audio'), PATHINFO_FILENAME) ?: 'Audio', 60)" :post-id="$postId" :download="$allowDl" />
             @elseif($isVideo)
             {{-- Lecteur natif ; la vue n'est comptée qu'à la première lecture (une par membre et par jour, côté serveur) --}}
             <div x-data="{ played: false }" class="relative">
                 <video x-ref="vid" src="{{ $url }}" poster="{{ $thumb !== $url ? $thumb : '' }}" class="w-full {{ $mCount === 1 ? 'bg-black' : 'h-full object-cover' }}" @if($mCount === 1) style="max-height:34rem;min-height:12rem;aspect-ratio:16/9;object-fit:contain" @endif controls playsinline preload="metadata"
+                       @unless($allowDl) controlsList="nodownload noremoteplayback" disablepictureinpicture oncontextmenu="return false" @endunless
                        x-on:play="played = true" x-on:ended="played = false"
                        x-on:play.once="fetch('/posts/{{ $postId }}/view',{method:'POST',headers:{'X-CSRF-TOKEN':window.csrfToken,'Accept':'application/json'}}).catch(()=>{})"></video>
                 {{-- Grande icône lecture au centre de la miniature ; disparaît dès que la vidéo démarre --}}
@@ -196,10 +204,15 @@ $isSaved = $me && $isModel
                 </button>
             </div>
             @else
+            @if($allowDl)
             <img src="{{ $mCount > 1 ? $thumb : $url }}" alt="Media {{ $i+1 }}"
                  class="w-full h-full object-cover cursor-pointer hover:opacity-95 transition"
                  loading="lazy"
                  onclick="window.open('{{ $url }}','_blank')">
+            @else
+            {{-- Téléchargement non autorisé par l'auteur : pas d'ouverture du fichier brut, pas de menu « enregistrer l'image » --}}
+            <img src="{{ $mCount > 1 ? $thumb : $url }}" alt="Media {{ $i+1 }}" class="w-full h-full object-cover no-save" loading="lazy" draggable="false" oncontextmenu="return false">
+            @endif
             @endif
         </div>
         @endforeach
@@ -561,6 +574,9 @@ $isSaved = $me && $isModel
             <div class="mt-3 space-y-1 text-sm">
                 <label class="flex items-center gap-2"><input type="checkbox" x-model="commentsDisabled"> Désactiver les commentaires</label>
                 <label class="flex items-center gap-2"><input type="checkbox" x-model="reactionsDisabled"> Désactiver les réactions</label>
+                @if($mCount > 0)
+                <label class="flex items-center gap-2"><input type="checkbox" x-model="allowDownload"> Autoriser le téléchargement de mes fichiers (photo, vidéo, audio)</label>
+                @endif
             </div>
 
             <div class="flex justify-end gap-2 mt-4">

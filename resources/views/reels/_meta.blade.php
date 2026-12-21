@@ -10,7 +10,10 @@
         <a href="{{ route('reels.create', ['remix' => $reel->id]) }}" class="text-primary font-semibold hover:underline"><x-icon name="repeat" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Remixer</a>
     @endif
     @if($reel->user_id === auth()->id())
-        <label class="flex items-center gap-1 cursor-pointer ml-auto" x-data="{on: @js((bool) $reel->allow_remix)}">
+        <label class="flex items-center gap-1 cursor-pointer ml-auto" x-data="{dl: @js((bool) $reel->post?->allow_download)}">
+            <input type="checkbox" x-model="dl" x-on:change="act('/posts/{{ $reel->post_id }}','PUT',{allow_download:dl}).catch(()=>dl=!dl)"> Autoriser le téléchargement
+        </label>
+        <label class="flex items-center gap-1 cursor-pointer" x-data="{on: @js((bool) $reel->allow_remix)}">
             <input type="checkbox" x-model="on" x-on:change="act('{{ route('reels.update', $reel) }}','PUT',{allow_remix:on}).catch(()=>on=!on)"> Autoriser les remix
         </label>
     @endif

@@ -1420,6 +1420,7 @@ video, img, canvas, svg, iframe { transition: none !important; }
 .empty-state-text { margin-top:.25rem; font-size:.875rem; color:var(--c-muted, #6b7280); max-width:22rem; }
 
 /* Zone d'ajout de photos + boutons de fichier cohérents */
+.no-save { -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; }
 .photo-drop { display:flex; align-items:center; justify-content:center; min-height:7.5rem; padding:1rem; border:2px dashed var(--c-border-strong); border-radius:1rem; background:var(--c-hover); cursor:pointer; text-align:center; transition:border-color .15s, background .15s; }
 .photo-drop:hover, .photo-drop:focus-within { border-color:var(--c-primary); background:rgba(249,115,22,.06); }
 input[type=file]:not(.sr-only)::file-selector-button { margin-right:.75rem; padding:.45rem .9rem; border:0; border-radius:9999px; background:var(--c-primary); color:#fff; font-weight:600; cursor:pointer; }

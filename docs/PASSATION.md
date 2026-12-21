@@ -37,6 +37,16 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2027-01-02 — Téléchargement décidé par l'auteur ; barre de découpe aussi sur « Créer un reel » (session Sonnet)
+
+- **`posts.allow_download`** (booléen, défaut vrai ; migration `2027_01_02_100000`). Case « Autoriser le téléchargement » dans le compositeur (photo, vidéo, audio, vidéo enregistrée), dans « Créer un reel » et dans la modification d'une publication / les infos d'un reel (l'auteur peut changer d'avis).
+- **Route `posts.download`** (`GET /posts/{post}/download/{media?}`, connecté, throttle 60/min) : 403 pour les autres si l'auteur a interdit ; l'auteur et l'équipe de modération gardent l'accès. Les cartes affichent « Télécharger la vidéo/l'image/l'audio » seulement si autorisé.
+- **Si interdit** : pas de bouton natif (`controlsList=nodownload`), clic droit bloqué, image sans ouverture du fichier brut, lecteur audio sans téléchargement. **C'est du « meilleur effort »** : l'URL du média reste publique sur le stockage ; un blocage strict demanderait des URLs signées/privées.
+- **Lives** : aucun enregistrement/rediffusion n'existe (`recording_path` inutilisé) → rien à télécharger, donc pas de réglage. À ajouter le jour où les rediffusions existeront.
+- **Reels** : `reelCreate` (Alpine) + `partials/trim-bar` partagé avec le compositeur (`trimMixin`/`withTrim` dans app.js) ; `ReelController::store` accepte `allow_download`, `trim_start`, `trim_end`.
+- Tests : `TelechargementAutoriseTest` (7). Vérifié dans le navigateur (reel publié avec case décochée → 403 pour un autre membre, 200 pour une publication autorisée).
+
+
 ### 2027-01-01 — Marketplace hors du fil, boost d'annonce, recherche, une discussion par annonce ; découpe des vidéos et sélection multiple (session Sonnet)
 
 - **Annonce Marketplace ≠ carte du fil** : `MarketplaceController::store` ne publie plus rien dans le fil. `FeedAnnouncementService::spec()` ne renvoie une carte
