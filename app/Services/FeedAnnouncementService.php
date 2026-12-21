@@ -24,9 +24,9 @@ class FeedAnnouncementService
     public const TYPES = ['listing', 'job', 'review', 'event'];
 
     /** Crée (ou met à jour) la publication du fil liée à $source ; null si l'objet ne doit pas être diffusé. */
-    public function publish(Model $source, bool $backfill = false): ?Post
+    public function publish(Model $source, bool $backfill = false, bool $boosting = false): ?Post
     {
-        $spec = $this->spec($source);
+        $spec = $this->spec($source, $boosting);
         if (! $spec) {
             $this->retract($source);
             return null;
@@ -65,10 +65,12 @@ class FeedAnnouncementService
     }
 
     /** @return array{user_id:int,type:string,content:?string,privacy:string,postable:Model}|null */
-    private function spec(Model $s): ?array
+    private function spec(Model $s, bool $boosting = false): ?array
     {
         if ($s instanceof MarketplaceListing) {
-            if (! in_array($s->status, ['active', 'reserved', 'sold'], true)) return null;
+            // Une annonce reste sur Marketplace ; elle ne paraît dans le fil que le temps d'un boost.
+            if (! $boosting && ! $s->hasLiveBoost()) return null;
+            if (! in_array($s->status, ['active', 'reserved'], true)) return null;
             $group = $s->group_id ? Group::find($s->group_id) : null;
             if ($s->group_id && (! $group || $group->is_banned)) return null;
             return [

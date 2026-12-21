@@ -23,6 +23,18 @@ $other = $conversation->type === 'private' ? $conversation->participants->firstW
             <a href="#" class="btn-ghost p-2" title="Appel vidéo" @click.prevent="$dispatch('start-call',{conversation_id:{{ $conversation->id }},type:'video'})" aria-label="Appel vidéo"><x-icon name="video" class="w-5 h-5" /></a>
             <button type="button" class="btn-ghost p-2" title="Informations et réglages" @click="open=true" aria-label="Informations"><x-icon name="info" class="w-5 h-5" /></button>
         </div>
+        {{-- Discussion d'une annonce Marketplace : le produit reste sous les yeux --}}
+        @if($conversation->listing)
+        @php($lst = $conversation->listing)
+        <a href="{{ $lst->trashed() ? '#' : route('marketplace.show', $lst) }}" class="flex items-center gap-3 px-4 py-2 border-b" style="border-color:var(--c-border);background:var(--c-card)">
+            @if($lst->first_image_url)<img src="{{ $lst->first_image_url }}" alt="" class="w-11 h-11 rounded-lg object-cover flex-shrink-0">@endif
+            <span class="flex-1 min-w-0">
+                <span class="block text-sm font-semibold truncate">{{ $lst->title }}</span>
+                <span class="block text-xs text-muted">{{ number_format((float) $lst->price, 0, ',', ' ') }} {{ $lst->currency ?: 'XOF' }} · {{ $lst->trashed() ? 'Annonce supprimée' : (\App\Models\MarketplaceListing::STATUSES[$lst->status] ?? $lst->status) }}</span>
+            </span>
+            <span class="text-xs text-primary flex-shrink-0">Voir l'annonce</span>
+        </a>
+        @endif
         {{-- Messages épinglés --}}
         <div x-show="(info.pinned||[]).length" x-cloak class="px-4 py-2 text-xs border-b flex items-center gap-2" style="border-color:var(--c-border);background:var(--c-card)">
             <span><x-icon name="pin" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </span><span class="truncate flex-1" x-text="info.pinned[0]?.text"></span>

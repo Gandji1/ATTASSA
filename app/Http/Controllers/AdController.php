@@ -92,7 +92,7 @@ class AdController extends Controller
     /** « Mes boosts » : résultats en direct, pause, reprise, arrêt. */
     public function boosts() {
         $user = Auth::user();
-        $boosts = PostBoost::where('user_id', $user->id)->with('post.media')->latest()->get();
+        $boosts = PostBoost::where('user_id', $user->id)->with('post.media', 'listing')->latest()->get();
         $wallet = \App\Models\Wallet::forUser($user);
         $totals = [
             'spent' => (float) $boosts->sum('spent'), 'reach' => (int) $boosts->sum('reach'),
@@ -182,9 +182,10 @@ class AdController extends Controller
         return response()->json($ad, 201);
     }
 
-    public function boostPost(Request $request, Post $post, AdService $ads) {
-        abort_unless($post->user_id === Auth::id(), 403);
-        $validated = $request->validate([
+    /** Règles communes au boost d'une publication et au boost d'une annonce Marketplace. */
+    private function boostRules(): array
+    {
+        return [
             'budget'       =>'required|numeric|min:'.config('monetization.ads.boost_min_budget').'|max:2000000',
             'duration_days'=>'required_without:duration_minutes|nullable|integer|min:1|max:'.config('monetization.ads.boost_max_days', 30),
             'duration_minutes'=>'required_without:duration_days|nullable|integer|min:'.config('monetization.ads.boost_min_minutes', 30).'|max:'.(config('monetization.ads.boost_max_days', 30) * 1440),
@@ -200,10 +201,37 @@ class AdController extends Controller
             'audience.interests' => 'nullable|array|max:12', 'audience.interests.*' => 'string|max:30',
             'whatsapp_number'  => 'nullable|string|max:30',
             'whatsapp_message' => 'nullable|string|max:160',
-        ]);
+        ];
+    }
+
+    public function boostPost(Request $request, Post $post, AdService $ads) {
+        abort_unless($post->user_id === Auth::id(), 403);
+        abort_if($post->attachable_type === \App\Models\MarketplaceListing::class, 422, 'Pour booster une annonce, ouvrez-la sur Marketplace et appuyez sur « Booster cette annonce ».');
+        $validated = $request->validate($this->boostRules());
         $wa = $this->cleanWhatsapp($validated['whatsapp_number'] ?? null);
         $boost = $ads->createBoost(Auth::user(), $post, (float) $validated['budget'], (int) ($validated['duration_minutes'] ?? ($validated['duration_days'] * 1440)), $validated['audience'] ?? null, $wa, $wa ? $this->cleanMessage($validated['whatsapp_message'] ?? null) : null);
         return response()->json($boost->only(['id','status','budget','duration_days','duration_minutes','starts_at','ends_at']), 201);
+    }
+
+    /**
+     * Booster une annonce Marketplace : c'est ce qui la fait paraître dans le fil d'actualité (en plus de Marketplace où elle remonte).
+     * La carte de l'annonce est créée dans le fil le temps du boost, puis retirée dès qu'il s'arrête.
+     */
+    public function boostListing(Request $request, \App\Models\MarketplaceListing $listing, AdService $ads) {
+        abort_unless($listing->user_id === Auth::id(), 403);
+        abort_unless($listing->status === 'active', 422, 'Seule une annonce en ligne peut être boostée.');
+        $validated = $request->validate($this->boostRules());
+        $wa = $this->cleanWhatsapp($validated['whatsapp_number'] ?? null);
+        $feed = app(\App\Services\FeedAnnouncementService::class);
+        $post = $feed->publish($listing, false, true);
+        abort_unless($post, 422, 'Cette annonce ne peut pas être diffusée dans le fil.');
+        try {
+            $boost = $ads->createBoost(Auth::user(), $post, (float) $validated['budget'], (int) ($validated['duration_minutes'] ?? ($validated['duration_days'] * 1440)), $validated['audience'] ?? null, $wa, $wa ? $this->cleanMessage($validated['whatsapp_message'] ?? null) : null, $listing->id);
+        } catch (\Throwable $e) {
+            if (! $listing->hasLiveBoost()) $feed->retract($listing);   // le boost n'a pas démarré : la carte ne reste pas dans le fil
+            throw $e;
+        }
+        return response()->json($boost->only(['id','status','budget','duration_days','duration_minutes','starts_at','ends_at']) + ['listing_id' => $listing->id], 201);
     }
 
     /** Numéro WhatsApp saisi → forme « +indicatif… » ; 422 si ce n'est pas un numéro. */

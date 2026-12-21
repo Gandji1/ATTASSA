@@ -51,6 +51,7 @@
             <div class="aspect-1-1 bg-hover" style="position:relative">
                 <img src="{{ $l->first_image_url ?? '/images/placeholder.svg' }}" alt="" class="w-full h-full object-cover" loading="lazy">
                 @if($l->status==='reserved')<span class="badge badge-warning" style="position:absolute;top:.5rem;left:.5rem">Réservé</span>@endif
+                @if($l->boosted ?? false)<span class="badge badge-muted" style="position:absolute;top:.5rem;right:.5rem;background:rgba(0,0,0,.65);color:#fff">Sponsorisé</span>@endif
             </div>
             <div class="p-3">
                 <div class="market-price font-bold">{{ number_format($l->price, 0, ',', ' ') }} {{ $l->currency ?? 'XOF' }}</div>

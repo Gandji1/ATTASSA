@@ -109,13 +109,23 @@ $navLinks = [
                aria-label="{{ __('app.search') }}">
 
         {{-- Suggestions dropdown --}}
-        <div x-show="showSuggestions && (suggestions.users.length || suggestions.pages.length || suggestions.groups.length)"
+        <div x-show="showSuggestions && ((suggestions.listings||[]).length || suggestions.users.length || suggestions.pages.length || suggestions.groups.length)"
              x-cloak class="search-suggestions" style="min-width:22rem">
             <div x-show="loading" class="flex justify-center py-4">
                 <div class="spinner spinner-sm"></div>
             </div>
             <template x-if="!loading">
                 <div>
+ {{-- Produits Marketplace : toujours en premier --}}
+                    <template x-for="l in (suggestions.listings||[])" :key="'l'+l.id">
+                        <a :href="l.url" class="search-suggestion-item" @click="showSuggestions=false">
+                            <img :src="l.image || '/images/default-page.svg'" class="avatar avatar-sm" style="border-radius:.5rem;object-fit:cover">
+                            <div class="min-w-0">
+                                <div class="font-semibold text-sm truncate" x-text="l.title"></div>
+                                <div class="text-xs text-muted"><span x-text="l.price"></span> · Marketplace<span x-show="l.boosted"> · Sponsorisé</span></div>
+                            </div>
+                        </a>
+                    </template>
                     {{-- Personnes --}}
                     <template x-for="u in suggestions.users" :key="u.id">
                         <a :href="'/'+u.username" class="search-suggestion-item" @click="showSuggestions=false">

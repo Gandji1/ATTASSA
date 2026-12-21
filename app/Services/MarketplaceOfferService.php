@@ -17,9 +17,15 @@ use Illuminate\Support\Facades\DB;
 class MarketplaceOfferService
 {
     /** Message privé acheteur/vendeur (la négociation se prolonge dans la messagerie). */
-    public function say(User $from, User $to, string $text): Conversation
+    public function say(User $from, User $to, string $text, ?MarketplaceListing $listing = null): Conversation
     {
-        $conv = Conversation::privateBetween($from, $to);
+        // Avec une annonce : la discussion propre à cette annonce ; sinon la conversation privée habituelle.
+        if ($listing) {
+            $buyer = $listing->user_id === $from->id ? $to : $from;
+            $conv = Conversation::forListing($listing, $buyer);
+        } else {
+            $conv = Conversation::privateBetween($from, $to);
+        }
         $message = $conv->messages()->create(['sender_id' => $from->id, 'type' => 'text', 'content' => $text, 'sent_at' => now()]);
         broadcast(new MessageSent($message->load('sender')))->toOthers();
         return $conv;
@@ -33,7 +39,7 @@ class MarketplaceOfferService
         abort_if($listing->user_id === $buyer->id, 422, 'Ceci est votre propre annonce.');
         abort_if($buyer->isBlockedWith($listing->seller), 403, 'Contact impossible.');
         $text = trim((string) $text) !== '' ? trim($text) : "Bonjour, votre annonce « {$listing->title} » est-elle toujours disponible ?";
-        return $this->say($buyer, $listing->seller, $text."\n— À propos de : {$listing->title} ({$this->money($listing->price)})");
+        return $this->say($buyer, $listing->seller, $text, $listing);
     }
 
     public function make(MarketplaceListing $listing, User $buyer, float $amount, ?string $message): MarketplaceOffer
@@ -50,7 +56,7 @@ class MarketplaceOfferService
             return MarketplaceOffer::create(['listing_id' => $locked->id, 'buyer_id' => $buyer->id, 'amount' => $amount, 'message' => $message, 'status' => 'pending']);
         });
 
-        $conv = $this->say($buyer, $listing->seller, "💰 Offre de {$this->money($amount)} pour « {$listing->title} » (prix affiché : {$this->money($listing->price)})".($message ? "\n{$message}" : ''));
+        $conv = $this->say($buyer, $listing->seller, "💰 Offre de {$this->money($amount)} pour « {$listing->title} » (prix affiché : {$this->money($listing->price)})".($message ? "\n{$message}" : ''), $listing);
         $offer->update(['conversation_id' => $conv->id]);
         $listing->seller->notify(new OfferReceived($listing, $buyer, $amount));
         return $offer;
@@ -117,7 +123,7 @@ class MarketplaceOfferService
             'counter_accepted' => "✅ J'accepte votre contre-offre de {$this->money($final->amount)} pour « {$listing->title} ».",
             'counter_declined' => "Je décline votre contre-offre pour « {$listing->title} ».",
             default            => "J'ai retiré mon offre pour « {$listing->title} ».",
-        }.($note && in_array($event, ['accepted', 'declined', 'countered', 'counter_accepted', 'counter_declined'], true) ? "\n{$note}" : ''));
+        }.($note && in_array($event, ['accepted', 'declined', 'countered', 'counter_accepted', 'counter_declined'], true) ? "\n{$note}" : ''), $listing);
 
         return $final->fresh();
     }

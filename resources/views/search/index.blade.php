@@ -19,7 +19,7 @@
     {{-- Filtres de type --}}
     @if($q)
     <div class="flex gap-2 mb-6 overflow-x-auto no-scroll pb-1">
-        @foreach(['all'=>'Tout','people'=>'Personnes','pages'=>'Pages','groups'=>'Groupes','posts'=>'Publications','hashtags'=>'Hashtags'] as $t=>$label)
+        @foreach(['all'=>'Tout','products'=>'Produits','people'=>'Personnes','pages'=>'Pages','groups'=>'Groupes','posts'=>'Publications','hashtags'=>'Hashtags'] as $t=>$label)
         <a href="/search?q={{ urlencode($q) }}&type={{ $t }}"
            class="btn btn-sm flex-shrink-0 {{ $type===$t ? 'btn-primary' : 'btn-ghost' }}">{{ $label }}</a>
         @endforeach
@@ -55,6 +55,31 @@
     <div class="card text-center py-12 text-muted">
         <p class="text-lg font-semibold mb-2">Aucun résultat pour «&nbsp;{{ $q }}&nbsp;»</p>
         <p class="text-sm">Essayez avec des termes différents.</p>
+    </div>
+    @endif
+
+    {{-- Produits Marketplace : en premier plan --}}
+    @if($results['listings']->count())
+    <div class="card card-body mb-4" id="search-products">
+        <div class="flex items-center justify-between mb-3">
+            <h3 class="font-bold"><x-icon name="cart" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Produits sur Marketplace</h3>
+            <a href="{{ route('marketplace.index', ['q' => $q]) }}" class="text-sm text-primary">Tout voir</a>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            @foreach($results['listings'] as $l)
+            <a href="{{ route('marketplace.show', $l) }}" class="block rounded-xl overflow-hidden border hover:shadow-lg transition" style="border-color:var(--c-border)">
+                <div class="relative" style="aspect-ratio:1/1;background:var(--c-hover)">
+                    <img src="{{ $l->first_image_url ?? '/images/placeholder.svg' }}" alt="" class="w-full h-full object-cover" loading="lazy">
+                    @if($l->boosted)<span class="badge" style="position:absolute;top:.4rem;right:.4rem;background:rgba(0,0,0,.65);color:#fff">Sponsorisé</span>@endif
+                </div>
+                <div class="p-2">
+                    <div class="font-bold text-sm">{{ number_format((float) $l->price, 0, ',', ' ') }} {{ $l->currency ?? 'XOF' }}</div>
+                    <div class="text-sm truncate">{{ $l->title }}</div>
+                    <div class="text-xs text-muted truncate">{{ $l->location_name ?: $l->seller?->full_name }}</div>
+                </div>
+            </a>
+            @endforeach
+        </div>
     </div>
     @endif
 

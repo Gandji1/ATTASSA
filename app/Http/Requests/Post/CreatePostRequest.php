@@ -52,6 +52,9 @@ class CreatePostRequest extends FormRequest
             }],
             // Pochette (miniature) d'une publication audio
             'audio_cover'      => 'nullable|file|mimes:jpg,jpeg,png,webp|max:10240',
+            // Vidéo : partie à garder (secondes), choisie sur la barre de découpe avant la publication
+            'trim_start'       => 'nullable|numeric|min:0|max:86400',
+            'trim_end'         => 'nullable|numeric|gt:trim_start|max:86400',
         ];
     }
 

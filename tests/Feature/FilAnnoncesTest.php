@@ -39,40 +39,116 @@ class FilAnnoncesTest extends TestCase
         return Page::create(['user_id' => $o->id, 'name' => 'Boutique Awa', 'slug' => 'awa-'.uniqid(), 'category' => 'x', 'is_published' => true]);
     }
 
-    public function test_annonce_marketplace_apparait_dans_le_fil_et_renvoie_vers_la_marketplace(): void
+    private function publierAnnonce(User $v, string $titre = 'Vélo de ville'): int
     {
-        $vendeur = $this->membre(); $lecteur = $this->membre();
-        $id = $this->actingAs($vendeur)->postJson('/marketplace', [
-            'title' => 'Vélo de ville', 'category' => 'hobbies', 'price' => 45000, 'description' => 'Très bon état',
+        return $this->actingAs($v)->postJson('/marketplace', [
+            'title' => $titre, 'category' => 'hobbies', 'price' => 45000, 'description' => 'Très bon état',
             'images' => [UploadedFile::fake()->image('a.jpg')],
         ])->assertCreated()->json('listing_id');
+    }
+
+    private function avecSolde(User $u, float $montant = 5000): User
+    {
+        \App\Models\Wallet::forUser($u)->credit($montant, 'Recharge de test');
+        return $u;
+    }
+
+    public function test_une_annonce_publiee_reste_sur_marketplace_et_n_encombre_pas_le_fil(): void
+    {
+        $vendeur = $this->membre(); $lecteur = $this->membre();
+        $id = $this->publierAnnonce($vendeur);
+
+        $this->assertSame(0, Post::where('attachable_type', MarketplaceListing::class)->count());
+        $this->actingAs($lecteur)->get(route('feed.index'))->assertOk()->assertDontSee('data-attachment="listing"', false)->assertDontSee('Vélo de ville');
+        $this->actingAs($lecteur)->get(route('marketplace.index'))->assertOk()->assertSee('Vélo de ville');
+    }
+
+    public function test_boostee_l_annonce_passe_dans_le_fil_et_le_quitte_a_la_fin_du_boost(): void
+    {
+        $vendeur = $this->avecSolde($this->membre()); $lecteur = $this->membre();
+        $id = $this->publierAnnonce($vendeur);
+
+        $r = $this->actingAs($vendeur)->postJson('/marketplace/'.$id.'/boost', ['budget' => 100, 'duration_minutes' => 60])->assertCreated();
+        $this->assertSame('active', $r->json('status'));
+        $boost = \App\Models\PostBoost::findOrFail($r->json('id'));
+        $this->assertSame($id, (int) $boost->listing_id);
 
         $post = Post::where('attachable_type', MarketplaceListing::class)->where('attachable_id', $id)->firstOrFail();
         $this->assertSame('listing', $post->type);
-        $this->assertSame('public', $post->privacy);
-        $this->assertSame($vendeur->id, $post->user_id);
-
-        // Un autre membre le voit dans son fil, avec la carte cliquable vers la Marketplace
-        $this->actingAs($lecteur)->get(route('feed.index'))->assertOk()
-            ->assertSee('data-attachment="listing"', false)->assertSee('Vélo de ville')
-            ->assertSee(route('marketplace.show', $id), false);
-        // Et sur la page de la publication
+        $this->assertSame($post->id, (int) $boost->post_id);
+        $this->actingAs($lecteur)->get(route('feed.index'))->assertOk()->assertSee('data-attachment="listing"', false)->assertSee('Vélo de ville')->assertSee(route('marketplace.show', $id), false);
         $this->actingAs($lecteur)->get('/posts/'.$post->id)->assertOk()->assertSee(route('marketplace.show', $id), false);
+
+        // Fin du boost : la carte quitte le fil, l'annonce reste sur Marketplace, le reliquat est rendu
+        app(\App\Services\Ads\AdService::class)->closeBoost($boost, 'completed');
+        $this->assertSame(0, Post::where('attachable_type', MarketplaceListing::class)->count());
+        $this->actingAs($lecteur)->get(route('marketplace.index'))->assertSee('Vélo de ville');
+        $this->assertEquals(5000, \App\Models\Wallet::forUser($vendeur)->fresh()->balance);
+        // Mes boosts renvoie vers l'annonce
+        $this->actingAs($vendeur)->get(route('ads.boosts'))->assertOk()->assertSee(route('marketplace.show', $id), false);
     }
 
-    public function test_annonce_supprimee_ou_archivee_disparait_du_fil(): void
+    public function test_seul_le_vendeur_booste_son_annonce_en_ligne_et_une_seule_fois(): void
     {
-        $v = $this->membre();
-        $id = $this->actingAs($v)->postJson('/marketplace', ['title' => 'Table', 'category' => 'home', 'price' => 20000, 'images' => [UploadedFile::fake()->image('a.jpg')]])->json('listing_id');
-        $this->assertSame(1, Post::where('attachable_id', $id)->where('type', 'listing')->count());
+        $vendeur = $this->avecSolde($this->membre()); $autre = $this->avecSolde($this->membre());
+        $id = $this->publierAnnonce($vendeur);
+        $this->actingAs($autre)->postJson('/marketplace/'.$id.'/boost', ['budget' => 100, 'duration_minutes' => 60])->assertForbidden();
+        $this->actingAs($vendeur)->postJson('/marketplace/'.$id.'/boost', ['budget' => 100, 'duration_minutes' => 60])->assertCreated();
+        $this->actingAs($vendeur)->postJson('/marketplace/'.$id.'/boost', ['budget' => 100, 'duration_minutes' => 60])->assertStatus(409);
+        $this->assertSame(1, Post::where('attachable_type', MarketplaceListing::class)->count());
 
-        $l = MarketplaceListing::findOrFail($id);
-        $l->update(['status' => 'archived']);
+        $id2 = $this->publierAnnonce($vendeur, 'Table');
+        MarketplaceListing::findOrFail($id2)->update(['status' => 'sold']);
+        $this->actingAs($vendeur)->postJson('/marketplace/'.$id2.'/boost', ['budget' => 100, 'duration_minutes' => 60])->assertStatus(422);
+    }
+
+    public function test_un_boost_refuse_faute_de_solde_ne_laisse_aucune_carte_dans_le_fil(): void
+    {
+        $vendeur = $this->membre();
+        $id = $this->publierAnnonce($vendeur);
+        $this->actingAs($vendeur)->postJson('/marketplace/'.$id.'/boost', ['budget' => 100, 'duration_minutes' => 60])->assertClientError();
+        $this->assertSame(0, Post::where('attachable_type', MarketplaceListing::class)->count());
+    }
+
+    public function test_annonce_vendue_ou_supprimee_arrete_son_boost_et_rembourse(): void
+    {
+        $v = $this->avecSolde($this->membre());
+        $id = $this->publierAnnonce($v, 'Table');
+        $this->actingAs($v)->postJson('/marketplace/'.$id.'/boost', ['budget' => 200, 'duration_minutes' => 60])->assertCreated();
+        $this->assertEquals(4800, \App\Models\Wallet::forUser($v)->fresh()->balance);
+
+        MarketplaceListing::findOrFail($id)->update(['status' => 'archived']);
         $this->assertSame(0, Post::where('attachable_id', $id)->where('type', 'listing')->count());
+        $this->assertSame('cancelled', \App\Models\PostBoost::where('listing_id', $id)->value('status'));
+        $this->assertEquals(5000, \App\Models\Wallet::forUser($v)->fresh()->balance);
 
-        $id2 = $this->actingAs($v)->postJson('/marketplace', ['title' => 'Chaise', 'category' => 'home', 'price' => 5000, 'images' => [UploadedFile::fake()->image('a.jpg')]])->json('listing_id');
+        $id2 = $this->publierAnnonce($v, 'Chaise');
+        $this->actingAs($v)->postJson('/marketplace/'.$id2.'/boost', ['budget' => 100, 'duration_minutes' => 60])->assertCreated();
         $this->actingAs($v)->deleteJson('/marketplace/'.$id2)->assertSuccessful();
         $this->assertSame(0, Post::where('attachable_id', $id2)->where('type', 'listing')->count());
+        $this->assertEquals(5000, \App\Models\Wallet::forUser($v)->fresh()->balance);
+    }
+
+    public function test_la_carte_du_fil_d_une_annonce_ne_se_booste_pas_comme_une_publication(): void
+    {
+        $v = $this->avecSolde($this->membre());
+        $id = $this->publierAnnonce($v);
+        $this->actingAs($v)->postJson('/marketplace/'.$id.'/boost', ['budget' => 100, 'duration_minutes' => 60])->assertCreated();
+        $post = Post::where('attachable_id', $id)->where('type', 'listing')->firstOrFail();
+        $this->actingAs($v)->postJson("/posts/{$post->id}/boost", ['budget' => 100, 'duration_minutes' => 60])->assertStatus(422);
+    }
+
+    public function test_les_annonces_boostees_passent_en_tete_de_marketplace(): void
+    {
+        $v = $this->avecSolde($this->membre()); $lecteur = $this->membre();
+        $ancien = $this->publierAnnonce($v, 'Annonce ancienne AAA');
+        MarketplaceListing::whereKey($ancien)->update(['created_at' => now()->subDays(20), 'views_count' => 0]);
+        $recent = $this->publierAnnonce($this->membre(), 'Annonce recente BBB');
+        MarketplaceListing::whereKey($recent)->update(['views_count' => 500, 'saves_count' => 50]);
+        $this->actingAs($v)->postJson('/marketplace/'.$ancien.'/boost', ['budget' => 100, 'duration_minutes' => 60])->assertCreated();
+
+        $html = $this->actingAs($lecteur)->get(route('marketplace.index'))->assertOk()->assertSee('Sponsorisé')->getContent();
+        $this->assertLessThan(strpos($html, 'Annonce recente BBB'), strpos($html, 'Annonce ancienne AAA'));
     }
 
     public function test_les_blocages_sont_respectes(): void
@@ -121,13 +197,11 @@ class FilAnnoncesTest extends TestCase
         $this->actingAs($lecteur)->get(route('feed.index'))->assertSee('data-attachment="event"', false)->assertSee(route('events.show', $slug), false)->assertDontSee('Dîner secret');
     }
 
-    public function test_rattrapage_reprend_les_anciennes_annonces_sans_doublon(): void
+    public function test_le_rattrapage_ne_reprend_plus_les_annonces_marketplace(): void
     {
         $v = $this->membre();
-        $l = MarketplaceListing::create(['user_id' => $v->id, 'title' => 'Ancienne annonce', 'category' => 'home', 'price' => 1000, 'status' => 'active']);
+        MarketplaceListing::create(['user_id' => $v->id, 'title' => 'Ancienne annonce', 'category' => 'home', 'price' => 1000, 'status' => 'active']);
+        $this->artisan('feed:annonces-rattrapage')->assertSuccessful();
         $this->assertSame(0, Post::where('type', 'listing')->count());
-        $this->artisan('feed:annonces-rattrapage')->assertSuccessful();
-        $this->artisan('feed:annonces-rattrapage')->assertSuccessful();
-        $this->assertSame(1, Post::where('type', 'listing')->where('attachable_id', $l->id)->count());
     }
 }

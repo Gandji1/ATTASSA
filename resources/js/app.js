@@ -326,6 +326,8 @@ Alpine.data('createPost', () => ({
     coverUrl:     '',
     // Enregistrement direct (caméra ou micro)
     rec: { mode: '', state: 'idle', max: 60, secs: 0, facing: 'user', error: '' },
+    // Barre de découpe de la vidéo (façon TikTok) : partie gardée [start ; end], position de lecture, images de la bande
+    trim: { dur: 0, start: 0, end: 0, cur: 0, frames: [], playing: false, drag: null },
     _stream: null, _mr: null, _chunks: [], _timer: null, _mime: '',
     durations: [{ s: 30, l: '30 s' }, { s: 60, l: '1 min' }, { s: 180, l: '3 min' }, { s: 300, l: '5 min' }, { s: 600, l: '10 min' }],
 
@@ -402,6 +404,7 @@ Alpine.data('createPost', () => ({
         this.feeling=''; this.feelingEmoji=''; this.bgColor='';
         this.files=[]; this.previews=[]; this.location=''; this.cover=null; this.coverUrl='';
         this.rec = { mode: '', state: 'idle', max: 60, secs: 0, facing: 'user', error: '' };
+        this.trimReset();
         this.pollOptions=['','']; this.pollEndsAt=''; this.pollMultiple=false; this.tab='text'; this.loading=false;
     },
 
@@ -554,7 +557,87 @@ Alpine.data('createPost', () => ({
     /** Recommencer : jette l'enregistrement et rouvre la caméra / le micro. */
     async redoRec() { const m = this.rec.mode; this.removeAllFiles(); await this.openRecorder(m); },
 
-    removeAllFiles() { this.files = []; this.previews = []; this.type = 'text'; },
+    removeAllFiles() { this.files = []; this.previews = []; this.type = 'text'; this.trimReset(); },
+
+    /* ── Barre de découpe de la vidéo ── */
+    trimReset() { this._trimTok = (this._trimTok || 0) + 1; this._trimEl = null; this.trim = { dur: 0, start: 0, end: 0, cur: 0, frames: [], playing: false, drag: null }; },
+    trimFmt(t) { t = Math.max(0, t || 0); const m = Math.floor(t / 60), s = Math.floor(t % 60); return m + ':' + String(s).padStart(2, '0'); },
+    get trimmed() { return this.trim.dur > 0 && (this.trim.start > 0.15 || this.trim.end < this.trim.dur - 0.15); },
+    pct(t) { return this.trim.dur ? Math.min(100, Math.max(0, t / this.trim.dur * 100)) : 0; },
+
+    /** La vidéo est chargée : on lit sa durée réelle, on prépare la bande d'images. */
+    async trimInit(video) {
+        this._trimEl = video;
+        let d = video.duration;
+        if (!isFinite(d) || d <= 0) {
+            // Enregistrements du navigateur (webm) : durée inconnue tant qu'on n'a pas lu jusqu'au bout
+            await new Promise((res) => { const f = () => { video.removeEventListener('timeupdate', f); res(); }; video.addEventListener('timeupdate', f); video.currentTime = 1e7; setTimeout(res, 2500); });
+            d = video.duration; try { video.currentTime = 0; } catch {}
+        }
+        if (!isFinite(d) || d <= 0) d = this.rec.secs || 0;
+        if (!d) return;
+        this.trim = { dur: d, start: 0, end: d, cur: 0, frames: [], playing: false, drag: null };
+        this.trimFrames(video.currentSrc || video.src, d);
+    },
+
+    /** Dix images réparties sur toute la durée : la bande sur laquelle on place les poignées. */
+    async trimFrames(src, d) {
+        const tok = this._trimTok = (this._trimTok || 0) + 1;
+        const v = document.createElement('video');
+        v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = src;
+        await new Promise((r) => { v.onloadeddata = r; v.onerror = r; setTimeout(r, 4000); });
+        const w = 72, h = Math.round(w * ((v.videoHeight || 9) / (v.videoWidth || 16))) || 40;
+        const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d');
+        const frames = [];
+        for (let i = 0; i < 10; i++) {
+            if (tok !== this._trimTok) return;
+            await new Promise((r) => { v.onseeked = r; setTimeout(r, 1500); try { v.currentTime = Math.min(Math.max(d - 0.05, 0), (i + 0.5) * d / 10); } catch { r(); } });
+            try { x.drawImage(v, 0, 0, w, h); frames.push(c.toDataURL('image/jpeg', 0.5)); } catch { frames.push(''); }
+            this.trim.frames = frames.slice();
+        }
+        v.removeAttribute('src'); v.load();
+    },
+
+    /** Lecture : on reste dans la partie gardée (début → fin), puis on revient au début. */
+    trimTick(el) {
+        this.trim.cur = el.currentTime;
+        if (this.trim.drag || !this.trim.dur) return;
+        if (el.currentTime >= this.trim.end - 0.03) { el.pause(); el.currentTime = this.trim.start; this.trim.cur = this.trim.start; }
+        else if (el.currentTime < this.trim.start - 0.2) { el.currentTime = this.trim.start; }
+    },
+    trimToggle() {
+        const el = this._trimEl; if (!el) return;
+        if (!el.paused) { el.pause(); return; }
+        if (el.currentTime < this.trim.start || el.currentTime >= this.trim.end - 0.05) el.currentTime = this.trim.start;
+        el.play().catch(() => {});
+    },
+    /** Un doigt (ou la souris) sur la bande : poignée de début, poignée de fin, ou simple déplacement de la lecture. */
+    trimDown(e, which) {
+        e.preventDefault(); e.stopPropagation();
+        const bar = e.currentTarget.closest('[data-trimbar]'); if (!bar || !this.trim.dur) return;
+        this._trimBar = bar; this.trim.drag = which; this._trimEl?.pause();
+        this.trimMove(e);
+        this._tm = (ev) => this.trimMove(ev);
+        this._tu = () => this.trimUp();
+        window.addEventListener('pointermove', this._tm); window.addEventListener('pointerup', this._tu); window.addEventListener('pointercancel', this._tu);
+    },
+    trimMove(ev) {
+        const r = this._trimBar.getBoundingClientRect(); if (!r.width) return;
+        const t = Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)) * this.trim.dur;
+        const gap = Math.min(1, this.trim.dur / 2);
+        let at = t;
+        if (this.trim.drag === 'start') { this.trim.start = Math.min(t, this.trim.end - gap); at = this.trim.start; }
+        else if (this.trim.drag === 'end') { this.trim.end = Math.max(t, this.trim.start + gap); at = this.trim.end - 0.05; }
+        else { at = Math.min(this.trim.end - 0.05, Math.max(this.trim.start, t)); }
+        this.trim.cur = at;
+        try { if (this._trimEl) this._trimEl.currentTime = Math.max(0, at); } catch {}
+    },
+    trimUp() {
+        window.removeEventListener('pointermove', this._tm); window.removeEventListener('pointerup', this._tu); window.removeEventListener('pointercancel', this._tu);
+        const was = this.trim.drag; this.trim.drag = null;
+        if (was === 'start' && this._trimEl) { this._trimEl.currentTime = this.trim.start; this.trim.cur = this.trim.start; }
+    },
+    trimAll() { this.trim.start = 0; this.trim.end = this.trim.dur; if (this._trimEl) this._trimEl.currentTime = 0; },
 
     stopStream() { try { this._stream?.getTracks().forEach(t => t.stop()); } catch {} this._stream = null; },
     stopMedia() {
@@ -581,6 +664,7 @@ Alpine.data('createPost', () => ({
             if (this.location)     fd.append('location_name', this.location);
             this.files.forEach((f, i) => fd.append(`attachments[${i}]`, f));
             if (this.cover && this.type === 'audio') fd.append('audio_cover', this.cover);
+            if (this.type === 'video' && this.trimmed) { fd.append('trim_start', this.trim.start.toFixed(2)); fd.append('trim_end', this.trim.end.toFixed(2)); }
             if (this.tab === 'poll') {
                 this.pollOptions.filter(o => o.trim()).forEach((o,i) => fd.append(`poll_options[${i}]`, o));
                 if (this.pollEndsAt) fd.append('poll_ends_at', this.pollEndsAt);
@@ -614,6 +698,54 @@ Alpine.data('createPost', () => ({
         } finally {
             this.loading = false;
         }
+    },
+}));
+
+/* ─────────────────────────────────────────────────────────────
+   COMPOSANT : PHOTOS ET VIDÉOS D'UNE ANNONCE (sélection multiple, bande de vignettes façon TikTok)
+   Chaque choix s'ajoute aux précédents (le navigateur, lui, remplacerait la sélection) ; on voit tout ce qui est choisi,
+   on touche une vignette pour l'agrandir, on la retire d'un geste, on choisit laquelle sera la couverture.
+───────────────────────────────────────────────────────────── */
+Alpine.data('listingMedia', (max = 10, existing = 0) => ({
+    max, existing, items: [], sel: 0, note: '',
+    get room() { return Math.max(0, this.max - this.existing); },
+    add(e) {
+        const input = e.target;
+        const fresh = Array.from(input.files || []);
+        this.note = '';
+        let refused = 0;
+        for (const f of fresh) {
+            const key = f.name + '|' + f.size + '|' + f.lastModified;
+            if (this.items.some((it) => it.key === key)) continue;
+            if (!(f.type.startsWith('image/') || f.type.startsWith('video/'))) { refused++; continue; }
+            if (this.items.length >= this.room) { refused++; continue; }
+            this.items.push({ key, file: f, url: URL.createObjectURL(f), video: f.type.startsWith('video/') });
+        }
+        if (refused) this.note = `Maximum ${this.room} photos ou vidéos : ${refused} fichier${refused > 1 ? 's' : ''} non ajouté${refused > 1 ? 's' : ''}.`;
+        if (fresh.length) this.sel = Math.min(this.items.length - 1, Math.max(this.sel, this.items.length - fresh.length));
+        try { input.value = ''; } catch {}   // le champ de choix est vidé : le prochain choix s'ajoute au lieu de remplacer
+        this.sync();
+    },
+    /** Remet dans le champ du formulaire toute la sélection cumulée (c'est lui qui est envoyé au serveur). */
+    sync() {
+        const dt = new DataTransfer();
+        this.items.forEach((it) => dt.items.add(it.file));
+        this.$refs.input.files = dt.files;
+    },
+    pick() { this.$refs.picker.click(); },
+    remove(i) {
+        const it = this.items[i]; if (!it) return;
+        try { URL.revokeObjectURL(it.url); } catch {}
+        this.items.splice(i, 1);
+        this.sel = Math.max(0, Math.min(this.sel > i ? this.sel - 1 : this.sel, this.items.length - 1));
+        this.note = ''; this.sync();
+    },
+    cover(i) {
+        const [it] = this.items.splice(i, 1); this.items.unshift(it); this.sel = 0; this.sync();
+    },
+    move(i, d) {
+        const j = i + d; if (j < 0 || j >= this.items.length) return;
+        [this.items[i], this.items[j]] = [this.items[j], this.items[i]]; this.sel = j; this.sync();
     },
 }));
 
@@ -1135,7 +1267,7 @@ Alpine.data('messenger', (convId, meId, isGroup = false) => ({
 ───────────────────────────────────────────────────────────── */
 Alpine.data('globalSearch', () => ({
     query:           '',
-    suggestions:     { users: [], pages: [], groups: [], hashtags: [] },
+    suggestions:     { listings: [], users: [], pages: [], groups: [], hashtags: [] },
     showSuggestions: false,
     loading:         false,
     _timer:          null,
@@ -1805,7 +1937,8 @@ if (reverbMeta && reverbMeta.dataset.key) {
    VITE CONFIG / PREFETCH
 ───────────────────────────────────────────────────────────── */
 /* Boost d'une publication : fenêtre de saisie (budget, durée, estimation de portée), retenue sur le portefeuille, validation par un administrateur */
-window.openBoost = function (postId) {
+// url : adresse d'envoi du boost (par défaut celle d'une publication ; une annonce Marketplace a la sienne)
+window.openBoost = function (postId, url) {
     const src = document.querySelector('.boost-open'); const myPhone = src?.dataset.phone || ''; const min = parseInt(src?.dataset.min || '200', 10); const cpm = parseFloat(src?.dataset.cpm || '1000');
     document.getElementById('boost-modal')?.remove();
     const presets = [min, 50, 100, 200, 500, 1000, 5000].filter((v, i, a) => v >= min && a.indexOf(v) === i).slice(0, 7);
@@ -1813,7 +1946,7 @@ window.openBoost = function (postId) {
     const el = document.createElement('div'); el.id = 'boost-modal';
     el.style.cssText = 'position:fixed;inset:0;z-index:99998;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:1rem;overflow:auto';
     el.innerHTML = `<div class="card card-body" style="max-width:26rem;width:100%;max-height:92vh;overflow:auto" role="dialog" aria-modal="true">
-        <h3 class="font-bold text-lg mb-1">🚀 Booster cette publication</h3>
+        <h3 class="font-bold text-lg mb-1">🚀 Booster ${url ? 'cette annonce' : 'cette publication'}</h3>
         <p class="text-sm text-muted mb-3">Elle sera montrée à plus de monde, signalée « Sponsorisé », et démarre tout de suite. Le budget est retenu sur votre portefeuille ; ce qui n'est pas dépensé vous est remboursé.</p>
         <div class="flex gap-2 flex-wrap mb-2" id="boost-presets">${presets.map(v => `<button type="button" class="badge badge-muted" data-v="${v}" style="cursor:pointer;padding:.35rem .7rem">${v.toLocaleString('fr-FR')} XOF</button>`).join('')}</div>
         <label class="text-xs text-muted">Budget (XOF, minimum ${min.toLocaleString('fr-FR')})<input id="boost-budget" type="number" inputmode="numeric" min="${min}" step="1" value="${Math.max(min, 100)}" class="input-field w-full"></label>
@@ -1902,7 +2035,7 @@ window.openBoost = function (postId) {
         }
         const btn = el.querySelector('#boost-go'); btn.disabled = true;
         try {
-            const r = await window.act(`/posts/${postId}/boost`, 'POST', { budget: b, duration_minutes: parseInt(days.value, 10), audience: Object.keys(audience).length ? audience : undefined, whatsapp_number: wa || undefined, whatsapp_message: waMsg || undefined }, { silent: true });
+            const r = await window.act(url || `/posts/${postId}/boost`, 'POST', { budget: b, duration_minutes: parseInt(days.value, 10), audience: Object.keys(audience).length ? audience : undefined, whatsapp_number: wa || undefined, whatsapp_message: waMsg || undefined }, { silent: true });
             close();
             window.toast?.(r?.status === 'active' ? 'Boost en ligne ! Suivez les résultats dans « Mes boosts ».' : 'Boost reçu : il démarre après un court examen.', 'success');
             setTimeout(() => { location.href = '/ads/boosts'; }, 1200);

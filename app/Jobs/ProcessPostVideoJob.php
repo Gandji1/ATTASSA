@@ -50,7 +50,23 @@ class ProcessPostVideoJob implements ShouldQueue
             if (is_resource($stream)) fclose($stream);
 
             $info = $ff->probe($src);
-            $update = ['duration' => $info['duration'], 'width' => $info['width'], 'height' => $info['height']];
+
+            // 0. Découpe demandée par le membre sur la barre de la vidéo : on ne garde que la partie choisie
+            if ($media->trim_start !== null && $media->trim_end !== null) {
+                $total = (float) ($info['duration'] ?? 0);
+                $debut = max(0.0, (float) $media->trim_start);
+                $fin = $total > 0 ? min((float) $media->trim_end, $total) : (float) $media->trim_end;
+                if ($fin - $debut >= 0.5 && ($debut > 0.1 || ($total > 0 && $fin < $total - 0.1))) {
+                    try {
+                        $ff->cut($src, $tmp.'/cut.mp4', $debut, $fin);
+                        $src = $tmp.'/cut.mp4';
+                        $info = $ff->probe($src);
+                    } catch (Throwable $e) {
+                        Log::warning('Découpe vidéo impossible : la vidéo entière est conservée', ['media' => $media->id, 'erreur' => $e->getMessage()]);
+                    }
+                }
+            }
+            $update = ['trim_start' => null, 'trim_end' => null, 'duration' => $info['duration'], 'width' => $info['width'], 'height' => $info['height']];
             $dir  = trim(dirname($media->path), '/');
             $name = Str::random(40);
 

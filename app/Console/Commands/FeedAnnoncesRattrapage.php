@@ -4,23 +4,21 @@ namespace App\Console\Commands;
 
 use App\Models\Event;
 use App\Models\Job;
-use App\Models\MarketplaceListing;
 use App\Models\PageReview;
 use App\Services\FeedAnnouncementService;
 use Illuminate\Console\Command;
 
-/** Reprend dans le fil les annonces, offres, avis et événements récents publiés avant l'arrivée de cette fonction. */
+/** Reprend dans le fil les offres, avis et événements récents publiés avant l'arrivée de cette fonction. */
 class FeedAnnoncesRattrapage extends Command
 {
     protected $signature = 'feed:annonces-rattrapage {--days=30 : Ancienneté maximale des objets repris}';
-    protected $description = 'Ajoute au fil les annonces Marketplace, emplois, avis et événements récents qui n\'y figurent pas encore';
+    protected $description = 'Ajoute au fil les emplois, avis et événements récents (les annonces Marketplace n\'y vont que boostées) qui n\'y figurent pas encore';
 
     public function handle(FeedAnnouncementService $service): int
     {
         $since = now()->subDays((int) $this->option('days'));
         $n = 0;
         $sources = [
-            MarketplaceListing::query()->whereIn('status', ['active', 'reserved']),
             Job::query()->open(),
             PageReview::query(),
             Event::query()->where('starts_at', '>=', now()->subDay()),

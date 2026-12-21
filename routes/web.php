@@ -147,6 +147,7 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::post('/posts/{post}/pin', [PostController::class, 'pin'])->name('posts.pin');
     Route::post('/posts/{post}/unpin', [PostController::class, 'unpin'])->name('posts.unpin');
     Route::post('/posts/{post}/boost', [AdController::class, 'boostPost'])->middleware('throttle:wallet')->name('posts.boost');
+    Route::post('/marketplace/{listing}/boost', [AdController::class, 'boostListing'])->middleware('throttle:wallet')->whereNumber('listing')->name('marketplace.boost');
 
     // ─── Commentaires ─────────────────────────────────────────────────────
     Route::get('/posts/{post}/comments', [CommentController::class, 'index'])->name('comments.index');

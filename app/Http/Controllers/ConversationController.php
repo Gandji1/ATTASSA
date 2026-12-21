@@ -16,7 +16,7 @@ class ConversationController extends Controller
         $user = Auth::user();
         $archived = $request->boolean('archived');
         $conversations = $user->conversations()
-            ->with('participants')
+            ->with('participants', 'listing.images')
             ->wherePivot('is_archived', $archived)
             ->orderByDesc(function ($q) {
                 $q->select('created_at')->from('messages')->whereColumn('conversation_id','conversations.id')->latest()->limit(1);
@@ -59,7 +59,7 @@ class ConversationController extends Controller
     {
         $this->authorizeParticipant($conversation);
         $conversation->participants()->updateExistingPivot(Auth::id(), ['last_read_at' => now()]);
-        return view('messages.show', ['conversation' => $conversation->load('participants')]);
+        return view('messages.show', ['conversation' => $conversation->load('participants', 'listing.images')]);
     }
 
     /** Membres que l'on peut inviter dans une conversation : amis d'abord, ou résultat de recherche. Jamais soi-même, les comptes bloqués ni les comptes suspendus. */
@@ -114,7 +114,7 @@ class ConversationController extends Controller
         abort_if($me->isBlockedWith($other), 403, 'Vous ne pouvez pas écrire à ce membre.');
         abort_if(! $other->is_active || $other->is_banned, 422, 'Ce compte n\'est pas disponible.');
         // Conversation privée existante ? (une seule par paire de membres)
-        $existing = Conversation::where('type', 'private')
+        $existing = Conversation::where('type', 'private')->whereNull('listing_id')
             ->whereHas('participants', fn ($q) => $q->where('users.id', $me->id))
             ->whereHas('participants', fn ($q) => $q->where('users.id', $other->id))->first();
         if ($existing) {
@@ -348,7 +348,9 @@ class ConversationController extends Controller
             'id'            => $conv->id,
             'type'          => $conv->type,
             'name'          => $conv->type === 'private' ? $other?->full_name : $conv->name,
-            'avatar'        => $conv->type === 'private' ? $other?->avatar_url : $conv->avatar_url,
+            'avatar'        => $conv->type === 'private' ? ($conv->listing?->first_image_url ?? $other?->avatar_url) : $conv->avatar_url,
+            // Discussion d'une annonce Marketplace : le produit s'affiche sous le nom (une discussion par produit)
+            'listing_title' => $conv->listing?->title,
             'is_online'     => $other?->is_online,
             'last_message'  => $last ? ($last->content ?: ($last->attachment ? '📎 Pièce jointe' : ($last->gif_url ? 'GIF' : null))) : null,
             'last_at'       => $last?->created_at,

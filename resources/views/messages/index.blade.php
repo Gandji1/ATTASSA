@@ -42,6 +42,7 @@
                         <span class="font-semibold text-sm truncate">{{ $conv['name'] ?? 'Conversation' }}</span>
                         <span class="text-xs text-muted flex-shrink-0">{{ $conv['last_at'] ? \Carbon\Carbon::parse($conv['last_at'])->diffForHumans(null,true) : '' }}</span>
                     </div>
+                    @if($conv['listing_title'] ?? null)<p class="text-xs truncate" style="color:var(--c-primary)"><x-icon name="cart" class="inline-block w-[1em] h-[1em] align-[-0.15em]" /> {{ $conv['listing_title'] }}</p>@endif
                     <p class="text-xs text-muted truncate">{{ $conv['last_message'] ?? 'Aucun message' }}</p>
                 </div>
                 @if($conv['unread_count']??0)<span class="badge ml-1 flex-shrink-0">{{ $conv['unread_count'] }}</span>@endif

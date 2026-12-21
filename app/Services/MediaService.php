@@ -37,7 +37,7 @@ class MediaService
         return self::isAudio($file) || str_starts_with($mime, 'video/') || in_array($mime, self::OTHER_MIMES, true);
     }
 
-    public function attachToPost(Post $post, UploadedFile $file, int $order = 0, ?UploadedFile $cover = null): PostMedia
+    public function attachToPost(Post $post, UploadedFile $file, int $order = 0, ?UploadedFile $cover = null, ?array $trim = null): PostMedia
     {
         $mime = $file->getMimeType();
         $type = self::isAudio($file) ? 'audio' : $this->detectType($mime);
@@ -61,6 +61,8 @@ class MediaService
             'size'          => $saved['size'],
             'mime_type'     => $mime,
             'sort_order'    => $order,
+            'trim_start'    => $type === 'video' && $trim ? round($trim[0], 2) : null,
+            'trim_end'      => $type === 'video' && $trim ? round($trim[1], 2) : null,
         ]);
         // Vidéo : conversion et aperçu en tâche de fond (file « media »), une fois la publication enregistrée
         if ($type === 'video') \App\Jobs\ProcessPostVideoJob::dispatch($media)->afterCommit();

@@ -57,7 +57,8 @@ class PostService
 
         // Médias
         foreach ($files as $i => $file) {
-            $this->mediaService->attachToPost($post, $file, $i, $i === 0 ? ($data['audio_cover'] ?? null) : null);
+            $this->mediaService->attachToPost($post, $file, $i, $i === 0 ? ($data['audio_cover'] ?? null) : null,
+                $i === 0 && isset($data['trim_start'], $data['trim_end']) ? [(float) $data['trim_start'], (float) $data['trim_end']] : null);
         }
 
         $this->syncHashtags($post);

@@ -37,6 +37,33 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2027-01-01 — Marketplace hors du fil, boost d'annonce, recherche, une discussion par annonce ; découpe des vidéos et sélection multiple (session Sonnet)
+
+- **Annonce Marketplace ≠ carte du fil** : `MarketplaceController::store` ne publie plus rien dans le fil. `FeedAnnouncementService::spec()` ne renvoie une carte
+  pour une annonce que si elle est `active|reserved` ET boostée (`MarketplaceListing::hasLiveBoost()`), ou si on lui passe `boosting: true` (création du boost).
+  `feed:annonces-rattrapage` ne reprend plus les annonces. Migration `2027_01_01_100000` : `post_boosts.listing_id`, `conversations.listing_id`, et retrait
+  (soft delete) des anciennes cartes d'annonces sans boost en cours.
+- **Boost d'annonce** : `POST /marketplace/{listing}/boost` (`AdController::boostListing`, mêmes règles que `boostPost` via `boostRules()`), bouton « Booster cette annonce »
+  sur la page de l'annonce (propriétaire, annonce en ligne) qui réutilise `openBoost(id, url)` de `resources/js/app.js`. Le boost crée la carte du fil, lie
+  `post_boosts.listing_id`, et `PostBoost::booted()` retire la carte dès que le boost n'est plus `LIVE` (terminé, annulé, refusé). Annonce vendue/archivée/supprimée
+  → `MarketplaceListing::closeLiveBoosts()` (remboursement du reliquat). La carte du fil d'une annonce ne se booste pas comme une publication (422).
+  Marketplace : annonces boostées en tête du tri « Pour vous » (`boostedSql()`), badge « Sponsorisé ». Mes boosts renvoie vers l'annonce. `PostBoost::post()` est `withTrashed`
+  (l'historique reste lisible) ; `pickForFeed` ignore les cartes supprimées.
+- **Recherche** (`SearchController`) : rubrique « Produits sur Marketplace » en PREMIER (tous les mots doivent figurer dans titre/description/catégorie, boostées d'abord),
+  onglet « Produits », suggestions de la barre du haut (`listings`). Le formulaire de recherche du fil envoie déjà vers `/search`.
+- **Une discussion par annonce** : `Conversation::forListing($listing, $buyer)` (une par annonce + acheteur) ; `privateBetween()` et `createPrivate` ignorent les
+  discussions d'annonce (`whereNull('listing_id')`). `MarketplaceOfferService::say()` accepte l'annonce : contact, offres, réponses, paiement sécurisé et remise y vont.
+  Liste des messages : titre du produit + vignette ; page de discussion : bandeau du produit (photo, prix, statut, lien).
+- **Publication vidéo** : barre de découpe façon TikTok dans le composeur (`create-post-modal.blade.php`, méthodes `trim*` du composant `createPost` dans `app.js`) :
+  bande de 10 images, poignées début/fin, progression de lecture, lecture limitée à la partie gardée. Le choix part en `trim_start`/`trim_end` ; migration
+  `2027_01_01_110000` (`post_media.trim_*`) ; `ProcessPostVideoJob` coupe avec `VideoProcessor::cut()` (réencodage exact) puis remet les colonnes à null.
+  Sans ffmpeg la vidéo reste entière (comme tout le traitement vidéo). Pas encore branché sur « Créer un reel » (`reels/create.blade.php`, formulaire distinct).
+- **Annonce : sélection multiple** : composant Alpine `listingMedia` (`app.js`) + `marketplace/form.blade.php` : chaque choix s'AJOUTE (champ de choix sans nom +
+  champ `images[]` rempli via `DataTransfer`), grand aperçu, bande de vignettes numérotées avec ✕, « Mettre en couverture », ◀ ▶, bouton « Ajouter ».
+- Tests : `FilAnnoncesTest` (réécrit : hors fil, boost, fin de boost, remboursement), `MarketplaceDiscussionsRechercheTest`, `TraitementVideosTest` (découpe réelle).
+  Vérifié dans un vrai navigateur (Playwright) : 4 vignettes cumulées puis publication ; vidéo 20 s coupée de 0:05 à 0:15 → 10 s enregistrées.
+- **Reste / idées** : découpe aussi sur « Créer un reel » ; essayer sur de vrais téléphones (glisser les poignées au doigt) ; pages d'admin « Commandes marketplace » et « Annonces et recours ».
+
 ### 2026-12-30 — Paramètres admin refaits, caméra arrière en live, statistiques abonnés/non-abonnés (session Sonnet)
 
 - **Administration → Paramètres** (`/admin/settings`) : page refaite, chaque réglage est réellement lu par le code. Nouveau `App\Services\SiteConfig`

@@ -7,7 +7,7 @@ class PostMedia extends Model
 {
     protected $fillable = [
         'post_id','type','path','thumbnail','original_name',
-        'size','mime_type','duration','width','height','alt_text','sort_order',
+        'size','mime_type','duration','trim_start','trim_end','width','height','alt_text','sort_order',
     ];
 
     /** Les cartes de publication lisent `url` / `thumbnail_url` sur la version tableau du média. */

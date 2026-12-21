@@ -23,7 +23,11 @@
     <div class="card card-body mb-3" data-boost="{{ $b->id }}">
         <div class="flex items-start justify-between gap-3">
             <div class="min-w-0">
+                @if($b->listing_id)
+                <a href="{{ route('marketplace.show', $b->listing_id) }}" class="font-semibold underline truncate block"><x-icon name="cart" class="inline-block w-[1em] h-[1em] align-[-0.15em]" /> {{ $b->listing?->title ?? 'Annonce #'.$b->listing_id }}</a>
+                @else
                 <a href="{{ route('posts.show', $b->post_id) }}" class="font-semibold underline truncate block">{{ \Illuminate\Support\Str::limit(strip_tags($b->post?->content ?: 'Publication #'.$b->post_id), 70) }}</a>
+                @endif
                 <p class="text-xs text-muted mt-0.5">{{ number_format($b->budget,0,',',' ') }} XOF · {{ $b->durationLabel() }}
                     @if($b->status==='active' && $b->ends_at) · fin {{ $b->ends_at->diffForHumans() }} @endif
                     @if($b->status==='pending_review') · examiné par l'équipe sous peu @endif

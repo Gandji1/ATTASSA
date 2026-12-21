@@ -17,6 +17,35 @@ class MarketplaceListing extends Model {
     public function saves()   { return $this->hasMany(MarketplaceSave::class,'listing_id'); }
     public function offers()  { return $this->hasMany(MarketplaceOffer::class,'listing_id'); }
     public function group()   { return $this->belongsTo(Group::class); }
+    protected static function booted(): void
+    {
+        // Vendue, archivée ou supprimée : l'annonce n'a plus de raison d'être boostée ; le boost s'arrête et le reliquat est rendu.
+        static::saved(function (MarketplaceListing $l) {
+            if ($l->wasChanged('status') && ! in_array($l->status, ['active', 'reserved'], true)) $l->closeLiveBoosts();
+        });
+        static::deleted(fn (MarketplaceListing $l) => $l->closeLiveBoosts());
+    }
+    public function closeLiveBoosts(): void
+    {
+        foreach ($this->boosts()->whereIn('status', PostBoost::LIVE)->get() as $b) {
+            try { app(\App\Services\Ads\AdService::class)->closeBoost($b, 'cancelled'); } catch (\Throwable $e) { report($e); }
+        }
+    }
+    public function boosts()  { return $this->hasMany(PostBoost::class, 'listing_id'); }
+    /** Un boost est en cours, en pause ou en attente de validation : la carte de l'annonce peut alors paraître dans le fil. */
+    public function hasLiveBoost(): bool { return $this->boosts()->whereIn('status', PostBoost::LIVE)->exists(); }
+    /** Le boost qui diffuse réellement l'annonce en ce moment (actif et non terminé). */
+    public function runningBoost(): ?PostBoost { return $this->boosts()->where('status', 'active')->where('ends_at', '>', now())->latest('id')->first(); }
+    /** SQL : 1 si l'annonce est boostée en ce moment (sert à la remonter dans Marketplace et la recherche). */
+    public static function boostedSql(): string
+    {
+        return "(CASE WHEN EXISTS (SELECT 1 FROM post_boosts pb WHERE pb.listing_id = marketplace_listings.id AND pb.status = 'active' AND pb.ends_at > CURRENT_TIMESTAMP) THEN 1 ELSE 0 END)";
+    }
+    /** Conversation privée de CETTE annonce entre cet acheteur et le vendeur (une discussion par annonce, comme Facebook Marketplace). */
+    public function conversationWith(User $buyer): Conversation
+    {
+        return Conversation::forListing($this, $buyer);
+    }
     public function orders()  { return $this->hasMany(MarketplaceOrder::class, 'listing_id'); }
     /** Vente sécurisée en cours (argent en séquestre) : l'annonce ne peut plus être modifiée dans son statut. */
     public function openOrder(): ?MarketplaceOrder { return $this->orders()->whereIn('status', MarketplaceOrder::HELD)->latest('id')->first(); }

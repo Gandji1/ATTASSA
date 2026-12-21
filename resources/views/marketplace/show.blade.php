@@ -86,6 +86,15 @@
                     @if($listing->status !== 'archived')<button class="btn btn-ghost flex-1" x-on:click="setStatus('archived')">Archiver</button>@endif
                     <button class="btn btn-danger flex-1" x-on:click="remove()">Supprimer</button>
                 </div>
+                @if($listing->status === 'active')
+                @php($boostEnCours = $listing->runningBoost())
+                @if($boostEnCours)
+                <p class="text-sm" style="color:var(--c-primary)"><x-icon name="rocket" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Annonce boostée jusqu'à {{ $boostEnCours->ends_at->translatedFormat('d/m H:i') }} : elle remonte sur Marketplace et paraît dans le fil d'actualité. <a href="{{ route('ads.boosts') }}" class="underline">Voir mes boosts</a></p>
+                @else
+                <button type="button" class="btn btn-primary w-full boost-open" data-min="{{ config('monetization.ads.boost_min_budget') }}" data-cpm="{{ config('monetization.ads.cpm') }}" data-phone="{{ auth()->user()->phone }}" onclick="openBoost({{ $listing->id }}, '{{ route('marketplace.boost', $listing) }}')"><x-icon name="rocket" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Booster cette annonce</button>
+                <p class="text-xs text-muted">Une annonce reste sur Marketplace. Boostée, elle remonte en tête de Marketplace et s'affiche aussi dans le fil d'actualité, à partir de {{ number_format(config('monetization.ads.boost_min_budget'),0,',',' ') }} XOF.</p>
+                @endif
+                @endif
                 <p class="text-sm text-muted">{{ $offers->count() }} offre(s) reçue(s)</p>
                 @foreach($offers as $o)
                 <div class="text-sm border-t pt-2" style="border-color:var(--c-border)">

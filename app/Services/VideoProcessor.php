@@ -103,6 +103,24 @@ class VideoProcessor
         if (! is_file($out) || filesize($out) === 0) throw new RuntimeException('La découpe de la vidéo a échoué.');
     }
 
+    /**
+     * Garde la partie [$start ; $end] de la vidéo (secondes) et produit un MP4 lisible partout.
+     * Le début est cherché avant l'ouverture (rapide) puis le flux est réencodé : la coupe est exacte à l'image près.
+     */
+    public function cut(string $in, string $out, float $start, float $end): void
+    {
+        $ff = config('media.video.ffmpeg');
+        $maxH = (int) config('media.video.max_height');
+        $this->run([
+            $ff, '-y', '-v', 'error', '-ss', number_format($start, 2, '.', ''), '-i', $in, '-t', number_format(max($end - $start, 0.1), 2, '.', ''),
+            '-map', '0:v:0', '-map', '0:a:0?', '-map_metadata', '-1',
+            '-vf', 'scale=-2:min('.$maxH.'\,ih)',
+            '-c:v', 'libx264', '-preset', 'veryfast', '-crf', (string) (int) config('media.video.crf'), '-pix_fmt', 'yuv420p',
+            '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', $out,
+        ], (int) config('media.video.timeout'));
+        if (! is_file($out) || filesize($out) === 0) throw new RuntimeException('La découpe de la vidéo a échoué.');
+    }
+
     /** Exécute une commande ; renvoie la sortie standard (null en cas d'échec si $throw est faux). */
     private function run(array $cmd, int $timeout, bool $throw = true): ?string
     {

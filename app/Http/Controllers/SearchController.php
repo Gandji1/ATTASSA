@@ -5,6 +5,7 @@ use App\Models\User;
 use App\Models\Page;
 use App\Models\Group;
 use App\Models\Hashtag;
+use App\Models\MarketplaceListing;
 use App\Models\SearchHistory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -16,9 +17,9 @@ class SearchController extends Controller
         $q    = $request->string('q')->trim()->toString();
         $type = $request->string('type', 'all')->toString();
 
-        $results = ['users'=>collect(),'pages'=>collect(),'groups'=>collect(),'hashtags'=>collect(),'posts'=>collect()];
+        $results = ['listings'=>collect(),'users'=>collect(),'pages'=>collect(),'groups'=>collect(),'hashtags'=>collect(),'posts'=>collect()];
 
-        $type = in_array($type, ['all','people','pages','groups','hashtags','posts'], true) ? $type : 'all';
+        $type = in_array($type, ['all','products','people','pages','groups','hashtags','posts'], true) ? $type : 'all';
         $q = mb_substr($q, 0, 100);
 
         if ($q) {
@@ -26,6 +27,10 @@ class SearchController extends Controller
             SearchHistory::where('user_id', Auth::id())->where('query', $q)->delete();
             SearchHistory::create(['user_id' => Auth::id(), 'query' => $q, 'type' => $type]);
 
+            // Les produits de Marketplace passent en premier : un mot-clé de produit les fait remonter devant tout le reste
+            if (in_array($type, ['all','products'])) {
+                $results['listings'] = $this->listingsFor($q, $type === 'products' ? 24 : 6);
+            }
             if (in_array($type, ['all','people'])) {
                 $results['users'] = User::searchableBy(Auth::user(), $q)->limit(10)->get();
             }
@@ -56,11 +61,28 @@ class SearchController extends Controller
         return view('search.index', compact('results','q','type','history'));
     }
 
+    /** Annonces visibles par le membre dont le titre, la description ou la catégorie contiennent TOUS les mots cherchés ; boostées d'abord. */
+    private function listingsFor(string $q, int $limit)
+    {
+        $mots = collect(preg_split('/\s+/u', $q, -1, PREG_SPLIT_NO_EMPTY))->map(fn ($m) => mb_substr($m, 0, 40))->take(6);
+        $cats = \App\Http\Controllers\MarketplaceController::CATEGORIES;
+        $query = MarketplaceListing::visibleTo(Auth::user(), browse: true)->with('images', 'seller')
+            ->select('marketplace_listings.*')->selectRaw(MarketplaceListing::boostedSql().' as boosted');
+        foreach ($mots as $mot) {
+            $like = '%'.addcslashes($mot, '%_\\').'%';
+            $codes = collect($cats)->filter(fn ($label) => mb_stripos($label, $mot) !== false)->keys()->all();
+            $query->where(fn ($w) => $w->whereLike('marketplace_listings.title', $like)->orWhereLike('marketplace_listings.description', $like)
+                ->when($codes, fn ($o) => $o->orWhereIn('marketplace_listings.category', $codes)));
+        }
+        return $query->orderByRaw(MarketplaceListing::boostedSql().' DESC')->orderByRaw(MarketplaceController::relevanceSql().' DESC')
+            ->orderByDesc('marketplace_listings.id')->limit($limit)->get();
+    }
+
     public function suggest(Request $request)
     {
         $q = $request->string('q')->trim()->toString();
         if (strlen($q) < 2) {
-            return response()->json(['users'=>[],'pages'=>[],'groups'=>[],'hashtags'=>[]]);
+            return response()->json(['listings'=>[],'users'=>[],'pages'=>[],'groups'=>[],'hashtags'=>[]]);
         }
 
         $users = User::select('users.id','users.first_name','users.last_name','users.username','users.avatar','users.is_verified','users.last_seen_at')
@@ -102,7 +124,12 @@ class SearchController extends Controller
             ->limit(3)
             ->get(['id','name','posts_count']);
 
-        return response()->json(compact('users','pages','groups','hashtags'));
+        $listings = $this->listingsFor($q, 3)->map(fn ($l) => [
+            'id' => $l->id, 'title' => $l->title, 'price' => number_format((float) $l->price, 0, ',', ' ').' '.($l->currency ?: 'XOF'),
+            'image' => $l->first_image_url, 'url' => route('marketplace.show', $l), 'boosted' => (bool) $l->boosted,
+        ])->values();
+
+        return response()->json(compact('listings','users','pages','groups','hashtags'));
     }
 
     public function clearHistory()

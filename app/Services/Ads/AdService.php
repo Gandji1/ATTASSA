@@ -53,7 +53,7 @@ class AdService
      * texte sans mot interdit, auteur non suspendu, pas déjà boostée) — sinon il attend l'examen d'un administrateur.
      * Ce qui n'est pas dépensé est remboursé à la fin, à l'arrêt ou au refus.
      */
-    public function createBoost(User $user, Post $post, float $budget, int $minutes, ?array $audience, ?string $whatsappNumber = null, ?string $whatsappMessage = null): PostBoost
+    public function createBoost(User $user, Post $post, float $budget, int $minutes, ?array $audience, ?string $whatsappNumber = null, ?string $whatsappMessage = null, ?int $listingId = null): PostBoost
     {
         $min = (float) config('monetization.ads.boost_min_budget');
         abort_if($budget < $min, 422, 'Budget minimum : '.number_format($min, 0, ',', ' ').' XOF.');
@@ -64,9 +64,9 @@ class AdService
         $days = max(1, (int) ceil($minutes / 1440));
         $audience = $this->cleanAudience($audience);
 
-        $boost = DB::transaction(function () use ($user, $post, $budget, $days, $minutes, $audience, $whatsappNumber, $whatsappMessage) {
+        $boost = DB::transaction(function () use ($user, $post, $budget, $days, $minutes, $audience, $whatsappNumber, $whatsappMessage, $listingId) {
             $boost = PostBoost::create([
-                'post_id' => $post->id, 'user_id' => $user->id, 'budget' => $budget, 'budget_held' => $budget,
+                'post_id' => $post->id, 'listing_id' => $listingId, 'user_id' => $user->id, 'budget' => $budget, 'budget_held' => $budget,
                 'duration_days' => $days, 'duration_minutes' => $minutes, 'audience' => $audience, 'whatsapp_number' => $whatsappNumber, 'whatsapp_message' => $whatsappMessage, 'currency' => config('monetization.currency'), 'status' => 'pending_review',
             ]);
             Wallet::forUser($user)->debit($budget, 'Boost de publication #'.$post->id, 'ADHOLD-B'.$boost->id);
@@ -269,7 +269,7 @@ class AdService
 
         foreach ($boosts as $boost) {
             if ($boost->user_id === $viewer->id) continue;
-            if (!$boost->post || $boost->post->privacy !== 'public') continue;
+            if (!$boost->post || $boost->post->trashed() || $boost->post->privacy !== 'public') continue;
             if (!$this->matchesAudience($boost->audience, $viewer)) continue;
             if ($this->blocked($viewer, $boost->post->user_id)) continue;
             $dailyCap = (float) $boost->budget / max($boost->durationMinutes() / 1440, 1) * 1.5;   // étale la dépense sur la durée

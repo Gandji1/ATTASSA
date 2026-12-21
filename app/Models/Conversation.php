@@ -9,7 +9,7 @@ class Conversation extends Model
     use SoftDeletes;
 
     protected $fillable = [
-        'type','name','avatar','created_by','description','link_token','is_active',
+        'type','name','avatar','created_by','listing_id','description','link_token','is_active',
     ];
 
     protected $casts = [
@@ -27,7 +27,7 @@ class Conversation extends Model
     /** Conversation privée entre deux membres (créée si elle n'existe pas encore). */
     public static function privateBetween(User $a, User $b): self
     {
-        $existing = static::where('type', 'private')
+        $existing = static::where('type', 'private')->whereNull('listing_id')
             ->whereHas('participants', fn ($q) => $q->where('users.id', $a->id))
             ->whereHas('participants', fn ($q) => $q->where('users.id', $b->id))
             ->first();
@@ -37,6 +37,24 @@ class Conversation extends Model
         $conv->participants()->attach([$a->id, $b->id]);
         return $conv;
     }
+
+    /** Discussion dédiée à une annonce Marketplace : une par (annonce, acheteur) ; écrire pour un autre produit du même vendeur en ouvre une autre. */
+    public static function forListing(MarketplaceListing $listing, User $buyer): self
+    {
+        $existing = static::where('type', 'private')->where('listing_id', $listing->id)
+            ->whereHas('participants', fn ($q) => $q->where('users.id', $buyer->id))
+            ->whereHas('participants', fn ($q) => $q->where('users.id', $listing->user_id))
+            ->first();
+        if ($existing) {
+            $existing->participants()->updateExistingPivot($buyer->id, ['is_archived' => false]);
+            return $existing;
+        }
+        $conv = static::create(['type' => 'private', 'created_by' => $buyer->id, 'listing_id' => $listing->id]);
+        $conv->participants()->attach([$buyer->id, $listing->user_id]);
+        return $conv;
+    }
+
+    public function listing() { return $this->belongsTo(MarketplaceListing::class, 'listing_id')->withTrashed(); }
 
     public function unreadCountFor(int $userId): int
     {

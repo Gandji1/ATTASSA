@@ -84,6 +84,66 @@ class TraitementVideosTest extends TestCase
         $this->assertLessThan(strpos($debut, 'mdat') ?: PHP_INT_MAX, strpos($debut, 'moov'));
     }
 
+    /** Vidéo de test de $secondes secondes. */
+    private function creerVideoDuree(string $fichier, int $secondes): void
+    {
+        $p = new Process([config('media.video.ffmpeg'), '-y', '-v', 'error', '-f', 'lavfi', '-i', "testsrc=duration={$secondes}:size=640x360:rate=15",
+            '-f', 'lavfi', '-i', "sine=frequency=440:duration={$secondes}", '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-shortest', $fichier]);
+        $p->run();
+        $this->assertTrue($p->isSuccessful(), $p->getErrorOutput());
+    }
+
+    public function test_la_partie_choisie_sur_la_barre_de_decoupe_est_la_seule_gardee(): void
+    {
+        if (! $this->ffmpegDisponible()) $this->markTestSkipped('ffmpeg absent.');
+        $f = tempnam(sys_get_temp_dir(), 'v').'.mp4';
+        $this->creerVideoDuree($f, 10);
+        $m = $this->media(file_get_contents($f));
+        $m->update(['trim_start' => 2.0, 'trim_end' => 6.0]);
+
+        ProcessPostVideoJob::dispatchSync($m);
+
+        $m->refresh();
+        $this->assertEqualsWithDelta(4, $m->duration, 1);
+        $this->assertNull($m->trim_start);
+        $this->assertNull($m->trim_end);
+        $this->assertNotNull($m->thumbnail);
+        $this->assertTrue(Storage::disk(media_disk())->exists($m->path));
+    }
+
+    public function test_sans_decoupe_la_duree_reste_entiere_et_une_decoupe_invalide_est_ignoree(): void
+    {
+        if (! $this->ffmpegDisponible()) $this->markTestSkipped('ffmpeg absent.');
+        $f = tempnam(sys_get_temp_dir(), 'v').'.mp4';
+        $this->creerVideoDuree($f, 4);
+        $m = $this->media(file_get_contents($f));
+        // Début à 0 et fin au bout : rien à couper ; extrait de moins d'une demi-seconde : refusé, la vidéo reste entière
+        $m->update(['trim_start' => 0, 'trim_end' => 4.0]);
+        ProcessPostVideoJob::dispatchSync($m);
+        $this->assertEqualsWithDelta(4, $m->fresh()->duration, 1);
+
+        $m2 = $this->media(file_get_contents($f));
+        $m2->update(['trim_start' => 1.0, 'trim_end' => 1.2]);
+        ProcessPostVideoJob::dispatchSync($m2);
+        $this->assertEqualsWithDelta(4, $m2->fresh()->duration, 1);
+    }
+
+    public function test_la_decoupe_choisie_est_enregistree_avec_la_publication_et_controlee(): void
+    {
+        \Illuminate\Support\Facades\Queue::fake();
+        $u = User::factory()->create(); $u->assignRole('user');
+        $this->actingAs($u)->postJson('/posts', ['type' => 'video', 'privacy' => 'public', 'attachments' => [UploadedFile::fake()->create('v.mp4', 300, 'video/mp4')],
+            'trim_start' => 1.5, 'trim_end' => 9.25])->assertCreated();
+        $media = PostMedia::where('type', 'video')->latest('id')->firstOrFail();
+        $this->assertEquals(1.5, (float) $media->trim_start);
+        $this->assertEquals(9.25, (float) $media->trim_end);
+        \Illuminate\Support\Facades\Queue::assertPushed(ProcessPostVideoJob::class);
+
+        // Fin avant le début : refusé
+        $this->actingAs($u)->postJson('/posts', ['type' => 'video', 'privacy' => 'public', 'attachments' => [UploadedFile::fake()->create('v.mp4', 300, 'video/mp4')],
+            'trim_start' => 5, 'trim_end' => 3])->assertStatus(422);
+    }
+
     public function test_un_mp4_deja_conforme_n_est_pas_reencode(): void
     {
         if (! $this->ffmpegDisponible()) $this->markTestSkipped('ffmpeg absent.');

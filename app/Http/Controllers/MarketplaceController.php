@@ -37,7 +37,8 @@ class MarketplaceController extends Controller
             'group'     => 'nullable|integer',
         ]);
         $me = Auth::user();
-        $query = MarketplaceListing::visibleTo($me, browse: true)->with('images', 'seller');
+        $query = MarketplaceListing::visibleTo($me, browse: true)->with('images', 'seller')
+            ->select('marketplace_listings.*')->selectRaw(MarketplaceListing::boostedSql().' as boosted');
 
         if ($request->input('tab') === 'saved') {
             $query->whereIn('marketplace_listings.id', MarketplaceSave::where('user_id', $me->id)->select('listing_id'));
@@ -57,7 +58,7 @@ class MarketplaceController extends Controller
                     'recent'     => $q->latest()->orderByDesc('id'),
                     // « Pour vous » (défaut) : les annonces regardées, enregistrées et sur lesquelles on fait des offres remontent ;
                     // le temps les fait redescendre ; une annonce toute neuve est d'abord montrée à tout le monde.
-                    default      => $q->orderByRaw(self::relevanceSql().' DESC')->orderByDesc('marketplace_listings.id'),
+                    default      => $q->orderByRaw(MarketplaceListing::boostedSql().' DESC')->orderByRaw(self::relevanceSql().' DESC')->orderByDesc('marketplace_listings.id'),
                 });
     }
 
@@ -93,7 +94,7 @@ class MarketplaceController extends Controller
         return response()->json($this->browseQuery($request)->paginate(24)->through(fn ($l) => [
             'id' => $l->id, 'title' => $l->title, 'price' => $l->price, 'currency' => $l->currency, 'status' => $l->status,
             'category' => $l->category, 'condition' => $l->condition, 'location_name' => $l->location_name,
-            'image' => $l->first_image_url, 'url' => route('marketplace.show', $l),
+            'image' => $l->first_image_url, 'url' => route('marketplace.show', $l), 'boosted' => (bool) $l->boosted,
         ]));
     }
 
@@ -299,8 +300,7 @@ class MarketplaceController extends Controller
             $this->storeImages($l, $request->file('images', []));
             return $l;
         });
-        app(\App\Services\FeedAnnouncementService::class)->publishSafely($listing);
-        try { broadcast(new \App\Events\FeedUpdated('listing', $listing->id, $listing->user_id, $listing->group_id ? 'group:'.$listing->group_id : null))->toOthers(); } catch (\Throwable $e) { report($e); }
+        // Une annonce n'est plus poussée dans le fil d'actualité : elle vit sur Marketplace ; seul un boost la fait paraître dans le fil.
         return response()->json(['listing_id' => $listing->id], 201);
     }
 

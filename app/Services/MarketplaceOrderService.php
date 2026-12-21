@@ -84,7 +84,7 @@ class MarketplaceOrderService
         });
 
         $this->tell($order, 'paid');
-        $this->offers->say($buyer, $order->seller, "🛡️ J'ai payé {$this->money($order->amount)} en paiement sécurisé pour « {$order->listing->title} ». Remettez-moi l'article puis cliquez sur « J'ai remis l'article » dans Mes commandes.");
+        $this->offers->say($buyer, $order->seller, "🛡️ J'ai payé {$this->money($order->amount)} en paiement sécurisé pour « {$order->listing->title} ». Remettez-moi l'article puis cliquez sur « J'ai remis l'article » dans Mes commandes.", $order->listing);
         return $order;
     }
 
@@ -97,7 +97,7 @@ class MarketplaceOrderService
             $o->update(['status' => 'delivered', 'delivered_at' => now(), 'release_at' => now()->addHours((int) config('monetization.marketplace.auto_release_hours'))]);
         });
         $this->tell($o, 'delivered');
-        $this->offers->say($seller, $o->buyer, "📦 J'ai remis « {$o->listing->title} ». Merci de confirmer la réception dans Mes commandes (sinon le paiement sera libéré automatiquement le {$o->release_at->translatedFormat('d/m à H:i')}).");
+        $this->offers->say($seller, $o->buyer, "📦 J'ai remis « {$o->listing->title} ». Merci de confirmer la réception dans Mes commandes (sinon le paiement sera libéré automatiquement le {$o->release_at->translatedFormat('d/m à H:i')}).", $o->listing);
         return $o;
     }
 
