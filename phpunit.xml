@@ -29,5 +29,7 @@
         <env name="BROADCAST_CONNECTION" value="null"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="WALLET_FAKE_TOPUP" value="false"/>
+        <env name="WITHDRAWAL_NEW_ACCOUNT_HOURS" value="0"/>
+        <env name="WITHDRAWAL_TOPUP_HOLD_HOURS" value="0"/>
     </php>
 </phpunit>

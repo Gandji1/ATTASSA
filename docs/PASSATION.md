@@ -37,6 +37,21 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2027-01-05 — Garde-fous de retrait + guide CinetPay (session Sonnet)
+- **Analyse des flux d'argent** faite avec le propriétaire (modèle voulu = portefeuille Attasa Pay rechargé par Mobile Money/carte via CinetPay,
+  retrait vers Mobile Money ; c'est déjà ce que fait le code). **Constat : aucune clé CinetPay n'est saisie en production** (vérifié sur Coolify) →
+  recharge indisponible, retraits manuels, tant que le propriétaire n'a pas suivi `docs/CINETPAY.md`.
+- **Garde-fous de retrait** (`WithdrawalService::assertAllowed`, réglables dans Admin → Finances → Taux, `FinanceRates::WITHDRAWAL_LIMITS`) :
+  plafond par demande (200 000), plafond sur 24 h glissantes (300 000), 3 demandes/24 h, ancienneté du compte (48 h), recharges des 24 dernières
+  heures non retirables (`heldBalance`/`withdrawable`), compte suspendu refusé, envoi automatique seulement jusqu'à 100 000 XOF (au-delà : la
+  demande reste `pending` jusqu'au bouton admin « Contrôlé : envoyer maintenant »). Écran Attasa Pay : plafonds, déjà demandé sur 24 h, montant retirable.
+  Tests : `PlafondsRetraitTest` (7) ; `phpunit.xml` met ancienneté et blocage de recharge à 0 pour les autres tests.
+- **Guide** `docs/CINETPAY.md` : compte marchand, clés (`CINETPAY_API_KEY`, `_SITE_ID`, `_SECRET_KEY`, `_TRANSFER_PASSWORD`), service Transfert approvisionné,
+  saisie sur Coolify dans web + queue + scheduler, test avec petits montants. Bénin (229) et Togo (228) sont dans les indicatifs de transfert du code ;
+  disponibilité réelle des opérateurs (MTN/Moov BJ, T-Money/Flooz TG) à confirmer dans le back-office (docs CinetPay injoignables depuis le bac à sable).
+- **Reste (propriétaire)** : ouvrir le compte CinetPay, saisir les 4 variables, approvisionner le Transfert, tester 100 XOF ; puis surveiller les logs du premier retrait réel.
+  Pistes : vérification d'identité réelle (KYC) au-delà d'un seuil cumulé (le badge « vérifié » actuel est pour les personnalités, pas un KYC), alerte admin sur retraits anormaux.
+
 ### 2027-01-04 — Duels dans la rediffusion ; compteur de vues (œil) sur toutes les publications (session Sonnet)
 
 - **Duels enregistrés** : `LiveCompositor::drawBattle` reproduit l'écran des spectateurs pendant un duel (deux caméras côte à côte, noms, chrono, barre de score, scores, vainqueur). Vérifié avec un vrai LiveKit local : hôte + invité + spectateur offrant des cadeaux → rediffusion de 39 s avec chrono qui décompte et scores 150 / 200.

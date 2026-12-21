@@ -28,6 +28,7 @@ class WithdrawalService
 
         // XOF : pas de pièce de moins de 5 F, et l'envoi Mobile Money se fait par multiples de 5
         abort_if(fmod($amount, 5) !== 0.0, 422, 'Le montant doit être un multiple de 5 XOF.');
+        $this->assertAllowed($user, $amount);
         $fee = round($amount * (float) config('monetization.withdrawal.fee_percent') / 100 / 5) * 5;
         $ref = 'WDR'.now()->format('YmdHis').Str::upper(Str::random(6));
 
@@ -48,11 +49,64 @@ class WithdrawalService
             ]);
         });
 
-        if ($this->autoEnabled() && app(CinetPayTransferGateway::class)->supports($retrait)) {
+        // Au-delà du seuil automatique, un administrateur contrôle la demande avant l'envoi (bouton « Envoyer » du tableau Finances).
+        $auto = (int) config('monetization.withdrawal.auto_max');
+        if ($this->autoEnabled() && ($auto <= 0 || $amount <= $auto) && app(CinetPayTransferGateway::class)->supports($retrait)) {
             \App\Jobs\SendWithdrawalPayout::dispatch($retrait->id)->afterCommit();
         }
 
         return $retrait;
+    }
+
+    /** Part du solde qui n'est pas retirable pour l'instant : recharges récentes (une rétrofacturation de carte reviendrait à Attasa). */
+    public function heldBalance(User $user): float
+    {
+        $h = (int) config('monetization.withdrawal.topup_hold_hours');
+        if ($h <= 0) return 0.0;
+        return (float) \App\Models\PaymentTransaction::where('user_id', $user->id)->where('purpose', 'wallet_topup')
+            ->whereNotNull('credited_at')->where('credited_at', '>', now()->subHours($h))->sum('amount');
+    }
+
+    public function withdrawable(User $user): float
+    {
+        return max(0.0, (float) Wallet::forUser($user)->balance - $this->heldBalance($user));
+    }
+
+    /** Retraits des 24 dernières heures (les refusés ont été remboursés : ils ne comptent pas). */
+    public function last24h(User $user): array
+    {
+        $q = WithdrawalRequest::where('user_id', $user->id)->where('created_at', '>', now()->subDay())->whereIn('status', ['pending', 'processing', 'paid']);
+        return ['count' => (int) (clone $q)->count(), 'total' => (float) (clone $q)->sum('amount')];
+    }
+
+    /** Garde-fous : plafonds, ancienneté du compte, recharges récentes. Refuse (422) avec un message clair. */
+    public function assertAllowed(User $user, float $amount): void
+    {
+        abort_if($user->is_banned || ! $user->is_active, 403, 'Votre compte ne permet pas de retirer de l\'argent.');
+        $f = fn ($n) => number_format((float) $n, 0, ',', ' ').' XOF';
+
+        $max = (float) config('monetization.withdrawal.max');
+        abort_if($max > 0 && $amount > $max, 422, 'Le retrait maximum par demande est de '.$f($max).'.');
+
+        $hours = (int) config('monetization.withdrawal.new_account_hours');
+        if ($hours > 0 && $user->created_at && $user->created_at->gt(now()->subHours($hours))) {
+            $dispo = $user->created_at->copy()->addHours($hours);
+            abort(422, 'Par sécurité, les retraits sont possibles '.$hours.' h après la création du compte (à partir du '.$dispo->timezone(config('app.timezone'))->format('d/m à H:i').').');
+        }
+
+        $day = $this->last24h($user);
+        $maxCount = (int) config('monetization.withdrawal.daily_count');
+        abort_if($maxCount > 0 && $day['count'] >= $maxCount, 422, 'Limite atteinte : '.$maxCount.' demandes de retrait par 24 h. Réessayez plus tard.');
+        $dailyMax = (float) config('monetization.withdrawal.daily_max');
+        if ($dailyMax > 0 && $day['total'] + $amount > $dailyMax) {
+            abort(422, 'Plafond de '.$f($dailyMax).' par 24 h : il vous reste '.$f(max(0, $dailyMax - $day['total'])).' à retirer aujourd\'hui.');
+        }
+
+        $held = $this->heldBalance($user);
+        $solde = (float) Wallet::forUser($user)->balance;
+        if ($held > 0 && $amount > $solde - $held) {
+            abort(422, 'Vos recharges des dernières '.config('monetization.withdrawal.topup_hold_hours').' h ('.$f($held).') ne sont pas encore retirables. Retirable maintenant : '.$f(max(0, $solde - $held)).'.');
+        }
     }
 
     /** L'envoi automatique est-il actif ? (réglage + clés CinetPay Transfert saisies) */

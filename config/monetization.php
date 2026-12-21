@@ -21,6 +21,13 @@ return [
     'withdrawal' => [
         'min'         => (int) env('WITHDRAWAL_MIN', 5000),
         'fee_percent' => (float) env('WITHDRAWAL_FEE_PERCENT', 0),
+        // Garde-fous anti-fraude (réglables dans Administration → Finances) :
+        'max'              => (int) env('WITHDRAWAL_MAX', 200000),        // plafond d'un retrait (XOF)
+        'daily_max'        => (int) env('WITHDRAWAL_DAILY_MAX', 300000),  // total sur 24 h glissantes (XOF)
+        'daily_count'      => (int) env('WITHDRAWAL_DAILY_COUNT', 3),     // nombre de demandes sur 24 h
+        'auto_max'         => (int) env('WITHDRAWAL_AUTO_MAX', 100000),   // au-delà : contrôle d'un administrateur avant l'envoi
+        'new_account_hours' => (int) env('WITHDRAWAL_NEW_ACCOUNT_HOURS', 48), // ancienneté minimale du compte (0 = aucune)
+        'topup_hold_hours' => (int) env('WITHDRAWAL_TOPUP_HOLD_HOURS', 24), // une recharge récente n'est pas retirable (rétrofacturation carte) ; 0 = aucune
         // Envoi automatique sur Mobile Money (CinetPay Transfert) dès que les clés sont saisies ; sinon retrait à traiter par un administrateur.
         'auto'        => (bool) env('WITHDRAWAL_AUTO', true),
         // Moyens de réception proposés (les cartes ne sont jamais enregistrées : elles servent seulement à la recharge, chez CinetPay).

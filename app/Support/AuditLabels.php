@@ -46,7 +46,9 @@ class AuditLabels
         $c = \App\Services\FinanceRates::COMMISSIONS;
         return isset($c[$k]) ? $c[$k][0] : (['tip' => 'Pourboires (part d\'Attasa %)', 'withdrawal_fee' => 'Frais de retrait (%)', 'withdrawal_min' => 'Retrait minimum', 'ads_cpm' => 'Pub : prix pour 1000 affichages',
             'ads_cpc' => 'Pub : prix par clic', 'ads_min_budget' => 'Campagne : budget minimum', 'boost_min' => 'Boost : budget minimum', 'boost_auto' => 'Boosts automatiques',
-            'marketplace_fee' => 'Marketplace sécurisé : part d\'Attasa (%)', 'marketplace_min_fee' => 'Marketplace : commission minimum', 'marketplace_release_hours' => 'Marketplace : libération auto (h)'][$k] ?? $k);
+            'marketplace_fee' => 'Marketplace sécurisé : part d\'Attasa (%)', 'marketplace_min_fee' => 'Marketplace : commission minimum', 'marketplace_release_hours' => 'Marketplace : libération auto (h)',
+            'withdrawal_max' => 'Retrait : plafond par retrait', 'withdrawal_daily_max' => 'Retrait : plafond sur 24 h', 'withdrawal_daily_count' => 'Retrait : demandes sur 24 h',
+            'withdrawal_auto_max' => 'Retrait : envoi automatique jusqu\'à', 'withdrawal_new_account_hours' => 'Retrait : ancienneté du compte (h)', 'withdrawal_topup_hold_hours' => 'Retrait : blocage des recharges récentes (h)'][$k] ?? $k);
     }
 
     private static function scalar(mixed $v): string

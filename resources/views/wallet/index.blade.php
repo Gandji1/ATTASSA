@@ -39,7 +39,10 @@
     </div>
     <div x-show="tab==='withdraw'" x-cloak class="card card-body mb-6" x-data="{busy:false, err:'', ok:''}">
         <h3 class="font-bold mb-2">Demander un retrait @if($wallet->pin_hash)<button type="button" @click="tab='pin'" class="text-xs text-primary underline font-normal ml-2">Changer mon PIN</button>@endif</h3>
-        <p class="text-sm text-muted mb-3">Minimum {{ number_format(config('monetization.withdrawal.min'),0,',',' ') }} XOF. Le montant est réservé immédiatement ; un administrateur effectue le versement, ou vous rembourse en cas de refus.</p>
+        @php($wd = app(\App\Services\WithdrawalService::class)) @php($wl = config('monetization.withdrawal')) @php($wday = $wd->last24h(auth()->user())) @php($wheld = $wd->heldBalance(auth()->user()))
+        <p class="text-sm text-muted mb-2">Minimum {{ number_format($wl['min'],0,',',' ') }} XOF, maximum {{ number_format($wl['max'],0,',',' ') }} XOF par demande, {{ number_format($wl['daily_max'],0,',',' ') }} XOF par 24 h (déjà demandé : {{ number_format($wday['total'],0,',',' ') }} XOF). Le montant est réservé immédiatement et versé sur votre Mobile Money ; en cas de refus de l'opérateur, vous êtes remboursé.</p>
+        @if($wheld > 0)<p class="text-sm p-3 rounded-xl bg-amber-50 text-amber-800 mb-3">Retirable maintenant : <b>{{ number_format($wd->withdrawable(auth()->user()),0,',',' ') }} XOF</b>. Vos recharges des {{ $wl['topup_hold_hours'] }} dernières heures ({{ number_format($wheld,0,',',' ') }} XOF) restent dépensables dans Attasa, mais ne sont pas encore retirables (protection contre la fraude).</p>@endif
+        @if($wl['auto_max'] > 0)<p class="text-xs text-muted mb-3">Au-dessus de {{ number_format($wl['auto_max'],0,',',' ') }} XOF, la demande est contrôlée par l'équipe avant l'envoi (quelques heures).</p>@endif
         @if(!$wallet->pin_hash)
         <p class="text-sm p-3 rounded-xl bg-surface mb-4">Vous devez d'abord <button type="button" @click="tab='pin'" class="text-primary underline">choisir un code PIN à 4 chiffres</button>.</p>
         @endif
@@ -50,7 +53,7 @@
             <select name="payment_method_id" class="input-field" required>
                 @foreach($methods as $m)<option value="{{ $m->id }}">{{ $m->label }} {{ $m->masked }}</option>@endforeach
             </select>
-            <input type="number" name="amount" class="input-field" placeholder="Montant (XOF)" min="{{ config('monetization.withdrawal.min') }}" required>
+            <input type="number" name="amount" class="input-field" placeholder="Montant (XOF)" min="{{ config('monetization.withdrawal.min') }}" max="{{ config('monetization.withdrawal.max') }}" required>
             <input type="password" name="pin" inputmode="numeric" maxlength="4" class="input-field tracking-widest text-center text-xl" placeholder="PIN" required>
             <p class="text-sm text-red-600" x-text="err" x-show="err"></p><p class="text-sm text-green-600" x-text="ok" x-show="ok"></p>
             <button type="submit" class="btn-primary w-full py-3" :disabled="busy">Demander le retrait</button>

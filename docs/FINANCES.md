@@ -56,3 +56,6 @@ Sur une annonce, l'acheteur peut **payer en sécurité avec Attasa Pay** (code P
 Commission : **5 %** du prix, minimum **100 XOF** (jamais plus que le prix), à la charge du vendeur — l'acheteur paie exactement le prix affiché. Réglable sans redéploiement dans *Administration → Finances → Taux* (part d'Attasa, commission minimum, délai de libération automatique). Variables d'environnement par défaut : `MARKETPLACE_FEE_PERCENT`, `MARKETPLACE_MIN_FEE`, `MARKETPLACE_MIN_AMOUNT`, `MARKETPLACE_AUTO_RELEASE_HOURS`, `MARKETPLACE_DELIVERY_DAYS`.
 
 La tâche planifiée `marketplace:settle-orders` (toutes les heures) libère, rembourse et rappelle. Le total en séquestre apparaît dans le bloc « Trésorerie » : c'est de l'argent que vous détenez mais qui n'est pas à vous.
+
+## Garde-fous de retrait
+Plafonds par demande et sur 24 h, nombre de demandes, ancienneté du compte, blocage des recharges récentes et seuil d'envoi automatique : voir `docs/CINETPAY.md` (tableau) et Administration → Finances → Taux.

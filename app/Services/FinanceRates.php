@@ -25,6 +25,16 @@ class FinanceRates
     ];
     public const MAX_COMMISSION = 60.0;
 
+    /** Plafonds et garde-fous de retrait : clé du formulaire → chemin de config. */
+    public const WITHDRAWAL_LIMITS = [
+        'withdrawal_max'               => 'monetization.withdrawal.max',
+        'withdrawal_daily_max'         => 'monetization.withdrawal.daily_max',
+        'withdrawal_daily_count'       => 'monetization.withdrawal.daily_count',
+        'withdrawal_auto_max'          => 'monetization.withdrawal.auto_max',
+        'withdrawal_new_account_hours' => 'monetization.withdrawal.new_account_hours',
+        'withdrawal_topup_hold_hours'  => 'monetization.withdrawal.topup_hold_hours',
+    ];
+
     /** Valeurs par défaut (celles du .env au démarrage, avant tout réglage de l'administration). */
     private static ?array $defaults = null;
 
@@ -36,6 +46,7 @@ class FinanceRates
             $d['tip'] = round((float) config('monetization.tip_commission') * 100, 2);
             $d['withdrawal_fee'] = (float) config('monetization.withdrawal.fee_percent');
             $d['withdrawal_min'] = (int) config('monetization.withdrawal.min');
+            foreach (self::WITHDRAWAL_LIMITS as $k => $path) $d[$k] = (int) config($path);
             $d['ads_cpm'] = (float) config('monetization.ads.cpm');
             $d['ads_cpc'] = (float) config('monetization.ads.cpc');
             $d['ads_min_budget'] = (int) config('monetization.ads.min_budget');
@@ -62,6 +73,7 @@ class FinanceRates
         try {
             $r = self::current();
             foreach (self::COMMISSIONS as $k => [$label, $path]) config([$path => round(1 - $r[$k] / 100, 4)]);
+            foreach (self::WITHDRAWAL_LIMITS as $k => $path) config([$path => (int) $r[$k]]);
             config([
                 'monetization.tip_commission' => round($r['tip'] / 100, 4),
                 'monetization.withdrawal.fee_percent' => (float) $r['withdrawal_fee'],
@@ -91,6 +103,9 @@ class FinanceRates
     public static function validationRules(): array
     {
         $rules = ['withdrawal_fee' => 'required|numeric|min:0|max:20', 'withdrawal_min' => 'required|integer|min:100|max:1000000', 'tip' => 'required|numeric|min:0|max:'.self::MAX_COMMISSION];
+        $rules += ['withdrawal_max' => 'sometimes|integer|min:1000|max:10000000', 'withdrawal_daily_max' => 'sometimes|integer|min:1000|max:50000000',
+                   'withdrawal_daily_count' => 'sometimes|integer|min:1|max:50', 'withdrawal_auto_max' => 'sometimes|integer|min:0|max:10000000',
+                   'withdrawal_new_account_hours' => 'sometimes|integer|min:0|max:720', 'withdrawal_topup_hold_hours' => 'sometimes|integer|min:0|max:240'];
         // Publicité et boost (facultatifs dans le formulaire : une valeur absente garde le réglage en vigueur)
         $rules += ['ads_cpm' => 'sometimes|numeric|min:50|max:50000', 'ads_cpc' => 'sometimes|numeric|min:1|max:5000', 'ads_min_budget' => 'sometimes|integer|min:100|max:100000',
                    'boost_min' => 'sometimes|integer|min:10|max:100000', 'boost_auto' => 'sometimes|in:0,1',
