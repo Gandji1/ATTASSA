@@ -97,7 +97,7 @@ class MarketplaceDiscussionsRechercheTest extends TestCase
         $r = $this->actingAs($lecteur)->get('/search?q=samsung')->assertOk()->assertSee('Produits sur Marketplace')->assertSee('Téléphone Samsung A14')->assertDontSee('Robe wax');
         $this->actingAs($lecteur)->get('/search?q=samsung&type=products')->assertOk()->assertSee('Téléphone Samsung A14');
         // Plusieurs mots : tous doivent se retrouver (titre ou description)
-        $this->actingAs($lecteur)->get('/search?q=samsung+bon+etat')->assertOk()->assertDontSee('Téléphone Samsung A14');
+        $this->actingAs($lecteur)->get('/search?q=samsung+neuf')->assertOk()->assertDontSee('Téléphone Samsung A14');
         $this->actingAs($lecteur)->get('/search?q=samsung+état')->assertOk()->assertSee('Téléphone Samsung A14');
         // Les suggestions de la barre de recherche proposent aussi le produit
         $this->actingAs($lecteur)->getJson('/search/suggest?q=samsung')->assertOk()->assertJsonPath('listings.0.title', 'Téléphone Samsung A14');
