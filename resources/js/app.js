@@ -1464,7 +1464,7 @@ function noReactive(obj) { Object.defineProperty(obj, '__v_skip', { value: true,
 window.noReactive = noReactive;
 
 /** Connexion à une salle LiveKit + gestion des tuiles vidéo/audio dans `stage`. */
-async function lkOpen({ url, token, stage, audioHost, onState, onRemote, hostIdentity, tuning }) {
+async function lkOpen({ url, token, stage, audioHost, onState, onRemote, onTrack, hostIdentity, tuning }) {
     const { Room, RoomEvent, Track, AudioPresets, VideoPresets } = await import('livekit-client');
 
     // Les réglages « conversation » ne valent que pour un appel : une voix, le plus vite
@@ -1520,10 +1520,12 @@ async function lkOpen({ url, token, stage, audioHost, onState, onRemote, hostIde
             onRemote?.(participant, true);
         } else if (track.kind === Track.Kind.Audio) {
             audioHost.appendChild(track.attach());
+            onTrack?.(track, participant, true);
         }
     });
     room.on(RoomEvent.TrackUnsubscribed, (track, _pub, participant) => {
         track.detach().forEach(el => el.remove());
+        if (track.kind === Track.Kind.Audio) onTrack?.(track, participant, false);
         if (track.kind === Track.Kind.Video) tiles.get(participant.identity)?.querySelector('video')?.remove();
     });
     room.on(RoomEvent.ParticipantConnected, (p) => { onRemote?.(p, true); });

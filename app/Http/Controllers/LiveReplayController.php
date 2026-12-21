@@ -26,7 +26,7 @@ class LiveReplayController extends Controller
 
         $data = $request->validate([
             'chunk' => 'required|file|max:'.(int) config('live.replay.chunk_max_kb', 12288),
-            'seg'   => 'required|integer|min:0|max:20',
+            'seg'   => 'required|integer|min:0|max:99',
             'seq'   => 'required|integer|min:0|max:100000',
             'mime'  => 'nullable|string|max:60',
         ]);

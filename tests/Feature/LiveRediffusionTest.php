@@ -101,7 +101,8 @@ class LiveRediffusionTest extends TestCase
         $this->envoyer($host, $recent, 0, 0)->assertOk();      // dernier morceau arrivé juste après la fin
         $pret = $this->pret($host);
         $this->envoyer($host, $pret, 0, 0)->assertStatus(409);
-        $this->envoyer($host, $this->live($host), 99, 0)->assertStatus(422);   // segment hors limites
+        $this->envoyer($host, $this->live($host), 100, 0)->assertStatus(422);   // segment hors limites
+        $this->envoyer($host, $this->live($host), 99, 0)->assertOk();            // un nouveau segment à chaque arrivée/départ d'invités : jusqu'à 100
     }
 
     public function test_la_fin_du_live_planifie_l_assemblage_seulement_s_il_y_a_un_enregistrement(): void
