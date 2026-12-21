@@ -28,7 +28,7 @@
                 <div class="w-full h-full flex items-center justify-center text-white">Vidéo indisponible</div>
                 @endif
             </div>
-            <div class="text-sm text-muted mt-2">{{ number_format($post->views_count) }} vues</div>
+            <div class="text-sm text-muted mt-2">{{ number_format($post->total_views) }} vues</div>
 
             <div class="flex flex-wrap items-center gap-2 mt-3 pb-3">
                 <button type="button" class="btn btn-ghost" x-on:click="toggleSave()" x-text="saved ? 'Favori ✓' : 'Favori'"></button>

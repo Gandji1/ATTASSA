@@ -120,8 +120,9 @@ class ReelsWatchTest extends TestCase
         $v = $this->video($auteur);
         $this->actingAs($a)->postJson('/posts/'.$v->id.'/view')->assertOk()->assertJson(['counted' => true]);
         $this->assertSame(1, (int) $v->fresh()->views_count);
-        // Un post texte n'a pas de vue comptée
+        // Un post texte est compté lui aussi (œil sur toutes les publications), une fois par membre et par jour
         $t = Post::factory()->create(['user_id' => $auteur->id, 'privacy' => 'public', 'postable_type' => User::class, 'postable_id' => $auteur->id]);
+        $this->actingAs($a)->postJson('/posts/'.$t->id.'/view')->assertOk()->assertJson(['counted' => true]);
         $this->actingAs($a)->postJson('/posts/'.$t->id.'/view')->assertOk()->assertJson(['counted' => false]);
     }
 

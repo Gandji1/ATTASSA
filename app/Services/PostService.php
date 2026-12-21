@@ -114,7 +114,7 @@ class PostService
             'user_reaction'  => $post->userReaction($viewer->id),
             'comments_count' => $post->allComments()->count(),
             'shares_count'   => $post->shares_count,
-            'views_count'    => $post->views_count,
+            'views_count'    => $post->total_views,
             'created_at'     => $post->created_at,
             'edited_at'      => $post->edited_at,
             'comments_disabled' => (bool) $post->comments_disabled,

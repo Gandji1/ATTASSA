@@ -111,6 +111,8 @@ Route::middleware('throttle:global')->group(function () {
     // Lives, hashtags et pages : lecture seule pour un visiteur (les actions demandent la connexion)
     Route::get('/live', [LiveController::class, 'index'])->name('lives.index');
     Route::get('/live/{live}', [LiveController::class, 'show'])->whereNumber('live')->name('lives.show');
+    Route::post('/posts/views', [PostViewController::class, 'batch'])->middleware('throttle:60,1')->name('posts.views');
+    Route::post('/posts/{post}/view', [PostViewController::class, 'store'])->whereNumber('post')->middleware('throttle:120,1')->name('posts.view');
     Route::get('/live/{live}/rediffusion', [\App\Http\Controllers\LiveReplayController::class, 'show'])->whereNumber('live')->name('lives.replay');
     Route::post('/live/{live}/visiteur', [LiveController::class, 'visitorToken'])->whereNumber('live')->middleware('throttle:calls')->name('lives.visitor.token');
     Route::get('/live/{live}/apercu', [LiveController::class, 'visitorPeek'])->whereNumber('live')->middleware('throttle:live-snapshot')->name('lives.visitor.peek');
@@ -364,7 +366,6 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::put('/reels/{reel}', [ReelController::class, 'update'])->name('reels.update');
     Route::post('/reels/{reel}/view', [ReelController::class, 'view'])->name('reels.view');
     Route::delete('/reels/{reel}', [ReelController::class, 'destroy'])->name('reels.destroy');
-    Route::post('/posts/{post}/view', [PostViewController::class, 'store'])->middleware('throttle:120,1')->name('posts.view');
 
     // ─── Watch ────────────────────────────────────────────────────────────
     Route::get('/watch', [WatchController::class, 'index'])->name('watch.index');

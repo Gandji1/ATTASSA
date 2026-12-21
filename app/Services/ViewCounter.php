@@ -3,6 +3,7 @@ namespace App\Services;
 
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -29,5 +30,23 @@ class ViewCounter
             $viewable->increment('views_count');
         }
         return $nouveau;
+    }
+
+    /**
+     * Vue d'une publication (tout type : texte, photo, vidéo, audio…).
+     * Membre : une vue par jour, jamais celle de l'auteur. Visiteur sans compte : une vue par appareil (IP + navigateur) et par jour,
+     * comptée à part (guest_views_count) pour ne pas entrer dans les gains des créateurs.
+     */
+    public function registerPost(\App\Models\Post $post, ?User $viewer, ?string $ip = null, ?string $agent = null): bool
+    {
+        if ($viewer) {
+            return $this->register($post, $viewer, 'post');
+        }
+        $key = 'pv:'.$post->id.':'.sha1(($ip ?? '').'|'.($agent ?? '')).':'.now()->toDateString();
+        if (! Cache::add($key, 1, 86400)) {
+            return false;
+        }
+        $post->increment('guest_views_count');
+        return true;
     }
 }

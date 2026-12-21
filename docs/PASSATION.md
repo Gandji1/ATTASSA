@@ -37,6 +37,14 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2027-01-04 — Duels dans la rediffusion ; compteur de vues (œil) sur toutes les publications (session Sonnet)
+
+- **Duels enregistrés** : `LiveCompositor::drawBattle` reproduit l'écran des spectateurs pendant un duel (deux caméras côte à côte, noms, chrono, barre de score, scores, vainqueur). Vérifié avec un vrai LiveKit local : hôte + invité + spectateur offrant des cadeaux → rediffusion de 39 s avec chrono qui décompte et scores 150 / 200.
+- **Vues** : avant, seules les lectures de vidéos/audios par des membres étaient comptées et rien n'était affiché sur les cartes. Maintenant : **œil + nombre sur chaque publication** (`data-views` dans `post-card`), et une publication est comptée quand la moitié reste à l'écran 1 s (IntersectionObserver dans `app.js`, envoi groupé toutes les 3 s vers `POST /posts/views`, une vue par personne et par jour, jamais celle de l'auteur, uniquement les publications visibles par la personne). Les **visiteurs sans compte** sont comptés aussi (une vue par IP + navigateur et par jour, cache) dans `posts.guest_views_count` (migration `2027_01_04_100000`) : ils ne rentrent JAMAIS dans `views_count`, donc ni dans les gains des créateurs. Affichage = `Post::total_views` (membres + visiteurs). `window.compactNumber` est défini AVANT `Alpine.start()` (sinon erreur dans les modèles).
+- Les reels restent comptés sur leur propre compteur (`reels.views_count`) en plus de la publication.
+- Tests : `VuesPublicationsTest` (5). Routes publiques ajoutées à `RoutesProtegeesTest` : `POST posts/views`, `POST posts/{post}/view`.
+
+
 ### 2027-01-03 — Rediffusion des lives (enregistrement, lecture, téléchargement décidé par l'hôte) (session Sonnet)
 
 - **Principe** : le navigateur de l'hôte enregistre ce qu'il diffuse (`live-recorder.js`, MediaRecorder sur la piste du canvas caméra + micro) et envoie un morceau toutes les ~5 s (`POST /live/{id}/enregistrement`, stocké sous `live-rec/<clé aléatoire>/<segment>-<n>.part` sur le disque média). Aucune infrastructure LiveKit supplémentaire (pas d'Egress). À la fin du live, `AssembleLiveReplayJob` (file `media`) recolle les morceaux, convertit en MP4 H.264/AAC, crée l'aperçu, notifie l'hôte (`LiveReplayReady`) et supprime les morceaux. Plusieurs segments (hôte reconnecté) sont mis bout à bout par `VideoProcessor::concat`.

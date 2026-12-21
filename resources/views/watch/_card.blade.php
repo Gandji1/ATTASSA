@@ -19,7 +19,7 @@
         <div class="min-w-0">
             <div class="font-semibold text-sm truncate-2 group-hover:text-primary">{{ $video->content ?: 'Vidéo' }}</div>
             <div class="text-xs text-muted">{{ $video->user->full_name }}</div>
-            <div class="text-xs text-muted">{{ number_format($video->views_count) }} vues · {{ $video->created_at->diffForHumans() }}</div>
+            <div class="text-xs text-muted">{{ number_format($video->total_views) }} vues · {{ $video->created_at->diffForHumans() }}</div>
         </div>
     </div>
 </a>

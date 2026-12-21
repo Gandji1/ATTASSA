@@ -453,6 +453,13 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             return [...(this.$refs.stage?.querySelectorAll('.lk-tile') || [])].filter(t => t.dataset.identity !== host)
                 .map(t => t.querySelector('video')).filter(v => v && v.videoWidth > 0 && v.readyState >= 2);
         },
+        /** Le duel tel que le voient les spectateurs (noms, chrono, barre, scores, vainqueur), pour la rediffusion. */
+        battleForRecording() {
+            const b = this.battle;
+            if (!b || !['active', 'ended'].includes(b.status)) return null;
+            return { hostName: b.host.name, oppName: b.opponent.name, clock: b.status === 'active' ? this.battleClock() : 'VS', pct: this.battlePct(),
+                hostScore: this.fmt(b.host.score), oppScore: this.fmt(b.opponent.score), result: b.status === 'ended' ? this.battleWinnerName() : '' };
+        },
         hostSource() { return this.cam?.canvas || this.$refs.stage?.querySelector(`.lk-tile[data-identity="u${this.hostId}"] video`); },
         async recEvaluate() {
             if (this._recBusy || !this.recorder || this.status !== 'live') return;
@@ -482,7 +489,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
                         this._mixWarned = true;
                         window.toast?.('Touchez l\'écran une fois pour enregistrer aussi la voix de vos invités.', 'warning');
                     }
-                    this.comp ??= window.noReactive(new LiveCompositor({ getHost: () => this.hostSource(), getGuests: () => this.guestVideos() }));
+                    this.comp ??= window.noReactive(new LiveCompositor({ getHost: () => this.hostSource(), getGuests: () => this.guestVideos(), getBattle: () => this.battleForRecording() }));
                     video = this.comp.start();
                 }
                 if (!video) return;

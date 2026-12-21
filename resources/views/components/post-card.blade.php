@@ -11,6 +11,7 @@ $myRxn     = data_get($post, 'my_reaction') ?? data_get($post, 'user_reaction');
 $rxnCount  = (int) (data_get($post, 'reactions_count') ?? data_get($post, 'reactions_total') ?? 0);
 $cmtCount  = (int) (data_get($post, 'comments_count') ?? 0);
 $shCount   = (int) (data_get($post, 'shares_count') ?? 0);
+$viewCount = (int) ($isModel ? $post->total_views : (data_get($post, 'views_count') ?? 0));
 $postId    = data_get($post, 'id');
 $content   = (string) (data_get($post, 'content') ?? '');
 $isPinned  = (bool) data_get($post, 'is_pinned');
@@ -62,12 +63,13 @@ $isSaved = $me && $isModel
     : false;
 @endphp
 
-<article class="post-card mb-3" id="post-{{ $postId }}"
+<article class="post-card mb-3" id="post-{{ $postId }}" data-view-post="{{ $postId }}"@if($isMine) data-mine="1"@endif
          x-data="{...postManager({id:{{ $postId }}, content:@js($content), editedAt:@js($editedAt ? (string) $editedAt : null), privacy:@js($privacy), commentsDisabled:@js($commentsOff), reactionsDisabled:@js($reactionsOff), allowDownload:@js($allowDl), canChangePrivacy:@js($isMine && $isProfilePost), lists:@js(array_map('intval', $custom['lists'] ?? [])), except:@js(array_map('intval', $custom['except'] ?? [])), defaultPrivacy:@js($me?->privacy_posts_default ?? 'friends'), saved:@js($isSaved)}),
-                  showComments:false, showShareMenu:false, rxnTotal:{{ $rxnCount }}, cmtTotal:{{ $cmtCount }}, shares:{{ $shCount }},
+                  showComments:false, showShareMenu:false, rxnTotal:{{ $rxnCount }}, cmtTotal:{{ $cmtCount }}, shares:{{ $shCount }}, views:{{ $viewCount }},
                   get privIcon(){ return ({public:'globe',friends:'users',only_me:'lock',custom:'settings'})[this.privacy] || '{{ $privIcon }}' } }"
          x-on:reactions-changed="rxnTotal=$event.detail.total"
          x-on:comments-changed="cmtTotal=$event.detail.total"
+         x-on:post-views.window="if ($event.detail.id === {{ $postId }}) views = Math.max(views, $event.detail.total)"
          itemscope itemtype="https://schema.org/SocialMediaPosting">
 
     {{-- Badge épinglé / sponsorisé --}}
@@ -286,9 +288,10 @@ $isSaved = $me && $isModel
     @endif
 
     {{-- Stats réactions/commentaires/partages --}}
-    <div class="post-stats px-4 py-1" x-show="rxnTotal > 0 || cmtTotal > 0 || shares > 0" @if($rxnCount + $cmtCount + $shCount === 0) x-cloak @endif>
+    <div class="post-stats px-4 py-1">
         <span class="text-sm text-muted"><span x-show="rxnTotal > 0">👍❤️ <span x-text="rxnTotal">{{ $rxnCount }}</span></span></span>
         <div class="flex gap-4 text-sm text-muted">
+            <span class="inline-flex items-center gap-1" data-views title="Nombre de vues"><x-icon name="eye" class="inline-block w-[1.1em] h-[1.1em]" /> <span x-text="window.compactNumber(views)">{{ number_format($viewCount, 0, ',', ' ') }}</span> <span class="sr-only">vues</span></span>
             <button x-show="cmtTotal > 0" @click="{{ $me ? 'showComments=!showComments' : "\$store.login.ask('lire les commentaires')" }}" class="hover:underline"><span x-text="cmtTotal">{{ $cmtCount }}</span> commentaire<span x-show="cmtTotal > 1">s</span></button>
             <span x-show="shares > 0"><span x-text="shares">{{ $shCount }}</span> partage<span x-show="shares > 1">s</span></span>
         </div>

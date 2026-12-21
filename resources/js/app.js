@@ -13,6 +13,15 @@ import persist  from '@alpinejs/persist';
 import collapse from '@alpinejs/collapse';
 import focus    from '@alpinejs/focus';
 import intersect from '@alpinejs/intersect';
+
+/* Nombre compact (1,2 k · 3 M) : défini avant le démarrage d'Alpine, qui l'utilise dans les modèles */
+window.compactNumber = (n) => {
+    n = Number(n) || 0;
+    if (n >= 1e6) return (n / 1e6).toFixed(n >= 1e7 ? 0 : 1).replace('.0', '') + ' M';
+    if (n >= 1e4) return (n / 1e3).toFixed(n >= 1e5 ? 0 : 1).replace('.0', '') + ' k';
+    return n.toLocaleString('fr-FR');
+};
+
 import morph    from '@alpinejs/morph';
 
 Alpine.plugin(persist);
@@ -2223,3 +2232,49 @@ window.Alpine = Alpine;
 registerPwa(Alpine);
 registerLiveFeed();
 Alpine.start();
+
+/* ── Compteur de vues des publications ───────────────────────────────────────────────────────────
+ * Une publication est « vue » quand au moins la moitié reste à l'écran pendant 1 s (texte, photo, vidéo, audio…).
+ * Les vues sont envoyées par lots toutes les 3 s ; le serveur ne compte qu'une vue par personne et par jour
+ * (visiteurs sans compte compris) et jamais celle de l'auteur. Le nombre affiché à côté de l'œil se met à jour. */
+(() => {
+    if (!('IntersectionObserver' in window)) return;
+    const seen = new Set(), queue = new Set(), timers = new Map();
+    let flushTimer = null;
+    const flush = () => {
+        flushTimer = null;
+        const ids = [...queue].slice(0, 30); ids.forEach(i => queue.delete(i));
+        if (!ids.length) return;
+        fetch('/posts/views', {
+            method: 'POST', credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': window.csrfToken || '' },
+            body: JSON.stringify({ ids }), keepalive: true,
+        }).then(r => r.ok ? r.json() : null).then(d => {
+            Object.entries(d?.views || {}).forEach(([id, total]) => window.dispatchEvent(new CustomEvent('post-views', { detail: { id: Number(id), total: Number(total) } })));
+        }).catch(() => {});
+        if (queue.size) flushTimer = setTimeout(flush, 3000);
+    };
+    const mark = (id) => { seen.add(id); queue.add(id); if (!flushTimer) flushTimer = setTimeout(flush, 3000); };
+    const io = new IntersectionObserver((entries) => {
+        entries.forEach(e => {
+            const el = e.target, id = Number(el.dataset.viewPost);
+            const enough = e.isIntersecting && (e.intersectionRatio >= 0.5 || e.intersectionRect.height >= window.innerHeight * 0.5);
+            if (enough && !seen.has(id) && !timers.has(el)) {
+                timers.set(el, setTimeout(() => { timers.delete(el); mark(id); io.unobserve(el); }, 1000));
+            } else if (!enough && timers.has(el)) { clearTimeout(timers.get(el)); timers.delete(el); }
+        });
+    }, { threshold: [0, 0.25, 0.5, 0.75, 1] });
+    const watch = (root) => {
+        (root.matches?.('[data-view-post]') ? [root] : []).concat([...(root.querySelectorAll?.('[data-view-post]') || [])]).forEach(el => {
+            if (el.dataset.mine || el.dataset.viewWatched) return;
+            el.dataset.viewWatched = '1'; io.observe(el);
+        });
+    };
+    const start = () => {
+        watch(document.body);
+        // Publications ajoutées plus tard (défilement infini, arrivée en direct)
+        new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => n.nodeType === 1 && watch(n)))).observe(document.body, { childList: true, subtree: true });
+    };
+    document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', start) : start();
+    window.addEventListener('pagehide', () => { if (queue.size && navigator.sendBeacon) { const fd = new FormData(); fd.append('_token', window.csrfToken || ''); [...queue].slice(0, 30).forEach(i => fd.append('ids[]', i)); navigator.sendBeacon('/posts/views', fd); } });
+})();

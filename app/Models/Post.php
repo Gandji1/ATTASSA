@@ -12,7 +12,7 @@ class Post extends Model {
         'location_name','location_lat','location_lng','link_url','link_title',
         'link_description','link_image','shared_post_id','shared_message',
         'is_pinned','is_sponsored','comments_disabled','reactions_disabled','allow_download',
-        'tagged_with','tagged_users','attachable_type','attachable_id','views_count','shares_count','published_at','edited_at','subscribers_only','group_section_id',
+        'tagged_with','tagged_users','attachable_type','attachable_id','views_count','guest_views_count','shares_count','published_at','edited_at','subscribers_only','group_section_id',
     ];
     protected $casts = [
         'privacy_custom'=>'array','tagged_users'=>'array','is_pinned'=>'boolean',
@@ -56,6 +56,9 @@ class Post extends Model {
         return $this->reactions()->where('user_id',$userId)->value('type');
     }
     public function incrementViews(): void { $this->increment('views_count'); }
+
+    /** Vues affichées : membres + visiteurs. Les gains des créateurs ne reposent que sur views_count (membres). */
+    public function getTotalViewsAttribute(): int { return (int) $this->views_count + (int) $this->guest_views_count; }
 
     public function scopeWithMyReaction($query, int $userId)
     {
