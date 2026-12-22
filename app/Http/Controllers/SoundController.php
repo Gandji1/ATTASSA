@@ -14,14 +14,10 @@ use Illuminate\Support\Facades\DB;
 /** Découvrir les sons (tendance, nouveautés, favoris, recherche) et page d'un son (qui l'a créé, combien de vidéos l'utilisent, toutes ces vidéos). */
 class SoundController extends Controller
 {
-    public function index(Request $request)
+    /** Requête des sons visibles par ce membre pour un onglet, une catégorie et une recherche (page des sons et sélecteur du studio). */
+    private function listing(\App\Models\User $me, string $tab, ?string $cat, string $q)
     {
-        $me = Auth::user();
-        $tab = in_array($request->query('tab'), ['trend', 'new', 'fav', 'mine', 'library'], true) ? $request->query('tab') : 'trend';
-        $cat = array_key_exists((string) $request->query('cat'), Sound::CATEGORIES) ? $request->query('cat') : null;
-        $q = trim((string) $request->query('q', ''));
         $week = now()->subDays(7);
-
         // « Mes sons » montre tout ce qui m'appartient, y compris ce qui est en cours de traitement ou refusé ; le reste, uniquement ce que je peux utiliser.
         $sounds = ($tab === 'mine' ? Sound::query()->where('sounds.user_id', $me->id) : Sound::query()->usableBy($me))
             ->with(['user', 'sourceReel'])
@@ -51,6 +47,30 @@ class SoundController extends Controller
         } else {
             $sounds->orderByDesc('trend_score')->latest('sounds.id');
         }
+
+        return $sounds;
+    }
+
+    /** Sélecteur de musique du studio de reels : les sons utilisables, en JSON (écoute directe, choix sans quitter le studio). */
+    public function pick(Request $request)
+    {
+        $me = Auth::user();
+        $tab = in_array($request->query('tab'), ['trend', 'new', 'fav', 'mine', 'library'], true) ? $request->query('tab') : 'trend';
+        $items = $this->listing($me, $tab, null, trim((string) $request->query('q', '')))
+            ->where('sounds.status', 'ready')->limit(30)->get()
+            ->map(fn ($s) => ['id' => $s->id, 'title' => $s->title, 'artist' => $s->artist ?: $s->user?->full_name, 'duration' => (int) $s->duration,
+                'url' => $s->audio_url, 'uses' => (int) $s->uses_count, 'category' => $s->category_label]);
+        return response()->json(['sounds' => $items]);
+    }
+
+    public function index(Request $request)
+    {
+        $me = Auth::user();
+        $tab = in_array($request->query('tab'), ['trend', 'new', 'fav', 'mine', 'library'], true) ? $request->query('tab') : 'trend';
+        $cat = array_key_exists((string) $request->query('cat'), Sound::CATEGORIES) ? $request->query('cat') : null;
+        $q = trim((string) $request->query('q', ''));
+
+        $sounds = $this->listing($me, $tab, $cat, $q);
 
         $processing = $tab === 'mine' ? Sound::where('user_id', $me->id)->where('status', 'processing')->count() : 0;
         return view('sounds.index', ['sounds' => $sounds->paginate(20)->withQueryString(), 'tab' => $tab, 'q' => $q, 'cat' => $cat, 'processing' => $processing]);

@@ -315,4 +315,46 @@ class GroupesEtVerificationTest extends TestCase
         $this->assertFalse($u->fresh()->is_verified);
         $this->actingAs($admin)->get('/admin/verification?status=rejected')->assertOk()->assertSee('Pièce illisible');
     }
+
+    public function test_photo_couverture_parametres_et_questions_d_adhesion_du_groupe(): void
+    {
+        Storage::fake(media_disk());
+        [$g, $owner] = $this->groupe();
+        $passant = User::factory()->create();
+        $img = fn (int $w, int $h) => UploadedFile::fake()->image('i.jpg', $w, $h);
+        // Boutons visibles seulement pour les administrateurs du groupe
+        $this->actingAs($owner)->get("/groups/{$g->slug}")->assertOk()->assertSee('data-edit-cover', false)->assertSee('data-edit-avatar', false);
+        $this->actingAs($passant)->get("/groups/{$g->slug}")->assertOk()->assertDontSee('data-edit-cover', false);
+        $this->actingAs($passant)->postJson("/groups/{$g->slug}/cover", ['cover' => $img(1640, 624)])->assertForbidden();
+        $this->actingAs($owner)->postJson("/groups/{$g->slug}/cover", ['cover' => $img(1640, 624)])->assertOk()->assertJsonStructure(['cover_url']);
+        $this->actingAs($owner)->postJson("/groups/{$g->slug}/avatar", ['avatar' => $img(400, 400)])->assertOk();
+        $g->refresh();
+        Storage::disk(media_disk())->assertExists($g->cover_photo);
+        $ancienne = $g->cover_photo;
+        $this->actingAs($owner)->deleteJson("/groups/{$g->slug}/cover")->assertOk();
+        $this->assertNull($g->fresh()->cover_photo);
+        Storage::disk(media_disk())->assertMissing($ancienne);
+        $this->actingAs($owner)->get("/groups/{$g->slug}/settings")->assertOk()->assertSee('data-group-images', false)->assertSee('data-group-privacy', false)->assertSee('data-group-approval', false);
+
+        // Paramètres complets : catégorie, lieu, confidentialité, adhésion, règles, questions (3 au plus)
+        $this->actingAs($passant)->putJson("/groups/{$g->slug}", ['name' => 'Pirate'])->assertForbidden();
+        $this->actingAs($owner)->putJson("/groups/{$g->slug}", ['questions' => ['a', 'b', 'c', 'd']])->assertStatus(422);
+        $this->actingAs($owner)->putJson("/groups/{$g->slug}", [
+            'name' => 'Les Dev Africains', 'category' => 'Technologie', 'location' => 'Cotonou', 'privacy' => 'private', 'approval' => 'manual',
+            'rules' => ['Soyez courtois', ' ', 'Pas de spam'], 'questions' => ['Pourquoi nous rejoindre ?'],
+        ])->assertOk();
+        $g->refresh();
+        $this->assertSame(['private', 'manual', 'Technologie', 'Cotonou'], [$g->privacy, $g->approval, $g->category, $g->location]);
+        $this->assertSame(['Soyez courtois', 'Pas de spam'], $g->rules);
+        // Un grand groupe privé ne peut plus devenir public
+        $g->update(['members_count' => 6000]);
+        $this->actingAs($owner)->putJson("/groups/{$g->slug}", ['privacy' => 'public'])->assertStatus(422);
+
+        // Questions d'adhésion : réponse obligatoire, visible des administrateurs dans la demande
+        $this->actingAs($passant)->get("/groups/{$g->slug}")->assertOk()->assertSee('data-join-questions', false);
+        $this->actingAs($passant)->postJson("/groups/{$g->slug}/join")->assertStatus(422);
+        $this->actingAs($passant)->postJson("/groups/{$g->slug}/join", ['answers' => ['  ']])->assertStatus(422);
+        $this->actingAs($passant)->postJson("/groups/{$g->slug}/join", ['answers' => ['Pour apprendre']])->assertOk()->assertJson(['status' => 'pending']);
+        $this->actingAs($owner)->get("/groups/{$g->slug}/members")->assertOk()->assertSee('data-join-answer', false)->assertSee('Pour apprendre');
+    }
 }

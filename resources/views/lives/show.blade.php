@@ -16,7 +16,7 @@
   <div class="lv-stage {{ $isHost ? 'lv-is-host' : '' }}" :class="{ 'lv-ui-off': uiHidden }">
 
     {{-- Vidéo (LiveKit) --}}
-    <div x-ref="stage" class="lk-stage lk-stage-live lv-video" :data-n="tiles" :data-layout="effLayout" :class="{ 'lv-battle-on': battle && battle.status==='active' }"></div>
+    <div x-ref="stage" class="lk-stage lk-stage-live lv-video" :data-n="tiles" :data-cols="tiles > 12 ? 4 : (tiles > 8 ? 3 : (tiles > 4 ? 2 : null))" :data-layout="effLayout" :class="{ 'lv-battle-on': battle && battle.status==='active' }"></div>
     <div x-ref="audio" style="display:none"></div>
 
     {{-- Fond tant que la vidéo n'est pas là --}}
@@ -170,6 +170,10 @@
 
     {{-- ═══ Barre du bas : discussion ═══ --}}
     <div class="lv-actions" data-no-tap data-no-swipe>
+        @unless($isHost)
+        <button type="button" class="lv-joinpill" x-show="canAskToJoin" x-cloak @click.stop="askToJoin()" data-join-pill><svg class="lv-i lv-i-sm"><use href="#i-users"/></svg> Demander à rejoindre le live</button>
+        <button type="button" class="lv-joinpill wait" x-show="invite && invite.status==='requested' && role==='viewer'" x-cloak @click.stop="cancelRequest()"><svg class="lv-i lv-i-sm"><use href="#i-x"/></svg> Demande envoyée · annuler</button>
+        @endunless
         <template x-if="status==='live'">
             <div class="lv-actions-row">
                 <form class="lv-input-wrap" @submit.prevent="send()" x-show="allowComments">
@@ -310,7 +314,7 @@
 
     {{-- Invités (hôte et modérateurs) --}}
     <div class="lv-sheet" x-show="panel==='guests'" x-cloak data-no-tap @click.stop>
-        <div class="lv-sheet-head"><b>Monter sur scène</b><small class="opacity-70">3 invités au maximum</small></div>
+        <div class="lv-sheet-head"><b>Monter sur scène</b><small class="opacity-70" x-show="invPicked.length" x-text="invPicked.length + ' coché(s)'"></small></div>
         <div class="p-3 space-y-3 lv-scroll">
             <div x-show="requests.length" x-cloak>
                 <p class="lv-sub">Demandes</p>
@@ -322,6 +326,20 @@
                     <button class="btn btn-ghost btn-sm" x-show="isHost && g.status==='joined'" @click="setFocus(layoutFocus===g.id ? null : g.id)" x-text="layoutFocus===g.id ? 'Vedette ✓' : 'Vedette'"></button>
                     <button class="btn btn-ghost btn-sm" x-show="isHost" @click="removeGuest(g.id)">Retirer</button></div></template>
             </div>
+            <div data-invite-list>
+                <p class="lv-sub">Inviter sur scène</p>
+                <input type="search" class="input w-full" placeholder="Chercher un ami ou n'importe quel membre…" x-model="invQuery" @input="searchInvitables()" data-invite-search>
+                <p class="text-sm opacity-70 mt-2" x-show="invLoading">Chargement…</p>
+                <div class="mt-2" x-show="friendsList.length" x-cloak>
+                    <div class="flex items-center justify-between mb-1"><p class="lv-sub !mb-0">Mes amis</p><button type="button" class="text-xs font-bold" style="color:#ff6b8b" @click="pickAll(friendsList)" data-pick-friends>Tout cocher</button></div>
+                    <template x-for="u in friendsList" :key="u.id"><label class="lv-row lv-pick" :class="{ picked: isPicked(u) }"><input type="checkbox" :checked="isPicked(u)" :disabled="!!u.state" @change="togglePick(u)" data-pick><img :src="u.avatar" class="lv-row-avatar" alt=""><span class="flex-1" x-text="u.name"></span><small class="opacity-70" x-show="u.state" x-text="u.state==='joined' ? 'sur scène' : (u.state==='invited' ? 'invité' : 'demande')"></small></label></template>
+                </div>
+                <div class="mt-3" x-show="othersList.length" x-cloak>
+                    <div class="flex items-center justify-between mb-1"><p class="lv-sub !mb-0">Autres personnes</p><button type="button" class="text-xs font-bold" style="color:#ff6b8b" @click="pickAll(othersList)">Tout cocher</button></div>
+                    <template x-for="u in othersList" :key="u.id"><label class="lv-row lv-pick" :class="{ picked: isPicked(u) }"><input type="checkbox" :checked="isPicked(u)" :disabled="!!u.state" @change="togglePick(u)" data-pick><img :src="u.avatar" class="lv-row-avatar" alt=""><span class="flex-1" x-text="u.name"></span><small class="opacity-70" x-text="u.state ? (u.state==='joined' ? 'sur scène' : (u.state==='invited' ? 'invité' : 'demande')) : (u.why==='viewer' ? 'regarde' : '')"></small></label></template>
+                </div>
+                <p class="text-sm opacity-70 mt-2" x-show="!invitables.length && !invLoading">Aucun résultat. Tapez un nom pour chercher n'importe quel membre.</p>
+            </div>
             <div x-show="isHost" x-cloak>
                 <p class="lv-sub">Disposition de l'écran</p>
                 <div class="lv-layouts" data-layouts>
@@ -329,15 +347,9 @@
                 </div>
                 <label class="lv-toggle"><input type="checkbox" :checked="allowJoinRequests" @change="toggleRequests()"> Autoriser les spectateurs à demander à rejoindre</label>
             </div>
-            <div>
-                <p class="lv-sub">Inviter</p>
-                <input type="search" class="input w-full" placeholder="Chercher un spectateur ou un ami…" x-model="invQuery" @input="searchInvitables()" data-invite-search>
-                <div class="mt-2 space-y-1">
-                    <template x-for="u in invitables" :key="u.id"><div class="lv-row"><img :src="u.avatar" class="lv-row-avatar" alt=""><span class="flex-1" x-text="u.name"></span><small class="opacity-70" x-text="u.why==='viewer' ? 'regarde' : (u.why==='request' ? 'demande' : 'ami')"></small>
-                        <button class="btn btn-primary btn-sm" x-show="!u.state" @click="inviteUser(u)">Inviter</button><small class="opacity-70" x-show="u.state && !(u.why==='request' && u.state==='requested')" x-text="u.state==='joined' ? 'sur scène' : (u.state==='invited' ? 'invité' : 'demande')"></small></div></template>
-                    <p class="text-sm opacity-70" x-show="!invitables.length && !invLoading">Personne à inviter pour le moment : les spectateurs apparaissent ici dès qu'ils rejoignent le live.</p>
-                </div>
-            </div>
+        </div>
+        <div class="lv-pick-bar" x-show="invPicked.length" x-cloak>
+            <button type="button" class="btn btn-primary w-full" @click="inviteSelected()" :disabled="invSending" data-invite-send><span x-text="invSending ? 'Envoi…' : 'Inviter ' + invPicked.length + (invPicked.length > 1 ? ' personnes' : ' personne')"></span></button>
         </div>
     </div>
 

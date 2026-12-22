@@ -89,7 +89,7 @@ class GroupController extends Controller
         return response()->json(['group_id'=>$group->id,'slug'=>$group->slug], 201);
     }
 
-    public function join(Group $group) {
+    public function join(Request $request, Group $group) {
         abort_if($group->privacy === 'secret', 403);
         $user = Auth::user();
         if ($ban = $group->activeBan($user->id)) {
@@ -98,8 +98,20 @@ class GroupController extends Controller
         if ($group->members()->where('user_id', $user->id)->exists()) {
             return response()->json(['status' => $group->isMember($user->id) ? 'already_member' : 'pending']);
         }
+        // Questions d'adhésion : une réponse à chacune
+        $answers = null;
+        if (! empty($group->questions)) {
+            $request->validate(['answers' => 'required|array', 'answers.*' => 'nullable|string|max:500']);
+            $given = array_values((array) $request->input('answers'));
+            $answers = [];
+            foreach (array_values($group->questions) as $i => $q) {
+                $a = trim((string) ($given[$i] ?? ''));
+                abort_if($a === '', 422, 'Répondez à toutes les questions pour rejoindre le groupe.');
+                $answers[] = ['question' => $q, 'answer' => $a];
+            }
+        }
         $status = $group->approval === 'auto' ? 'approved' : 'pending';
-        $group->members()->create(['user_id'=>$user->id,'status'=>$status,'approved_at'=>$status==='approved' ? now():null]);
+        $group->members()->create(['user_id'=>$user->id,'status'=>$status,'approved_at'=>$status==='approved' ? now():null,'question_answers'=>$answers]);
         if ($status === 'approved') $group->increment('members_count');
         return response()->json(['status'=>$status]);
     }
@@ -175,6 +187,8 @@ class GroupController extends Controller
     /** Épingle une publication du groupe comme annonce (en haut du groupe, avec notification aux membres). */
     // ─── Rubriques du groupe ─────────────────────────────────────────────────
     private const MAX_SECTIONS = 20;
+    private const MAX_QUESTIONS = 3;
+    private const MAX_MEMBERS_TO_GO_PUBLIC = 5000;
 
     public function storeSection(Request $request, Group $group) {
         abort_unless($group->isStaff(Auth::id()), 403);
@@ -240,9 +254,68 @@ class GroupController extends Controller
     }
 
     public function update(Request $request, Group $group) {
-        abort_unless($group->userRole(Auth::id()) === 'admin' || $group->user_id === Auth::id(), 403);
-        $group->update($request->validate(['name'=>'string|max:100','description'=>'nullable|string|max:3000','rules'=>'nullable|array']));
+        $this->authorizeAdmin($group);
+        $data = $request->validate([
+            'name'        => 'sometimes|required|string|max:100',
+            'description' => 'nullable|string|max:3000',
+            'category'    => 'nullable|string|max:80',
+            'location'    => 'nullable|string|max:150',
+            'privacy'     => 'sometimes|in:public,private,secret',
+            'approval'    => 'sometimes|in:auto,manual',
+            'rules'       => 'nullable|array|max:15',
+            'rules.*'     => 'nullable|string|max:300',
+            'questions'   => 'nullable|array|max:'.self::MAX_QUESTIONS,
+            'questions.*' => 'nullable|string|max:200',
+        ]);
+        // Comme sur Facebook : un groupe qui compte déjà beaucoup de membres ne peut plus devenir public
+        if (($data['privacy'] ?? $group->privacy) === 'public' && $group->privacy !== 'public' && $group->members_count > self::MAX_MEMBERS_TO_GO_PUBLIC) {
+            abort(422, 'Un groupe de plus de '.number_format(self::MAX_MEMBERS_TO_GO_PUBLIC, 0, ',', ' ').' membres ne peut plus passer en public.');
+        }
+        foreach (['rules', 'questions'] as $k) {
+            if (array_key_exists($k, $data)) $data[$k] = array_values(array_filter(array_map(fn ($v) => trim((string) $v), $data[$k] ?? []), 'strlen')) ?: null;
+        }
+        $group->update($data);
         return response()->json(['success'=>true]);
+    }
+
+    private function authorizeAdmin(Group $group): void {
+        abort_unless($group->userRole(Auth::id()) === 'admin' || $group->user_id === Auth::id(), 403, "Seuls les administrateurs du groupe peuvent faire cela.");
+    }
+
+    public function updateAvatar(Request $request, Group $group) {
+        $this->authorizeAdmin($group);
+        $request->validate(['avatar' => 'required|image|max:5120']);
+        $old = $group->avatar;
+        $path = app(\App\Services\ImageProcessor::class)->storePath($request->file('avatar'), 'groups/avatars', 'avatar');
+        $group->update(['avatar' => $path]);
+        $this->forget($old);
+        return response()->json(['avatar_url' => $group->avatar_url]);
+    }
+
+    public function updateCover(Request $request, Group $group) {
+        $this->authorizeAdmin($group);
+        $request->validate(['cover' => 'required|image|max:10240']);
+        $old = $group->cover_photo;
+        $path = app(\App\Services\ImageProcessor::class)->storePath($request->file('cover'), 'groups/covers', 'cover');
+        $group->update(['cover_photo' => $path]);
+        $this->forget($old);
+        return response()->json(['cover_url' => $group->cover_url]);
+    }
+
+    public function removeAvatar(Group $group) {
+        $this->authorizeAdmin($group);
+        $old = $group->avatar; $group->update(['avatar' => null]); $this->forget($old);
+        return response()->json(['avatar_url' => $group->avatar_url]);
+    }
+
+    public function removeCover(Group $group) {
+        $this->authorizeAdmin($group);
+        $old = $group->cover_photo; $group->update(['cover_photo' => null]); $this->forget($old);
+        return response()->json(['cover_url' => $group->cover_url]);
+    }
+
+    private function forget(?string $path): void {
+        if ($path && ! str_starts_with($path, 'http')) \Illuminate\Support\Facades\Storage::disk(media_disk())->delete($path);
     }
 
     /** Paramètres du groupe : administrateurs du groupe seulement (nom, description, règles, suppression par le créateur). */

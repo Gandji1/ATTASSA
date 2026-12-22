@@ -474,4 +474,37 @@ class PagesTest extends TestCase
         for ($i = 0; $i < 18; $i++) $this->page($u);
         $this->actingAs($u)->postJson('/pages', ['name' => 'De trop', 'category' => 'Autre'])->assertStatus(422);
     }
+
+    public function test_photo_de_profil_couverture_et_horaires_se_gerent_depuis_la_page(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake(media_disk());
+        $owner = $this->membre(); $passant = $this->membre();
+        $page = $this->page($owner, ['description' => null]);
+        // Le propriétaire voit les boutons de modification et la liste « Terminez la configuration » ; un visiteur ne voit ni l'un ni l'autre
+        $this->actingAs($owner)->get('/pages/'.$page->slug)->assertOk()->assertSee('data-edit-cover', false)->assertSee('data-edit-avatar', false)->assertSee('data-page-setup', false)->assertSee('data-image-editor', false);
+        $this->actingAs($passant)->get('/pages/'.$page->slug)->assertOk()->assertDontSee('data-edit-cover', false)->assertDontSee('data-page-setup', false);
+        // Envoi : seule l'équipe peut modifier ; une image invalide est refusée
+        $img = fn (string $nom, int $w, int $h) => \Illuminate\Http\UploadedFile::fake()->image($nom, $w, $h);
+        $this->actingAs($passant)->postJson("/pages/{$page->slug}/avatar", ['avatar' => $img('a.jpg', 200, 200)])->assertForbidden();
+        $this->actingAs($owner)->postJson("/pages/{$page->slug}/cover", ['cover' => \Illuminate\Http\UploadedFile::fake()->create('x.pdf', 10, 'application/pdf')])->assertStatus(422);
+        $this->actingAs($owner)->postJson("/pages/{$page->slug}/avatar", ['avatar' => $img('a.jpg', 400, 400)])->assertOk()->assertJsonStructure(['avatar_url']);
+        $this->actingAs($owner)->postJson("/pages/{$page->slug}/cover", ['cover' => $img('c.jpg', 1640, 624)])->assertOk()->assertJsonStructure(['cover_url']);
+        $page->refresh();
+        $this->assertNotNull($page->avatar); $this->assertNotNull($page->cover_photo);
+        \Illuminate\Support\Facades\Storage::disk(media_disk())->assertExists($page->avatar);
+        // Suppression : l'image revient à celle par défaut et le fichier disparaît
+        $ancien = $page->avatar;
+        $this->actingAs($passant)->deleteJson("/pages/{$page->slug}/avatar")->assertForbidden();
+        $this->actingAs($owner)->deleteJson("/pages/{$page->slug}/avatar")->assertOk();
+        $this->assertNull($page->fresh()->avatar);
+        \Illuminate\Support\Facades\Storage::disk(media_disk())->assertMissing($ancien);
+        $this->actingAs($owner)->deleteJson("/pages/{$page->slug}/cover")->assertOk();
+        $this->assertNull($page->fresh()->cover_photo);
+        // Horaires : enregistrés proprement (jours inconnus ignorés), affichés dans « À propos »
+        $this->actingAs($owner)->putJson("/pages/{$page->slug}", ['hours' => ['mon' => ['open' => '08:00', 'close' => '17:30'], 'sun' => ['closed' => true], 'xyz' => ['open' => '01:00', 'close' => '02:00']]])->assertOk();
+        $this->assertSame(['mon' => ['open' => '08:00', 'close' => '17:30'], 'sun' => ['closed' => true]], $page->fresh()->hours);
+        $this->actingAs($passant)->get('/pages/'.$page->slug)->assertOk()->assertSee('data-page-hours', false)->assertSee('17:30')->assertSee('Fermé');
+        $this->actingAs($owner)->putJson("/pages/{$page->slug}", ['hours' => ['mon' => ['open' => '25:99', 'close' => '17:30']]])->assertStatus(422);
+        $this->actingAs($owner)->get("/pages/{$page->slug}/edit")->assertOk()->assertSee('data-page-images', false)->assertSee('id="page-hours"', false);
+    }
 }

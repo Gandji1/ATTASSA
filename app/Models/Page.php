@@ -14,6 +14,9 @@ class Page extends Model {
         'analyst'    => ['insights'],
     ];
 
+    /** Jours des horaires d'ouverture, dans l'ordre d'affichage. */
+    public const DAYS = ['mon' => 'Lundi', 'tue' => 'Mardi', 'wed' => 'Mercredi', 'thu' => 'Jeudi', 'fri' => 'Vendredi', 'sat' => 'Samedi', 'sun' => 'Dimanche'];
+
     protected $fillable = ['user_id','name','slug','category','description','avatar','cover_photo','email','phone','website','address','lat','lng','hours','price_range','action_button','action_button_url','is_verified','is_published','is_banned','followers_count','likes_count','rating','reviews_count','tabs','inbox_conversation_id','subscription_price','suspension_reason','suspended_at'];
     protected $casts = ['suspended_at'=>'datetime','hours'=>'array','tabs'=>'array','is_verified'=>'boolean','is_published'=>'boolean','is_banned'=>'boolean','lat'=>'decimal:7','lng'=>'decimal:7','rating'=>'decimal:2','subscription_price'=>'decimal:2'];
     public function owner()     { return $this->belongsTo(User::class,'user_id'); }

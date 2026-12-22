@@ -258,6 +258,8 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::delete('/pages/{page}/admins/{user}', [PageController::class, 'removeAdmin'])->name('pages.admins.remove');
     Route::post('/pages/{page}/posts/{post}/pin', [PageController::class, 'pinPost'])->name('pages.posts.pin');
     Route::post('/pages/{page}/avatar', [PageController::class, 'updateAvatar'])->middleware('throttle:uploads')->name('pages.avatar');
+    Route::delete('/pages/{page}/avatar', [PageController::class, 'removeAvatar'])->name('pages.avatar.remove');
+    Route::delete('/pages/{page}/cover', [PageController::class, 'removeCover'])->name('pages.cover.remove');
     Route::post('/pages/{page}/follow', [PageController::class, 'follow'])->name('pages.follow');
     Route::post('/pages/{page}/unfollow', [PageController::class, 'unfollow'])->name('pages.unfollow');
     Route::post('/pages/{page}/admins', [PageController::class, 'addAdmin'])->name('pages.admins');
@@ -277,6 +279,10 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::get('/groups/{group}', [GroupController::class, 'show'])->name('groups.show');
     Route::get('/groups/{group}/settings', [GroupController::class, 'settings'])->name('groups.settings');
     Route::put('/groups/{group}', [GroupController::class, 'update'])->name('groups.update');
+    Route::post('/groups/{group}/avatar', [GroupController::class, 'updateAvatar'])->middleware('throttle:uploads')->name('groups.avatar');
+    Route::post('/groups/{group}/cover', [GroupController::class, 'updateCover'])->middleware('throttle:uploads')->name('groups.cover');
+    Route::delete('/groups/{group}/avatar', [GroupController::class, 'removeAvatar'])->name('groups.avatar.remove');
+    Route::delete('/groups/{group}/cover', [GroupController::class, 'removeCover'])->name('groups.cover.remove');
     Route::delete('/groups/{group}', [GroupController::class, 'destroy'])->name('groups.destroy');
     Route::post('/groups/{group}/join', [GroupController::class, 'join'])->name('groups.join');
     Route::post('/groups/{group}/leave', [GroupController::class, 'leave'])->name('groups.leave');
@@ -374,6 +380,7 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::get('/comments/{comment}/reply-avatar', [ReelController::class, 'replyAvatar'])->whereNumber('comment')->name('reels.reply-avatar');
     Route::get('/sounds', [SoundController::class, 'index'])->name('sounds.index');
     Route::post('/sounds', [SoundController::class, 'store'])->middleware('throttle:20,1')->name('sounds.store');
+    Route::get('/sounds/pick', [SoundController::class, 'pick'])->name('sounds.pick');
     Route::get('/sounds/{sound}', [SoundController::class, 'show'])->name('sounds.show');
     Route::get('/sounds/{sound}/status', [SoundController::class, 'status'])->name('sounds.status');
     Route::put('/sounds/{sound}', [SoundController::class, 'update'])->name('sounds.update');

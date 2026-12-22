@@ -20,11 +20,22 @@
         setTab(t){ this.tab=t; history.replaceState(null,'', t==='posts' ? location.pathname : '#'+t) }
      }" x-on:hashchange.window="tab = location.hash === '#about' ? 'about' : (location.hash === '#reviews' ? 'reviews' : 'posts')">
     <div class="relative">
-        <img src="{{ $page->cover_url }}" alt="" class="w-full h-52 object-cover rounded-b-xl bg-gray-100">
+        <img src="{{ $page->cover_url }}" alt="" class="w-full h-52 object-cover rounded-b-xl bg-gray-100" data-img="cover">
+        @if($canEditPage)
+        <button type="button" class="absolute bottom-3 right-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/90 text-sm font-semibold shadow hover:bg-white" data-edit-cover
+                x-on:click="window.dispatchEvent(new CustomEvent('edit-image',{detail:{kind:'cover',url:'{{ route('pages.cover', $page) }}',removeUrl:'{{ route('pages.cover.remove', $page) }}',hasImage:@js((bool) $page->cover_photo)}}))"><x-icon name="camera" class="w-4 h-4" /> <span class="hidden sm:inline">Modifier la couverture</span></button>
+        @endif
         <div class="absolute -bottom-10 left-6">
-            <img src="{{ $page->avatar_url }}" alt="{{ $page->name }}" class="w-20 h-20 rounded-xl border-4 border-white shadow-lg object-cover bg-white">
+            <img src="{{ $page->avatar_url }}" alt="{{ $page->name }}" class="w-20 h-20 rounded-xl border-4 border-white shadow-lg object-cover bg-white" data-img="avatar">
+            @if($canEditPage)
+            <button type="button" class="absolute -bottom-1 -right-1 w-8 h-8 rounded-full bg-white shadow border flex items-center justify-center hover:bg-gray-50" style="border-color:var(--c-border)" aria-label="Modifier la photo de profil" title="Modifier la photo de profil" data-edit-avatar
+                    x-on:click="window.dispatchEvent(new CustomEvent('edit-image',{detail:{kind:'avatar',url:'{{ route('pages.avatar', $page) }}',removeUrl:'{{ route('pages.avatar.remove', $page) }}',hasImage:@js((bool) $page->avatar)}}))"><x-icon name="camera" class="w-4 h-4" /></button>
+            @endif
         </div>
     </div>
+    @if($canEditPage)
+        @include('partials.image-editor')
+    @endif
     <div class="card rounded-t-none border-t-0 pt-14 pb-4 px-6">
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
@@ -64,6 +75,36 @@
             <button type="button" class="tab-item" :class="tab==='reviews' && 'active'" x-on:click="setTab('reviews')">Avis @if($page->reviews_count)({{ $page->reviews_count }})@endif</button>
         </div>
     </div>
+
+    @if($canEditPage)
+        @php
+            $etapes = [
+                ['Ajoutez une photo de profil', (bool) $page->avatar, 'avatar'],
+                ['Ajoutez une photo de couverture', (bool) $page->cover_photo, 'cover'],
+                ['Décrivez votre page', filled($page->description), route('pages.edit', $page).'#page-info'],
+                ['Ajoutez un moyen de contact ou un bouton d\'action', filled($page->phone) || filled($page->email) || filled($page->website) || filled($page->action_button), route('pages.edit', $page).'#page-info'],
+                ['Indiquez vos horaires et votre adresse', ! empty($page->hours) || filled($page->address), route('pages.edit', $page).'#page-hours'],
+            ];
+            $faites = collect($etapes)->where(1, true)->count();
+        @endphp
+        @if($faites < count($etapes))
+        <div class="card card-body mt-3" data-page-setup>
+            <div class="flex items-center justify-between gap-2 mb-1"><h3 class="font-bold text-sm">Terminez la configuration de votre page</h3><span class="text-xs text-muted">{{ $faites }} / {{ count($etapes) }}</span></div>
+            <div class="h-1.5 rounded-full bg-gray-200 mb-3 overflow-hidden"><div class="h-full bg-primary" style="width:{{ round($faites / count($etapes) * 100) }}%"></div></div>
+            <ul class="space-y-1.5 text-sm">
+                @foreach($etapes as [$libelle, $fait, $cible])
+                <li class="flex items-center gap-2">
+                    <span class="w-5 h-5 rounded-full flex items-center justify-center text-xs {{ $fait ? 'bg-green-500 text-white' : 'border' }}">{{ $fait ? '✓' : '' }}</span>
+                    @if($fait)<span class="text-muted line-through">{{ $libelle }}</span>
+                    @elseif(in_array($cible, ['avatar', 'cover'], true))
+                    <button type="button" class="text-primary hover:underline text-left" x-on:click="window.dispatchEvent(new CustomEvent('edit-image',{detail:{kind:'{{ $cible }}',url:'{{ $cible === 'avatar' ? route('pages.avatar', $page) : route('pages.cover', $page) }}',removeUrl:'',hasImage:false}}))">{{ $libelle }}</button>
+                    @else<a href="{{ $cible }}" class="text-primary hover:underline">{{ $libelle }}</a>@endif
+                </li>
+                @endforeach
+            </ul>
+        </div>
+        @endif
+    @endif
 
     {{-- Publications --}}
     <div x-show="tab==='posts'" class="mt-4 max-w-xl mx-auto space-y-4 px-2">
@@ -115,6 +156,16 @@
             @if($page->phone)<p><x-icon name="phone" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> <a href="tel:{{ $page->phone }}" class="hover:underline">{{ $page->phone }}</a></p>@endif
             @if($page->email)<p><x-icon name="mail" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> <a href="mailto:{{ $page->email }}" class="hover:underline">{{ $page->email }}</a></p>@endif
             @if($page->price_range)<p><x-icon name="wallet" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ $page->price_range }}</p>@endif
+            @if(! empty($page->hours))
+            <div data-page-hours>
+                <p class="flex items-center gap-1 font-semibold"><x-icon name="clock" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Horaires</p>
+                <ul class="mt-1 space-y-0.5 text-muted">
+                    @foreach(\App\Models\Page::DAYS as $k => $jour)
+                    <li class="flex justify-between gap-4"><span>{{ $jour }}</span><span>@if(! isset($page->hours[$k]))—@elseif(! empty($page->hours[$k]['closed']))Fermé@else{{ $page->hours[$k]['open'] }} – {{ $page->hours[$k]['close'] }}@endif</span></li>
+                    @endforeach
+                </ul>
+            </div>
+            @endif
             <p class="text-muted text-xs">Créée {{ $page->created_at->diffForHumans() }} · propriétaire : <a href="/{{ $page->owner->username }}" class="hover:underline">{{ $page->owner->full_name }}</a></p>
         </div>
     </div>

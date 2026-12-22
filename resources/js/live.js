@@ -25,11 +25,11 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
         id: cfg.id, isHost: cfg.isHost, status: cfg.status, ready: cfg.ready, hostId: cfg.hostId, hostName: cfg.hostName,
         authId: Number(window.authUserId || 0), role: cfg.isHost ? 'host' : 'viewer',
         invite: cfg.invite, guests: cfg.guests || [], canModerate: cfg.canModerate, following: cfg.following,
-        room: null, connection: 'idle', tiles: 0, audioBlocked: false, micOn: true, camOn: true, error: '',
+        room: null, connection: 'idle', tiles: 0, audioBlocked: false, micOn: true, camOn: true, error: '', mediaProblem: '',
         // ── temps réel ───────────────────────────────────────────────
         viewers: 0, likes: 0, favorites: 0, commentsCount: 0, isFavorite: !!cfg.favorite, giftsTotal: 0, goal: null, pinned: null, topGifters: [], battle: null, battleAt: 0, now: Date.now(),
         slowMode: 0, allowComments: true, allowReactions: true, muted: false, slowUntil: 0,
-        layout: 'auto', layoutFocus: null, allowJoinRequests: true, invitables: [], invQuery: '', invLoading: false, _invT: null, reqBusy: false,
+        layout: 'auto', layoutFocus: null, allowJoinRequests: true, invitables: [], invQuery: '', invLoading: false, _invT: null, reqBusy: false, invPicked: [], invSending: false,
         // ── chat ─────────────────────────────────────────────────────
         messages: [], chatInput: '', modTarget: null, uiHidden: false,
         // ── cadeaux ──────────────────────────────────────────────────
@@ -97,7 +97,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             if (d.allow_join_requests !== undefined) this.allowJoinRequests = !!d.allow_join_requests;
             this.$nextTick(() => this.applyLayout());
         },
-        get effLayout() { return this.battle && this.battle.status === 'active' ? 'auto' : this.layout; },
+        get effLayout() { return (this.battle && this.battle.status === 'active') || this.tiles > 4 ? 'auto' : this.layout; },
         /** Marque la tuile mise en vedette (l'hôte par défaut) et numérote les autres (incrustation). */
         applyLayout() {
             const stage = this.$refs.stage; if (!stage) return;
@@ -436,7 +436,11 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
         },
 
         // ═════════════════════ LiveKit ═════════════════════
-        async connect() {
+        // Les connexions sont mises en file : une reconnexion (après acceptation d'une invitation, par exemple) attend la fin de la
+        // connexion en cours au lieu de l'annuler, ce qui laissait l'invité sans cadre.
+        _queue(fn) { const run = (this._cq || Promise.resolve()).catch(() => {}).then(fn); this._cq = run; return run; },
+        connect() { return this._queue(() => this._connect()); },
+        async _connect() {
             if (this.room || !this.ready) return;
             this.error = ''; this.connection = 'connecting';
             const { ok, data } = await postJson(`/live/${this.id}/token`);
@@ -444,7 +448,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             this.role = data.role;
             try {
                 this.room = await lkOpen({
-                    url: data.url, token: data.token, stage: this.$refs.stage, audioHost: this.$refs.audio, hostIdentity: 'u' + this.hostId,
+                    url: data.url, token: data.token, stage: this.$refs.stage, audioHost: this.$refs.audio, hostIdentity: 'u' + this.hostId, frames: true,
                     onTrack: (track, participant, on) => this.remoteAudio(participant.identity, track.mediaStreamTrack, on),
                     onState: (k, v) => { if (k === 'tiles') { this.tiles = v; this.$nextTick(() => this.applyLayout()); } if (k === 'connection') this.connection = v; if (k === 'audio') this.audioBlocked = !v; },
                 });
@@ -452,18 +456,38 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             } catch (e) { this.error = lkErrorMessage(e); await this.disconnect(); }
         },
         async startPublishing() {
+            // Micro et caméra sont démarrés séparément : si l'un est refusé ou absent, l'autre fonctionne quand même et le cadre de la personne
+            // reste à l'écran (photo + nom). Un bouton permet de réessayer d'activer ce qui manque.
+            this.micOn = await this.enableMic(true, true);
+            this.camOn = await this.enableCam(true, true);
+            await this.hostExtras();
+        },
+        /** Vignette et enregistrement de la rediffusion : démarrés dès que la caméra de l'hôte tourne (une seule fois). */
+        async hostExtras() {
+            if (!this.isHost || !this.camOn || this._hostStarted) return;
+            this._hostStarted = true; this.thumbLoop(); await this.startRecording().catch(() => {});
+        },
+        /** Active (ou coupe) le micro ; renvoie l'état obtenu. `quiet` : pas de message si ça échoue au démarrage. */
+        async enableMic(on, quiet = false) {
+            try { await this.room.localParticipant.setMicrophoneEnabled(on); return on; }
+            catch (e) { if (on) { this.mediaProblem = lkErrorMessage(e); if (!quiet) window.toast?.(this.mediaProblem, 'error'); else window.toast?.('Micro indisponible : ' + this.mediaProblem, 'warning'); } return false; }
+        },
+        async enableCam(on, quiet = false) {
+            const lp = this.room.localParticipant;
             try {
-                await this.room.localParticipant.setMicrophoneEnabled(true);
-                this.micOn = true; this.camOn = true;
+                if (!on) { if (this.camTrack) await this.camTrack.mute(); else await lp.setCameraEnabled(false); return false; }
+                if (this.camTrack) { await this.camTrack.unmute(); return true; }
                 const saved = sessionStorage.getItem('lv_filter') || 'none';
                 this.facing = sessionStorage.getItem('lv_facing') || 'user';
                 this.filterKey = this.filtersOk && FILTERS[saved] ? saved : 'none';
-                if (this.camPipeline) await this.publishCamera();
-                else await this.room.localParticipant.setCameraEnabled(true, { facingMode: this.facing, resolution: { width: PUBLISH_VIDEO.width, height: PUBLISH_VIDEO.height, frameRate: PUBLISH_VIDEO.fps } },
+                if (this.camPipeline) {
+                    try { await this.publishCamera(); return true; }
+                    catch (e) { this.cam?.stop(); this.cam = null; this.camTrack = null; if (e?.name === 'NotAllowedError' || e?.name === 'NotFoundError') throw e; /* canvas indisponible : caméra directe */ }
+                }
+                await lp.setCameraEnabled(true, { facingMode: this.facing, resolution: { width: PUBLISH_VIDEO.width, height: PUBLISH_VIDEO.height, frameRate: PUBLISH_VIDEO.fps } },
                     { videoEncoding: PUBLISH_VIDEO.encoding, simulcast: true });
-                if (this.isHost) this.thumbLoop();
-                if (this.isHost) await this.startRecording();
-            } catch (e) { this.error = lkErrorMessage(e); }
+                return true;
+            } catch (e) { if (on) { this.mediaProblem = lkErrorMessage(e); window.toast?.(quiet ? 'Caméra indisponible : ' + this.mediaProblem : this.mediaProblem, quiet ? 'warning' : 'error'); } return false; }
         },
         /**
          * Enregistre ce que voient les spectateurs pour la rediffusion ; voir live-recorder.js et live-compositor.js.
@@ -557,19 +581,18 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
         async disconnect() {
             const r = this.room; this.room = null;
             if (r) { try { await r.disconnect(); } catch {} }
+            // La caméra ne doit pas rester allumée quand on quitte la scène (ou qu'on se reconnecte : une nouvelle piste sera créée)
+            if (this.cam) { try { this.cam.stop(); } catch {} this.cam = null; }
+            this.camTrack = null; this._hostStarted = false;
             if (this.$refs.stage) this.$refs.stage.querySelectorAll('.lk-tile').forEach(t => t.remove());
             this.tiles = 0; this.connection = 'idle';
         },
-        async reconnect() { await this.disconnect(); await this.connect(); },
+        reconnect() { return this._queue(async () => { await this.disconnect(); await this._connect(); }); },
         enableAudio() { this.room?.startAudio(); this.audioBlocked = false; },
 
         // ═════════════════════ studio de l'hôte ═════════════════════
-        async toggleMic() { this.micOn = !this.micOn; await this.room?.localParticipant.setMicrophoneEnabled(this.micOn); },
-        async toggleCam() {
-            this.camOn = !this.camOn;
-            if (this.camTrack) { this.camOn ? await this.camTrack.unmute() : await this.camTrack.mute(); }
-            else await this.room?.localParticipant.setCameraEnabled(this.camOn);
-        },
+        async toggleMic() { if (!this.room) return; this.micOn = await this.enableMic(!this.micOn); },
+        async toggleCam() { if (!this.room) return; this.camOn = await this.enableCam(!this.camOn); await this.hostExtras(); },
         async flipCamera() {
             if (this.flipping) return; this.flipping = true;
             try {
@@ -698,7 +721,26 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             this.invLoading = false; if (ok) this.invitables = data.users || [];
         },
         searchInvitables() { clearTimeout(this._invT); this._invT = setTimeout(() => this.loadInvitables(), 250); },
-        async openGuests() { this.panel = 'guests'; this.invQuery = ''; await this.loadInvitables(); },
+        async openGuests() { this.panel = 'guests'; this.invQuery = ''; this.invPicked = []; await this.loadInvitables(); },
+        // Invitation de plusieurs personnes d'un coup (cases cochées) : amis d'abord, puis les autres, sans limite
+        get friendsList() { return this.invitables.filter(u => u.why === 'friend'); },
+        get othersList() { return this.invitables.filter(u => u.why === 'viewer' || u.why === 'other'); },
+        get selectable() { return this.invitables.filter(u => !u.state); },
+        isPicked(u) { return this.invPicked.includes(u.id); },
+        togglePick(u) { if (u.state) return; this.invPicked = this.isPicked(u) ? this.invPicked.filter(i => i !== u.id) : [...this.invPicked, u.id]; },
+        pickAll(list) { const ids = list.filter(u => !u.state).map(u => u.id); const all = ids.every(i => this.invPicked.includes(i)); this.invPicked = all ? this.invPicked.filter(i => !ids.includes(i)) : [...new Set([...this.invPicked, ...ids])]; },
+        async inviteSelected() {
+            const ids = [...this.invPicked]; if (!ids.length || this.invSending) return;
+            this.invSending = true;
+            const { ok, data } = await postJson(`/live/${this.id}/invite`, { user_ids: ids });
+            this.invSending = false;
+            if (!ok) { window.toast?.(data.message || 'Invitation impossible', 'error'); return; }
+            const done = data.ids || [];
+            this.invitables.forEach(u => { if (done.includes(u.id)) { u.state = 'invited'; if (!this.guests.find(x => x.id === u.id)) this.guests.push({ id: u.id, name: u.name, status: 'invited' }); } });
+            this.invPicked = this.invPicked.filter(i => !done.includes(i));
+            window.toast?.(done.length > 1 ? done.length + ' invitations envoyées' : 'Invitation envoyée', 'success');
+            if (Object.keys(data.skipped || {}).length) window.toast?.('Certaines personnes ne peuvent pas être invitées.', 'info');
+        },
         async inviteUser(u) {
             const { ok, data } = await postJson(`/live/${this.id}/invite`, { user_id: u.id });
             if (ok) { u.state = 'invited'; const g = this.guests.find(x => x.id === u.id); if (g) g.status = 'invited'; else this.guests.push({ id: u.id, name: u.name, status: 'invited' }); window.toast?.('Invitation envoyée à ' + u.name, 'success'); }
@@ -733,7 +775,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             if (!ok) { this.connection = 'idle'; this.error = data.message || 'Impossible de rejoindre le live.'; if (data.message && /termin/i.test(data.message)) this.status = 'ended'; return; }
             try {
                 this.room = await lkOpen({
-                    url: data.url, token: data.token, stage: this.$refs.stage, audioHost: this.$refs.audio, hostIdentity: 'u' + this.hostId,
+                    url: data.url, token: data.token, stage: this.$refs.stage, audioHost: this.$refs.audio, hostIdentity: 'u' + this.hostId, frames: true,
                     onState: (k, v) => { if (k === 'tiles') this.tiles = v; if (k === 'connection') this.connection = v; if (k === 'audio') this.audioBlocked = !v; },
                 });
             } catch (e) { this.error = lkErrorMessage(e); await this.disconnect(); }

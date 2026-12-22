@@ -142,14 +142,14 @@ class LiveKitTest extends TestCase
         $this->assertArrayNotHasKey('roomAdmin', $v);
     }
 
-    public function test_invitation_reservee_aux_amis_hote_et_limitee(): void
+    public function test_invitation_par_l_hote_sans_limite_de_nombre(): void
     {
         [$host, $ami, $etranger] = User::factory()->count(3)->create();
         $this->amis($host, $ami);
         $live = $this->live($host);
 
         $this->actingAs($etranger)->postJson("/live/{$live->id}/invite", ['user_id' => $ami->id])->assertForbidden();
-        $this->actingAs($host)->postJson("/live/{$live->id}/invite", ['user_id' => $etranger->id])->assertStatus(422);
+        $this->actingAs($host)->postJson("/live/{$live->id}/invite", ['user_id' => $etranger->id])->assertOk();
         $this->actingAs($host)->postJson("/live/{$live->id}/invite", ['user_id' => $host->id])->assertStatus(422);
 
         $autres = User::factory()->count(4)->create();
@@ -159,7 +159,7 @@ class LiveKitTest extends TestCase
         foreach ($autres as $u) {
             $codes[] = $this->actingAs($host)->postJson("/live/{$live->id}/invite", ['user_id' => $u->id])->status();
         }
-        $this->assertSame([200, 200, 422, 422], $codes); // 3 invités max
+        $this->assertSame([200, 200, 200, 200], $codes); // aucune limite d'invités
     }
 
     public function test_hote_retire_un_invite_et_la_salle_est_notifiee(): void

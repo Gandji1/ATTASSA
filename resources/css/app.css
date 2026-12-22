@@ -1406,6 +1406,14 @@ video, img, canvas, svg, iframe { transition: none !important; }
 .lk-tile { position:relative; background:#111; border-radius:.75rem; overflow:hidden; min-height:12rem; aspect-ratio:16/9; }
 .lk-stage-live .lk-tile { border-radius:0; aspect-ratio:auto; height:100%; }
 .lk-tile video { width:100%; height:100%; object-fit:cover; background:#000; }
+/* Cadre d'une personne sur scène : photo + nom tant que sa caméra est éteinte, micro barré si le micro est coupé */
+.lk-avatar { position:absolute; inset:0; display:none; align-items:center; justify-content:center; background:radial-gradient(circle at 50% 38%, #2b2d42, #12121a 72%); color:#fff; font-weight:800; font-size:2.4rem; }
+.lk-avatar img { width:min(42%, 6.5rem); aspect-ratio:1/1; border-radius:50%; object-fit:cover; border:3px solid rgba(255,255,255,.85); box-shadow:0 0 0 5px rgba(255,45,85,.35); }
+.lk-avatar:not(:has(img)) { }
+.lk-novideo .lk-avatar { display:flex; }
+.lk-novideo video { visibility:hidden; }
+.lk-mic { position:absolute; right:.5rem; bottom:.5rem; z-index:2; display:none; width:1.7rem; height:1.7rem; border-radius:50%; background:rgba(239,68,68,.92); color:#fff; align-items:center; justify-content:center; }
+.lk-micoff .lk-mic { display:inline-flex; }
 .lk-label { position:absolute; left:.5rem; bottom:.5rem; z-index:1; color:#fff; font-size:.75rem; padding:.1rem .5rem; border-radius:.5rem; background:rgba(0,0,0,.55); }
 .lk-float { position:absolute; bottom:1rem; font-size:1.75rem; animation:lk-up 2.2s ease-out forwards; }
 @keyframes lk-up { from { transform:translateY(0); opacity:1; } to { transform:translateY(-12rem); opacity:0; } }

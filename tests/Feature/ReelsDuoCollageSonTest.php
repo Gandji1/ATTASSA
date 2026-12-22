@@ -851,6 +851,13 @@ class ReelsDuoCollageSonTest extends TestCase
             // caméra (grille, lampe torche, zoom, minuteur, pause) et effets enrichis (filtres, mouvements, voix)
             ->assertSee('data-tool-grid', false)->assertSee('data-tool-torch', false)->assertSee('data-cam-zoom', false)->assertSee('data-timer', false)
             ->assertSee('data-rec-pause', false)->assertSee('data-motion', false)->assertSee('data-voice', false)->assertSee('Glitch')->assertSee('Robot');
+        // musique de fond : bouton, sélecteur et curseurs de volume ; la liste des sons utilisables arrive en JSON
+        $moi = $this->membre();
+        $son = $this->reelAvecSon($this->membre())->sound;
+        $this->actingAs($moi)->get('/reels/create')->assertOk()->assertSee('data-add-music', false)->assertSee('data-music-picker', false)->assertSee('data-music-volume', false)->assertSee('Début de la musique');
+        $r = $this->actingAs($moi)->getJson('/sounds/pick?tab=trend')->assertOk()->json('sounds');
+        $this->assertContains($son->id, array_column($r, 'id'));
+        $this->assertNotEmpty($r[0]['url']);
         // la fenêtre de publication directe offre les mêmes outils de caméra
         $this->actingAs($this->membre())->get('/')->assertOk()->assertSee('data-rec-tool-grid', false)->assertSee('data-rec-zoom', false)->assertSee('data-rec-timer', false)->assertSee('data-rec-pause', false);
     }

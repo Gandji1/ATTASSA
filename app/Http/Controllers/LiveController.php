@@ -21,7 +21,6 @@ use Illuminate\Support\Str;
 
 class LiveController extends Controller
 {
-    private const MAX_GUESTS = 3;
     private const REACTIONS = ['like' => '👍', 'love' => '❤️', 'haha' => '😂', 'wow' => '😮', 'sad' => '😢', 'angry' => '😡'];
 
     public function __construct(private LiveKitService $livekit, private LiveStateService $state) {}
@@ -313,32 +312,35 @@ class LiveController extends Controller
             ->orWhere(fn ($q) => $q->where('blocker_id', $b)->where('blocked_id', $a))->exists();
     }
 
-    private function activeGuestCount(Live $live): int
-    {
-        return $live->guests()->whereIn('status', ['invited', 'joined'])->count();
-    }
-
-    /** Invite un ami OU un spectateur présent (ou qui a demandé à monter) : l'invité voit l'invitation tout de suite. */
+    /**
+     * Invite une ou plusieurs personnes (cases cochées) : amis, spectateurs ou n'importe quel membre ; aucune limite de nombre.
+     * Chaque invité reçoit l'invitation tout de suite (temps réel + notification). `user_ids` ou, pour l'ancien format, `user_id`.
+     */
     public function inviteGuest(Request $request, Live $live) {
         $this->manager($live);
-        $data = $request->validate(['user_id'=>'required|integer|exists:users,id']);
-        $guest = User::findOrFail($data['user_id']);
-        abort_if($guest->id === $live->user_id, 422, 'L\'hôte est déjà à l\'écran.');
-        abort_if($this->blockedBetween($guest->id, Auth::id()) || $this->blockedBetween($guest->id, $live->user_id), 403, 'Cette personne ne peut pas être invitée.');
-        abort_if($live->restrictionOf($guest, 'kick'), 422, 'Cette personne a été retirée du live.');
+        $data = $request->validate([
+            'user_id'    => 'nullable|integer|exists:users,id',
+            'user_ids'   => 'nullable|array|max:500',
+            'user_ids.*' => 'integer|exists:users,id',
+        ]);
+        $ids = collect($data['user_ids'] ?? [])->push($data['user_id'] ?? null)->filter()->unique()->values();
+        abort_if($ids->isEmpty(), 422, 'Choisissez au moins une personne.');
+        $single = $ids->count() === 1 && empty($data['user_ids']);
 
-        $existing = $live->guests()->where('user_id', $guest->id)->first();
-        $ami = Auth::user()->isFriendWith($guest) || $live->user->isFriendWith($guest);
-        $present = $live->viewers()->where('user_id', $guest->id)->whereNull('left_at')->exists();
-        abort_unless($ami || $present || $existing?->status === 'requested', 422, 'Vous pouvez inviter vos amis ou les personnes qui regardent le live.');
-
-        if (! $existing || ! in_array($existing->status, ['invited', 'joined'], true)) {
-            abort_if($this->activeGuestCount($live) >= self::MAX_GUESTS, 422, 'Maximum '.self::MAX_GUESTS.' invités en même temps.');
+        $invited = []; $skipped = [];
+        foreach (User::whereIn('id', $ids)->get() as $guest) {
+            if ($guest->id === $live->user_id) { $skipped[$guest->id] = 'L\'hôte est déjà à l\'écran.'; continue; }
+            if ($this->blockedBetween($guest->id, Auth::id()) || $this->blockedBetween($guest->id, $live->user_id)) { $skipped[$guest->id] = 'Cette personne ne peut pas être invitée.'; continue; }
+            if ($live->restrictionOf($guest, 'kick')) { $skipped[$guest->id] = 'Cette personne a été retirée du live.'; continue; }
+            $existing = $live->guests()->where('user_id', $guest->id)->first();
+            if ($existing && in_array($existing->status, ['invited', 'joined'], true)) { $invited[] = $guest->id; continue; }
             $live->guests()->updateOrCreate(['user_id' => $guest->id], ['status' => 'invited', 'joined_at' => null]);
             $guest->notify(new \App\Notifications\LiveInvited($live, $live->user));
             broadcast(new LiveStateChanged($live, 'guest_invited', $guest->id));
+            $invited[] = $guest->id;
         }
-        return response()->json(['invited'=>true]);
+        if ($single && ! $invited) abort(422, reset($skipped) ?: 'Invitation impossible.');
+        return response()->json(['invited' => $single ? true : $invited, 'ids' => $invited, 'skipped' => $skipped]);
     }
 
     /** Un spectateur demande à monter sur scène ; l'hôte (et les modérateurs) la voient aussitôt. */
@@ -365,7 +367,6 @@ class LiveController extends Controller
         $g = $live->guests()->where('user_id', $user->id)->where('status', 'requested')->first();
         abort_unless($g, 404, 'Cette demande n\'existe plus.');
         if ($data['action'] === 'accept') {
-            abort_if($this->activeGuestCount($live) >= self::MAX_GUESTS, 422, 'Maximum '.self::MAX_GUESTS.' invités en même temps.');
             $g->update(['status' => 'invited']);
             $user->notify(new \App\Notifications\LiveInvited($live, $live->user));
             broadcast(new LiveStateChanged($live, 'guest_invited', $user->id));
@@ -376,21 +377,40 @@ class LiveController extends Controller
         return response()->json(['ok' => true]);
     }
 
-    /** Personnes qu'on peut inviter : demandes en cours, spectateurs présents, puis amis de l'hôte (recherche par nom). */
+    /**
+     * Personnes qu'on peut inviter, dans l'ordre : demandes en cours, AMIS (de l'hôte et de celui qui gère), puis AUTRES personnes
+     * (spectateurs présents, abonnés, abonnements, puis tout membre trouvé par la recherche). Aucune limite d'invités.
+     */
     public function invitable(Request $request, Live $live) {
         $this->manager($live);
+        $me = Auth::user();
         $q = trim((string) $request->query('q', ''));
         $states = $live->guests()->pluck('status', 'user_id');
         $out = [];
         $add = function ($u, string $why) use (&$out, $states, $live) {
-            if ($u->id === $live->user_id || isset($out[$u->id])) return;
+            if (! $u || $u->id === $live->user_id || isset($out[$u->id])) return;
             $out[$u->id] = ['id' => $u->id, 'name' => $u->full_name, 'avatar' => $u->avatar_url, 'why' => $why, 'state' => in_array($states[$u->id] ?? null, ['requested', 'invited', 'joined'], true) ? $states[$u->id] : null];
         };
-        $match = fn ($u) => $q === '' || mb_stripos($u->full_name, $q) !== false;
-        foreach ($live->guests()->where('status', 'requested')->with('user')->get() as $g) { if ($match($g->user)) $add($g->user, 'request'); }
-        foreach ($live->viewers()->whereNull('left_at')->with('user')->latest('id')->limit(100)->get() as $v) { if ($v->user && $match($v->user)) $add($v->user, 'viewer'); }
-        foreach ($live->user->friends()->select('users.id', 'first_name', 'last_name', 'username', 'avatar')->limit(200)->get() as $f) { if ($match($f)) $add($f, 'friend'); }
-        return response()->json(['users' => array_slice(array_values($out), 0, 60)]);
+        $match = fn ($u) => $q === '' || mb_stripos($u->full_name, $q) !== false || ($u->username && mb_stripos($u->username, $q) !== false);
+        $cols = ['users.id', 'first_name', 'last_name', 'username', 'avatar'];
+        foreach ($live->guests()->where('status', 'requested')->with('user')->get() as $g) { if ($g->user && $match($g->user)) $add($g->user, 'request'); }
+
+        $friends = $live->user->friends()->select($cols)->get();
+        if ($me->id !== $live->user_id) $friends = $friends->merge($me->friends()->select($cols)->get());
+        foreach ($friends->sortBy(fn ($u) => mb_strtolower($u->full_name)) as $f) { if ($match($f)) $add($f, 'friend'); }
+
+        $viewers = $live->viewers()->whereNull('left_at')->with('user')->latest('id')->limit(200)->get()->pluck('user')->filter();
+        foreach ($viewers as $u) { if ($match($u)) $add($u, 'viewer'); }
+        if ($q === '') {
+            foreach ($live->user->followers()->select($cols)->limit(100)->get() as $u) { $add($u, 'other'); }
+        } else {
+            $found = User::query()->select($cols)->searchableBy($me, $q)->where('users.id', '!=', $live->user_id)->limit(40)->get();
+            foreach ($found as $u) { $add($u, 'other'); }
+        }
+        // Personnes bloquées dans un sens ou dans l'autre : jamais proposées
+        $blocked = UserBlock::where('blocker_id', $me->id)->pluck('blocked_id')->merge(UserBlock::where('blocked_id', $me->id)->pluck('blocker_id'))->flip();
+        $list = collect($out)->reject(fn ($u) => isset($blocked[$u['id']]))->values();
+        return response()->json(['users' => $list->take(600)->values(), 'friends' => $list->where('why', 'friend')->count()]);
     }
 
     /** L'invité accepte : son prochain jeton l'autorise à émettre. */

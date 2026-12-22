@@ -107,11 +107,17 @@ class LiveDemandesDispositionsTest extends TestCase
         $this->actingAs($fan)->postJson("/live/{$live->id}/invite", ['user_id' => $autre->id])->assertForbidden();
     }
 
-    public function test_l_hote_peut_inviter_un_spectateur_present_pas_un_inconnu(): void
+    public function test_l_hote_peut_inviter_n_importe_qui_sauf_les_bloques_et_plusieurs_a_la_fois(): void
     {
-        [$host, $present, $inconnu] = User::factory()->count(3)->create();
+        [$host, $present, $inconnu, $bloque, $a, $b] = User::factory()->count(6)->create();
         $live = $this->live($host);
-        $this->actingAs($host)->postJson("/live/{$live->id}/invite", ['user_id' => $inconnu->id])->assertStatus(422);
+        $this->actingAs($host)->postJson("/live/{$live->id}/invite", ['user_id' => $inconnu->id])->assertOk();
+        UserBlock::create(['blocker_id' => $host->id, 'blocked_id' => $bloque->id]);
+        $this->actingAs($host)->postJson("/live/{$live->id}/invite", ['user_id' => $bloque->id])->assertStatus(422);
+        // Cases cochées : plusieurs invitations en une fois, les personnes bloquées sont écartées sans bloquer les autres
+        $r = $this->actingAs($host)->postJson("/live/{$live->id}/invite", ['user_ids' => [$a->id, $b->id, $bloque->id, $host->id]])->assertOk();
+        $this->assertEqualsCanonicalizing([$a->id, $b->id], $r->json('ids'));
+        $this->assertCount(2, $r->json('skipped'));
         $this->regarde($live, $present);
         $this->actingAs($host)->postJson("/live/{$live->id}/invite", ['user_id' => $present->id])->assertOk();
         Event::assertDispatched(LiveStateChanged::class, fn ($e) => $e->change === 'guest_invited' && $e->userId === $present->id);
@@ -126,7 +132,8 @@ class LiveDemandesDispositionsTest extends TestCase
         $this->regarde($live, $muet);
         $this->actingAs($fan)->postJson("/live/{$live->id}/guest/request")->assertOk();
         $r = $this->actingAs($host)->getJson("/live/{$live->id}/invitables")->assertOk()->json('users');
-        $this->assertSame([$fan->id, $muet->id, $ami->id], array_column($r, 'id'), 'Demandes, puis spectateurs présents, puis amis.');
+        $this->assertSame([$fan->id, $ami->id, $muet->id], array_column($r, 'id'), 'Demandes, puis amis, puis les autres (spectateurs présents).');
+        $this->assertSame(['request', 'friend', 'viewer'], array_column($r, 'why'));
         $this->assertSame('request', $r[0]['why']);
         $this->assertSame('requested', $r[0]['state']);
         $q = $this->actingAs($host)->getJson("/live/{$live->id}/invitables?q=".urlencode($ami->first_name))->assertOk()->json('users');
@@ -134,14 +141,13 @@ class LiveDemandesDispositionsTest extends TestCase
         $this->actingAs($fan)->getJson("/live/{$live->id}/invitables")->assertForbidden();
     }
 
-    public function test_trois_invites_au_maximum_aussi_pour_les_demandes(): void
+    public function test_aucune_limite_d_invites_sur_scene(): void
     {
         $host = User::factory()->create(); $live = $this->live($host);
-        $fans = User::factory()->count(4)->create();
+        $fans = User::factory()->count(6)->create();
         foreach ($fans as $f) { $this->actingAs($f)->postJson("/live/{$live->id}/guest/request")->assertOk(); }
-        $codes = [];
-        foreach ($fans as $f) { $codes[] = $this->actingAs($host)->postJson("/live/{$live->id}/guests/{$f->id}/answer", ['action' => 'accept'])->status(); }
-        $this->assertSame([200, 200, 200, 422], $codes);
+        foreach ($fans as $f) { $this->actingAs($host)->postJson("/live/{$live->id}/guests/{$f->id}/answer", ['action' => 'accept'])->assertOk(); }
+        $this->assertSame(6, $live->guests()->where('status', 'invited')->count());
     }
 
     public function test_l_hote_choisit_la_disposition_et_la_vedette(): void
@@ -175,7 +181,7 @@ class LiveDemandesDispositionsTest extends TestCase
     {
         [$host, $fan] = User::factory()->count(2)->create();
         $live = $this->live($host);
-        $this->actingAs($host)->get("/live/{$live->id}")->assertOk()->assertSee('data-invite-btn', false)->assertSee('data-layouts', false)->assertSee('Disposition de l');
-        $this->actingAs($fan)->get("/live/{$live->id}")->assertOk()->assertSee('data-join-btn', false)->assertSee('Rejoindre');
+        $this->actingAs($host)->get("/live/{$live->id}")->assertOk()->assertSee('data-invite-btn', false)->assertSee('data-invite-send', false)->assertSee('Mes amis')->assertSee('data-layouts', false)->assertSee('Disposition de l');
+        $this->actingAs($fan)->get("/live/{$live->id}")->assertOk()->assertSee('data-join-btn', false)->assertSee('data-join-pill', false)->assertSee('Demander à rejoindre le live');
     }
 }

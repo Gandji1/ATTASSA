@@ -4,7 +4,7 @@
     $cfg = [
         'storeUrl' => route('reels.store'), 'mode' => $mode,
         'originalId' => $original?->id ?? $remixOf?->id, 'originalUrl' => $original?->video_url, 'originalDuration' => (int) ($original?->duration ?? 0),
-        'soundId' => $sound?->id, 'soundUrl' => $sound?->audio_url, 'soundDuration' => (int) ($sound?->duration ?? 0),
+        'soundId' => $sound?->id, 'soundUrl' => $sound?->audio_url, 'soundDuration' => (int) ($sound?->duration ?? 0), 'soundTitle' => $sound?->title, 'soundArtist' => $sound ? ($sound->artist ?: $sound->user?->full_name) : null,
         'maxSecs' => $mode === 'duet' ? min(180, max(5, (int) $original->duration)) : 60,
         'layout' => 'side',
         'reply' => $reply,
@@ -13,6 +13,34 @@
 @section('title', $titres[$mode])
 @section('content')
 <div class="max-w-xl mx-auto px-4 py-6" x-data="reelStudio(@js($cfg))" x-on:beforeunload.window="stopStream()">
+    @if(in_array($mode, ['normal', 'sound'], true) && ! $remixOf && ! $reply)
+    <audio x-ref="snd" :src="cfg.soundUrl || null" preload="auto" class="hidden"></audio>
+    <audio x-ref="pickAudio" class="hidden"></audio>
+    {{-- Choisir une musique --}}
+    <div x-show="picker.open" x-cloak class="fixed inset-0 flex items-end sm:items-center justify-center" style="z-index:120;background:rgba(0,0,0,.6)" x-on:keydown.escape.window="picker.open && closePicker()" data-music-picker>
+        <div class="w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl overflow-hidden flex flex-col" style="background:var(--c-card,#fff);max-height:85vh" x-on:click.outside="closePicker()">
+            <div class="flex items-center justify-between px-4 py-3 border-b shrink-0" style="border-color:var(--c-border)"><h3 class="font-bold">Choisir une musique</h3><button type="button" class="w-8 h-8 rounded-full hover:bg-hover" x-on:click="closePicker()" aria-label="Fermer">✕</button></div>
+            <div class="px-4 pt-3 shrink-0"><input type="search" class="input-field" placeholder="Rechercher un titre ou un artiste…" x-model="picker.q" x-on:input.debounce.300ms="loadSounds()" data-music-search></div>
+            <div class="flex gap-1.5 px-4 py-2 overflow-x-auto shrink-0">
+                @foreach(['trend' => 'Tendances', 'library' => 'Bibliothèque', 'mine' => 'Mes sons', 'fav' => 'Favoris', 'new' => 'Récents'] as $k => $l)
+                <button type="button" class="px-3 py-1 rounded-full border text-sm whitespace-nowrap" :class="picker.tab==='{{ $k }}' ? 'bg-primary text-white border-primary' : ''" x-on:click="setPickerTab('{{ $k }}')">{{ $l }}</button>
+                @endforeach
+            </div>
+            <ul class="overflow-y-auto px-2 pb-3 divide-y" style="border-color:var(--c-border)" data-music-list>
+                <li class="p-4 text-sm text-muted text-center" x-show="picker.loading">Chargement…</li>
+                <li class="p-4 text-sm text-red-600 text-center" x-show="picker.err" x-text="picker.err"></li>
+                <li class="p-4 text-sm text-muted text-center" x-show="!picker.loading && !picker.err && !picker.items.length">Aucun son dans cette liste.</li>
+                <template x-for="s in picker.items" :key="s.id">
+                    <li class="flex items-center gap-3 p-2">
+                        <button type="button" class="w-10 h-10 rounded-full bg-primary/10 text-primary flex items-center justify-center shrink-0" x-on:click="togglePreviewSound(s)" :aria-label="picker.playing===s.id ? 'Pause' : 'Écouter'"><span x-text="picker.playing===s.id ? '❚❚' : '▶'"></span></button>
+                        <span class="min-w-0 flex-1"><b class="block truncate text-sm" x-text="s.title"></b><span class="text-xs text-muted truncate block" x-text="(s.artist || '') + (s.duration ? ' · ' + Math.floor(s.duration/60) + ':' + String(s.duration%60).padStart(2,'0') : '') + (s.uses ? ' · ' + s.uses + ' vidéo(s)' : '')"></span></span>
+                        <button type="button" class="btn-primary text-sm shrink-0" x-on:click="chooseMusic(s)" data-pick-music>Utiliser</button>
+                    </li>
+                </template>
+            </ul>
+        </div>
+    </div>
+    @endif
     <a href="{{ route('reels.index') }}" class="text-sm text-primary">← Reels</a>
     <h1 class="text-2xl font-bold mt-2 mb-4">{{ $titres[$mode] }}</h1>
 
@@ -24,7 +52,21 @@
     </div>
     @endif
     @if($mode === 'normal' && ! $remixOf && ! $reply)
-    <div class="card card-body mb-3 text-sm flex items-center gap-3"><x-icon name="music" class="w-5 h-5 text-primary shrink-0" /><span class="flex-1">Envie d'une musique ? <a href="{{ route('sounds.index') }}" class="font-bold text-primary">Découvrir les sons</a> ou <a href="{{ route('sounds.index', ['tab' => 'mine']) }}" class="font-bold text-primary">choisir parmi mes sons</a> (fichiers audio, vidéos, enregistrements).</span></div>
+    <div class="card card-body mb-3 text-sm space-y-2" data-music-card>
+        <div class="flex items-center gap-3">
+            <span class="flex items-center justify-center rounded-full bg-primary/10 text-primary shrink-0" style="width:2.6rem;height:2.6rem"><x-icon name="music" class="w-5 h-5" /></span>
+            <span class="min-w-0 flex-1">
+                <template x-if="!music"><span>Envie d'une musique de fond ? Ajoutez un son : il joue pendant que vous filmez et se mélange à votre voix.</span></template>
+                <template x-if="music"><span><b class="block truncate" x-text="music.title"></b><span class="text-muted" x-text="music.artist"></span></span></template>
+            </span>
+            <button type="button" class="btn-primary shrink-0" x-show="!music" x-on:click="openPicker()" data-add-music><x-icon name="music" class="w-4 h-4" /> Ajouter</button>
+            <span class="flex gap-1 shrink-0" x-show="music" x-cloak>
+                <button type="button" class="btn-ghost text-xs" x-on:click="openPicker()" data-change-music>Changer</button>
+                <button type="button" class="btn-ghost text-xs text-red-600" x-on:click="removeMusic()" data-remove-music>Retirer</button>
+            </span>
+        </div>
+        <p class="text-xs text-muted">Pas encore de son ? <a href="{{ route('sounds.index') }}" class="font-bold text-primary">Découvrir les sons</a> ou <a href="{{ route('sounds.index', ['tab' => 'mine']) }}" class="font-bold text-primary">choisir parmi mes sons</a> (fichiers audio, vidéos, enregistrements).</p>
+    </div>
     @endif
     @if($remixOf)
     <div class="card card-body mb-3 text-sm flex items-center gap-3">
@@ -44,7 +86,7 @@
     <div class="card card-body mb-3 text-sm flex items-center gap-3">
         <span class="flex items-center justify-center rounded-full bg-primary/10 text-primary" style="width:2.6rem;height:2.6rem"><x-icon name="music" class="w-5 h-5" /></span>
         <span class="min-w-0"><b class="block truncate">{{ $sound->title }}</b><span class="text-muted">{{ $sound->artist ?: $sound->user->full_name }} · {{ $sound->uses_count }} vidéo(s)</span></span>
-        <audio x-ref="snd" src="{{ $sound->audio_url }}" preload="auto" class="hidden"></audio>
+        <button type="button" class="btn-ghost text-xs ml-auto shrink-0" x-on:click="openPicker()" data-change-music>Changer</button>
     </div>
     @endif
 
@@ -138,9 +180,9 @@
             <template x-for="(q, k) in qualities" :key="k"><button type="button" class="px-2 py-0.5 rounded-full border" :class="quality===k ? 'bg-primary text-white border-primary' : ''" @click="setQuality(k)" x-text="q.label"></button></template>
             <span class="text-muted" x-show="cam.res && cam.state==='ready'" x-text="'Caméra : ' + cam.res"></span>
         </div>
-        @if($mode === 'sound')
-        <div class="mt-3 text-sm" x-show="cam.state==='ready' || cam.state==='idle' || cam.state==='error'">
-            <label class="input-label">Début du son : <b x-text="trimFmt(soundStart)"></b></label>
+        @if($mode === 'sound' || ($mode === 'normal' && ! $remixOf && ! $reply))
+        <div class="mt-3 text-sm" x-show="isSound && (cam.state==='ready' || cam.state==='idle' || cam.state==='error')" x-cloak>
+            <label class="input-label">Début de la musique : <b x-text="trimFmt(soundStart)"></b></label>
             <input type="range" min="0" :max="Math.max(0, cfg.soundDuration - 3)" step="1" x-model.number="soundStart" class="w-full">
         </div>
         @endif
@@ -301,11 +343,13 @@
                 <p class="sm:col-span-2 text-sm font-semibold flex items-center gap-1.5"><x-icon name="volume" class="w-4 h-4" /> Volume</p>
                 <div><label class="input-label">Ma voix : <b x-text="volOwn+' %'"></b></label><input type="range" min="0" max="200" step="10" x-model.number="volOwn" class="w-full"></div>
                 @if($mode !== 'normal')
-                <div><label class="input-label">{{ $mode === 'sound' ? 'Le son choisi' : 'La vidéo d\'origine' }} : <b x-text="volOther+' %'"></b></label><input type="range" min="0" max="200" step="10" x-model.number="volOther" class="w-full"></div>
+                <div><label class="input-label">{{ $mode === 'sound' ? 'La musique' : 'La vidéo d\'origine' }} : <b x-text="volOther+' %'"></b></label><input type="range" min="0" max="200" step="10" x-model.number="volOther" class="w-full" data-music-volume></div>
+                @else
+                <div x-show="isSound" x-cloak><label class="input-label">La musique : <b x-text="volOther+' %'"></b></label><input type="range" min="0" max="200" step="10" x-model.number="volOther" class="w-full" data-music-volume></div>
                 @endif
             </div>
-            @if($mode === 'sound')
-            <div><label class="input-label">Début du son : <b x-text="trimFmt(soundStart)"></b></label><input type="range" min="0" :max="Math.max(0, cfg.soundDuration - 3)" step="1" x-model.number="soundStart" class="w-full"></div>
+            @if($mode === 'sound' || ($mode === 'normal' && ! $remixOf && ! $reply))
+            <div @if($mode === 'normal') x-show="isSound" x-cloak @endif data-music-start><label class="input-label">Début de la musique : <b x-text="trimFmt(soundStart)"></b></label><input type="range" min="0" :max="Math.max(0, cfg.soundDuration - 3)" step="1" x-model.number="soundStart" class="w-full"></div>
             @endif
             @if($mode === 'duet')
             <div>

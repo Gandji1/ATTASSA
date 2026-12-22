@@ -56,16 +56,45 @@
     </form>
 
     {{-- Images --}}
-    <div class="card card-body space-y-3">
-        <h2 class="font-bold">Photo et couverture</h2>
-        @foreach(['avatar' => ['Photo de la page', route('pages.avatar', $page)], 'cover' => ['Photo de couverture', route('pages.cover', $page)]] as $field => [$label, $url])
-        <div class="flex items-center gap-3 flex-wrap">
-            <label class="text-sm text-muted w-40">{{ $label }}</label>
-            <input type="file" accept="image/*" id="up-{{ $field }}" class="text-sm">
-            <button type="button" class="btn-ghost text-sm" onclick="const f=document.getElementById('up-{{ $field }}').files[0];if(!f)return toast('Choisissez un fichier','error');const fd=new FormData();fd.append('{{ $field }}',f);fetch('{{ $url }}',{method:'POST',headers:{'Accept':'application/json','X-CSRF-TOKEN':window.csrfToken},body:fd}).then(async r=>{const d=await r.json().catch(()=>({}));if(r.ok){toast('Image mise à jour','success');setTimeout(()=>location.reload(),600)}else toast(d.message||(d.errors?Object.values(d.errors)[0][0]:'Erreur'),'error')})">Envoyer</button>
+    <div class="card card-body space-y-3" data-page-images>
+        <h2 class="font-bold">Photo de profil et couverture</h2>
+        <div class="relative rounded-xl overflow-hidden bg-gray-100">
+            <img src="{{ $page->cover_url }}" alt="" class="w-full object-cover" style="aspect-ratio:820/312" data-img="cover">
+            <button type="button" class="absolute bottom-2 right-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/90 text-sm font-semibold shadow" data-edit-cover
+                    x-data x-on:click="window.dispatchEvent(new CustomEvent('edit-image',{detail:{kind:'cover',url:'{{ route('pages.cover', $page) }}',removeUrl:'{{ route('pages.cover.remove', $page) }}',hasImage:@js((bool) $page->cover_photo)}}))"><x-icon name="camera" class="w-4 h-4" /> Modifier la couverture</button>
+            <div class="absolute left-4 -bottom-0 translate-y-1/2">
+                <img src="{{ $page->avatar_url }}" alt="" class="w-20 h-20 rounded-xl border-4 border-white shadow object-cover bg-white" data-img="avatar">
+            </div>
         </div>
-        @endforeach
+        <div class="pt-8">
+            <button type="button" class="btn-ghost inline-flex items-center gap-1.5" data-edit-avatar x-data
+                    x-on:click="window.dispatchEvent(new CustomEvent('edit-image',{detail:{kind:'avatar',url:'{{ route('pages.avatar', $page) }}',removeUrl:'{{ route('pages.avatar.remove', $page) }}',hasImage:@js((bool) $page->avatar)}}))"><x-icon name="camera" class="w-4 h-4" /> Modifier la photo de profil</button>
+        </div>
     </div>
+    @include('partials.image-editor')
+
+    {{-- Horaires d'ouverture --}}
+    <form class="card card-body space-y-3" id="page-hours" x-data="{busy:false,err:'',
+            h:@js(collect(\App\Models\Page::DAYS)->map(fn ($l, $k) => ['open' => $page->hours[$k]['open'] ?? '08:00', 'close' => $page->hours[$k]['close'] ?? '18:00', 'set' => isset($page->hours[$k]), 'closed' => ! empty($page->hours[$k]['closed'])])->all()),
+            save(){ this.busy=true; this.err=''; const out={}; for(const k in this.h){ const d=this.h[k]; if(!d.set) continue; out[k]=d.closed?{closed:true}:{open:d.open,close:d.close} } act('{{ route('pages.update', $page) }}','PUT',{hours:Object.keys(out).length?out:[]},{silent:true}).then(()=>toast('Horaires enregistrés','success')).catch(e=>this.err=e.message||'Erreur').finally(()=>this.busy=false) }}"
+          x-on:submit.prevent="save()">
+        <h2 class="font-bold">Horaires d'ouverture</h2>
+        <div class="space-y-2">
+            @foreach(\App\Models\Page::DAYS as $k => $jour)
+            <div class="flex items-center gap-2 text-sm flex-wrap" data-hours-row="{{ $k }}">
+                <label class="w-24 flex items-center gap-2"><input type="checkbox" x-model="h.{{ $k }}.set"> {{ $jour }}</label>
+                <template x-if="h.{{ $k }}.set">
+                    <span class="flex items-center gap-2">
+                        <label class="flex items-center gap-1"><input type="checkbox" x-model="h.{{ $k }}.closed"> Fermé</label>
+                        <span x-show="!h.{{ $k }}.closed" class="flex items-center gap-1"><input type="time" class="input-field !w-auto !py-1" x-model="h.{{ $k }}.open"> à <input type="time" class="input-field !w-auto !py-1" x-model="h.{{ $k }}.close"></span>
+                    </span>
+                </template>
+            </div>
+            @endforeach
+        </div>
+        <p class="text-sm text-red-600" x-show="err" x-text="err"></p>
+        <button class="btn-primary" :disabled="busy">Enregistrer les horaires</button>
+    </form>
     @endif
 
     @if($canTeam)

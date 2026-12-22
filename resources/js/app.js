@@ -453,7 +453,7 @@ const REEL_FRAME = 1080;     // hauteur (px) des images de texte envoyées au mo
 const REEL_MAX_OVERLAYS = 10;
 
 Alpine.data('reelStudio', (cfg) => withTrim({
-    cfg, step: cfg.mode === 'stitch' ? 'segment' : 'capture',
+    cfg, baseMode: null, step: cfg.mode === 'stitch' ? 'segment' : 'capture',
     trimMax: cfg.mode === 'stitch' ? 5 : 0,
     seg: { start: 0, end: 0 },
     // capture
@@ -475,6 +475,45 @@ Alpine.data('reelStudio', (cfg) => withTrim({
     get isDuet() { return this.cfg.mode === 'duet'; },
     get isStitch() { return this.cfg.mode === 'stitch'; },
     get isSound() { return this.cfg.mode === 'sound'; },
+    // ── Musique de fond (sélecteur du studio, comme sur TikTok) ──
+    music: cfg.soundId ? { id: cfg.soundId, title: cfg.soundTitle || 'Son choisi', artist: cfg.soundArtist || '' } : null,
+    picker: { open: false, tab: 'trend', q: '', items: [], loading: false, playing: 0, err: '' },
+    async openPicker() { this.picker.open = true; await this.loadSounds(); },
+    closePicker() { this.stopPreviewSound(); this.picker.open = false; },
+    async loadSounds() {
+        this.picker.loading = true; this.picker.err = '';
+        try {
+            const r = await fetch('/sounds/pick?tab=' + encodeURIComponent(this.picker.tab) + '&q=' + encodeURIComponent(this.picker.q), { headers: { 'Accept': 'application/json' } });
+            if (!r.ok) throw new Error();
+            this.picker.items = (await r.json()).sounds || [];
+        } catch { this.picker.items = []; this.picker.err = 'Impossible de charger les sons pour le moment.'; }
+        this.picker.loading = false;
+    },
+    setPickerTab(t) { this.picker.tab = t; this.loadSounds(); },
+    togglePreviewSound(s) {
+        const a = this.$refs.pickAudio; if (!a) return;
+        if (this.picker.playing === s.id) { this.stopPreviewSound(); return; }
+        a.src = s.url; a.currentTime = 0; a.play().catch(() => {}); this.picker.playing = s.id;
+        a.onended = () => { this.picker.playing = 0; };
+    },
+    stopPreviewSound() { const a = this.$refs.pickAudio; if (a) { a.pause(); a.removeAttribute('src'); } this.picker.playing = 0; },
+    /** Choisit une musique : le reel devient un reel « avec ce son » (le son est joué pendant le tournage et mixé avec la voix). */
+    chooseMusic(s) {
+        this.stopPreviewSound();
+        this.baseMode ??= this.cfg.mode;
+        this.cfg.mode = 'sound'; this.cfg.soundId = s.id; this.cfg.soundUrl = s.url; this.cfg.soundDuration = s.duration || 0;
+        this.music = { id: s.id, title: s.title, artist: s.artist || '' }; this.soundStart = 0; this.volOther = 70;
+        // La musique passe par le haut-parleur pendant le tournage : micro coupé par défaut (le bouton « Ma voix » le rétablit)
+        if (this.baseMode === 'normal' && this.cam.mic) { this.cam.mic = false; if (this._stream && this.cam.state === 'ready') this.startStream(); }
+        this.picker.open = false;
+        this.$nextTick(() => { const a = this.$refs.snd; if (a) a.load(); this.applyVolumes(); });
+    },
+    removeMusic() {
+        if (this.baseMode !== 'normal') return;
+        this.$refs.snd?.pause();
+        this.cfg.mode = 'normal'; this.cfg.soundId = null; this.cfg.soundUrl = null; this.cfg.soundDuration = 0; this.music = null; this.soundStart = 0; this.volOther = 100;
+        if (!this.cam.mic) { this.cam.mic = true; if (this._stream && this.cam.state === 'ready') this.startStream(); }
+    },
     get isLand() { return this.orient === 'landscape'; },
     /** Duo et collage : la toile suit le format choisi ; sinon l'image garde les proportions de la caméra (ou de la vidéo importée). */
     get fixedCanvas() { return this.isDuet || this.isStitch; },
@@ -1995,6 +2034,88 @@ Alpine.data('messenger', (convId, meId, isGroup = false) => ({
 }));
 
 /* ─────────────────────────────────────────────────────────────
+   COMPOSANT : ÉDITEUR DE PHOTO (profil / couverture de page ou de groupe)
+   Comme sur Facebook : on choisit une photo, on la déplace et on zoome dans le cadre, puis on enregistre.
+───────────────────────────────────────────────────────────── */
+Alpine.data('imageEditor', () => ({
+    open: false, kind: 'cover', title: '', url: '', removeUrl: '', field: 'cover', hasImage: false,
+    img: null, iw: 0, ih: 0, zoom: 1, x: 0, y: 0, fw: 0, fh: 0, busy: false, err: '', _drag: null,
+    get isCover() { return this.kind === 'cover'; },
+    get aspect() { return this.isCover ? 820 / 312 : 1; },
+    get scale() { return this.img ? Math.max(this.fw / this.iw, this.fh / this.ih) * this.zoom : 1; },
+    show(d) {
+        this.kind = d.kind; this.field = d.kind === 'cover' ? 'cover' : 'avatar';
+        this.title = d.title || (d.kind === 'cover' ? 'Photo de couverture' : 'Photo de profil');
+        this.url = d.url; this.removeUrl = d.removeUrl || ''; this.hasImage = !!d.hasImage;
+        this.img = null; this.err = ''; this.zoom = 1; this.busy = false; this.open = true;
+        this.$nextTick(() => this.measure());
+    },
+    close() { this.open = false; if (this.img?.src) URL.revokeObjectURL(this.img.src); this.img = null; },
+    measure() { const f = this.$refs.frame; if (!f) return; this.fw = f.clientWidth; this.fh = Math.round(this.fw / this.aspect); },
+    pick(e) {
+        const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
+        if (!/^image\//.test(f.type)) { this.err = 'Choisissez une image (JPG, PNG ou WebP).'; return; }
+        if (f.size > 12 * 1024 * 1024) { this.err = 'Cette image dépasse 12 Mo.'; return; }
+        this.err = '';
+        const im = new Image();
+        im.onload = () => { this.measure(); this.iw = im.naturalWidth; this.ih = im.naturalHeight; this.img = im; this.zoom = 1; this.center(); };
+        im.onerror = () => { this.err = "Impossible de lire cette image."; };
+        im.src = URL.createObjectURL(f);
+    },
+    center() { this.x = (this.fw - this.iw * this.scale) / 2; this.y = (this.fh - this.ih * this.scale) / 2; this.clamp(); },
+    clamp() {
+        const w = this.iw * this.scale, h = this.ih * this.scale;
+        this.x = Math.min(0, Math.max(this.fw - w, this.x)); this.y = Math.min(0, Math.max(this.fh - h, this.y));
+    },
+    setZoom(z) {
+        // le zoom garde le centre du cadre
+        const cx = (this.fw / 2 - this.x) / this.scale, cy = (this.fh / 2 - this.y) / this.scale;
+        this.zoom = Number(z); this.x = this.fw / 2 - cx * this.scale; this.y = this.fh / 2 - cy * this.scale; this.clamp();
+    },
+    down(e) { if (!this.img) return; this._drag = { px: e.clientX, py: e.clientY, x: this.x, y: this.y }; e.currentTarget.setPointerCapture?.(e.pointerId); },
+    move(e) { if (!this._drag) return; this.x = this._drag.x + e.clientX - this._drag.px; this.y = this._drag.y + e.clientY - this._drag.py; this.clamp(); },
+    up() { this._drag = null; },
+    imgStyle() { return this.img ? `position:absolute;left:0;top:0;max-width:none;width:${this.iw * this.scale}px;height:${this.ih * this.scale}px;transform:translate(${this.x}px,${this.y}px);touch-action:none;user-select:none` : 'display:none'; },
+    async save() {
+        if (!this.img || this.busy) return;
+        this.busy = true; this.err = '';
+        try {
+            const outW = this.isCover ? 1640 : 800, outH = Math.round(outW / this.aspect);
+            const c = document.createElement('canvas'); c.width = outW; c.height = outH;
+            const s = this.scale;
+            c.getContext('2d').drawImage(this.img, -this.x / s, -this.y / s, this.fw / s, this.fh / s, 0, 0, outW, outH);
+            const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.9));
+            const fd = new FormData(); fd.append(this.field, blob, this.field + '.jpg');
+            const r = await fetch(this.url, { method: 'POST', headers: { 'X-CSRF-TOKEN': window.csrfToken, 'Accept': 'application/json' }, body: fd });
+            const d = await r.json().catch(() => ({}));
+            if (!r.ok) { this.err = d.message || (d.errors ? Object.values(d.errors)[0][0] : "L'envoi a échoué, réessayez."); this.busy = false; return; }
+            this.apply(d[this.isCover ? 'cover_url' : 'avatar_url']);
+            toast(this.isCover ? 'Photo de couverture mise à jour' : 'Photo de profil mise à jour', 'success');
+            this.close();
+        } catch (e) { this.err = "L'envoi a échoué, réessayez."; }
+        this.busy = false;
+    },
+    async remove() {
+        if (!this.removeUrl || this.busy || !confirm('Supprimer cette photo ?')) return;
+        this.busy = true;
+        try {
+            const r = await fetch(this.removeUrl, { method: 'DELETE', headers: { 'X-CSRF-TOKEN': window.csrfToken, 'Accept': 'application/json' } });
+            const d = await r.json().catch(() => ({}));
+            if (!r.ok) { this.err = d.message || 'Suppression impossible.'; this.busy = false; return; }
+            this.apply(d[this.isCover ? 'cover_url' : 'avatar_url']); toast('Photo supprimée', 'success'); this.close();
+        } catch { this.err = 'Suppression impossible.'; }
+        this.busy = false;
+    },
+    /** Met à jour toutes les images de la page qui montrent cette photo, sans recharger. */
+    apply(url) {
+        if (!url) return;
+        const bust = url + (url.includes('?') ? '&' : '?') + 'v=' + Date.now();
+        document.querySelectorAll(`[data-img="${this.field}"]`).forEach(i => { i.src = bust; });
+        window.dispatchEvent(new CustomEvent('image-updated', { detail: { field: this.field, url: bust } }));
+    },
+}));
+
+/* ─────────────────────────────────────────────────────────────
    COMPOSANT : RECHERCHE GLOBALE
 ───────────────────────────────────────────────────────────── */
 Alpine.data('globalSearch', () => ({
@@ -2159,7 +2280,7 @@ function noReactive(obj) { Object.defineProperty(obj, '__v_skip', { value: true,
 window.noReactive = noReactive;
 
 /** Connexion à une salle LiveKit + gestion des tuiles vidéo/audio dans `stage`. */
-async function lkOpen({ url, token, stage, audioHost, onState, onRemote, onTrack, hostIdentity, tuning }) {
+async function lkOpen({ url, token, stage, audioHost, onState, onRemote, onTrack, hostIdentity, tuning, frames }) {
     const { Room, RoomEvent, Track, AudioPresets, VideoPresets } = await import('livekit-client');
 
     // Les réglages « conversation » ne valent que pour un appel : une voix, le plus vite
@@ -2189,6 +2310,20 @@ async function lkOpen({ url, token, stage, audioHost, onState, onRemote, onTrack
     const room = new Room({ adaptiveStream: true, dynacast: true, ...conversation });
     const tiles = new Map();
 
+    // `frames` (lives) : chaque personne sur scène a son cadre dès qu'elle arrive, avec sa photo et son nom, même
+    // sans caméra ; la caméra s'y affiche quand elle s'allume, un petit micro barré signale un micro coupé.
+    const avatarOf = (participant) => { try { return JSON.parse(participant.metadata || '{}').avatar || ''; } catch { return ''; } };
+    const onStage = (participant) => !!participant.permissions?.canPublish;
+    const refreshTile = (participant) => {
+        const t = tiles.get(participant.identity); if (!t) return;
+        let cam = false, mic = false;
+        participant.trackPublications.forEach((pub) => {
+            if (pub.kind === Track.Kind.Video && pub.track && !pub.isMuted) cam = true;
+            if (pub.kind === Track.Kind.Audio && !pub.isMuted && (participant.isLocal || pub.track)) mic = true;
+        });
+        t.classList.toggle('lk-novideo', !cam);
+        t.classList.toggle('lk-micoff', !mic);
+    };
     const tileFor = (participant) => {
         let t = tiles.get(participant.identity);
         if (!t) {
@@ -2196,12 +2331,26 @@ async function lkOpen({ url, token, stage, audioHost, onState, onRemote, onTrack
             t.className = 'lk-tile';
             t.dataset.identity = participant.identity;
             if (hostIdentity) t.style.order = participant.identity === hostIdentity ? '0' : '1';
+            if (frames) {
+                const av = document.createElement('div');
+                av.className = 'lk-avatar';
+                const url = avatarOf(participant);
+                if (url) { const img = document.createElement('img'); img.src = url; img.alt = ''; av.appendChild(img); }
+                else av.textContent = (participant.name || '?').trim().charAt(0).toUpperCase();
+                t.appendChild(av);
+                const mic = document.createElement('span');
+                mic.className = 'lk-mic'; mic.setAttribute('aria-label', 'Micro coupé');
+                mic.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v1a7 7 0 0 1-14 0v-1M12 18v4"/><path d="M3 3l18 18"/></svg>';
+                t.appendChild(mic);
+                t.classList.add('lk-novideo');
+            }
             const label = document.createElement('span');
             label.className = 'lk-label';
             label.textContent = participant.name || participant.identity;
             t.appendChild(label);
             stage.appendChild(t);
             tiles.set(participant.identity, t);
+            if (frames) refreshTile(participant);
             onState?.('tiles', tiles.size);
         }
         return t;
@@ -2216,30 +2365,47 @@ async function lkOpen({ url, token, stage, audioHost, onState, onRemote, onTrack
         } else if (track.kind === Track.Kind.Audio) {
             audioHost.appendChild(track.attach());
             onTrack?.(track, participant, true);
+            if (frames && onStage(participant)) tileFor(participant);
         }
+        if (frames) refreshTile(participant);
     });
     room.on(RoomEvent.TrackUnsubscribed, (track, _pub, participant) => {
         track.detach().forEach(el => el.remove());
         if (track.kind === Track.Kind.Audio) onTrack?.(track, participant, false);
         if (track.kind === Track.Kind.Video) tiles.get(participant.identity)?.querySelector('video')?.remove();
+        if (frames) refreshTile(participant);
     });
-    room.on(RoomEvent.ParticipantConnected, (p) => { onRemote?.(p, true); });
+    room.on(RoomEvent.ParticipantConnected, (p) => { if (frames && onStage(p)) { tileFor(p); refreshTile(p); } onRemote?.(p, true); });
     room.on(RoomEvent.ParticipantDisconnected, (p) => { dropTile(p.identity); onRemote?.(p, false); });
     room.on(RoomEvent.LocalTrackPublished, (pub, participant) => {
         if (pub.track && pub.track.kind === Track.Kind.Video) {
             const el = pub.track.attach(); el.muted = true; el.playsInline = true;
             tileFor(participant).prepend(el);
         }
+        if (frames) { tileFor(participant); refreshTile(participant); }
     });
     room.on(RoomEvent.LocalTrackUnpublished, (pub, participant) => {
         pub.track?.detach().forEach(el => el.remove());
+        if (frames) refreshTile(participant);
     });
+    if (frames) {
+        const again = (_pub, participant) => { if (participant) refreshTile(participant); };
+        room.on(RoomEvent.TrackMuted, again); room.on(RoomEvent.TrackUnmuted, again);
+        room.on(RoomEvent.TrackPublished, (pub, participant) => { if (onStage(participant)) tileFor(participant); refreshTile(participant); });
+        room.on(RoomEvent.TrackUnpublished, again);
+        room.on(RoomEvent.ParticipantPermissionsChanged, (_prev, participant) => { if (onStage(participant)) tileFor(participant); });
+    }
     room.on(RoomEvent.AudioPlaybackStatusChanged, () => onState?.('audio', room.canPlaybackAudio));
     room.on(RoomEvent.Reconnecting, () => onState?.('connection', 'reconnecting'));
     room.on(RoomEvent.Reconnected, () => onState?.('connection', 'connected'));
     room.on(RoomEvent.Disconnected, () => onState?.('connection', 'disconnected'));
 
     await room.connect(url, token);
+    if (frames) {
+        // Mon propre cadre (invité ou hôte) et ceux des personnes déjà sur scène
+        if (onStage(room.localParticipant)) { tileFor(room.localParticipant); refreshTile(room.localParticipant); }
+        room.remoteParticipants.forEach(p => { if (onStage(p)) { tileFor(p); refreshTile(p); } });
+    }
     onState?.('connection', 'connected');
     onState?.('audio', room.canPlaybackAudio);
     // Participants déjà présents : leurs pistes arrivent par TrackSubscribed

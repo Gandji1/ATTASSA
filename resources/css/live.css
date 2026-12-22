@@ -17,6 +17,13 @@
 .lv-video .lk-tile video { object-fit:cover; }
 .lv-video[data-n="2"] { grid-template-rows:1fr 1fr; }
 .lv-video[data-n="3"], .lv-video[data-n="4"] { grid-template-columns:1fr 1fr; grid-template-rows:1fr 1fr; }
+/* Beaucoup de monde sur scène : la grille s'élargit (aucune limite d'invités) */
+.lv-video[data-cols="2"] { grid-template-columns:1fr 1fr; grid-template-rows:none; }
+.lv-video[data-cols="3"] { grid-template-columns:repeat(3,1fr); grid-template-rows:none; }
+.lv-video[data-cols="4"] { grid-template-columns:repeat(4,1fr); grid-template-rows:none; }
+.lv-video[data-cols] .lk-tile { min-height:0; }
+.lv-video[data-cols] .lk-avatar { font-size:1.4rem; }
+.lv-video[data-cols="3"] .lk-label, .lv-video[data-cols="4"] .lk-label { font-size:.62rem; max-width:80%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .lv-video.lv-battle-on[data-n="2"] { grid-template-columns:1fr 1fr; grid-template-rows:auto; position:absolute; top:17%; bottom:auto; height:46%; }
 .lv-video.lv-battle-on[data-n="2"] .lk-tile:first-child { border-right:2px solid #ef4444; }
 .lv-video.lv-battle-on[data-n="2"] .lk-tile:last-child { border-left:2px solid #3b82f6; }
@@ -173,6 +180,13 @@
 .lv-menu button:hover, .lv-menu a:hover { background:rgba(255,255,255,.08); }
 .lv-danger { color:#fca5a5 !important; }
 .lv-row { display:flex; align-items:center; gap:.5rem; font-size:.88rem; }
+.lv-joinpill { display:inline-flex; align-items:center; gap:.45rem; align-self:flex-start; margin:0 0 .5rem .1rem; padding:.55rem 1rem; border:0; border-radius:999px; color:#fff; font-weight:800; font-size:.85rem; background:linear-gradient(135deg,#ff2d55,#ff7a45); box-shadow:0 6px 18px rgba(255,45,85,.45); animation:lv-pop 2.4s ease-in-out infinite; }
+.lv-joinpill.wait { background:rgba(255,255,255,.16); box-shadow:none; animation:none; backdrop-filter:blur(8px); }
+@keyframes lv-pop { 0%,100% { transform:scale(1); } 50% { transform:scale(1.05); } }
+.lv-pick { padding:.35rem .4rem; border-radius:.7rem; cursor:pointer; }
+.lv-pick.picked { background:rgba(255,45,85,.16); }
+.lv-pick input { width:1.15rem; height:1.15rem; accent-color:#ff2d55; flex:none; }
+.lv-pick-bar { position:sticky; bottom:0; padding:.6rem .8rem; background:linear-gradient(transparent, #16161f 30%); }
 .lv-row-avatar { width:32px; height:32px; border-radius:50%; object-fit:cover; }
 .lv-rank { width:1.4rem; text-align:center; font-weight:900; color:#ffd166; }
 .lv-filters { display:grid; grid-template-columns:repeat(4,1fr); gap:.4rem; padding:.4rem .8rem 1rem; }
@@ -345,3 +359,8 @@
 .lv-video[data-layout="float"] .lk-tile.lk-focus { position:absolute; inset:0; }
 .lv-video[data-layout="float"] .lk-tile:not(.lk-focus) { position:absolute; left:10px; width:30%; height:21%; top:calc(17% + var(--k, 0) * 23%); z-index:4; border:2px solid #fff; border-radius:14px; overflow:hidden; box-shadow:0 4px 18px rgba(0,0,0,.45); }
 
+
+/* Le nom des personnes sur scène reste lisible : en haut de leur cadre (le bas est recouvert par la discussion) */
+.lv-video .lk-tile:not(.lk-focus) .lk-label { bottom:auto; top:.5rem; }
+.lv-video .lk-tile:not(.lk-focus) .lk-mic { bottom:auto; top:.4rem; }
+.lv-video[data-layout="float"] .lk-tile:not(.lk-focus) .lk-label { top:.25rem; left:.25rem; font-size:.62rem; }

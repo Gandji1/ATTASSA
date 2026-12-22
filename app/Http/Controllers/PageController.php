@@ -86,6 +86,7 @@ class PageController extends Controller
             'lockedCount'  => $lockedCount,
             'reviews'      => $page->reviews()->with('user:id,first_name,last_name,username,avatar')->latest()->limit(10)->get(),
             'myReview'     => $page->reviews()->where('user_id', $viewer->id)->first(),
+            'canEditPage'  => $viewer->can('edit', $page),
         ]);
     }
 
@@ -146,6 +147,10 @@ class PageController extends Controller
             'email'             => 'nullable|email|max:150',
             'address'           => 'nullable|string|max:300',
             'hours'             => 'nullable|array',
+            'hours.*'           => 'array',
+            'hours.*.closed'    => 'nullable|boolean',
+            'hours.*.open'      => 'nullable|date_format:H:i',
+            'hours.*.close'     => 'nullable|date_format:H:i',
             'price_range'       => 'nullable|string|max:10',
             'action_button'     => 'nullable|in:call,message,book,reserve,sign_up,buy,learn_more',
             'action_button_url' => 'nullable|url|max:300',
@@ -160,6 +165,17 @@ class PageController extends Controller
             $min = (int) config('monetization.page_subscription_min', 500);
             abort_if($data['subscription_price'] > 0 && $data['subscription_price'] < $min, 422, "Le prix minimum d'un abonnement est de {$min} XOF.");
             if ((float) $data['subscription_price'] === 0.0) $data['subscription_price'] = null;
+        }
+        if (array_key_exists('hours', $data)) {
+            // Horaires : sept jours au plus, chacun « fermé » ou avec une ouverture et une fermeture
+            $clean = [];
+            foreach (array_keys(Page::DAYS) as $d) {
+                $h = $data['hours'][$d] ?? null;
+                if (! $h) continue;
+                if (! empty($h['closed'])) { $clean[$d] = ['closed' => true]; continue; }
+                if (! empty($h['open']) && ! empty($h['close'])) $clean[$d] = ['open' => $h['open'], 'close' => $h['close']];
+            }
+            $data['hours'] = $clean ?: null;
         }
         $page->update($data);
         return response()->json(['success' => true, 'page' => $page->fresh()]);
@@ -185,6 +201,27 @@ class PageController extends Controller
         $page->update(['cover_photo' => $path]);
         if ($old && ! str_starts_with($old, 'http')) Storage::disk(media_disk())->delete($old);
         return response()->json(['cover_url' => $page->cover_url]);
+    }
+
+    public function removeAvatar(Page $page)
+    {
+        $this->authorize('edit', $page);
+        $this->dropImage($page, 'avatar');
+        return response()->json(['avatar_url' => $page->fresh()->avatar_url]);
+    }
+
+    public function removeCover(Page $page)
+    {
+        $this->authorize('edit', $page);
+        $this->dropImage($page, 'cover_photo');
+        return response()->json(['cover_url' => $page->fresh()->cover_url]);
+    }
+
+    private function dropImage(Page $page, string $column): void
+    {
+        $old = $page->{$column};
+        $page->update([$column => null]);
+        if ($old && ! str_starts_with($old, 'http')) Storage::disk(media_disk())->delete($old);
     }
 
     public function destroy(Page $page)

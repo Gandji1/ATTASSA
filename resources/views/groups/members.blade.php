@@ -20,6 +20,9 @@
                 <div class="flex-1">
                     <a href="{{ $member->user->profile_url }}" class="font-semibold text-sm hover:underline">{{ $member->user->full_name }}</a>
                     <p class="text-xs text-muted">Demande envoyée {{ $member->created_at->diffForHumans() }}</p>
+                    @foreach((array) $member->question_answers as $qa)
+                    <p class="text-xs mt-1" data-join-answer><span class="text-muted">{{ $qa['question'] ?? '' }}</span><br><b>{{ $qa['answer'] ?? '' }}</b></p>
+                    @endforeach
                 </div>
                 <div class="flex gap-2">
                     <button onclick="fetch('{{ route('groups.approve', [$group, $member]) }}',{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}'}}).then(()=>this.closest('.flex').remove())" class="btn-primary text-xs py-1.5 px-3">✓ Accepter</button>
