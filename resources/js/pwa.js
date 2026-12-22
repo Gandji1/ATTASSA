@@ -14,6 +14,8 @@ export function registerPwa(Alpine) {
     const safariIos = ios && /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS/.test(ua);
     const os = ios ? 'ios' : /Android/i.test(ua) ? 'android' : /Windows/i.test(ua) ? 'windows' : /Mac/i.test(ua) ? 'macos' : /Linux|X11/i.test(ua) ? 'linux' : 'other';
     const OS_LABEL = { android: 'Android', windows: 'Windows', macos: 'Mac', linux: 'Linux' };
+    // Le bandeau ne s'affiche que sur l'accueil et les pages d'entrée : jamais par-dessus un menu, un lecteur vidéo ou un studio
+    const bannerPage = /^\/(login|register|decouvrir|explorer)?\/?$/.test(location.pathname);
     let deferred = null;
     const DISMISS_KEY = 'attasa_install_dismissed';
     const dismissedRecently = () => { const t = +localStorage.getItem(DISMISS_KEY) || 0; return Date.now() - t < 14 * 864e5; };
@@ -51,7 +53,7 @@ export function registerPwa(Alpine) {
         deferred = e;
         const s = store();
         s.canPrompt = true;
-        s.showBanner = !standalone && !dismissedRecently() && !document.body?.hasAttribute('data-no-install-banner');
+        s.showBanner = bannerPage && !standalone && !dismissedRecently() && !document.body?.hasAttribute('data-no-install-banner');
     });
     window.addEventListener('appinstalled', () => { const s = store(); s.installed = true; s.canPrompt = false; s.showBanner = false; deferred = null; });
     window.addEventListener('online',  () => { store().offline = false; });
@@ -63,14 +65,14 @@ export function registerPwa(Alpine) {
         document.addEventListener('alpine:initialized', () => {
             setTimeout(() => {
                 const s = store();
-                if (!s.showBanner && !s.installed && !dismissedRecently() && !document.body.hasAttribute('data-no-install-banner')) s.showBanner = true;
+                if (bannerPage && !s.showBanner && !s.installed && !dismissedRecently() && !document.body.hasAttribute('data-no-install-banner')) s.showBanner = true;
             }, 5000);
         });
     }
 
     // Safari (iPhone/iPad) n'a pas d'invite : on explique « Partager → Sur l'écran d'accueil »
     if (safariIos && !standalone && !dismissedRecently()) {
-        document.addEventListener('alpine:initialized', () => { store().showBanner = !document.body.hasAttribute('data-no-install-banner'); });
+        document.addEventListener('alpine:initialized', () => { store().showBanner = bannerPage && !document.body.hasAttribute('data-no-install-banner'); });
     }
 
     if ('serviceWorker' in navigator && window.isSecureContext) {

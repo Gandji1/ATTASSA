@@ -2,9 +2,7 @@
 @php
     // Fichiers de l'application réellement disponibles (la page /installer annonce les autres « bientôt »)
     $liensInstall = [];
-    foreach (\App\Http\Controllers\InstallerController::PLATFORMS as $pf) {
-        if (config("installers.downloads.$pf")) $liensInstall[$pf] = route('installer.download', $pf);
-    }
+    foreach (array_keys(\App\Http\Controllers\InstallerController::available()) as $pf) $liensInstall[$pf] = route('installer.download', $pf);
 @endphp
 <div x-data x-cloak x-init="$store.pwa.setLinks(@js($liensInstall))">
     <div x-show="$store.pwa.offline" x-transition x-effect="if($store.pwa.offline) $store.offline.refresh()" class="fixed top-0 inset-x-0 z-[90] bg-gray-900 text-white text-center text-xs font-semibold py-1.5" role="status">

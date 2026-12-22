@@ -90,7 +90,10 @@ class VideosCreationsPartoutTest extends TestCase
 
         $fermee = $this->publicationVideo($auteur, true, ['allow_download' => false]);
         $this->actingAs($autre)->get(route('reels.create', ['mode' => 'duet', 'post' => $fermee->id]))->assertRedirect()->assertSessionHas('error');
-        // l'auteur refuse aussi le duo sur sa propre vidéo tant que le téléchargement est fermé : réglage unique et clair
+        // l'auteur, lui, peut toujours créer à partir de sa propre vidéo (duo, collage, son), même si les autres ne le peuvent pas
+        foreach (['duet', 'stitch', 'sound'] as $mode) $this->actingAs($auteur)->get(route('reels.create', ['mode' => $mode, 'post' => $fermee->id]))->assertOk();
+        $this->actingAs($auteur)->get(route('posts.show', $fermee->id))->assertOk()->assertSee('data-create-from-video', false);
+        $this->actingAs($autre)->get(route('posts.show', $fermee->id))->assertOk()->assertDontSee('data-create-from-video', false);
         $privee = $this->publicationVideo($auteur, true, ['privacy' => 'only_me']);
         $this->actingAs($autre)->get(route('reels.create', ['mode' => 'duet', 'post' => $privee->id]))->assertRedirect()->assertSessionHas('error');
         // si l'auteur rouvre le téléchargement, c'est pris en compte
@@ -132,7 +135,7 @@ class VideosCreationsPartoutTest extends TestCase
         // le compteur cliquable est sous la vidéo, dans le fil et sur la page de la publication
         $this->actingAs($tiers)->get(route('posts.show', $post->id))->assertOk()
             ->assertSee('data-creations-link', false)->assertSee(route('reels.creations', $orig), false)->assertSee('1 vidéo créée', false)
-            ->assertSee('data-create-from-video', false);
+            ->assertSee('data-create-from-video', false)->assertSee('rounded-full object-cover', false)->assertSee($autre->avatar_url ?? '/images/default-avatar.svg', false);
         // filtre par type
         $this->actingAs($tiers)->get(route('reels.creations', [$orig, 'type' => 'stitch']))->assertOk()->assertDontSee('data-creation>', false);
         $this->actingAs($tiers)->get(route('reels.creations', [$orig, 'type' => 'duet']))->assertOk()->assertSee('data-creation', false);

@@ -104,7 +104,7 @@ class InstallationApplicationTest extends TestCase
         $r = $this->get('/installer')->assertOk()->assertSee('Installez')->assertSee('data-qr', false);
         foreach (['android', 'ios', 'windows', 'macos', 'linux', 'web'] as $p) $r->assertSee('data-platform="'.$p.'"', false);
         $r->assertSee('Bientôt disponible')->assertDontSee('telecharger/windows');
-        $this->get('/installer/telecharger/windows')->assertNotFound();
+        $this->get('/installer/telecharger/windows')->assertRedirect(route('installer'));
     }
 
     public function test_les_liens_configures_passent_par_le_site_et_redirigent(): void
@@ -114,19 +114,32 @@ class InstallationApplicationTest extends TestCase
         $this->get('/installer')->assertOk()->assertSee('/installer/telecharger/windows', false)->assertSee('/installer/telecharger/android', false)
             ->assertSee('Google Play')->assertSee('Exécuter quand même');
         $this->get('/installer/telecharger/windows')->assertRedirect('https://exemple.test/Setup.exe');
-        $this->get('/installer/telecharger/macos')->assertNotFound();
+        $this->get('/installer/telecharger/macos')->assertRedirect(route('installer'));
         $this->get('/installer/telecharger/inconnu')->assertNotFound();
 
         config(['installers.signed.windows' => true]);
         $this->get('/installer')->assertDontSee('Exécuter quand même');
     }
 
+    public function test_un_fichier_de_release_github_absent_n_est_jamais_propose(): void
+    {
+        config(['installers.downloads.windows' => 'https://github.com/acme/app/releases/latest/download/Setup.exe']);
+        \Illuminate\Support\Facades\Cache::flush();
+        \Illuminate\Support\Facades\Http::fake(['github.com/*' => \Illuminate\Support\Facades\Http::sequence()->push('Not Found', 404)->push('', 200)]);
+        $this->get('/installer')->assertOk()->assertDontSee('telecharger/windows');
+        $this->get('/installer/telecharger/windows')->assertRedirect(route('installer'))->assertSessionHas('error');
+
+        \Illuminate\Support\Facades\Cache::flush();
+        $this->get('/installer')->assertOk()->assertSee('telecharger/windows', false);
+        $this->get('/installer/telecharger/windows')->assertRedirect('https://github.com/acme/app/releases/latest/download/Setup.exe');
+    }
+
     public function test_un_lien_non_https_n_est_jamais_suivi(): void
     {
         config(['installers.downloads.windows' => 'http://exemple.test/Setup.exe']);
-        $this->get('/installer/telecharger/windows')->assertNotFound();
+        $this->get('/installer/telecharger/windows')->assertRedirect(route('installer'));
         config(['installers.downloads.windows' => 'javascript:alert(1)']);
-        $this->get('/installer/telecharger/windows')->assertNotFound();
+        $this->get('/installer/telecharger/windows')->assertRedirect(route('installer'));
     }
 
     public function test_les_liens_github_sont_derives_du_depot(): void

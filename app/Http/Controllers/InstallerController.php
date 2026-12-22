@@ -4,17 +4,46 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
 
 /** Installation de l'application : page /installer, téléchargements, manifeste PWA, page hors ligne, liaison Android. */
 class InstallerController extends Controller
 {
     public const PLATFORMS = ['android', 'play', 'windows', 'macos', 'linux', 'linux_deb'];
 
+    /**
+     * Téléchargements réellement disponibles : l'adresse est configurée ET le fichier existe (une release GitHub qui n'est pas encore publiée
+     * ne doit jamais produire un lien qui mène à une page 404). Vérification par requête HEAD, mémorisée 5 minutes (2 minutes si rien n'est prêt).
+     * @return array<string,string> plateforme => adresse du fichier
+     */
+    public static function available(): array
+    {
+        $configured = array_filter(array_map(fn ($p) => config("installers.downloads.$p"), array_combine(self::PLATFORMS, self::PLATFORMS)), fn ($u) => is_string($u) && preg_match('#^https://#i', $u));
+        if (! $configured) return [];
+        $key = 'installer:available:'.md5(json_encode($configured));
+        try {
+            $hit = Cache::get($key);
+            if (is_array($hit)) return $hit;
+        } catch (\Throwable) { /* cache indisponible : on vérifie directement */ }
+        $ok = [];
+        foreach ($configured as $platform => $url) {
+            // Seuls les fichiers d'une release GitHub peuvent manquer (release pas encore publiée) : les autres liens (boutique, site) sont repris tels quels
+            if (! preg_match('#^https://(www\.)?github\.com/#i', $url)) { $ok[$platform] = $url; continue; }
+            try {
+                if (Http::timeout(4)->withOptions(['allow_redirects' => ['max' => 5]])->head($url)->successful()) $ok[$platform] = $url;
+            } catch (\Throwable) { /* injoignable : non proposé */ }
+        }
+        try { Cache::put($key, $ok, now()->addMinutes($ok ? 5 : 2)); } catch (\Throwable) {}
+        return $ok;
+    }
+
     public function page()
     {
+        $dispo = self::available();
         $liens = [];
         foreach (self::PLATFORMS as $p) {
-            $liens[$p] = config("installers.downloads.$p") ? route('installer.download', $p) : null;
+            $liens[$p] = isset($dispo[$p]) ? route('installer.download', $p) : null;
         }
         $renderer = new \BaconQrCode\Renderer\ImageRenderer(new \BaconQrCode\Renderer\RendererStyle\RendererStyle(180, 1), new \BaconQrCode\Renderer\Image\SvgImageBackEnd());
         $qr = (new \BaconQrCode\Writer($renderer))->writeString(route('installer'));
@@ -25,8 +54,8 @@ class InstallerController extends Controller
     public function download(string $platform): RedirectResponse
     {
         abort_unless(in_array($platform, self::PLATFORMS, true), 404);
-        $url = config("installers.downloads.$platform");
-        abort_unless(is_string($url) && preg_match('#^https://#i', $url), 404, 'Ce téléchargement n\'est pas encore disponible.');
+        $url = self::available()[$platform] ?? null;
+        if (! $url) return redirect()->route('installer')->with('error', "Ce téléchargement n'est pas encore disponible. Vous pouvez déjà installer l'application depuis votre navigateur.");
         return redirect()->away($url, 302, ['Cache-Control' => 'no-store']);
     }
 

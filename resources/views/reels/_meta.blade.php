@@ -3,7 +3,8 @@
     $son = $reel->sound;
     if ($son && $son->visibility !== 'public' && (auth()->id() !== $son->user_id)) $son = null;   // son privé de l'auteur : pas de lien vers sa fiche
     $orig = $reel->originalReel;
-    $peutDuo = $reel->allowsDuet(); $peutCollage = $reel->allowsStitch(); $peutSon = $son && $reel->allowsSound();
+    $monReel = auth()->id() === $reel->user_id;   // l'auteur peut toujours créer à partir de sa propre vidéo
+    $peutDuo = $monReel || $reel->allowsDuet(); $peutCollage = $monReel || $reel->allowsStitch(); $peutSon = $son && ($monReel || $reel->allowsSound());
     $peutCreer = $peutDuo || $peutCollage || $peutSon || $reel->allow_remix;
     $autresSons = $son ? ($son->uses_count ?? 0) : 0;
 @endphp
@@ -48,7 +49,7 @@
                 @if($peutDuo)<a role="menuitem" style="color:inherit" href="{{ route('reels.create', ['mode' => 'duet', 'of' => $reel->id]) }}" class="block px-4 py-2.5 hover:bg-gray-100 dark:hover:bg-gray-700"><b>Duo</b><br><span class="text-xs text-muted">Votre vidéo à côté de celle-ci</span></a>@endif
                 @if($peutCollage)<a role="menuitem" style="color:inherit" href="{{ route('reels.create', ['mode' => 'stitch', 'of' => $reel->id]) }}" class="block px-4 py-2.5 hover:bg-gray-100 dark:hover:bg-gray-700"><b>Collage</b><br><span class="text-xs text-muted">Un extrait de celle-ci, puis la vôtre</span></a>@endif
                 @if($peutSon)<a role="menuitem" style="color:inherit" href="{{ route('reels.create', ['mode' => 'sound', 'sound' => $son->id]) }}" class="block px-4 py-2.5 hover:bg-gray-100 dark:hover:bg-gray-700"><b>Utiliser ce son</b><br><span class="text-xs text-muted">Filmez avec cette musique</span></a>@endif
-                @if($reel->allow_remix)<a role="menuitem" style="color:inherit" href="{{ route('reels.create', ['remix' => $reel->id]) }}" class="block px-4 py-2.5 hover:bg-gray-100 dark:hover:bg-gray-700"><b>Remixer</b><br><span class="text-xs text-muted">Votre vidéo, créditée à l'auteur</span></a>@endif
+                @if($monReel || $reel->allow_remix)<a role="menuitem" style="color:inherit" href="{{ route('reels.create', ['remix' => $reel->id]) }}" class="block px-4 py-2.5 hover:bg-gray-100 dark:hover:bg-gray-700"><b>Remixer</b><br><span class="text-xs text-muted">Votre vidéo, créditée à l'auteur</span></a>@endif
             </div>
         </div>
         @endif

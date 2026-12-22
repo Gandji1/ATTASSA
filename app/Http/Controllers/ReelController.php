@@ -124,7 +124,7 @@ class ReelController extends Controller
             $post = \App\Models\Post::visibleTo($me)->with('media')->find((int) $request->query('post'));
             if (! $post) return [null, "Cette vidéo n'est plus disponible ou vous n'avez pas le droit de la voir."];
             if ($post->shared_post_id || ! $post->media->contains('type', 'video')) return [null, "Cette publication ne contient pas de vidéo."];
-            if (! $post->allow_download) return [null, $post->user_id === $me->id ? "Le téléchargement est fermé pour cette vidéo : rouvrez-le dans ⋯ Modifier pour permettre duo, collage et son." : "L'auteur n'autorise pas la création de vidéos à partir de la sienne."];
+            if (! $post->allow_download && $post->user_id !== $me->id) return [null, "L'auteur n'autorise pas la création de vidéos à partir de la sienne."];
             try {
                 return [app(ReelService::class)->adopt($post)->load('user', 'sound'), null];
             } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
@@ -177,13 +177,13 @@ class ReelController extends Controller
         } elseif ($mode === 'duet' || $mode === 'stitch') {
             [$original, $raison] = $this->originalFromRequest($request, $me);
             if (! $original) return $this->refuseStudio($request, $raison);
-            if (! $original->allows($mode)) return $this->refuseStudio($request, $mode === 'duet' ? "L'auteur n'autorise pas les duos sur cette vidéo." : "L'auteur n'autorise pas les collages sur cette vidéo.", ['reel' => $original->id]);
+            if (! $original->allowsFor($me, $mode)) return $this->refuseStudio($request, $mode === 'duet' ? "L'auteur n'autorise pas les duos sur cette vidéo." : "L'auteur n'autorise pas les collages sur cette vidéo.", ['reel' => $original->id]);
         } elseif ($mode === 'sound') {
             if ($request->filled('post') || $request->filled('of')) {
                 // Le son d'une vidéo (reel ou vidéo de publication ordinaire)
                 [$src, $raison] = $this->originalFromRequest($request, $me);
                 if (! $src) return $this->refuseStudio($request, $raison);
-                if (! $src->allowsSound()) return $this->refuseStudio($request, "L'auteur n'autorise pas l'utilisation du son de cette vidéo.", ['reel' => $src->id]);
+                if (! $src->allowsFor($me, 'sound')) return $this->refuseStudio($request, "L'auteur n'autorise pas l'utilisation du son de cette vidéo.", ['reel' => $src->id]);
                 if (! $src->sound_id) return $this->refuseStudio($request, "Cette vidéo n'a pas de son à utiliser.", ['reel' => $src->id]);
                 $request->query->set('sound', $src->sound_id);
             }
@@ -193,9 +193,9 @@ class ReelController extends Controller
         } elseif ($id = $request->query('remix')) {
             $original = Reel::visibleTo($me)->with('user', 'sound')->find((int) $id);
             if (! $original) return $this->refuseStudio($request, "Cette vidéo n'est plus disponible ou vous n'avez pas le droit de la voir.");
-            if (! $original->allow_remix) return $this->refuseStudio($request, "L'auteur n'autorise pas la création de vidéos à partir de la sienne.", ['reel' => $original->id]);
+            if (! $original->allowsFor($me, 'normal')) return $this->refuseStudio($request, "L'auteur n'autorise pas la création de vidéos à partir de la sienne.", ['reel' => $original->id]);
             // Une vidéo qui a un son : la création reprend ce son (il joue pendant qu'on filme et reste sur la vidéo)
-            if ($original->sound && $original->allowsSound() && $original->sound->usableBy($me)) {
+            if ($original->sound && $original->allowsFor($me, 'sound') && $original->sound->usableBy($me)) {
                 return redirect()->route('reels.create', ['mode' => 'sound', 'sound' => $original->sound_id]);
             }
         }
@@ -266,7 +266,7 @@ class ReelController extends Controller
             [$replyTo, $original] = app(ReelService::class)->replyTarget($me, (int) $data['reply_comment_id']);
         } elseif (! empty($data['original_reel_id'])) {
             $original = Reel::visibleTo($me)->find($data['original_reel_id']);
-            abort_unless($original && $original->allows($mode), 422, $mode === 'normal' ? 'Ce reel ne peut pas être remixé.' : 'Ce reel n\'autorise pas cette forme de remix.');
+            abort_unless($original && $original->allowsFor($me, $mode), 422, $mode === 'normal' ? 'Ce reel ne peut pas être remixé.' : 'Ce reel n\'autorise pas cette forme de remix.');
         }
         if (in_array($mode, ['duet', 'stitch'], true)) abort_unless($original, 422, 'Choisissez le reel d\'origine.');
         if ($mode === 'stitch') {

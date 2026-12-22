@@ -224,21 +224,28 @@ $isSaved = $me && $isModel
     {{-- Créer à partir d'une vidéo : duo, collage, utiliser le son — pour toute vidéo publiée (pas seulement les reels), et lien vers les vidéos déjà créées --}}
     @php
         $aVideo = $isModel && ! $isShared && $post->type !== 'reel' && collect($mediaArr)->contains(fn ($mm) => ($mm['type'] ?? '') === 'video');
-        $peutCreer = $aVideo && $me && $allowDl;
+        $peutCreer = $aVideo && $me && ($allowDl || $isMine);
         $nbCreations = (int) data_get($post, 'creations_count', 0);
         $reelOrig = data_get($post, 'creations_reel_id');
     @endphp
     @if($aVideo && ($peutCreer || ($nbCreations > 0 && $reelOrig)))
-    <div class="px-4 py-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm" data-video-creations x-data="{ cm:false }">
+    <div class="px-4 py-2 flex items-center gap-2 text-sm" data-video-creations x-data="{ cm:false }">
         @if($nbCreations > 0 && $reelOrig)
-        <a href="{{ route('reels.creations', $reelOrig) }}" class="font-semibold text-primary hover:underline" data-creations-link>
-            <x-icon name="clapper" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ $nbCreations }} vidéo{{ $nbCreations > 1 ? 's' : '' }} créée{{ $nbCreations > 1 ? 's' : '' }} à partir de celle-ci
+        @php $avatarsCrea = (array) data_get($post, 'creations_avatars', []); @endphp
+        <a href="{{ route('reels.creations', $reelOrig) }}" class="inline-flex items-center gap-2 rounded-full pr-3 hover:bg-hover transition" data-creations-link title="{{ $nbCreations }} vidéo{{ $nbCreations > 1 ? 's' : '' }} créée{{ $nbCreations > 1 ? 's' : '' }} à partir de celle-ci" aria-label="{{ $nbCreations }} vidéo{{ $nbCreations > 1 ? 's' : '' }} créée{{ $nbCreations > 1 ? 's' : '' }} à partir de celle-ci">
+            <span class="flex -space-x-2">
+                @foreach($avatarsCrea as $av)
+                <img src="{{ $av['url'] }}" alt="{{ $av['name'] }}" class="w-7 h-7 rounded-full object-cover ring-2 ring-white dark:ring-gray-800" loading="lazy">
+                @endforeach
+                @if(! $avatarsCrea)<span class="w-7 h-7 rounded-full bg-primary/10 text-primary flex items-center justify-center ring-2 ring-white dark:ring-gray-800"><x-icon name="clapper" class="w-4 h-4" /></span>@endif
+            </span>
+            <span class="font-semibold text-primary">{{ $nbCreations }}</span>
         </a>
         @endif
         @if($peutCreer)
         <div class="relative ml-auto">
-            <button type="button" class="text-primary font-semibold hover:underline flex items-center gap-1" data-create-from-video @click="cm=!cm" @keydown.escape.window="cm=false" aria-haspopup="true" :aria-expanded="cm">
-                <x-icon name="repeat" class="inline-block w-[1.1em] h-[1.1em]" /> Créer avec cette vidéo
+            <button type="button" class="w-9 h-9 rounded-full bg-primary/10 text-primary flex items-center justify-center hover:bg-primary/20 transition" data-create-from-video @click="cm=!cm" @keydown.escape.window="cm=false" aria-haspopup="true" :aria-expanded="cm" title="Créer avec cette vidéo" aria-label="Créer avec cette vidéo : duo, collage, son">
+                <x-icon name="repeat" class="w-5 h-5" />
             </button>
             <div x-show="cm" x-cloak @click.outside="cm=false" class="absolute right-0 bottom-full mb-1 z-20 w-60 rounded-xl shadow-lg border bg-white dark:bg-gray-800 text-sm text-gray-900 dark:text-gray-100 overflow-hidden" role="menu">
                 <a role="menuitem" style="color:inherit" href="{{ route('reels.create', ['mode' => 'duet', 'post' => $postId]) }}" class="block px-4 py-2.5 hover:bg-gray-100 dark:hover:bg-gray-700"><b>Duo</b><br><span class="text-xs text-muted">Votre vidéo à côté de celle-ci</span></a>

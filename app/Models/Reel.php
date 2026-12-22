@@ -22,6 +22,11 @@ class Reel extends Model {
     public function allowsDuet(): bool   { return $this->allow_remix && $this->allow_duet; }
     public function allowsStitch(): bool { return $this->allow_remix && $this->allow_stitch; }
     public function allowsSound(): bool  { return $this->allow_remix && $this->allow_sound; }
+    /** Comme allows(), mais l'auteur peut toujours créer à partir de sa propre vidéo (duo, collage, son, remix), quels que soient ses réglages pour les autres. */
+    public function allowsFor(User $viewer, string $mode): bool
+    {
+        return (int) $this->user_id === (int) $viewer->id || $this->allows($mode);
+    }
     public function allows(string $mode): bool
     {
         return match ($mode) { 'duet' => $this->allowsDuet(), 'stitch' => $this->allowsStitch(), 'sound' => $this->allowsSound(), default => (bool) $this->allow_remix };
