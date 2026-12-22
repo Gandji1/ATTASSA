@@ -5,12 +5,25 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 class Reel extends Model {
-    protected $fillable = ['user_id','post_id','video_path','thumbnail','duration','audio_name','audio_artist','audio_path','original_reel_id','views_count','shares_count','allow_remix'];
-    protected $casts = ['allow_remix' => 'boolean', 'duration' => 'integer'];
+    protected $fillable = ['user_id','post_id','video_path','thumbnail','duration','audio_name','audio_artist','audio_path','original_reel_id','views_count','shares_count','allow_remix','remix_type','sound_id','allow_duet','allow_stitch','allow_sound'];
+    protected $casts = ['allow_remix' => 'boolean', 'allow_duet' => 'boolean', 'allow_stitch' => 'boolean', 'allow_sound' => 'boolean', 'duration' => 'integer'];
+    public const TYPES = ['duet' => 'Duo', 'stitch' => 'Collage', 'sound' => 'Son'];
     public function user()         { return $this->belongsTo(User::class); }
     public function post()         { return $this->belongsTo(Post::class); }
     public function originalReel() { return $this->belongsTo(Reel::class,'original_reel_id'); }
     public function remixes()      { return $this->hasMany(Reel::class,'original_reel_id'); }
+    public function sound()        { return $this->belongsTo(Sound::class); }
+    public function duets()        { return $this->hasMany(Reel::class,'original_reel_id')->where('remix_type', 'duet'); }
+    public function stitches()     { return $this->hasMany(Reel::class,'original_reel_id')->where('remix_type', 'stitch'); }
+
+    /** Le réglage général « remix » doit être ouvert, puis le réglage propre à chaque forme (duo, collage, son). */
+    public function allowsDuet(): bool   { return $this->allow_remix && $this->allow_duet; }
+    public function allowsStitch(): bool { return $this->allow_remix && $this->allow_stitch; }
+    public function allowsSound(): bool  { return $this->allow_remix && $this->allow_sound; }
+    public function allows(string $mode): bool
+    {
+        return match ($mode) { 'duet' => $this->allowsDuet(), 'stitch' => $this->allowsStitch(), 'sound' => $this->allowsSound(), default => (bool) $this->allow_remix };
+    }
     public function getVideoUrlAttribute(): string { return media_url($this->video_path) ?? ''; }
     public function getThumbnailUrlAttribute(): ?string { return $this->thumbnail ? media_url($this->thumbnail) : null; }
 

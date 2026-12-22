@@ -38,12 +38,20 @@ class VideoProcessor
         [$w, $h] = $rot === 90 ? [$v['height'] ?? null, $v['width'] ?? null] : [$v['width'] ?? null, $v['height'] ?? null];
         return [
             'duration'    => isset($d['format']['duration']) ? (int) round((float) $d['format']['duration']) : null,
+            'duration_f'  => isset($d['format']['duration']) ? (float) $d['format']['duration'] : null,
             'width'       => $w ? (int) $w : null,
             'height'      => $h ? (int) $h : null,
             'video_codec' => $v['codec_name'] ?? null,
             'audio_codec' => $a['codec_name'] ?? null,
             'container'   => (string) ($d['format']['format_name'] ?? ''),
         ];
+    }
+
+    /** Durée en secondes d'un fichier audio ou vidéo (null si illisible). */
+    public function duration(string $file): ?float
+    {
+        $out = $this->run([config('media.video.ffprobe'), '-v', 'error', '-show_entries', 'format=duration', '-of', 'default=nw=1:nk=1', $file], 60, false);
+        return $out !== null && is_numeric(trim($out)) ? (float) trim($out) : null;
     }
 
     /** Image d'aperçu (JPEG) prise à ~1 s, ou au début pour une vidéo plus courte. */
@@ -154,6 +162,12 @@ class VideoProcessor
             '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', $out);
         $this->run($cmd, (int) config('media.video.timeout'));
         if (! is_file($out) || filesize($out) === 0) throw new RuntimeException('L\'assemblage des segments a échoué.');
+    }
+
+    /** Lance ffmpeg avec ces arguments (« -y -v error » ajoutés) ; lève une exception en cas d'échec. */
+    public function ffmpeg(array $args, ?int $timeout = null): void
+    {
+        $this->run(array_merge([config('media.video.ffmpeg'), '-y', '-v', 'error'], $args), $timeout ?? (int) config('media.video.timeout'));
     }
 
     /** Exécute une commande ; renvoie la sortie standard (null en cas d'échec si $throw est faux). */

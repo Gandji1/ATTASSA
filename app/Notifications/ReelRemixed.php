@@ -15,7 +15,13 @@ class ReelRemixed extends Notification implements ShouldQueue
     public function preferenceKey(): string { return 'shares'; }
     public function toArray($n): array
     {
-        return ['type' => 'reel_remixed', 'message' => "{$this->by->full_name} a fait un remix de votre reel.", 'sender_id' => $this->by->id,
+        $texte = match ($this->remix->remix_type) {
+            'duet'   => 'a fait un duo avec votre reel.',
+            'stitch' => 'a fait un collage avec votre reel.',
+            'sound'  => 'a utilisé le son de votre reel.',
+            default  => 'a fait un remix de votre reel.',
+        };
+        return ['type' => 'reel_remixed', 'message' => "{$this->by->full_name} {$texte}", 'sender_id' => $this->by->id,
                 'sender_avatar' => $this->by->avatar_url, 'url' => '/reels/' . $this->remix->id];
     }
 }

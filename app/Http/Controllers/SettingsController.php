@@ -77,6 +77,9 @@ class SettingsController extends Controller
             'who_can_add_friends'  => 'in:everyone,friends_of_friends',
             'show_online_status'   => 'boolean',
             'show_read_receipts'   => 'boolean',
+            'reel_allow_duet'      => 'boolean',
+            'reel_allow_stitch'    => 'boolean',
+            'reel_allow_sound'     => 'boolean',
         ]);
         Auth::user()->update($validated);
         return response()->json(['success' => true]);

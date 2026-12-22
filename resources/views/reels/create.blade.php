@@ -1,45 +1,200 @@
 @extends('layouts.app')
-@section('title', $remixOf ? 'Remixer un reel' : 'Créer un reel')
+@php
+    $titres = ['duet' => 'Duo', 'stitch' => 'Collage', 'sound' => 'Utiliser ce son', 'normal' => $remixOf ? 'Remixer un reel' : 'Créer un reel'];
+    $cfg = [
+        'storeUrl' => route('reels.store'), 'mode' => $mode,
+        'originalId' => $original?->id ?? $remixOf?->id, 'originalUrl' => $original?->video_url, 'originalDuration' => (int) ($original?->duration ?? 0),
+        'soundId' => $sound?->id, 'soundUrl' => $sound?->audio_url, 'soundDuration' => (int) ($sound?->duration ?? 0),
+        'maxSecs' => $mode === 'duet' ? min(180, max(5, (int) $original->duration)) : 60,
+        'layout' => 'side',
+    ];
+@endphp
+@section('title', $titres[$mode])
 @section('content')
-<div class="max-w-xl mx-auto px-4 py-6" x-data="reelCreate(@js(route('reels.store')))">
+<div class="max-w-xl mx-auto px-4 py-6" x-data="reelStudio(@js($cfg))" x-on:beforeunload.window="stopStream()">
     <a href="{{ route('reels.index') }}" class="text-sm text-primary">← Reels</a>
-    <h1 class="text-2xl font-bold mt-2 mb-4">{{ $remixOf ? 'Remixer un reel' : 'Créer un reel' }}</h1>
+    <h1 class="text-2xl font-bold mt-2 mb-4">{{ $titres[$mode] }}</h1>
 
+    {{-- Le reel (ou le son) à partir duquel on crée --}}
     @if($remixOf)
     <div class="card card-body mb-3 text-sm flex items-center gap-3">
         <video src="{{ $remixOf->video_url }}#t=0.5" class="w-16 rounded" preload="metadata" muted></video>
         <span>Remix du reel de <strong>{{ $remixOf->user->full_name }}</strong>. Son auteur sera prévenu et son reel crédité sous le vôtre.</span>
     </div>
+    @elseif($original)
+    <div class="card card-body mb-3 text-sm flex items-center gap-3">
+        @if($original->thumbnail_url)<img src="{{ $original->thumbnail_url }}" alt="" class="w-16 rounded">@else<video src="{{ $original->video_url }}#t=0.5" class="w-16 rounded" preload="metadata" muted></video>@endif
+        <span>
+            @if($mode === 'duet')<b>Duo</b> avec le reel de <strong>{{ $original->user->full_name }}</strong> : sa vidéo est jouée pendant que vous vous filmez, côte à côte.
+            @else<b>Collage</b> : gardez 1 à 5 secondes du reel de <strong>{{ $original->user->full_name }}</strong>, puis enchaînez avec votre vidéo.@endif
+            Son auteur sera prévenu et son reel crédité sous le vôtre.
+        </span>
+    </div>
+    @elseif($sound)
+    <div class="card card-body mb-3 text-sm flex items-center gap-3">
+        <span class="flex items-center justify-center rounded-full bg-primary/10 text-primary" style="width:2.6rem;height:2.6rem"><x-icon name="music" class="w-5 h-5" /></span>
+        <span class="min-w-0"><b class="block truncate">{{ $sound->title }}</b><span class="text-muted">{{ $sound->artist ?: $sound->user->full_name }} · {{ $sound->uses_count }} vidéo(s)</span></span>
+        <audio x-ref="snd" src="{{ $sound->audio_url }}" preload="auto" class="hidden"></audio>
+    </div>
     @endif
 
-    <form class="card card-body space-y-3" enctype="multipart/form-data" x-on:submit.prevent="submit($el)">
-        @if($remixOf)<input type="hidden" name="original_reel_id" value="{{ $remixOf->id }}">@endif
-        <div>
-            <label class="input-label">Vidéo (MP4, MOV ou WebM — 200 Mo et 3 min gardées au maximum)</label>
-            <input type="file" name="video" accept="video/mp4,video/quicktime,video/webm" required class="input w-full" x-on:change="pick($event)">
-            <p class="text-xs text-muted mt-1" x-show="duration" x-cloak>Durée de la vidéo : <span x-text="trimFmt(duration)"></span> · gardée : <b x-text="trimFmt(kept)"></b></p>
+    {{-- ÉTAPE 1 (collage) : l'extrait de la vidéo d'origine --}}
+    @if($mode === 'stitch')
+    <div class="card card-body mb-3" x-show="step==='segment'">
+        <p class="font-semibold mb-2">1. Choisissez l'extrait à garder (5 secondes au plus)</p>
+        <div class="relative bg-black rounded-lg overflow-hidden" style="max-height:24rem;cursor:pointer" @click="trimToggle()">
+            <video src="{{ $original->video_url }}" playsinline preload="metadata" class="w-full object-contain" style="max-height:24rem"
+                   @loadedmetadata="trimInit($el)" @timeupdate="trimTick($el)" @play="trim.playing=true" @pause="trim.playing=false" @ended="trim.playing=false"></video>
+            <span x-show="!trim.playing" class="absolute inset-0 flex items-center justify-center pointer-events-none">
+                <span class="flex items-center justify-center rounded-full" style="width:3.6rem;height:3.6rem;background:rgba(0,0,0,.55);color:#fff"><x-icon name="play" class="w-7 h-7" /></span>
+            </span>
         </div>
-        <div x-show="apercu" x-cloak>
-            <div class="relative bg-black rounded-lg overflow-hidden" style="max-height:24rem;cursor:pointer" @click="trimToggle()">
-                <video :src="apercu" playsinline preload="metadata" class="w-full object-contain" style="max-height:24rem"
-                       @loadedmetadata="trimInit($el)" @timeupdate="trimTick($el)" @play="trim.playing=true" @pause="trim.playing=false" @ended="trim.playing=false"></video>
-                <span x-show="!trim.playing" class="absolute inset-0 flex items-center justify-center pointer-events-none">
+        @include('partials.trim-bar')
+        <button type="button" class="btn btn-primary w-full mt-3" :disabled="!trim.dur" @click="segmentDone()">Continuer : filmer ma partie</button>
+    </div>
+    @endif
+
+    {{-- ÉTAPE : filmer ou importer --}}
+    <div class="card card-body mb-3" x-show="step==='capture'" x-cloak>
+        @if($mode === 'stitch')<p class="font-semibold mb-2">2. Votre partie ( <span x-text="trimFmt(seg.end-seg.start)"></span> de l'original gardées ) <button type="button" class="text-primary text-sm ml-1" @click="back()">modifier l'extrait</button></p>
+        @elseif($mode === 'duet')<p class="font-semibold mb-2">Filmez-vous pendant que la vidéo d'origine joue</p>
+        @elseif($mode === 'sound')<p class="font-semibold mb-2">Filmez-vous : le son choisi sera joué pendant l'enregistrement</p>
+        @else<p class="font-semibold mb-2">Filmez-vous ou importez une vidéo</p>@endif
+
+        {{-- Disposition du duo --}}
+        @if($mode === 'duet')
+        <div class="flex gap-2 mb-3 text-sm" role="group" aria-label="Disposition">
+            @foreach(['side' => 'Côte à côte', 'stack' => 'Haut / bas', 'pip' => 'Réaction'] as $k => $l)
+            <button type="button" class="btn btn-sm" :class="layout==='{{ $k }}' ? 'btn-primary' : 'btn-secondary'" @click="layout='{{ $k }}'">{{ $l }}</button>
+            @endforeach
+        </div>
+        @endif
+
+        {{-- Scène : caméra (et vidéo d'origine pour un duo) --}}
+        <div x-show="cam.state !== 'idle' && cam.state !== 'error'" class="relative mx-auto bg-black rounded-lg overflow-hidden" style="width:100%;max-width:22rem;aspect-ratio:404/720">
+            @if($mode === 'duet')<video x-ref="orig" src="{{ $original->video_url }}" playsinline preload="auto" :style="box('orig')"></video>@endif
+            <video x-ref="cam" playsinline muted :style="camStyle()"></video>
+            <div x-show="cam.state==='countdown'" class="absolute inset-0 flex items-center justify-center" style="z-index:3;background:rgba(0,0,0,.35)">
+                <span class="text-white font-bold" style="font-size:6rem" x-text="cam.count"></span>
+            </div>
+            <div x-show="cam.state==='recording'" class="absolute top-2 left-2 flex items-center gap-1 text-white text-xs font-semibold" style="z-index:3;background:rgba(0,0,0,.5);padding:.2rem .5rem;border-radius:999px">
+                <span style="width:.55rem;height:.55rem;border-radius:50%;background:#ef4444"></span><span x-text="clock"></span>
+            </div>
+        </div>
+        <p x-show="cam.state==='error'" x-cloak x-text="cam.error" class="text-sm mb-2" style="color:#dc2626"></p>
+
+        <div class="flex flex-wrap items-center justify-center gap-3 mt-3" x-show="cam.state==='ready' || cam.state==='recording' || cam.state==='countdown'">
+            <button type="button" class="btn btn-secondary btn-sm" x-show="cam.state==='ready'" @click="flipCamera()"><x-icon name="flip" class="w-4 h-4" /> Retourner</button>
+            <button type="button" class="btn btn-secondary btn-sm" x-show="cam.state==='ready'" @click="toggleMic()"><span x-show="cam.mic"><x-icon name="mic" class="w-4 h-4" /></span><span x-show="!cam.mic" x-cloak><x-icon name="mic-off" class="w-4 h-4" /></span> <span x-text="cam.mic ? 'Ma voix : oui' : 'Ma voix : non'"></span></button>
+            <button type="button" aria-label="Enregistrer" x-show="cam.state==='ready'" @click="startRec()" class="flex items-center justify-center rounded-full" style="width:4rem;height:4rem;border:4px solid #fff;background:#ef4444;box-shadow:0 0 0 2px #ef4444"></button>
+            <button type="button" aria-label="Arrêter" x-show="cam.state==='recording'" @click="stopRec()" class="flex items-center justify-center rounded-full" style="width:4rem;height:4rem;border:4px solid #fff;background:#ef4444;box-shadow:0 0 0 2px #ef4444"><x-icon name="stop" class="w-6 h-6 text-white" /></button>
+            <button type="button" class="btn btn-secondary btn-sm" x-show="cam.state==='ready' || cam.state==='countdown'" @click="closeCamera()">Annuler</button>
+        </div>
+        @if($mode !== 'duet')
+        <div class="flex items-center justify-center gap-2 mt-2 text-xs" x-show="cam.state==='ready'">
+            <span class="text-muted">Durée maximale</span>
+            @foreach([15 => '15 s', 30 => '30 s', 60 => '60 s', 180 => '3 min'] as $s => $l)
+            <button type="button" class="px-2 py-0.5 rounded-full border" :class="cam.max==={{ $s }} ? 'bg-primary text-white border-primary' : ''" @click="cam.max={{ $s }}">{{ $l }}</button>
+            @endforeach
+        </div>
+        @endif
+        @if($mode === 'sound')
+        <div class="mt-3 text-sm" x-show="cam.state==='ready' || cam.state==='idle' || cam.state==='error'">
+            <label class="input-label">Début du son : <b x-text="trimFmt(soundStart)"></b></label>
+            <input type="range" min="0" :max="Math.max(0, cfg.soundDuration - 3)" step="1" x-model.number="soundStart" class="w-full">
+        </div>
+        @endif
+
+        <div class="flex flex-col sm:flex-row gap-2 mt-3" x-show="cam.state==='idle' || cam.state==='error'">
+            <button type="button" class="btn btn-primary flex-1" @click="openCamera()"><x-icon name="camera" class="w-4 h-4" /> Filmer</button>
+            <button type="button" class="btn btn-secondary flex-1" @click="$refs.file.click()"><x-icon name="upload" class="w-4 h-4" /> Importer une vidéo</button>
+            <input type="file" x-ref="file" accept="video/mp4,video/quicktime,video/webm" class="hidden" @change="pickFile($event)">
+        </div>
+        <p class="text-xs text-muted mt-2" x-show="cam.state==='idle' || cam.state==='error'">MP4, MOV ou WebM — 200 Mo et 3 minutes au maximum.@if($mode === 'duet') La vidéo d'origine commence en même temps que la vôtre.@endif</p>
+        <p x-show="err" x-cloak x-text="err" class="text-sm mt-2" style="color:#dc2626"></p>
+    </div>
+
+    {{-- ÉTAPE : montage et publication --}}
+    <form class="space-y-3" enctype="multipart/form-data" x-show="step==='edit'" x-cloak x-on:submit.prevent="submit($el)">
+        <div class="card card-body">
+            <div class="relative mx-auto bg-black rounded-lg overflow-hidden" style="width:100%;max-width:22rem;{{ in_array($mode, ['duet']) ? 'aspect-ratio:404/720' : 'max-height:26rem' }}" @click="trimToggle()">
+                @if($mode === 'duet')<video x-ref="prevOrig" src="{{ $original->video_url }}" playsinline preload="auto" :style="box('orig')"></video>@endif
+                <video x-ref="prev" :src="apercu" playsinline preload="metadata" :style="prevStyle()" @if($mode !== 'duet') class="w-full object-contain" style="max-height:26rem" @endif
+                       @loadedmetadata="trimInit($el); applyVolumes()" @timeupdate="onTick($el)" @play="onPlay()" @pause="onPause()" @ended="onPause()"></video>
+                <span x-show="!trim.playing" class="absolute inset-0 flex items-center justify-center pointer-events-none" style="z-index:3">
                     <span class="flex items-center justify-center rounded-full" style="width:3.6rem;height:3.6rem;background:rgba(0,0,0,.55);color:#fff"><x-icon name="play" class="w-7 h-7" /></span>
                 </span>
             </div>
             @include('partials.trim-bar')
+            <p class="text-xs text-muted mt-1">Durée du reel : <b x-text="trimFmt(finalSecs)"></b>@if($mode === 'stitch') (dont <span x-text="trimFmt(seg.end-seg.start)"></span> de l'original)@endif</p>
         </div>
-        <div><label class="input-label">Légende</label><textarea name="content" rows="3" maxlength="2000" class="textarea w-full" placeholder="Ajoutez une légende, des #hashtags, des @mentions…"></textarea></div>
-        <div class="grid grid-cols-2 gap-3">
-            <div><label class="input-label">Titre de la musique</label><input name="audio_name" class="input w-full" maxlength="255"></div>
-            <div><label class="input-label">Artiste</label><input name="audio_artist" class="input w-full" maxlength="255"></div>
+
+        <div class="card card-body space-y-3">
+            <p class="font-semibold">Effets</p>
+            <div>
+                <div class="input-label">Filtre</div>
+                <div class="flex gap-2 overflow-x-auto pb-1">
+                    @foreach(['none' => 'Aucun', 'noir' => 'Noir et blanc', 'sepia' => 'Sépia', 'chaud' => 'Chaud', 'froid' => 'Froid', 'vif' => 'Vif', 'fade' => 'Délavé'] as $k => $l)
+                    <button type="button" class="px-3 py-1 rounded-full border text-sm whitespace-nowrap" :class="filter==='{{ $k }}' ? 'bg-primary text-white border-primary' : ''" @click="filter='{{ $k }}'">{{ $l }}</button>
+                    @endforeach
+                </div>
+            </div>
+            <div>
+                <div class="input-label">Vitesse</div>
+                <div class="flex gap-2">
+                    @foreach([[0.5, '0,5×'], [0.75, '0,75×'], [1, '1×'], [1.5, '1,5×'], [2, '2×']] as [$v, $l])
+                    <button type="button" class="px-3 py-1 rounded-full border text-sm" :class="speed==={{ $v }} ? 'bg-primary text-white border-primary' : ''" @click="speed={{ $v }}">{{ $l }}</button>
+                    @endforeach
+                </div>
+            </div>
+            <label class="flex items-center gap-2 text-sm"><input type="checkbox" x-model="mirror"> Miroir (inverser gauche et droite)</label>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div><label class="input-label">Ma voix : <b x-text="volOwn+' %'"></b></label><input type="range" min="0" max="200" step="10" x-model.number="volOwn" class="w-full"></div>
+                @if($mode !== 'normal')
+                <div><label class="input-label">{{ $mode === 'sound' ? 'Le son choisi' : 'La vidéo d\'origine' }} : <b x-text="volOther+' %'"></b></label><input type="range" min="0" max="200" step="10" x-model.number="volOther" class="w-full"></div>
+                @endif
+            </div>
+            @if($mode === 'sound')
+            <div><label class="input-label">Début du son : <b x-text="trimFmt(soundStart)"></b></label><input type="range" min="0" :max="Math.max(0, cfg.soundDuration - 3)" step="1" x-model.number="soundStart" class="w-full"></div>
+            @endif
+            @if($mode === 'duet')
+            <div>
+                <div class="input-label">Disposition</div>
+                <div class="flex gap-2 text-sm">
+                    @foreach(['side' => 'Côte à côte', 'stack' => 'Haut / bas', 'pip' => 'Réaction'] as $k => $l)
+                    <button type="button" class="px-3 py-1 rounded-full border" :class="layout==='{{ $k }}' ? 'bg-primary text-white border-primary' : ''" @click="layout='{{ $k }}'">{{ $l }}</button>
+                    @endforeach
+                </div>
+            </div>
+            @endif
         </div>
-        <div><label class="input-label">Qui peut voir ce reel ?</label>
-            <select name="privacy" class="select w-full"><option value="public">Tout le monde</option><option value="friends">Mes amis</option><option value="only_me">Moi uniquement</option></select></div>
-        <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="allow_remix" checked> Autoriser les autres à remixer ce reel</label>
-        <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="allow_download" checked> Autoriser le téléchargement de la vidéo</label>
-        <p x-show="err" x-text="err" class="text-sm" style="color:#dc2626"></p>
-        <button class="btn btn-primary w-full" :disabled="envoi"><span x-text="envoi ? 'Publication…' : 'Publier'">Publier</span></button>
+
+        <div class="card card-body space-y-3">
+            <div><label class="input-label">Légende</label><textarea name="content" rows="3" maxlength="2000" class="textarea w-full" placeholder="Ajoutez une légende, des #hashtags, des @mentions…"></textarea></div>
+            @if($mode === 'normal')
+            <div class="grid grid-cols-2 gap-3">
+                <div><label class="input-label">Titre de la musique</label><input name="audio_name" class="input w-full" maxlength="255"></div>
+                <div><label class="input-label">Artiste</label><input name="audio_artist" class="input w-full" maxlength="255"></div>
+            </div>
+            @endif
+            <div><label class="input-label">Qui peut voir ce reel ?</label>
+                <select name="privacy" class="select w-full"><option value="public">Tout le monde</option><option value="friends">Mes amis</option><option value="only_me">Moi uniquement</option></select></div>
+            <div class="space-y-1">
+                <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="allow_remix" checked> Autoriser les autres à créer à partir de ce reel</label>
+                <div class="pl-6 space-y-1">
+                    <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="allow_duet" @checked(auth()->user()->reel_allow_duet ?? true)> Duo</label>
+                    <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="allow_stitch" @checked(auth()->user()->reel_allow_stitch ?? true)> Collage</label>
+                    <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="allow_sound" @checked(auth()->user()->reel_allow_sound ?? true)> Utiliser le son</label>
+                </div>
+            </div>
+            <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="allow_download" checked> Autoriser le téléchargement de la vidéo</label>
+            <p x-show="err" x-cloak x-text="err" class="text-sm" style="color:#dc2626"></p>
+            <div class="flex gap-2">
+                <button type="button" class="btn btn-secondary" :disabled="envoi" @click="redo()">Refaire</button>
+                <button class="btn btn-primary flex-1" :disabled="envoi"><span x-text="envoi ? (sendPct < 100 ? 'Envoi… ' + sendPct + ' %' : 'Traitement…') : 'Publier'">Publier</span></button>
+            </div>
+            @if($mode !== 'normal')<p class="text-xs text-muted">Le montage ({{ $mode === 'duet' ? 'duo' : ($mode === 'stitch' ? 'collage' : 'son') }}) est assemblé sur nos serveurs : quelques secondes à quelques minutes, puis votre reel est publié et vous êtes prévenu.</p>@endif
+        </div>
     </form>
 </div>
 @endsection

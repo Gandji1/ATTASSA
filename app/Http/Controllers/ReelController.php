@@ -2,9 +2,13 @@
 namespace App\Http\Controllers;
 
 use App\Models\Post;
+use App\Jobs\ComposeReelJob;
 use App\Models\Reel;
+use App\Models\ReelDraft;
+use App\Models\Sound;
 use App\Models\User;
-use App\Notifications\ReelRemixed;
+use App\Services\ReelComposer;
+use App\Services\ReelService;
 use App\Services\FeedService;
 use App\Services\PostService;
 use Illuminate\Http\Request;
@@ -20,8 +24,8 @@ class ReelController extends Controller
         $me = Auth::user();
         $tab = in_array($request->query('tab'), ['friends', 'mine'], true) ? $request->query('tab') : 'all';
 
-        $q = Reel::visibleTo($me)->with(['user', 'originalReel.user', 'post' => fn ($p) => $p->forViewer($me)->with(['user', 'media', 'postable'])])
-            ->withCount('remixes');
+        $q = Reel::visibleTo($me)->with(['user', 'originalReel.user', 'sound' => fn ($q) => $q->withUses(), 'post' => fn ($p) => $p->forViewer($me)->with(['user', 'media', 'postable'])])
+            ->withCount(['remixes', 'duets', 'stitches']);
         if ($tab === 'mine') $q->where('reels.user_id', $me->id);
         else {
             $q->whereNotIn('reels.post_id', fn ($h) => $h->select('post_id')->from('hidden_posts')->where('user_id', $me->id))
@@ -43,87 +47,172 @@ class ReelController extends Controller
         $sponsored = $tab === 'all' && $reels->getCollection()->contains(fn ($r) => $r->post && $ads->isPopularVideo($r->post))
             ? $ads->pickForVideo($me, null, 'reel') : null;
 
-        return view('reels.index', ['reels' => $reels, 'tab' => $tab, 'sponsored' => $sponsored]);
+        // Montages en cours (ou échoués) de ce membre : visibles de lui seul
+        $drafts = ReelDraft::where('user_id', $me->id)->whereIn('status', ['processing', 'failed'])->where('created_at', '>=', now()->subDay())->latest()->get();
+
+        return view('reels.index', ['reels' => $reels, 'tab' => $tab, 'sponsored' => $sponsored, 'drafts' => $drafts]);
     }
 
     public function show(Reel $reel, FeedService $feed)
     {
         $me = Auth::user();
         abort_unless($reel->post && $me->can('view', $reel->post), 404);
-        $reel->load(['user', 'originalReel.user', 'post' => fn ($p) => $p->forViewer($me)->with(['user', 'media', 'postable'])])->loadCount('remixes');
+        $reel->load(['user', 'originalReel.user', 'sound' => fn ($q) => $q->withUses(), 'post' => fn ($p) => $p->forViewer($me)->with(['user', 'media', 'postable'])])->loadCount(['remixes', 'duets', 'stitches']);
         abort_unless($reel->post, 404); // masquée par le membre
         $feed->decorateCollection(collect([$reel->post]), $me);
-        $remixes = Reel::visibleTo($me)->where('original_reel_id', $reel->id)->with('user')->latest()->limit(12)->get();
+        $remixes = Reel::visibleTo($me)->where('original_reel_id', $reel->id)->with('user')->latest()->limit(24)->get();
 
         return view('reels.show', compact('reel', 'remixes'));
     }
 
+    /**
+     * Studio de création : reel ordinaire, ou à partir d'un autre reel — duo (?mode=duet&of=ID), collage (?mode=stitch&of=ID),
+     * son d'un reel (?mode=sound&sound=ID). L'ancien ?remix=ID reste accepté (reel ordinaire crédité à l'original).
+     */
     public function create(Request $request)
     {
-        $remixOf = null;
-        if ($id = $request->query('remix')) {
-            $remixOf = Reel::visibleTo(Auth::user())->with('user')->find($id);
-            abort_unless($remixOf && $remixOf->allow_remix, 404);
+        $me = Auth::user();
+        $mode = in_array($request->query('mode'), ['duet', 'stitch', 'sound'], true) ? $request->query('mode') : 'normal';
+        $original = $sound = null;
+        if ($mode === 'duet' || $mode === 'stitch') {
+            $original = Reel::visibleTo($me)->with('user')->find($request->query('of'));
+            abort_unless($original && $original->allows($mode), 404);
+        } elseif ($mode === 'sound') {
+            $sound = Sound::with(['user', 'sourceReel'])->withUses()->find($request->query('sound'));
+            abort_unless($sound && $sound->usableBy($me), 404);
+        } elseif ($id = $request->query('remix')) {
+            $original = Reel::visibleTo($me)->with('user')->find($id);
+            abort_unless($original && $original->allow_remix, 404);
         }
-        return view('reels.create', ['remixOf' => $remixOf]);
+        return view('reels.create', [
+            'mode' => $mode, 'remixOf' => $mode === 'normal' ? $original : null, 'original' => in_array($mode, ['duet', 'stitch'], true) ? $original : null, 'sound' => $sound,
+            'filters' => array_keys(ReelComposer::FILTERS), 'speeds' => ReelComposer::SPEEDS,
+        ]);
     }
 
-    /** Publication d'un reel : publication + média + reel, ensemble. */
-    public function store(Request $request, PostService $posts)
+    /** Publication d'un reel. Un reel « simple » (sans effet) naît tout de suite ; duo, collage, son et effets passent par un montage en tâche de fond. */
+    public function store(Request $request, ReelService $reels)
     {
         $me = Auth::user();
+        $mode = in_array($request->input('mode'), ['duet', 'stitch', 'sound'], true) ? $request->input('mode') : 'normal';
+        $plain = $mode === 'normal' && ! $request->filled('sound_id') && ! $this->hasEffects($request);
+
         $data = $request->validate([
             'video'            => 'required|file|mimes:mp4,mov,webm|max:204800', // 200 Mo
             'thumbnail'        => 'nullable|image|max:2048',
             'content'          => 'nullable|string|max:2000',
             'audio_name'       => 'nullable|string|max:255',
             'audio_artist'     => 'nullable|string|max:255',
-            'duration'         => 'required|integer|min:1|max:180',     // 3 minutes maximum
+            'duration'         => [$plain ? 'required' : 'nullable', 'integer', 'min:1', 'max:'.ReelComposer::MAX_SECONDS], // 3 minutes maximum
             'privacy'          => 'nullable|in:public,friends,only_me',
             'allow_remix'      => 'nullable|boolean',
+            'allow_duet'       => 'nullable|boolean',
+            'allow_stitch'     => 'nullable|boolean',
+            'allow_sound'      => 'nullable|boolean',
             'allow_download'   => 'nullable|boolean',
             'trim_start'       => 'nullable|numeric|min:0|max:86400',
             'trim_end'         => 'nullable|numeric|gt:trim_start|max:86400',
             'original_reel_id' => 'nullable|integer|exists:reels,id',
+            'mode'             => 'nullable|in:normal,duet,stitch,sound',
+            'sound_id'         => 'nullable|integer|exists:sounds,id',
+            'layout'           => 'nullable|in:'.implode(',', ReelComposer::LAYOUTS),
+            'filter'           => 'nullable|in:'.implode(',', array_keys(ReelComposer::FILTERS)),
+            'speed'            => 'nullable|numeric|in:'.implode(',', ReelComposer::SPEEDS),
+            'mirror'           => 'nullable|boolean',
+            'vol_own'          => 'nullable|integer|min:0|max:200',
+            'vol_other'        => 'nullable|integer|min:0|max:200',
+            'stitch_start'     => 'nullable|numeric|min:0|max:86400',
+            'stitch_end'       => 'nullable|numeric|gt:stitch_start|max:86400',
+            'sound_start'      => 'nullable|numeric|min:0|max:86400',
         ]);
 
-        $original = null;
+        $original = $sound = null;
         if (! empty($data['original_reel_id'])) {
             $original = Reel::visibleTo($me)->find($data['original_reel_id']);
-            abort_unless($original && $original->allow_remix, 422, 'Ce reel ne peut pas être remixé.');
+            abort_unless($original && $original->allows($mode), 422, $mode === 'normal' ? 'Ce reel ne peut pas être remixé.' : 'Ce reel n\'autorise pas cette forme de remix.');
+        }
+        if (in_array($mode, ['duet', 'stitch'], true)) abort_unless($original, 422, 'Choisissez le reel d\'origine.');
+        if ($mode === 'stitch') {
+            $span = (float) ($data['stitch_end'] ?? 0) - (float) ($data['stitch_start'] ?? 0);
+            abort_unless(isset($data['stitch_start'], $data['stitch_end']) && $span >= 0.5 && $span <= ReelComposer::STITCH_MAX + 0.05, 422, 'Gardez entre 1 et 5 secondes de la vidéo d\'origine.');
+        }
+        if ($mode === 'sound' || ! empty($data['sound_id'])) {
+            $sound = Sound::with('sourceReel')->find($data['sound_id'] ?? 0);
+            abort_unless($sound && $sound->usableBy($me), 422, 'Ce son ne peut pas être utilisé.');
+            $mode = 'sound';
+            // Le reel d'origine du son est crédité, sauf s'il a été supprimé
+            $original ??= $sound->sourceReel;
         }
 
-        $reel = DB::transaction(function () use ($data, $request, $me, $posts, $original) {
-            $post = $posts->create($me, [
-                'content' => $data['content'] ?? null,
-                'privacy' => $data['privacy'] ?? 'public',
-                'allow_download' => $request->boolean('allow_download', true),
+        $flags = [
+            'allow_remix' => $request->boolean('allow_remix', true), 'allow_duet' => $request->boolean('allow_duet', true),
+            'allow_stitch' => $request->boolean('allow_stitch', true), 'allow_sound' => $request->boolean('allow_sound', true),
+            'allow_download' => $request->boolean('allow_download', true),
+        ];
+
+        // Reel simple : publication immédiate (la découpe éventuelle est faite en tâche de fond sur la vidéo publiée)
+        if ($plain) {
+            $reel = $reels->publish($me, $flags + [
+                'content' => $data['content'] ?? null, 'privacy' => $data['privacy'] ?? 'public', 'duration' => $data['duration'],
+                'audio_name' => $data['audio_name'] ?? null, 'audio_artist' => $data['audio_artist'] ?? null,
                 'trim_start' => $data['trim_start'] ?? null, 'trim_end' => $data['trim_end'] ?? null,
-            ], [$request->file('video')]);
-            $post->update(['type' => 'reel']);
+            ], $request->file('video'), $request->file('thumbnail'), $original, null, null);
+            return response()->json(['reel_id' => $reel->id, 'url' => route('reels.show', $reel)], 201);
+        }
 
-            $thumb = $request->hasFile('thumbnail') ? app(\App\Services\ImageProcessor::class)->storePath($request->file('thumbnail'), 'reels/thumbs/' . date('Y/m'), 'thumb') : null;
-            $media = $post->media->first();
-            $media?->update(['duration' => $data['duration'], 'thumbnail' => $thumb]);
+        // Montage : la vidéo envoyée est mise de côté, l'assemblage se fait en file « media »
+        $clip = $request->file('video')->store('reel-drafts/'.date('Y/m'), media_disk());
+        $draft = ReelDraft::create([
+            'user_id' => $me->id, 'mode' => $mode, 'original_reel_id' => $original?->id, 'sound_id' => $sound?->id, 'clip_path' => $clip,
+            'params' => $flags + [
+                'content' => $data['content'] ?? null, 'privacy' => $data['privacy'] ?? 'public',
+                'audio_name' => $data['audio_name'] ?? null, 'audio_artist' => $data['audio_artist'] ?? null,
+                'trim_start' => $data['trim_start'] ?? null, 'trim_end' => $data['trim_end'] ?? null,
+                'layout' => $data['layout'] ?? 'side', 'filter' => $data['filter'] ?? 'none', 'speed' => (float) ($data['speed'] ?? 1), 'mirror' => $request->boolean('mirror'),
+                'vol_own' => ($data['vol_own'] ?? 100) / 100, 'vol_other' => ($data['vol_other'] ?? 100) / 100,
+                'stitch_start' => $data['stitch_start'] ?? null, 'stitch_end' => $data['stitch_end'] ?? null, 'sound_start' => $data['sound_start'] ?? 0,
+            ],
+        ]);
+        ComposeReelJob::dispatch($draft->id);
 
-            return Reel::create([
-                'user_id' => $me->id, 'post_id' => $post->id, 'video_path' => $media->path, 'thumbnail' => $thumb,
-                'duration' => $data['duration'], 'audio_name' => $data['audio_name'] ?? null, 'audio_artist' => $data['audio_artist'] ?? null,
-                'original_reel_id' => $original?->id, 'allow_remix' => $request->boolean('allow_remix', true),
-            ]);
-        });
-
-        if ($original && $original->user_id !== $me->id) $original->user->notify(new ReelRemixed($reel, $me));
-        return response()->json(['reel_id' => $reel->id, 'url' => route('reels.show', $reel)], 201);
+        return response()->json(['draft_id' => $draft->id, 'url' => route('reels.draft', $draft), 'status_url' => route('reels.draft.status', $draft)], 202);
     }
 
-    /** L'auteur autorise ou non les remix de son reel. */
+    /** Un montage demande-t-il autre chose qu'une publication directe ? (filtre, vitesse, miroir, volume de la voix) */
+    private function hasEffects(Request $r): bool
+    {
+        return ($r->filled('filter') && $r->input('filter') !== 'none')
+            || ($r->filled('speed') && (float) $r->input('speed') !== 1.0)
+            || $r->boolean('mirror')
+            || ($r->filled('vol_own') && (int) $r->input('vol_own') !== 100);
+    }
+
+    /** Page d'attente d'un montage (suivie par le navigateur jusqu'à la publication). */
+    public function draft(ReelDraft $draft)
+    {
+        abort_unless($draft->user_id === Auth::id(), 404);
+        return view('reels.draft', ['draft' => $draft]);
+    }
+
+    public function draftStatus(ReelDraft $draft)
+    {
+        abort_unless($draft->user_id === Auth::id(), 404);
+        return response()->json([
+            'status' => $draft->status, 'error' => $draft->error,
+            'url' => $draft->status === 'done' && $draft->reel_id ? route('reels.show', $draft->reel_id) : null,
+        ]);
+    }
+
+    /** L'auteur règle ce que les autres peuvent faire de son reel : remix en général, puis duo, collage et son séparément. */
     public function update(Request $request, Reel $reel)
     {
         abort_unless($reel->user_id === Auth::id(), 403);
-        $data = $request->validate(['allow_remix' => 'required|boolean']);
-        $reel->update(['allow_remix' => $data['allow_remix']]);
-        return response()->json(['allow_remix' => $reel->allow_remix]);
+        $data = $request->validate([
+            'allow_remix' => 'sometimes|boolean', 'allow_duet' => 'sometimes|boolean', 'allow_stitch' => 'sometimes|boolean', 'allow_sound' => 'sometimes|boolean',
+        ]);
+        abort_if(! $data, 422, 'Aucun réglage reçu.');
+        $reel->update($data);
+        return response()->json($reel->only(['allow_remix', 'allow_duet', 'allow_stitch', 'allow_sound']));
     }
 
     /** Compteur de vues (compatibilité) : même règle que /posts/{post}/view. */
@@ -138,11 +227,17 @@ class ReelController extends Controller
     {
         $me = Auth::user();
         abort_unless($reel->post ? $me->can('delete', $reel->post) : $reel->user_id === $me->id, 403);
-        DB::transaction(function () use ($reel) {
+        $orphan = null;
+        DB::transaction(function () use ($reel, &$orphan) {
             $post = $reel->post;
+            // Le son original d'un reel que plus personne n'utilise disparaît avec lui (sinon il reste, avec ses utilisations)
+            $own = Sound::where('source_reel_id', $reel->id)->first();
+            if ($own && ! Reel::where('sound_id', $own->id)->where('id', '!=', $reel->id)->exists()) $orphan = $own;
             $reel->delete();            // les remix gardent leur vidéo : original_reel_id passe à NULL
             $post?->delete();
+            $orphan?->delete();
         });
+        if ($orphan) Storage::disk(media_disk())->delete($orphan->audio_path);
         foreach (array_filter([$reel->video_path, $reel->thumbnail]) as $path) {
             if (! str_starts_with($path, 'http')) Storage::disk(media_disk())->delete($path);
         }

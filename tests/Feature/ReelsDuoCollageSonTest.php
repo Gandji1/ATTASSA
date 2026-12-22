@@ -1,0 +1,341 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Reel;
+use App\Models\ReelDraft;
+use App\Models\Sound;
+use App\Models\User;
+use App\Models\UserBlock;
+use App\Services\ReelComposer;
+use App\Services\VideoProcessor;
+use Database\Seeders\RolesSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Symfony\Component\Process\Process;
+use Tests\TestCase;
+
+/** Duo, collage (stitch), « utiliser ce son » et effets de montage sur les reels — avec un vrai ffmpeg. */
+class ReelsDuoCollageSonTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(RolesSeeder::class);
+        config(['filesystems.media' => 's3']);
+        Storage::fake('s3', ['url' => 'https://media.attasabook.test']);
+        VideoProcessor::forgetAvailability();
+        if (! app(VideoProcessor::class)->available()) $this->markTestSkipped('ffmpeg absent.');
+    }
+
+    private function membre(): User { $u = User::factory()->create(); $u->assignRole('user'); return $u; }
+
+    /** Vidéo MP4 (image + son) de test, dans un fichier temporaire. */
+    private function clip(int $secondes = 4, string $taille = '320x568', bool $son = true, string $ext = 'mp4'): UploadedFile
+    {
+        $f = tempnam(sys_get_temp_dir(), 'clip').'.'.$ext;
+        $cmd = [config('media.video.ffmpeg'), '-y', '-v', 'error', '-f', 'lavfi', '-i', "testsrc=duration={$secondes}:size={$taille}:rate=15"];
+        if ($son) array_push($cmd, '-f', 'lavfi', '-i', "sine=frequency=440:duration={$secondes}");
+        array_push($cmd, ...($ext === 'webm' ? ['-c:v', 'libvpx', '-b:v', '300k'] : ['-c:v', 'libx264', '-pix_fmt', 'yuv420p']));
+        if ($son) { array_push($cmd, ...($ext === 'webm' ? ['-c:a', 'libopus'] : ['-c:a', 'aac'])); $cmd[] = '-shortest'; }
+        $cmd[] = $f;
+        $p = new Process($cmd); $p->run();
+        $this->assertTrue($p->isSuccessful(), $p->getErrorOutput());
+        return new UploadedFile($f, 'clip.'.$ext, $ext === 'webm' ? 'video/webm' : 'video/mp4', null, true);
+    }
+
+    private function publier(User $u, array $extra = [], ?UploadedFile $video = null): Reel
+    {
+        $r = $this->actingAs($u)->post('/reels', array_merge(['video' => $video ?? $this->clip(4), 'content' => 'Mon reel', 'duration' => 4, 'privacy' => 'public'], $extra), ['Accept' => 'application/json']);
+        $r->assertCreated();
+        return Reel::findOrFail($r->json('reel_id'));
+    }
+
+    /** Reel d'un auteur, avec son « son original » déjà extrait (la tâche tourne en synchrone dans les tests). */
+    private function reelAvecSon(User $u, array $extra = []): Reel
+    {
+        return $this->publier($u, $extra)->fresh();
+    }
+
+    private function probe(string $path): array
+    {
+        $tmp = tempnam(sys_get_temp_dir(), 'pr');
+        file_put_contents($tmp, Storage::disk('s3')->get($path));
+        $i = app(VideoProcessor::class)->probe($tmp); @unlink($tmp);
+        return $i;
+    }
+
+    private function monter(User $u, array $data, ?UploadedFile $video = null)
+    {
+        return $this->actingAs($u)->post('/reels', array_merge(['video' => $video ?? $this->clip(3), 'content' => 'Mon montage', 'privacy' => 'public'], $data), ['Accept' => 'application/json']);
+    }
+
+    // ── Le son original d'un reel ───────────────────────────────
+
+    public function test_un_reel_publie_donne_son_son_original(): void
+    {
+        $auteur = $this->membre();
+        $reel = $this->reelAvecSon($auteur, ['audio_name' => 'Ma chanson', 'audio_artist' => 'Moi']);
+        $this->assertNotNull($reel->sound_id, 'Le son original doit être extrait de la vidéo.');
+        $son = Sound::findOrFail($reel->sound_id);
+        $this->assertSame($reel->id, $son->source_reel_id);
+        $this->assertSame('Ma chanson', $son->title);
+        $this->assertSame('Moi', $son->artist);
+        Storage::disk('s3')->assertExists($son->audio_path);
+        $this->assertGreaterThanOrEqual(3, $son->duration);
+
+        // une vidéo muette n'a pas de son à partager
+        $muet = $this->publier($auteur, [], $this->clip(3, '320x568', false))->fresh();
+        $this->assertNull($muet->sound_id);
+    }
+
+    // ── Duo ─────────────────────────────────────────────────────
+
+    public function test_duo_assemble_les_deux_videos_et_credite_l_auteur(): void
+    {
+        $auteur = $this->membre(); $duoiste = $this->membre();
+        $orig = $this->reelAvecSon($auteur);
+
+        $this->actingAs($duoiste)->get('/reels/create?mode=duet&of='.$orig->id)->assertOk()->assertSee('Duo')->assertSee('reelStudio', false);
+        foreach (['side', 'stack', 'pip'] as $layout) {
+            $r = $this->monter($duoiste, ['mode' => 'duet', 'original_reel_id' => $orig->id, 'layout' => $layout, 'duration' => 3])->assertStatus(202);
+            $draft = ReelDraft::findOrFail($r->json('draft_id'));
+            $this->assertSame('done', $draft->status, (string) $draft->error);
+            $reel = $draft->reel;
+            $this->assertSame('duet', $reel->remix_type);
+            $this->assertSame($orig->id, $reel->original_reel_id);
+            $this->assertSame($duoiste->id, $reel->user_id);
+            $this->assertSame('reel', $reel->post->type);
+            $info = $this->probe($reel->fresh()->video_path);
+            $this->assertSame(ReelComposer::W, $info['width']); $this->assertSame(ReelComposer::H, $info['height']);
+            $this->assertNotNull($info['audio_codec']);
+            $this->assertEqualsWithDelta(3, $info['duration_f'], 1.2);
+            Storage::disk('s3')->assertMissing($draft->clip_path);       // la vidéo brute envoyée est effacée après le montage
+        }
+        $this->assertSame(3, $auteur->notifications()->where('data->type', 'reel_remixed')->count());
+        $this->assertStringContainsString('duo', $auteur->notifications()->latest()->first()->data['message']);
+        $this->assertSame(3, $duoiste->notifications()->where('data->type', 'reel_ready')->count());
+
+        // compteurs et affichage chez l'auteur d'origine
+        $this->actingAs($auteur)->get('/reels/'.$orig->id)->assertOk()->assertSee('3 duos')->assertSee('3 remix');
+        $this->actingAs($auteur)->get('/reels')->assertOk()->assertSee('Créer avec ce reel');
+        $this->assertSame('Duo', Reel::TYPES['duet']);
+    }
+
+    public function test_duo_suit_la_decoupe_et_la_vitesse_du_membre(): void
+    {
+        $auteur = $this->membre(); $duoiste = $this->membre();
+        $orig = $this->reelAvecSon($auteur);
+        $r = $this->monter($duoiste, ['mode' => 'duet', 'original_reel_id' => $orig->id, 'trim_start' => 1, 'trim_end' => 3, 'speed' => 2], $this->clip(4))->assertStatus(202);
+        $reel = ReelDraft::findOrFail($r->json('draft_id'))->reel;
+        $this->assertEqualsWithDelta(1.0, $this->probe($reel->fresh()->video_path)['duration_f'], 0.6);     // 2 s gardées à la vitesse 2
+    }
+
+    // ── Collage ─────────────────────────────────────────────────
+
+    public function test_collage_met_l_extrait_de_l_original_avant_la_video_du_membre(): void
+    {
+        $auteur = $this->membre(); $membre = $this->membre();
+        $orig = $this->reelAvecSon($auteur);
+        $this->actingAs($membre)->get('/reels/create?mode=stitch&of='.$orig->id)->assertOk()->assertSee('Collage');
+
+        $r = $this->monter($membre, ['mode' => 'stitch', 'original_reel_id' => $orig->id, 'stitch_start' => 1, 'stitch_end' => 3.5], $this->clip(3))->assertStatus(202);
+        $draft = ReelDraft::findOrFail($r->json('draft_id'));
+        $this->assertSame('done', $draft->status, (string) $draft->error);
+        $reel = $draft->reel;
+        $this->assertSame('stitch', $reel->remix_type);
+        $info = $this->probe($reel->fresh()->video_path);
+        $this->assertEqualsWithDelta(5.5, $info['duration_f'], 1.0);          // 2,5 s de l'original + 3 s du membre
+        $this->assertSame(ReelComposer::H, $info['height']);
+        $this->actingAs($auteur)->get('/reels/'.$orig->id)->assertSee('1 collage');
+        $this->actingAs($membre)->get('/reels/'.$reel->id)->assertSee('Collage avec');
+    }
+
+    public function test_collage_exige_un_extrait_de_un_a_cinq_secondes(): void
+    {
+        $auteur = $this->membre(); $membre = $this->membre();
+        $orig = $this->reelAvecSon($auteur);
+        $base = ['mode' => 'stitch', 'original_reel_id' => $orig->id];
+        $this->monter($membre, $base)->assertStatus(422);                                                                  // pas d'extrait
+        $this->monter($membre, $base + ['stitch_start' => 0, 'stitch_end' => 8])->assertStatus(422);                       // plus de 5 s
+        $this->monter($membre, $base + ['stitch_start' => 1, 'stitch_end' => 1.2])->assertStatus(422);                     // moins d'une demi-seconde
+        $this->assertSame(0, ReelDraft::count());
+    }
+
+    // ── Utiliser ce son ─────────────────────────────────────────
+
+    public function test_utiliser_ce_son_mixe_la_piste_et_compte_l_utilisation(): void
+    {
+        $auteur = $this->membre(); $membre = $this->membre(); $tiers = $this->membre();
+        $orig = $this->reelAvecSon($auteur);
+        $son = $orig->sound;
+        $avant = Sound::count();
+
+        $this->actingAs($membre)->get('/reels/create?mode=sound&sound='.$son->id)->assertOk()->assertSee('Utiliser ce son');
+        $r = $this->monter($membre, ['mode' => 'sound', 'sound_id' => $son->id, 'sound_start' => 1, 'vol_own' => 0], $this->clip(3, '320x568', false))->assertStatus(202);
+        $draft = ReelDraft::findOrFail($r->json('draft_id'));
+        $this->assertSame('done', $draft->status, (string) $draft->error);
+        $reel = $draft->reel->fresh();
+        $this->assertSame('sound', $reel->remix_type);
+        $this->assertSame($son->id, $reel->sound_id);
+        $this->assertSame($orig->id, $reel->original_reel_id);
+        $this->assertNotNull($this->probe($reel->video_path)['audio_codec'], 'La vidéo muette doit recevoir la piste du son.');
+        $this->assertSame($avant, Sound::count(), 'Utiliser un son ne crée pas un nouveau son.');
+        $this->assertStringContainsString('son', $auteur->notifications()->latest()->first()->data['message']);
+
+        // page du son : compteur, vidéos, bouton
+        $this->actingAs($tiers)->get('/sounds/'.$son->id)->assertOk()->assertSee('1 vidéo avec ce son')->assertSee('Utiliser ce son')->assertSee('Original');
+        $this->actingAs($tiers)->get('/reels/'.$orig->id)->assertSee('1 vidéo avec ce son');
+    }
+
+    public function test_son_refuse_si_l_auteur_l_interdit_ou_si_le_reel_est_prive(): void
+    {
+        $auteur = $this->membre(); $membre = $this->membre();
+        $ferme = $this->reelAvecSon($auteur, ['allow_sound' => 0]);
+        $this->actingAs($membre)->get('/reels/create?mode=sound&sound='.$ferme->sound_id)->assertNotFound();
+        $this->monter($membre, ['mode' => 'sound', 'sound_id' => $ferme->sound_id])->assertStatus(422);
+        $this->actingAs($membre)->get('/sounds/'.$ferme->sound_id)->assertOk()->assertSee("n'autorise pas", false);
+
+        $prive = $this->reelAvecSon($auteur, ['privacy' => 'friends']);
+        $this->actingAs($membre)->get('/reels/create?mode=sound&sound='.$prive->sound_id)->assertNotFound();
+        $this->monter($membre, ['mode' => 'sound', 'sound_id' => $prive->sound_id])->assertStatus(422);
+    }
+
+    // ── Effets sur un reel ordinaire ────────────────────────────
+
+    public function test_un_reel_ordinaire_avec_effets_passe_par_le_montage(): void
+    {
+        $membre = $this->membre();
+        $r = $this->monter($membre, ['mode' => 'normal', 'filter' => 'sepia', 'speed' => 0.5, 'mirror' => 1, 'vol_own' => 50, 'audio_name' => 'Ralenti'], $this->clip(2, '320x568', true, 'webm'))->assertStatus(202);
+        $draft = ReelDraft::findOrFail($r->json('draft_id'));
+        $this->assertSame('done', $draft->status, (string) $draft->error);
+        $reel = $draft->reel->fresh();
+        $this->assertNull($reel->remix_type);
+        $this->assertSame('Ralenti', $reel->audio_name);
+        $this->assertEqualsWithDelta(4.0, $this->probe($reel->video_path)['duration_f'], 0.8);      // 2 s à la moitié de la vitesse
+        $this->actingAs($membre)->get('/reels/'.$reel->id)->assertOk();
+    }
+
+    public function test_un_reel_sans_effet_est_publie_tout_de_suite(): void
+    {
+        $r = $this->actingAs($this->membre())->post('/reels', ['video' => $this->clip(2), 'duration' => 2, 'filter' => 'none', 'speed' => 1, 'vol_own' => 100], ['Accept' => 'application/json']);
+        $r->assertCreated();
+        $this->assertSame(0, ReelDraft::count());
+    }
+
+    // ── Droits ──────────────────────────────────────────────────
+
+    public function test_chaque_forme_de_remix_a_son_reglage_et_le_reglage_general_les_coupe_toutes(): void
+    {
+        $auteur = $this->membre(); $membre = $this->membre();
+        $orig = $this->reelAvecSon($auteur);
+        $this->actingAs($auteur)->putJson('/reels/'.$orig->id, ['allow_duet' => false])->assertOk()->assertJson(['allow_duet' => false, 'allow_stitch' => true]);
+        $this->actingAs($membre)->get('/reels/create?mode=duet&of='.$orig->id)->assertNotFound();
+        $this->monter($membre, ['mode' => 'duet', 'original_reel_id' => $orig->id])->assertStatus(422);
+        $this->actingAs($membre)->get('/reels/create?mode=stitch&of='.$orig->id)->assertOk();
+
+        $this->actingAs($auteur)->putJson('/reels/'.$orig->id, ['allow_remix' => false])->assertOk();
+        $this->actingAs($membre)->get('/reels/create?mode=stitch&of='.$orig->id)->assertNotFound();
+        $this->actingAs($membre)->get('/reels/create?mode=sound&sound='.$orig->sound_id)->assertNotFound();
+        $this->actingAs($membre)->get('/reels')->assertOk()->assertDontSee('mode=duet&amp;of='.$orig->id, false);
+
+        $this->actingAs($membre)->putJson('/reels/'.$orig->id, ['allow_duet' => true])->assertForbidden();   // seul l'auteur règle
+        $this->actingAs($auteur)->putJson('/reels/'.$orig->id, [])->assertStatus(422);
+    }
+
+    public function test_pas_de_duo_sur_un_reel_prive_ou_d_un_membre_qui_vous_a_bloque(): void
+    {
+        $auteur = $this->membre(); $membre = $this->membre(); $bloque = $this->membre();
+        $prive = $this->reelAvecSon($auteur, ['privacy' => 'friends']);
+        $this->actingAs($membre)->get('/reels/create?mode=duet&of='.$prive->id)->assertNotFound();
+        $this->monter($membre, ['mode' => 'duet', 'original_reel_id' => $prive->id])->assertStatus(422);
+
+        $pub = $this->reelAvecSon($auteur);
+        UserBlock::create(['blocker_id' => $auteur->id, 'blocked_id' => $bloque->id]);
+        $this->actingAs($bloque)->get('/reels/create?mode=duet&of='.$pub->id)->assertNotFound();
+        $this->monter($bloque, ['mode' => 'duet', 'original_reel_id' => $pub->id])->assertStatus(422);
+        $this->actingAs($bloque)->get('/sounds/'.$pub->sound_id)->assertOk()->assertDontSee('Mon reel');
+    }
+
+    public function test_duo_et_collage_exigent_l_original(): void
+    {
+        $this->monter($this->membre(), ['mode' => 'duet'])->assertStatus(422);
+        $this->monter($this->membre(), ['mode' => 'stitch', 'stitch_start' => 0, 'stitch_end' => 3])->assertStatus(422);
+    }
+
+    // ── Échec du montage ────────────────────────────────────────
+
+    public function test_montage_impossible_n_en_publie_rien_et_previent_le_membre(): void
+    {
+        $auteur = $this->membre(); $membre = $this->membre();
+        $orig = $this->reelAvecSon($auteur);
+        $faux = UploadedFile::fake()->createWithContent('abime.mp4', 'ceci-n-est-pas-une-video');
+        $r = $this->monter($membre, ['mode' => 'duet', 'original_reel_id' => $orig->id], $faux)->assertStatus(202);
+        $draft = ReelDraft::findOrFail($r->json('draft_id'));
+        $this->assertSame('failed', $draft->status);
+        $this->assertNotEmpty($draft->error);
+        $this->assertNull($draft->reel_id);
+        $this->assertSame(0, Reel::where('user_id', $membre->id)->count());
+        Storage::disk('s3')->assertMissing($draft->clip_path);
+        $this->assertSame(1, $membre->notifications()->where('data->type', 'reel_failed')->count());
+        $this->assertSame(0, $auteur->notifications()->where('data->type', 'reel_remixed')->count());
+
+        // suivi par le navigateur : seul le propriétaire voit son montage
+        $this->actingAs($membre)->getJson('/reels/drafts/'.$draft->id.'/status')->assertOk()->assertJson(['status' => 'failed']);
+        $this->actingAs($membre)->get('/reels/drafts/'.$draft->id)->assertOk()->assertSee('Le montage a échoué');
+        $this->actingAs($auteur)->getJson('/reels/drafts/'.$draft->id.'/status')->assertNotFound();
+        $this->actingAs($membre)->get('/reels?tab=mine')->assertOk()->assertSee('a échoué');
+    }
+
+    public function test_statut_d_un_montage_reussi_donne_l_adresse_du_reel(): void
+    {
+        $membre = $this->membre();
+        $r = $this->monter($membre, ['filter' => 'noir'])->assertStatus(202);
+        $d = ReelDraft::findOrFail($r->json('draft_id'));
+        $this->actingAs($membre)->getJson($r->json('status_url'))->assertOk()->assertJson(['status' => 'done', 'url' => route('reels.show', $d->reel_id)]);
+    }
+
+    // ── Suppression ─────────────────────────────────────────────
+
+    public function test_supprimer_un_reel_nettoie_son_son_sauf_s_il_est_utilise(): void
+    {
+        $auteur = $this->membre(); $membre = $this->membre();
+        $seul = $this->reelAvecSon($auteur);
+        $chemin = $seul->sound->audio_path;
+        $this->actingAs($auteur)->deleteJson('/reels/'.$seul->id)->assertOk();
+        $this->assertNull(Sound::find($seul->sound_id));
+        Storage::disk('s3')->assertMissing($chemin);
+
+        $utilise = $this->reelAvecSon($auteur);
+        $son = $utilise->sound;
+        $this->monter($membre, ['mode' => 'sound', 'sound_id' => $son->id])->assertStatus(202);
+        $this->actingAs($auteur)->deleteJson('/reels/'.$utilise->id)->assertOk();
+        $this->assertNotNull(Sound::find($son->id), 'Un son encore utilisé reste disponible.');
+        $this->assertNull(Sound::find($son->id)->source_reel_id);
+        Storage::disk('s3')->assertExists($son->audio_path);
+        $this->actingAs($membre)->get('/sounds/'.$son->id)->assertOk()->assertSee('1 vidéo avec ce son');
+    }
+
+    public function test_les_nouvelles_pages_sont_reservees_aux_membres(): void
+    {
+        $this->get('/sounds/1')->assertRedirect('/login');
+        $this->get('/reels/drafts/1')->assertRedirect('/login');
+        $this->get('/reels/create?mode=duet&of=1')->assertRedirect('/login');
+    }
+
+    public function test_reglages_par_defaut_du_membre_precochent_le_studio(): void
+    {
+        $u = $this->membre();
+        $this->actingAs($u)->get('/reels/create')->assertOk()->assertSee('name="allow_duet" checked', false);
+        $this->actingAs($u)->putJson('/settings/privacy', ['reel_allow_duet' => false, 'reel_allow_sound' => false])->assertOk();
+        $u->refresh();
+        $this->assertFalse($u->reel_allow_duet); $this->assertTrue($u->reel_allow_stitch); $this->assertFalse($u->reel_allow_sound);
+        $html = $this->actingAs($u)->get('/reels/create')->assertOk()->getContent();
+        $this->assertStringNotContainsString('name="allow_duet" checked', $html);
+        $this->assertStringContainsString('name="allow_stitch" checked', $html);
+        $this->actingAs($u)->get('/settings')->assertOk()->assertSee('autoriser les duos');
+    }
+}

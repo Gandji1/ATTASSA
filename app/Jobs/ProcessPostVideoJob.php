@@ -104,6 +104,9 @@ class ProcessPostVideoJob implements ShouldQueue
             } elseif (isset($update['thumbnail'])) {
                 Reel::where('video_path', $oldPath)->whereNull('thumbnail')->update(['thumbnail' => $update['thumbnail']]);
             }
+            // Reel : la vidéo est définitive, on en tire le « son original » que les autres pourront utiliser
+            $reel = Reel::where('video_path', $update['path'] ?? $oldPath)->whereNull('sound_id')->first();
+            if ($reel) \App\Jobs\ExtractReelSoundJob::dispatch($reel->id);
         } catch (Throwable $e) {
             // Jamais d'échec visible pour le membre : sa vidéo d'origine reste en place
             Log::warning('Traitement vidéo abandonné', ['media' => $media->id, 'erreur' => $e->getMessage()]);

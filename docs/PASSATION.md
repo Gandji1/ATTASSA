@@ -21,7 +21,7 @@
   ne pas relancer un déploiement `in_progress`.
 - **Assets** : `public/build` est commité exprès. Après tout changement de JS/CSS/classes Blade : `npm run build`
   puis commiter `public/build` (la CI vérifie).
-- **Tests** : PHPUnit sur PostgreSQL (`php vendor/bin/phpunit`), ~960 tests ; `RoutesProtegeesTest` liste les seules routes
+- **Tests** : PHPUnit sur PostgreSQL (`php vendor/bin/phpunit`), ~977 tests ; `RoutesProtegeesTest` liste les seules routes
   publiques autorisées (ajouter ici toute nouvelle route ouverte aux visiteurs) ; `SmokeTest` ; `VisiteursTest`.
 - **Pièges** : Alpine + objets LiveKit → `window.noReactive` ; `{{ '@'.$x }}` dans Blade ; pas de Redis dans les migrations ;
   `assertSee(..., false)` pour les apostrophes ; GitHub GraphQL bloqué (utiliser `gh api repos/Gandji1/ATTASSA/...`).
@@ -35,6 +35,28 @@ DNS `attasa.artbenshow.com`, release GitHub v1.0.0 + secrets de signature Androi
 vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
+
+### 2027-01-07 — Reels : Duo, Collage (stitch), « Utiliser ce son » et studio de montage, façon TikTok (session Sonnet)
+- **Demande du propriétaire** : imiter TikTok (menu sur chaque reel, disque rond à la photo de profil → son, duo, collage, utiliser ce son) avec les outils de
+  montage (rognage, effets), sans toucher au système financier (aucune ligne de gains, de portefeuille ou de pub n'a été modifiée).
+- **Fait** : 
+  - *Menu* « Créer avec ce reel » sous chaque reel (Duo / Collage / Utiliser ce son / Remixer) ; *disque* tournant (photo de profil de l'auteur + titre du son) → page du son
+    `/sounds/{id}` (écoute, nombre de vidéos, toutes les vidéos, bouton « Utiliser ce son »).
+  - *Studio* `/reels/create?mode=duet|stitch|sound&of=ID|sound=ID` (composant Alpine `reelStudio`, `resources/js/app.js`) : filmer (caméra, décompte 3-2-1, retourner, voix oui/non, durée max)
+    ou importer ; duo = vidéo d'origine jouée pendant l'enregistrement, 3 dispositions (côte à côte, haut/bas, réaction) ; collage = 1 à 5 s de l'original choisies sur la barre de découpe, puis sa vidéo ;
+    son = piste jouée pendant le tournage (début réglable). Montage : barre de découpe, 6 filtres, vitesse 0,5×–2×, miroir, volumes (voix / original), légende, visibilité, droits.
+  - *Serveur* : `ReelComposer` (ffmpeg, toile 404×720 = plafond 720 p, donc pas de ré-encodage ensuite) ; `ComposeReelJob` (file `media`) fabrique le reel puis le publie via `ReelService` ;
+    tant que le montage n'est pas fini rien n'est visible (table `reel_drafts`, page `/reels/drafts/{id}` qui interroge `/status`, bandeau dans « Mes reels », notification « prêt/échec »).
+    `ExtractReelSoundJob` extrait le son original de chaque reel (lancé à la fin de `ProcessPostVideoJob`) → table `sounds`. Un reel simple sans effet reste publié immédiatement (ancien chemin).
+  - *Droits* : réglage général « remix » + duo / collage / son séparés, par reel (cases sous le reel) et par défaut dans Paramètres → Confidentialité (`users.reel_allow_*`) ; visibilité, blocages respectés
+    (pas de duo sur un reel qu'on ne peut pas voir). *Compteurs* : « N duos · N collages · N vidéos avec ce son » ; l'auteur d'origine est prévenu.
+  - *Entretien* : tâche horaire `montages-reels-entretien` (montage bloqué > 2 h → échec ; brouillons > 7 jours oubliés). Suppression d'un reel : son son original disparaît s'il n'est plus utilisé.
+  - Tests : `ReelsDuoCollageSonTest` (17, vrai ffmpeg) + navigateur réel (Playwright, caméra factice) : duo, collage, son vérifiés de bout en bout. Suite complète : 977 tests verts.
+- **Pièges** : `@if` collé à un mot (`son@if`) n'est pas compilé par Blade ; clés de tableau PHP flottantes (0,5 → 0) ; `pct` existe déjà dans le mixin de découpe (utiliser `sendPct`) ; l'original d'un duo suit la découpe et la vitesse du membre
+  (sinon désynchronisation) ; `ReelComposer::W/H` = 404×720.
+- **Limites honnêtes** : l'aperçu du montage dans le navigateur approche le rendu (filtres CSS ≈ filtres ffmpeg) ; le montage dépend de ffmpeg dans l'image (présent) et du worker `media` ; pas de bibliothèque de musiques sous licence
+  (seuls les sons des reels Attasa) ; pas de texte/autocollants sur la vidéo ; durée max 3 min ; la caméra du navigateur dépend de l'autorisation du membre (testé en caméra factice Chromium, pas sur téléphone réel).
+- **Suite possible** : texte et autocollants, effets image (flou, vert), sons tendance (page « Découvrir les sons »), duo avec une vidéo non-reel (Watch), réponse à un commentaire par une vidéo.
 
 ### 2027-01-06 — Passerelles de paiement multiples gérées dans l'administration (session Sonnet)
 - **Demande du propriétaire** : brancher FedaPay (compte entreprise actif) et prévoir CinetPay, KKiaPay, PayDunya et tout agrégateur, avec les clés saisies

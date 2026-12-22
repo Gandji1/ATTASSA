@@ -12,6 +12,18 @@
         @endforeach
     </div>
 
+    @foreach($drafts ?? [] as $dr)
+    <div class="card card-body mb-4 flex items-center gap-3 text-sm" @if($dr->status === 'processing') x-data x-init="setTimeout(() => location.reload(), 8000)" @endif>
+        @if($dr->status === 'processing')
+            <div class="rounded-full animate-spin shrink-0" style="width:1.6rem;height:1.6rem;border:3px solid #e5e7eb;border-top-color:#f97316"></div>
+            <span class="flex-1">Montage de votre {{ ['duet' => 'duo', 'stitch' => 'collage', 'sound' => 'reel avec ce son', 'normal' => 'reel'][$dr->mode] ?? 'reel' }} en cours… Il sera publié automatiquement.</span>
+        @else
+            <span class="flex-1" style="color:#dc2626">Le montage de votre {{ ['duet' => 'duo', 'stitch' => 'collage', 'sound' => 'reel avec ce son', 'normal' => 'reel'][$dr->mode] ?? 'reel' }} a échoué : {{ $dr->error ?: 'réessayez avec une autre vidéo.' }}</span>
+            <a href="{{ route('reels.create') }}" class="text-primary font-semibold">Réessayer</a>
+        @endif
+    </div>
+    @endforeach
+
     @forelse($reels as $reel)
         @if($loop->iteration === 4 && ! empty($sponsored))
         <div class="mb-5">@include('components.sponsored', ['sponsored' => $sponsored])</div>

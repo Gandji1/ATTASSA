@@ -1,20 +1,68 @@
-{{-- Informations propres au reel (musique, remix) sous la carte de publication --}}
-<div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted px-2 -mt-1">
-    <span><x-icon name="eye" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ number_format($reel->views_count) }} vue(s)</span>
-    @if($reel->audio_name)<span><x-icon name="music" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ $reel->audio_name }}@if($reel->audio_artist) — {{ $reel->audio_artist }}@endif</span>@endif
-    @if($reel->original_reel_id && $reel->originalReel)
-        <a href="{{ route('reels.show', $reel->originalReel) }}" class="hover:underline"><x-icon name="repeat" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Remix du reel de {{ $reel->originalReel->user->full_name }}</a>
-    @endif
-    @if($reel->remixes_count ?? 0)<a href="{{ route('reels.show', $reel) }}" class="hover:underline">{{ $reel->remixes_count }} remix</a>@endif
-    @if($reel->allow_remix)
-        <a href="{{ route('reels.create', ['remix' => $reel->id]) }}" class="text-primary font-semibold hover:underline"><x-icon name="repeat" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Remixer</a>
-    @endif
+{{-- Informations propres au reel (musique, remix, duo, collage, son) sous la carte de publication --}}
+@php
+    $son = $reel->sound;
+    $orig = $reel->originalReel;
+    $peutDuo = $reel->allowsDuet(); $peutCollage = $reel->allowsStitch(); $peutSon = $son && $reel->allowsSound();
+    $peutCreer = $peutDuo || $peutCollage || $peutSon || $reel->allow_remix;
+    $autresSons = $son ? ($son->uses_count ?? 0) : 0;
+@endphp
+<div class="px-2 -mt-1 text-xs text-muted" x-data="{menu:false}">
+    <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <span><x-icon name="eye" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ number_format($reel->views_count) }} vue(s)</span>
+        @if($reel->audio_name && ! $son)<span><x-icon name="music" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ $reel->audio_name }}@if($reel->audio_artist) — {{ $reel->audio_artist }}@endif</span>@endif
+        @if($reel->original_reel_id && $orig)
+            <a href="{{ route('reels.show', $orig) }}" class="hover:underline"><x-icon name="repeat" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" />
+                @switch($reel->remix_type)
+                    @case('duet') Duo avec {{ $orig->user->full_name }} @break
+                    @case('stitch') Collage avec {{ $orig->user->full_name }} @break
+                    @case('sound') Son de {{ $orig->user->full_name }} @break
+                    @default Remix du reel de {{ $orig->user->full_name }}
+                @endswitch
+            </a>
+        @endif
+        @if($reel->remixes_count ?? 0)<a href="{{ route('reels.show', $reel) }}" class="hover:underline">{{ $reel->remixes_count }} remix</a>@endif
+        @if(($reel->duets_count ?? 0) > 0)<span>{{ $reel->duets_count }} duo{{ $reel->duets_count > 1 ? 's' : '' }}</span>@endif
+        @if(($reel->stitches_count ?? 0) > 0)<span>{{ $reel->stitches_count }} collage{{ $reel->stitches_count > 1 ? 's' : '' }}</span>@endif
+        @if($autresSons > 0 && $son)<a href="{{ route('sounds.show', $son) }}" class="hover:underline">{{ $autresSons }} vidéo{{ $autresSons > 1 ? 's' : '' }} avec ce son</a>@endif
+
+        {{-- Créer à partir de ce reel : duo, collage, utiliser ce son --}}
+        @if($peutCreer)
+        <div class="relative ml-auto">
+            <button type="button" class="text-primary font-semibold hover:underline flex items-center gap-1" @click="menu=!menu" @keydown.escape.window="menu=false" aria-haspopup="true" :aria-expanded="menu">
+                <x-icon name="repeat" class="inline-block w-[1.1em] h-[1.1em]" /> Créer avec ce reel
+            </button>
+            <div x-show="menu" x-cloak @click.outside="menu=false" class="absolute right-0 bottom-full mb-1 z-20 w-60 rounded-xl shadow-lg border bg-white dark:bg-gray-800 text-sm text-gray-900 dark:text-gray-100 overflow-hidden" role="menu">
+                @if($peutDuo)<a role="menuitem" style="color:inherit" href="{{ route('reels.create', ['mode' => 'duet', 'of' => $reel->id]) }}" class="block px-4 py-2.5 hover:bg-gray-100 dark:hover:bg-gray-700"><b>Duo</b><br><span class="text-xs text-muted">Votre vidéo à côté de celle-ci</span></a>@endif
+                @if($peutCollage)<a role="menuitem" style="color:inherit" href="{{ route('reels.create', ['mode' => 'stitch', 'of' => $reel->id]) }}" class="block px-4 py-2.5 hover:bg-gray-100 dark:hover:bg-gray-700"><b>Collage</b><br><span class="text-xs text-muted">Un extrait de celle-ci, puis la vôtre</span></a>@endif
+                @if($peutSon)<a role="menuitem" style="color:inherit" href="{{ route('reels.create', ['mode' => 'sound', 'sound' => $son->id]) }}" class="block px-4 py-2.5 hover:bg-gray-100 dark:hover:bg-gray-700"><b>Utiliser ce son</b><br><span class="text-xs text-muted">Filmez avec cette musique</span></a>@endif
+                @if($reel->allow_remix)<a role="menuitem" style="color:inherit" href="{{ route('reels.create', ['remix' => $reel->id]) }}" class="block px-4 py-2.5 hover:bg-gray-100 dark:hover:bg-gray-700"><b>Remixer</b><br><span class="text-xs text-muted">Votre vidéo, créditée à l'auteur</span></a>@endif
+            </div>
+        </div>
+        @endif
+    </div>
+
+    {{-- Disque du son : photo de profil qui tourne, comme sur TikTok ; mène à la page du son --}}
+    <div class="flex items-center gap-2 mt-2">
+        @if($son)
+        <a href="{{ route('sounds.show', $son) }}" class="flex items-center gap-2 min-w-0 hover:underline" title="Voir les vidéos avec ce son">
+            <span class="shrink-0 rounded-full overflow-hidden border-2 border-gray-300 dark:border-gray-600 animate-spin" style="width:2.2rem;height:2.2rem;animation-duration:6s;background:#111"><img src="{{ $reel->user->avatar_url }}" alt="" class="w-full h-full object-cover" loading="lazy"></span>
+            <span class="truncate"><x-icon name="music" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ $son->title }} — {{ $son->artist ?: $son->user->full_name }}</span>
+        </a>
+        @endif
+    </div>
+
     @if($reel->user_id === auth()->id())
-        <label class="flex items-center gap-1 cursor-pointer ml-auto" x-data="{dl: @js((bool) $reel->post?->allow_download)}">
-            <input type="checkbox" x-model="dl" x-on:change="act('/posts/{{ $reel->post_id }}','PUT',{allow_download:dl}).catch(()=>dl=!dl)"> Autoriser le téléchargement
-        </label>
-        <label class="flex items-center gap-1 cursor-pointer" x-data="{on: @js((bool) $reel->allow_remix)}">
-            <input type="checkbox" x-model="on" x-on:change="act('{{ route('reels.update', $reel) }}','PUT',{allow_remix:on}).catch(()=>on=!on)"> Autoriser les remix
-        </label>
+    <div class="flex flex-wrap items-center gap-x-4 gap-y-1 mt-2" x-data="{f: @js($reel->only(['allow_remix', 'allow_duet', 'allow_stitch', 'allow_sound'])), dl: @js((bool) $reel->post?->allow_download),
+         set(k) { act('{{ route('reels.update', $reel) }}', 'PUT', {[k]: this.f[k]}).catch(() => this.f[k] = !this.f[k]); }}">
+        <label class="flex items-center gap-1 cursor-pointer"><input type="checkbox" x-model="f.allow_remix" x-on:change="set('allow_remix')"> Autoriser les remix</label>
+        <template x-if="f.allow_remix">
+            <span class="flex flex-wrap items-center gap-x-4">
+                <label class="flex items-center gap-1 cursor-pointer"><input type="checkbox" x-model="f.allow_duet" x-on:change="set('allow_duet')"> Duo</label>
+                <label class="flex items-center gap-1 cursor-pointer"><input type="checkbox" x-model="f.allow_stitch" x-on:change="set('allow_stitch')"> Collage</label>
+                <label class="flex items-center gap-1 cursor-pointer"><input type="checkbox" x-model="f.allow_sound" x-on:change="set('allow_sound')"> Son</label>
+            </span>
+        </template>
+        <label class="flex items-center gap-1 cursor-pointer ml-auto"><input type="checkbox" x-model="dl" x-on:change="act('/posts/{{ $reel->post_id }}','PUT',{allow_download:dl}).catch(()=>dl=!dl)"> Autoriser le téléchargement</label>
+    </div>
     @endif
 </div>

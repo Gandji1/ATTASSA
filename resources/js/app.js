@@ -332,7 +332,7 @@ const trimMixin = () => ({
         }
         if (!isFinite(d) || d <= 0) d = (this.rec && this.rec.secs) || 0;
         if (!d) return;
-        this.trim = { dur: d, start: 0, end: d, cur: 0, frames: [], playing: false, drag: null };
+        this.trim = { dur: d, start: 0, end: this.trimMax ? Math.min(d, this.trimMax) : d, cur: 0, frames: [], playing: false, drag: null };
         this.trimFrames(video.currentSrc || video.src, d);
     },
 
@@ -382,8 +382,9 @@ const trimMixin = () => ({
         const t = Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)) * this.trim.dur;
         const gap = Math.min(1, this.trim.dur / 2);
         let at = t;
-        if (this.trim.drag === 'start') { this.trim.start = Math.min(t, this.trim.end - gap); at = this.trim.start; }
-        else if (this.trim.drag === 'end') { this.trim.end = Math.max(t, this.trim.start + gap); at = this.trim.end - 0.05; }
+        const cap = this.trimMax || 0;   // durée gardée au plus (collage : 5 s)
+        if (this.trim.drag === 'start') { this.trim.start = Math.min(t, this.trim.end - gap); if (cap && this.trim.end - this.trim.start > cap) this.trim.start = this.trim.end - cap; at = this.trim.start; }
+        else if (this.trim.drag === 'end') { this.trim.end = Math.max(t, this.trim.start + gap); if (cap && this.trim.end - this.trim.start > cap) this.trim.end = this.trim.start + cap; at = this.trim.end - 0.05; }
         else { at = Math.min(this.trim.end - 0.05, Math.max(this.trim.start, t)); }
         this.trim.cur = at;
         try { if (this._trimEl) this._trimEl.currentTime = Math.max(0, at); } catch {}
@@ -393,7 +394,7 @@ const trimMixin = () => ({
         const was = this.trim.drag; this.trim.drag = null;
         if (was === 'start' && this._trimEl) { this._trimEl.currentTime = this.trim.start; this.trim.cur = this.trim.start; }
     },
-    trimAll() { this.trim.start = 0; this.trim.end = this.trim.dur; if (this._trimEl) this._trimEl.currentTime = 0; },
+    trimAll() { this.trim.start = 0; this.trim.end = this.trimMax ? Math.min(this.trim.dur, this.trimMax) : this.trim.dur; if (this._trimEl) this._trimEl.currentTime = 0; },
 });
 /** Ajoute la barre de découpe aux données d'un composant Alpine (les accesseurs « get » sont copiés tels quels). */
 const withTrim = (obj) => Object.defineProperties(obj, Object.getOwnPropertyDescriptors(trimMixin()));
@@ -401,30 +402,228 @@ const withTrim = (obj) => Object.defineProperties(obj, Object.getOwnPropertyDesc
 /* ─────────────────────────────────────────────────────────────
    COMPOSANT : CREATE POST MODAL
 ───────────────────────────────────────────────────────────── */
-/** « Créer un reel » : choix de la vidéo, découpe (début/fin), réglages, envoi. */
-Alpine.data('reelCreate', (storeUrl) => withTrim({
-    apercu: null, err: '', envoi: false, duration: 0, thumbBlob: null,
-    get kept() { return this.trim.dur ? Math.max(1, Math.round(this.trim.end - this.trim.start)) : this.duration; },
-    pick(e) {
-        const f = e.target.files[0]; this.err = ''; this.thumbBlob = null; this.duration = 0; this.trimReset();
-        if (!f) { this.apercu = null; return; }
-        this.apercu = URL.createObjectURL(f);
-        const v = document.createElement('video'); v.preload = 'metadata'; v.muted = true; v.src = this.apercu;
-        v.onloadedmetadata = () => { this.duration = Math.max(1, Math.round(v.duration)); v.currentTime = Math.min(1, v.duration / 2); };
-        v.onseeked = () => { try { const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight; c.getContext('2d').drawImage(v, 0, 0); c.toBlob((b) => this.thumbBlob = b, 'image/jpeg', 0.8); } catch (_) {} };
-        v.onerror = () => { this.err = 'Impossible de lire cette vidéo.'; };
+/**
+ * Studio « Créer un reel » (façon TikTok) : reel ordinaire, duo, collage (stitch) ou « utiliser ce son ».
+ * Étapes : [segment (collage : choisir 1 à 5 s de l'original)] → capture (filmer ou importer) → montage (découpe, filtre, vitesse, volumes) → publication.
+ * Le serveur assemble les duos, collages, sons et effets (ffmpeg, en tâche de fond) ; un reel simple est publié tout de suite.
+ */
+const REEL_FILTERS = {
+    none: '', noir: 'grayscale(1) contrast(1.1)', sepia: 'sepia(1)', chaud: 'sepia(.25) saturate(1.3) hue-rotate(-10deg)',
+    froid: 'saturate(1.1) hue-rotate(15deg) brightness(1.02)', vif: 'saturate(1.6) contrast(1.08)', fade: 'saturate(.7) contrast(.88) brightness(1.05)',
+};
+Alpine.data('reelStudio', (cfg) => withTrim({
+    cfg, step: cfg.mode === 'stitch' ? 'segment' : 'capture',
+    trimMax: cfg.mode === 'stitch' ? 5 : 0,
+    seg: { start: 0, end: 0 },
+    // capture
+    cam: { state: 'idle', error: '', facing: 'user', secs: 0, count: 0, mic: cfg.mode !== 'sound', max: cfg.maxSecs || 60 },
+    layout: cfg.layout || 'side',
+    // vidéo du membre
+    file: null, apercu: null, duration: 0, thumbBlob: null,
+    // montage
+    filter: 'none', speed: 1, mirror: false, volOwn: 100, volOther: 100, soundStart: 0, filters: REEL_FILTERS,
+    // publication
+    envoi: false, sendPct: 0, err: '',
+
+    get isDuet() { return this.cfg.mode === 'duet'; },
+    get isStitch() { return this.cfg.mode === 'stitch'; },
+    get isSound() { return this.cfg.mode === 'sound'; },
+    get recSupported() { return !!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder); },
+    get clock() { const f = t => Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); return f(this.cam.secs) + ' / ' + f(this.cam.max); },
+    /** Durée estimée du reel publié : sa partie gardée / vitesse (+ l'extrait de l'original pour un collage). */
+    get finalSecs() {
+        const own = (this.trim.dur ? (this.trim.end - this.trim.start) : this.duration) / this.speed;
+        return Math.round(own + (this.isStitch ? (this.seg.end - this.seg.start) : 0));
     },
+    get previewStyle() { return { filter: REEL_FILTERS[this.filter] || '', transform: this.mirror ? 'scaleX(-1)' : '' }; },
+    camStyle() { return { ...this.box('own'), ...(this.cam.facing === 'user' ? { transform: 'scaleX(-1)' } : {}) }; },
+    prevStyle() { return { ...(this.isDuet ? this.box('own') : {}), ...this.previewStyle }; },
+    /** Place la vidéo d'origine et la sienne selon la disposition du duo (mêmes proportions que le montage final). */
+    box(which) {
+        const L = this.layout, base = { position: 'absolute', objectFit: 'cover', background: '#000' };
+        if (!this.isDuet) return which === 'own' ? { ...base, inset: 0, width: '100%', height: '100%' } : { display: 'none' };
+        if (L === 'side') return { ...base, top: '25%', height: '50%', width: '50%', left: which === 'orig' ? '0' : '50%' };
+        if (L === 'stack') return { ...base, left: 0, width: '100%', height: '50%', top: which === 'orig' ? '0' : '50%' };
+        return which === 'own' ? { ...base, inset: 0, width: '100%', height: '100%' } : { ...base, width: '32%', height: '32%', right: '3%', bottom: '3%', borderRadius: '8px', border: '2px solid #fff', zIndex: 2 };
+    },
+
+    init() {
+        this.$watch('speed', (v) => { const p = this.$refs.prev; if (p) p.playbackRate = v; const o = this.$refs.prevOrig; if (o) o.playbackRate = v; });
+        this.$watch('volOwn', () => this.applyVolumes());
+        this.$watch('volOther', () => this.applyVolumes());
+    },
+    applyVolumes() {
+        const p = this.$refs.prev, o = this.$refs.prevOrig, a = this.$refs.snd;
+        if (p) p.volume = Math.min(1, this.volOwn / 100);
+        if (o) o.volume = Math.min(1, this.volOther / 100);
+        if (a) a.volume = Math.min(1, this.volOther / 100);
+    },
+
+    // ── Collage : choisir l'extrait de la vidéo d'origine ──
+    segmentDone() {
+        if (!this.trim.dur) return;
+        this.seg = { start: +this.trim.start.toFixed(2), end: +this.trim.end.toFixed(2) };
+        this._trimEl?.pause(); this.trimReset(); this.step = 'capture';
+    },
+
+    // ── Capture : caméra ──
+    async openCamera() {
+        this.err = '';
+        if (!this.recSupported) { this.cam.state = 'error'; this.cam.error = "Cet appareil ou ce navigateur ne permet pas l'enregistrement. Utilisez « Importer une vidéo »."; return; }
+        await this.startStream();
+    },
+    async startStream() {
+        this.stopStream();
+        try {
+            this._stream = await navigator.mediaDevices.getUserMedia({
+                video: { facingMode: this.cam.facing, width: { ideal: 1280 }, height: { ideal: 720 } },
+                audio: this.cam.mic ? { echoCancellation: true, noiseSuppression: true } : false,
+            });
+            this.cam.state = 'ready';
+            this.$nextTick(() => { const v = this.$refs.cam; if (v) { v.srcObject = this._stream; v.muted = true; v.play().catch(() => {}); } });
+        } catch (e) {
+            this.cam.state = 'error';
+            const n = e?.name || '';
+            this.cam.error = n === 'NotAllowedError' || n === 'SecurityError'
+                ? "L'accès à la caméra est refusé. Autorisez-le dans les réglages du navigateur (icône à gauche de l'adresse), puis réessayez."
+                : n === 'NotFoundError' || n === 'OverconstrainedError' ? 'Aucune caméra détectée sur cet appareil.'
+                : n === 'NotReadableError' ? 'La caméra est déjà utilisée par une autre application.'
+                : "Impossible de démarrer la caméra (" + (e?.message || n || 'erreur inconnue') + ').';
+        }
+    },
+    async flipCamera() { if (this.cam.state === 'recording') return; this.cam.facing = this.cam.facing === 'user' ? 'environment' : 'user'; await this.startStream(); },
+    async toggleMic() { if (this.cam.state === 'recording' || this.cam.state === 'countdown') return; this.cam.mic = !this.cam.mic; if (this._stream) await this.startStream(); },
+    stopStream() { try { this._stream?.getTracks().forEach(t => t.stop()); } catch {} this._stream = null; },
+    closeCamera() { this.stopRec(true); this.stopStream(); this.cam.state = 'idle'; },
+
+    /** Décompte 3-2-1 puis enregistrement ; le duo démarre la vidéo d'origine en même temps, le son démarre la piste choisie. */
+    startRec() {
+        if (!this._stream || this.cam.state !== 'ready') return;
+        this.cam.state = 'countdown'; this.cam.count = 3;
+        const tick = () => {
+            if (this.cam.state !== 'countdown') return;
+            if (this.cam.count > 1) { this.cam.count--; this._cd = setTimeout(tick, 1000); } else this.beginRec();
+        };
+        this._cd = setTimeout(tick, 1000);
+    },
+    beginRec() {
+        this._chunks = [];
+        const list = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'];
+        this._mime = list.find(m => MediaRecorder.isTypeSupported(m)) || '';
+        try {
+            this._mr = new MediaRecorder(this._stream, { ...(this._mime ? { mimeType: this._mime } : {}), audioBitsPerSecond: 64000, videoBitsPerSecond: 1200000 });
+        } catch (e) { this.cam.state = 'error'; this.cam.error = "Ce navigateur ne sait pas enregistrer. Utilisez « Importer une vidéo »."; return; }
+        this._mr.ondataavailable = ev => { if (ev.data && ev.data.size) this._chunks.push(ev.data); };
+        this._mr.onstop = () => this.finishRec();
+        this._mr.start(1000);
+        this.cam.secs = 0; this.cam.state = 'recording';
+        // Le duo joue la vidéo d'origine, le « son » joue la piste choisie, pendant qu'on se filme
+        const o = this.$refs.orig; if (this.isDuet && o) { o.currentTime = 0; o.muted = false; o.volume = 1; o.play().catch(() => {}); o.onended = () => this.stopRec(); }
+        const a = this.$refs.snd; if (this.isSound && a) { a.currentTime = this.soundStart; a.volume = 1; a.play().catch(() => {}); }
+        clearInterval(this._timer);
+        this._timer = setInterval(() => { this.cam.secs++; if (this.cam.secs >= this.cam.max) this.stopRec(); }, 1000);
+    },
+    stopRec(abort = false) {
+        clearTimeout(this._cd); clearInterval(this._timer);
+        const o = this.$refs.orig; if (o) { o.pause(); o.onended = null; } const a = this.$refs.snd; if (a) a.pause();
+        if (abort) { if (this._mr && this._mr.state !== 'inactive') { this._mr.onstop = null; try { this._mr.stop(); } catch {} } this._mr = null; return; }
+        if (this._mr && this._mr.state !== 'inactive') this._mr.stop();
+        else if (this.cam.state === 'countdown') this.cam.state = 'ready';
+    },
+    finishRec() {
+        const mime = (this._mr?.mimeType || this._mime || 'video/webm').split(';')[0];
+        const ext = mime.includes('mp4') ? 'mp4' : 'webm';
+        const blob = new Blob(this._chunks, { type: mime }); this._chunks = [];
+        this.stopStream(); this.cam.state = 'idle';
+        if (!blob.size) { this.cam.state = 'error'; this.cam.error = "L'enregistrement est vide, recommencez."; return; }
+        const stamp = new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '');
+        this.setClip(new File([blob], 'reel-' + stamp + '.' + ext, { type: mime }), this.cam.secs);
+    },
+
+    // ── Capture : fichier importé ──
+    pickFile(e) {
+        const f = e.target.files?.[0]; if (!f) return;
+        this.err = '';
+        if (!/^video\//.test(f.type) && !/\.(mp4|mov|webm)$/i.test(f.name)) { this.err = 'Choisissez une vidéo MP4, MOV ou WebM.'; return; }
+        if (f.size > 200 * 1024 * 1024) { this.err = 'Cette vidéo dépasse 200 Mo.'; return; }
+        this.setClip(f, 0);
+    },
+    setClip(file, secs) {
+        this.trimReset(); this.thumbBlob = null; this.duration = 0; this.err = '';
+        this.file = file; this.apercu = URL.createObjectURL(file);
+        const v = document.createElement('video'); v.preload = 'metadata'; v.muted = true; v.src = this.apercu;
+        v.onloadedmetadata = () => { this.duration = Math.max(1, Math.round(isFinite(v.duration) && v.duration > 0 ? v.duration : secs || 1)); v.currentTime = Math.min(1, (v.duration || 2) / 2); };
+        v.onseeked = () => { try { const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight; c.getContext('2d').drawImage(v, 0, 0); c.toBlob((b) => this.thumbBlob = b, 'image/jpeg', 0.8); } catch (_) {} };
+        v.onerror = () => { if (!this.duration) this.duration = Math.max(1, secs || 1); };
+        this.step = 'edit';
+        this.$nextTick(() => this.applyVolumes());
+    },
+    redo() { this.stopPreview(); this.file = null; this.apercu = null; this.duration = 0; this.trimReset(); this.step = 'capture'; this.cam.state = 'idle'; },
+    back() { this.stopPreview(); this.step = 'segment'; this.trimReset(); },
+
+    // ── Montage : lecture synchronisée (original / son avec la vidéo du membre) ──
+    onPlay() {
+        const p = this.$refs.prev; if (!p) return; this.trim.playing = true;
+        p.playbackRate = this.speed;
+        const o = this.$refs.prevOrig; if (this.isDuet && o) { o.currentTime = p.currentTime; o.playbackRate = this.speed; o.play().catch(() => {}); }
+        const a = this.$refs.snd; if (this.isSound && a) { a.currentTime = this.soundStart + Math.max(0, p.currentTime - (this.trim.start || 0)); a.play().catch(() => {}); }
+    },
+    onPause() { this.trim.playing = false; this.$refs.prevOrig?.pause(); this.$refs.snd?.pause(); },
+    onTick(el) {
+        this.trimTick(el);
+        const o = this.$refs.prevOrig; if (this.isDuet && o && !o.paused && Math.abs(o.currentTime - el.currentTime) > 0.35) o.currentTime = el.currentTime;
+    },
+    stopPreview() { try { this.$refs.prev?.pause(); } catch {} this.onPause(); },
+
+    // ── Publication ──
     submit(el) {
-        if (!this.duration) { this.err = 'Choisissez une vidéo.'; return; }
-        if (this.kept > 180) { this.err = 'La partie gardée dépasse 3 minutes : raccourcissez-la avec la barre ci-dessous.'; return; }
-        this.envoi = true; this.err = '';
+        if (!this.file) { this.err = 'Filmez ou importez une vidéo.'; return; }
+        if (this.finalSecs > 180) { this.err = 'Le reel dépasse 3 minutes : raccourcissez-le avec la barre de découpe.'; return; }
+        this.envoi = true; this.err = ''; this.sendPct = 0; this.stopPreview();
         const fd = new FormData(el);
-        fd.set('duration', this.kept); fd.set('allow_remix', el.allow_remix.checked ? 1 : 0); fd.set('allow_download', el.allow_download.checked ? 1 : 0);
+        fd.set('video', this.file, this.file.name);
+        fd.set('mode', this.cfg.mode);
+        if (this.cfg.originalId) fd.set('original_reel_id', this.cfg.originalId);
+        if (this.cfg.soundId) fd.set('sound_id', this.cfg.soundId);
+        fd.set('duration', Math.max(1, this.finalSecs));
+        for (const k of ['allow_remix', 'allow_duet', 'allow_stitch', 'allow_sound', 'allow_download']) { if (el[k]) fd.set(k, el[k].checked ? 1 : 0); }
+        fd.set('filter', this.filter); fd.set('speed', this.speed); fd.set('mirror', this.mirror ? 1 : 0);
+        fd.set('vol_own', this.volOwn); fd.set('vol_other', this.volOther);
+        if (this.isDuet) fd.set('layout', this.layout);
+        if (this.isStitch) { fd.set('stitch_start', this.seg.start); fd.set('stitch_end', this.seg.end); }
+        if (this.isSound) fd.set('sound_start', this.soundStart);
         if (this.trimmed) { fd.set('trim_start', this.trim.start.toFixed(2)); fd.set('trim_end', this.trim.end.toFixed(2)); }
-        if (this.thumbBlob) fd.set('thumbnail', this.thumbBlob, 'thumb.jpg');
-        fetch(storeUrl, { method: 'POST', headers: { 'X-CSRF-TOKEN': window.csrfToken, 'Accept': 'application/json' }, body: fd })
-            .then((r) => r.json().then((d) => { if (!r.ok) throw new Error(d.message || (d.errors ? Object.values(d.errors)[0][0] : 'Erreur')); location.href = d.url; }))
-            .catch((e) => { this.err = e.message; this.envoi = false; });
+        if (this.thumbBlob && this.cfg.mode === 'normal') fd.set('thumbnail', this.thumbBlob, 'thumb.jpg');
+        const x = new XMLHttpRequest();
+        x.open('POST', this.cfg.storeUrl); x.setRequestHeader('X-CSRF-TOKEN', window.csrfToken); x.setRequestHeader('Accept', 'application/json');
+        x.upload.onprogress = (ev) => { if (ev.lengthComputable) this.sendPct = Math.round(ev.loaded / ev.total * 100); };
+        x.onload = () => {
+            let d = {}; try { d = JSON.parse(x.responseText); } catch {}
+            if (x.status >= 200 && x.status < 300 && d.url) { location.href = d.url; return; }
+            this.err = d.message || (d.errors ? Object.values(d.errors)[0][0] : 'Erreur pendant l\'envoi, réessayez.'); this.envoi = false;
+        };
+        x.onerror = () => { this.err = 'Connexion perdue pendant l\'envoi : réessayez.'; this.envoi = false; };
+        x.send(fd);
+    },
+}));
+
+/** Page d'attente d'un montage : interroge le serveur jusqu'à la publication du reel. */
+Alpine.data('reelDraft', (statusUrl, initial) => ({
+    status: initial, error: '', n: 0,
+    init() { if (this.status !== 'failed') this.poll(); },
+    poll() {
+        const go = async () => {
+            try {
+                const r = await fetch(statusUrl, { headers: { 'Accept': 'application/json' } });
+                const d = await r.json();
+                this.status = d.status; this.error = d.error || '';
+                if (d.status === 'done' && d.url) { location.href = d.url; return; }
+                if (d.status === 'failed') return;
+            } catch {}
+            this.n++;
+            setTimeout(go, Math.min(8000, 1500 + this.n * 500));
+        };
+        go();
     },
 }));
 

@@ -15,7 +15,7 @@ use App\Http\Controllers\{
     FeedController, FriendController, FriendListController, GamesController, GroupController, HashtagController,
     JobController, LiveBadgeController, LiveController, LiveModerationController, MarketplaceController, MarketplaceOrderController, MessageController,
     NotificationController, PageController, PageReviewController, PageSubscriptionController,
-    PaymentMethodController, PollController, PostController, PostStatsController, PostViewController, ProfileController, ReelController,
+    PaymentMethodController, PollController, PostController, PostStatsController, PostViewController, ProfileController, ReelController, SoundController,
     StoryHighlightController, ReportController, SearchController, SearchHistoryController, SettingsController, StarController,
     StoryController, TipController, WalletController, WatchController, WorkEducationController
 };
@@ -366,6 +366,9 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::get('/reels', [ReelController::class, 'index'])->name('reels.index');
     Route::get('/reels/create', [ReelController::class, 'create'])->name('reels.create');
     Route::post('/reels', [ReelController::class, 'store'])->middleware('throttle:uploads')->name('reels.store');
+    Route::get('/reels/drafts/{draft}', [ReelController::class, 'draft'])->name('reels.draft');
+    Route::get('/reels/drafts/{draft}/status', [ReelController::class, 'draftStatus'])->name('reels.draft.status');
+    Route::get('/sounds/{sound}', [SoundController::class, 'show'])->name('sounds.show');
     Route::get('/reels/{reel}', [ReelController::class, 'show'])->name('reels.show');
     Route::put('/reels/{reel}', [ReelController::class, 'update'])->name('reels.update');
     Route::post('/reels/{reel}/view', [ReelController::class, 'view'])->name('reels.view');

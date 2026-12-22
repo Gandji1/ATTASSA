@@ -74,3 +74,14 @@ Schedule::command('marketplace:settle-orders')->hourly()->name('ventes-securisee
 
 // Retraits Mobile Money : contrôle du statut chez CinetPay toutes les 10 minutes (filet de sécurité de la notification)
 Schedule::command('withdrawals:sync')->everyTenMinutes()->name('retraits-sync')->withoutOverlapping()->onOneServer();
+
+// Montages de reels (duo, collage, son) : un montage « en cours » depuis plus de 2 h (travailleur perdu) est clos en échec
+// et sa vidéo brute effacée ; les montages terminés ou échoués sont oubliés après une semaine.
+Schedule::call(function () {
+    $disk = \Illuminate\Support\Facades\Storage::disk(media_disk());
+    \App\Models\ReelDraft::where('status', 'processing')->where('created_at', '<', now()->subHours(2))->each(function ($d) use ($disk) {
+        try { $disk->delete($d->clip_path); } catch (\Throwable) {}
+        $d->update(['status' => 'failed', 'error' => 'le montage a pris trop de temps, réessayez.']);
+    });
+    \App\Models\ReelDraft::where('status', '!=', 'processing')->where('updated_at', '<', now()->subDays(7))->delete();
+})->hourly()->name('montages-reels-entretien')->onOneServer();
