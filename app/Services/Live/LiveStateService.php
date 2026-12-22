@@ -57,7 +57,15 @@ class LiveStateService
             'slow_mode' => (int) $live->slow_mode_seconds,
             'allow_comments' => (bool) $live->allow_comments,
             'allow_reactions' => (bool) $live->allow_reactions,
+            'layout' => $live->layout ?: 'auto',
+            'layout_focus' => $live->layout_focus ? (int) $live->layout_focus : null,
+            'allow_join_requests' => (bool) $live->allow_join_requests,
             'muted' => $me ? (bool) $live->restrictionOf($me, 'mute') : false,
+            // Secours si le temps réel a manqué un message : mon statut d'invité, et les demandes en attente pour l'hôte et les modérateurs
+            'me_guest' => $me && $me->id !== $live->user_id ? $live->guests()->where('user_id', $me->id)->whereIn('status', ['requested', 'invited', 'joined'])->value('status') : null,
+            'guests' => $me && $live->canModerate($me)
+                ? $live->guests()->whereIn('status', ['requested', 'invited', 'joined'])->with('user:id,first_name,last_name,username')->get()->map(fn ($g) => ['id' => $g->user_id, 'name' => $g->user->full_name, 'status' => $g->status])->values()->all()
+                : null,
         ];
     }
 

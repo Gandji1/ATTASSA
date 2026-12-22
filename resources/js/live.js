@@ -29,6 +29,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
         // ── temps réel ───────────────────────────────────────────────
         viewers: 0, likes: 0, favorites: 0, commentsCount: 0, isFavorite: !!cfg.favorite, giftsTotal: 0, goal: null, pinned: null, topGifters: [], battle: null, battleAt: 0, now: Date.now(),
         slowMode: 0, allowComments: true, allowReactions: true, muted: false, slowUntil: 0,
+        layout: 'auto', layoutFocus: null, allowJoinRequests: true, invitables: [], invQuery: '', invLoading: false, _invT: null, reqBusy: false,
         // ── chat ─────────────────────────────────────────────────────
         messages: [], chatInput: '', modTarget: null, uiHidden: false,
         // ── cadeaux ──────────────────────────────────────────────────
@@ -81,8 +82,34 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             if (s.favorites !== undefined) this.favorites = s.favorites;
             if (s.comments !== undefined) this.commentsCount = Math.max(this.commentsCount, s.comments);
             this.pinned = s.pinned; this.topGifters = s.top_gifters || [];
-            this.setBattle(s.battle); this.slowMode = s.slow_mode; this.allowComments = s.allow_comments; this.allowReactions = s.allow_reactions; this.muted = s.muted;
+            if (s.me_guest !== undefined && !this.isHost) {
+                if (s.me_guest === 'requested' || s.me_guest === 'invited') { if (this.invite?.status !== s.me_guest) { if (s.me_guest === 'invited' && this.role === 'viewer') window.toast?.(`${this.hostName} vous invite sur scène`, 'success'); this.invite = { status: s.me_guest }; } }
+                else if (!s.me_guest && this.invite && ['requested', 'invited'].includes(this.invite.status)) this.invite = null;
+            }
+            if (Array.isArray(s.guests) && this.canModerate) this.guests = s.guests;
+            this.setLayout_(s); this.setBattle(s.battle); this.slowMode = s.slow_mode; this.allowComments = s.allow_comments; this.allowReactions = s.allow_reactions; this.muted = s.muted;
             if (s.status === 'ended' && this.status !== 'ended') this.onEnded();
+        },
+        /** Disposition de l'écran (choisie par l'hôte) : reçue au chargement, à chaque réglage et à chaque rafraîchissement. */
+        setLayout_(d) {
+            if (d.layout !== undefined) this.layout = d.layout || 'auto';
+            if (d.layout_focus !== undefined) this.layoutFocus = d.layout_focus || null;
+            if (d.allow_join_requests !== undefined) this.allowJoinRequests = !!d.allow_join_requests;
+            this.$nextTick(() => this.applyLayout());
+        },
+        get effLayout() { return this.battle && this.battle.status === 'active' ? 'auto' : this.layout; },
+        /** Marque la tuile mise en vedette (l'hôte par défaut) et numérote les autres (incrustation). */
+        applyLayout() {
+            const stage = this.$refs.stage; if (!stage) return;
+            const tiles = [...stage.querySelectorAll('.lk-tile')]; if (!tiles.length) return;
+            const want = 'u' + (this.layoutFocus || this.hostId);
+            const focus = tiles.find(t => t.dataset.identity === want) || tiles.find(t => t.dataset.identity === 'u' + this.hostId) || tiles[0];
+            let k = 0;
+            tiles.forEach(t => {
+                const f = t === focus;
+                t.classList.toggle('lk-focus', f); t.style.order = f ? '0' : '1';
+                if (f) t.style.removeProperty('--k'); else t.style.setProperty('--k', String(k++));
+            });
         },
         async refresh() { const { ok, data } = await api(`/live/${this.id}/snapshot`); if (ok) this.applySnapshot(data); },
 
@@ -122,6 +149,19 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
                     else if (e.change === 'guest_joined') {
                         const g = this.guests.find(x => x.id === e.user_id);
                         if (g) g.status = 'joined'; else this.guests.push({ id: e.user_id, name: e.user_name, status: 'joined' });
+                    } else if (e.change === 'guest_requested') {
+                        if (this.canModerate && e.user_id !== this.authId) {
+                            const g = this.guests.find(x => x.id === e.user_id);
+                            if (g) g.status = 'requested'; else this.guests.push({ id: e.user_id, name: e.user_name, status: 'requested' });
+                            window.toast?.(`${e.user_name} demande à monter sur scène`, 'info');
+                        }
+                    } else if (e.change === 'guest_invited') {
+                        const g = this.guests.find(x => x.id === e.user_id);
+                        if (g) g.status = 'invited'; else if (this.canModerate) this.guests.push({ id: e.user_id, name: e.user_name, status: 'invited' });
+                        if (e.user_id == this.authId && !this.isHost) { this.invite = { status: 'invited' }; window.toast?.(`${this.hostName} vous invite sur scène`, 'success'); }
+                    } else if (e.change === 'guest_request_declined') {
+                        this.guests = this.guests.filter(g => g.id !== e.user_id);
+                        if (e.user_id == this.authId) { this.invite = null; window.toast?.('L\'hôte ne peut pas vous accepter pour le moment.', 'info'); }
                     } else if (e.change === 'guest_left') {
                         this.guests = this.guests.filter(g => g.id !== e.user_id);
                         if (e.user_id == this.authId && this.role === 'guest') { this.role = 'viewer'; await this.reconnect(); }
@@ -141,7 +181,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
                 case 'kicked': if (d.user_id === this.authId) { window.toast?.('Vous avez été retiré de ce live.', 'error'); this.disconnect(); setTimeout(() => { window.location.href = '/live'; }, 1200); } break;
                 case 'moderator': if (d.user_id === this.authId) { this.canModerate = d.is_moderator; window.toast?.(d.is_moderator ? 'Vous êtes modérateur de ce live 🛡️' : 'Vous n\'êtes plus modérateur.', 'info'); } break;
                 case 'settings':
-                    this.slowMode = d.slow_mode; this.allowComments = d.allow_comments; this.allowReactions = d.allow_reactions; this.goal = d.goal; break;
+                    this.slowMode = d.slow_mode; this.allowComments = d.allow_comments; this.allowReactions = d.allow_reactions; this.goal = d.goal; this.setLayout_(d); break;
                 case 'battle': this.setBattle(d); break;
             }
         },
@@ -406,7 +446,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
                 this.room = await lkOpen({
                     url: data.url, token: data.token, stage: this.$refs.stage, audioHost: this.$refs.audio, hostIdentity: 'u' + this.hostId,
                     onTrack: (track, participant, on) => this.remoteAudio(participant.identity, track.mediaStreamTrack, on),
-                    onState: (k, v) => { if (k === 'tiles') this.tiles = v; if (k === 'connection') this.connection = v; if (k === 'audio') this.audioBlocked = !v; },
+                    onState: (k, v) => { if (k === 'tiles') { this.tiles = v; this.$nextTick(() => this.applyLayout()); } if (k === 'connection') this.connection = v; if (k === 'audio') this.audioBlocked = !v; },
                 });
                 if (data.role !== 'viewer') await this.startPublishing();
             } catch (e) { this.error = lkErrorMessage(e); await this.disconnect(); }
@@ -634,6 +674,39 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             if (wasGuest) { this.role = 'viewer'; await this.reconnect(); }
         },
         async leaveStage() { await this.declineInvite(); },
+
+        // ── Monter sur scène : demandes, invitations, disposition ──
+        get requests() { return this.guests.filter(g => g.status === 'requested'); },
+        get canAskToJoin() { return !this.isHost && this.status === 'live' && this.role === 'viewer' && this.allowJoinRequests && !this.invite; },
+        async askToJoin() {
+            if (this.reqBusy) return; this.reqBusy = true;
+            const { ok, data } = await postJson(`/live/${this.id}/guest/request`);
+            this.reqBusy = false;
+            if (ok) { this.invite = { status: data.status || 'requested' }; if (data.status === 'requested') window.toast?.('Demande envoyée à l\'hôte', 'success'); }
+            else window.toast?.(data.message || 'Demande impossible', 'error');
+        },
+        async cancelRequest() { await postJson(`/live/${this.id}/guest/decline`); this.invite = null; window.toast?.('Demande annulée', 'info'); },
+        async answerRequest(userId, action) {
+            const { ok, data } = await postJson(`/live/${this.id}/guests/${userId}/answer`, { action });
+            if (!ok) { window.toast?.(data.message || 'Action impossible', 'error'); if (data.message) this.guests = this.guests.filter(g => g.id !== userId); return; }
+            if (action === 'accept') { const g = this.guests.find(x => x.id === userId); if (g) g.status = 'invited'; window.toast?.('Invitation envoyée', 'success'); }
+            else this.guests = this.guests.filter(g => g.id !== userId);
+        },
+        async loadInvitables() {
+            this.invLoading = true;
+            const { ok, data } = await api(`/live/${this.id}/invitables?q=${encodeURIComponent(this.invQuery)}`);
+            this.invLoading = false; if (ok) this.invitables = data.users || [];
+        },
+        searchInvitables() { clearTimeout(this._invT); this._invT = setTimeout(() => this.loadInvitables(), 250); },
+        async openGuests() { this.panel = 'guests'; this.invQuery = ''; await this.loadInvitables(); },
+        async inviteUser(u) {
+            const { ok, data } = await postJson(`/live/${this.id}/invite`, { user_id: u.id });
+            if (ok) { u.state = 'invited'; const g = this.guests.find(x => x.id === u.id); if (g) g.status = 'invited'; else this.guests.push({ id: u.id, name: u.name, status: 'invited' }); window.toast?.('Invitation envoyée à ' + u.name, 'success'); }
+            else window.toast?.(data.message || 'Invitation impossible', 'error');
+        },
+        async setLayout(layout) { try { const d = await window.act(`/live/${this.id}/settings`, 'PATCH', { layout }); this.applySnapshot(d); } catch {} },
+        async setFocus(userId) { try { const d = await window.act(`/live/${this.id}/settings`, 'PATCH', { layout_focus: userId }); this.applySnapshot(d); } catch {} },
+        async toggleRequests() { try { const d = await window.act(`/live/${this.id}/settings`, 'PATCH', { allow_join_requests: !this.allowJoinRequests }); this.applySnapshot(d); } catch {} },
     }));
 
     /** Studio de préparation : aperçu caméra avec filtres, titre, confidentialité, objectif, compte à rebours 3-2-1. */

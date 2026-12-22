@@ -315,3 +315,33 @@
 .lv-rec-chip i { width:.5rem; height:.5rem; border-radius:50%; background:#ef4444; animation:lvrec 1.2s infinite; }
 .lv-rec-chip.warn i { background:#f59e0b; animation:none; }
 @keyframes lvrec { 50% { opacity:.25; } }
+
+/* ── Plusieurs personnes à l'écran : demandes, invitations, dispositions ── */
+.lv-rb-ic { position:relative; }
+.lv-badge { position:absolute; top:-4px; right:-4px; min-width:18px; height:18px; padding:0 4px; border-radius:9px; background:#ff2d55; color:#fff; font-size:.7rem; line-height:18px; text-align:center; font-weight:700; }
+.lv-rb-join { background:linear-gradient(135deg,#ff2d55,#ff7a45) !important; border-color:transparent !important; }
+.lv-sub { font-size:.74rem; letter-spacing:.04em; text-transform:uppercase; opacity:.6; margin-bottom:.35rem; }
+.lv-scroll { max-height:60vh; overflow-y:auto; }
+.lv-toggle { display:flex; gap:.5rem; align-items:center; font-size:.85rem; margin-top:.6rem; }
+.lv-layouts { display:grid; grid-template-columns:repeat(4,1fr); gap:.4rem; }
+.lv-layouts button { display:flex; flex-direction:column; align-items:center; gap:.3rem; padding:.45rem .2rem; border-radius:.7rem; background:rgba(255,255,255,.07); border:1px solid transparent; color:#fff; font-size:.7rem; }
+.lv-layouts button.on { border-color:#ff2d55; background:rgba(255,45,85,.18); }
+.lv-lay { display:block; width:30px; height:44px; border:2px solid currentColor; border-radius:4px; position:relative; opacity:.9; }
+.lv-lay::before, .lv-lay::after { content:''; position:absolute; background:currentColor; opacity:.55; }
+.lv-lay-auto::before { left:0; right:0; top:0; height:50%; } .lv-lay-auto::after { left:0; right:0; bottom:0; height:0; }
+.lv-lay-split::before { left:0; top:0; bottom:0; width:50%; } .lv-lay-split::after { display:none; }
+.lv-lay-spotlight::before { left:0; right:0; top:0; height:68%; } .lv-lay-spotlight::after { left:0; width:50%; bottom:0; height:25%; }
+.lv-lay-float::before { left:2px; top:2px; width:11px; height:14px; border-radius:2px; } .lv-lay-float::after { display:none; }
+
+/* Dispositions choisies par l'hôte (hors duel : le duel garde sa mise en page côte à côte) */
+.lv-video[data-layout="auto"][data-n="3"] .lk-focus { grid-column:1 / -1; }
+.lv-video[data-layout="split"] { grid-template-rows:1fr; grid-template-columns:repeat(var(--n,2),1fr); }
+.lv-video[data-layout="split"][data-n="2"] { --n:2; } .lv-video[data-layout="split"][data-n="3"] { --n:3; }
+.lv-video[data-layout="split"][data-n="4"] { grid-template-columns:1fr 1fr; grid-template-rows:1fr 1fr; }
+.lv-video[data-layout="spotlight"] { grid-template-columns:repeat(var(--n,1),1fr); grid-template-rows:68fr 32fr; }
+.lv-video[data-layout="spotlight"][data-n="2"] { --n:1; } .lv-video[data-layout="spotlight"][data-n="3"] { --n:2; } .lv-video[data-layout="spotlight"][data-n="4"] { --n:3; }
+.lv-video[data-layout="spotlight"] .lk-focus { grid-column:1 / -1; }
+.lv-video[data-layout="float"] { display:block; }
+.lv-video[data-layout="float"] .lk-tile.lk-focus { position:absolute; inset:0; }
+.lv-video[data-layout="float"] .lk-tile:not(.lk-focus) { position:absolute; left:10px; width:30%; height:21%; top:calc(17% + var(--k, 0) * 23%); z-index:4; border:2px solid #fff; border-radius:14px; overflow:hidden; box-shadow:0 4px 18px rgba(0,0,0,.45); }
+

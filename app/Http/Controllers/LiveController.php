@@ -120,8 +120,9 @@ class LiveController extends Controller
         $isHost  = $live->user_id === $me->id;
         if ($live->status === 'ended' && $live->hasReplay() && ! $isHost) return redirect()->route('lives.replay', $live);
         $invite  = $isHost ? null : $live->guests()->where('user_id', $me->id)->first();
-        $guests  = $live->guests()->with('user')->whereIn('status', ['invited', 'joined'])->get();
-        $amis    = $isHost ? $me->friends()->select('users.id', 'first_name', 'last_name', 'username')->limit(100)->get() : collect();
+        $canManage = $live->canModerate($me);
+        $guests  = $live->guests()->with('user')->whereIn('status', $canManage ? ['requested', 'invited', 'joined'] : ['invited', 'joined'])->get();
+        $amis    = collect();
         $recent = LiveMessageEvent::payloads($live, $live->messages()->reorder()->with('user')->latest('id')->limit(30)->get()->reverse()->values());
         return view('lives.show', [
             'live' => $live, 'isHost' => $isHost, 'invite' => $invite, 'guests' => $guests, 'amis' => $amis,
@@ -299,23 +300,97 @@ class LiveController extends Controller
         return response()->json(['thumbnail' => $live->thumbnail_url]);
     }
 
-    public function inviteGuest(Request $request, Live $live) {
-        abort_unless($live->user_id === Auth::id(), 403);
+    /** Hôte ou modérateur : peut inviter, accepter ou refuser les demandes. */
+    private function manager(Live $live): void
+    {
+        abort_unless($live->canModerate(Auth::user()), 403, 'Réservé à l\'hôte et aux modérateurs du live.');
         abort_if(in_array($live->status, ['ended', 'cancelled'], true), 409, 'Ce live est terminé.');
+    }
+
+    private function blockedBetween(int $a, int $b): bool
+    {
+        return UserBlock::where(fn ($q) => $q->where('blocker_id', $a)->where('blocked_id', $b))
+            ->orWhere(fn ($q) => $q->where('blocker_id', $b)->where('blocked_id', $a))->exists();
+    }
+
+    private function activeGuestCount(Live $live): int
+    {
+        return $live->guests()->whereIn('status', ['invited', 'joined'])->count();
+    }
+
+    /** Invite un ami OU un spectateur présent (ou qui a demandé à monter) : l'invité voit l'invitation tout de suite. */
+    public function inviteGuest(Request $request, Live $live) {
+        $this->manager($live);
         $data = $request->validate(['user_id'=>'required|integer|exists:users,id']);
         $guest = User::findOrFail($data['user_id']);
-        abort_if($guest->id === Auth::id(), 422, 'Vous êtes déjà l\'hôte.');
-        abort_unless(Auth::user()->isFriendWith($guest), 422, 'Vous ne pouvez inviter que vos amis.');
-        abort_if(UserBlock::where(fn ($q) => $q->where('blocker_id', $guest->id)->where('blocked_id', Auth::id()))
-            ->orWhere(fn ($q) => $q->where('blocker_id', Auth::id())->where('blocked_id', $guest->id))->exists(), 403);
+        abort_if($guest->id === $live->user_id, 422, 'L\'hôte est déjà à l\'écran.');
+        abort_if($this->blockedBetween($guest->id, Auth::id()) || $this->blockedBetween($guest->id, $live->user_id), 403, 'Cette personne ne peut pas être invitée.');
+        abort_if($live->restrictionOf($guest, 'kick'), 422, 'Cette personne a été retirée du live.');
 
         $existing = $live->guests()->where('user_id', $guest->id)->first();
+        $ami = Auth::user()->isFriendWith($guest) || $live->user->isFriendWith($guest);
+        $present = $live->viewers()->where('user_id', $guest->id)->whereNull('left_at')->exists();
+        abort_unless($ami || $present || $existing?->status === 'requested', 422, 'Vous pouvez inviter vos amis ou les personnes qui regardent le live.');
+
         if (! $existing || ! in_array($existing->status, ['invited', 'joined'], true)) {
-            abort_if($live->guests()->whereIn('status', ['invited', 'joined'])->count() >= self::MAX_GUESTS, 422, 'Maximum '.self::MAX_GUESTS.' invités en même temps.');
+            abort_if($this->activeGuestCount($live) >= self::MAX_GUESTS, 422, 'Maximum '.self::MAX_GUESTS.' invités en même temps.');
             $live->guests()->updateOrCreate(['user_id' => $guest->id], ['status' => 'invited', 'joined_at' => null]);
-            $guest->notify(new \App\Notifications\LiveInvited($live, Auth::user()));
+            $guest->notify(new \App\Notifications\LiveInvited($live, $live->user));
+            broadcast(new LiveStateChanged($live, 'guest_invited', $guest->id));
         }
         return response()->json(['invited'=>true]);
+    }
+
+    /** Un spectateur demande à monter sur scène ; l'hôte (et les modérateurs) la voient aussitôt. */
+    public function requestJoin(Live $live) {
+        $me = Auth::user();
+        abort_unless($live->canBeWatchedBy($me), 403, 'Ce live n\'est pas accessible.');
+        abort_unless($live->status === 'live', 409, 'Le live n\'est pas en cours.');
+        abort_if($live->user_id === $me->id, 422, 'Vous êtes l\'hôte.');
+        abort_unless($live->allow_join_requests, 403, 'L\'hôte n\'accepte pas les demandes pour le moment.');
+        abort_if($live->restrictionOf($me, 'kick'), 403);
+        $g = $live->guests()->where('user_id', $me->id)->first();
+        if ($g && in_array($g->status, ['invited', 'joined'], true)) return response()->json(['status' => $g->status]);
+        if (! $g || $g->status !== 'requested') {
+            $live->guests()->updateOrCreate(['user_id' => $me->id], ['status' => 'requested', 'joined_at' => null]);
+            broadcast(new LiveStateChanged($live, 'guest_requested', $me->id));
+        }
+        return response()->json(['status' => 'requested']);
+    }
+
+    /** L'hôte ou un modérateur accepte (→ invitation) ou refuse une demande. */
+    public function answerRequest(Request $request, Live $live, User $user) {
+        $this->manager($live);
+        $data = $request->validate(['action' => 'required|in:accept,decline']);
+        $g = $live->guests()->where('user_id', $user->id)->where('status', 'requested')->first();
+        abort_unless($g, 404, 'Cette demande n\'existe plus.');
+        if ($data['action'] === 'accept') {
+            abort_if($this->activeGuestCount($live) >= self::MAX_GUESTS, 422, 'Maximum '.self::MAX_GUESTS.' invités en même temps.');
+            $g->update(['status' => 'invited']);
+            $user->notify(new \App\Notifications\LiveInvited($live, $live->user));
+            broadcast(new LiveStateChanged($live, 'guest_invited', $user->id));
+        } else {
+            $g->update(['status' => 'declined']);
+            broadcast(new LiveStateChanged($live, 'guest_request_declined', $user->id));
+        }
+        return response()->json(['ok' => true]);
+    }
+
+    /** Personnes qu'on peut inviter : demandes en cours, spectateurs présents, puis amis de l'hôte (recherche par nom). */
+    public function invitable(Request $request, Live $live) {
+        $this->manager($live);
+        $q = trim((string) $request->query('q', ''));
+        $states = $live->guests()->pluck('status', 'user_id');
+        $out = [];
+        $add = function ($u, string $why) use (&$out, $states, $live) {
+            if ($u->id === $live->user_id || isset($out[$u->id])) return;
+            $out[$u->id] = ['id' => $u->id, 'name' => $u->full_name, 'avatar' => $u->avatar_url, 'why' => $why, 'state' => in_array($states[$u->id] ?? null, ['requested', 'invited', 'joined'], true) ? $states[$u->id] : null];
+        };
+        $match = fn ($u) => $q === '' || mb_stripos($u->full_name, $q) !== false;
+        foreach ($live->guests()->where('status', 'requested')->with('user')->get() as $g) { if ($match($g->user)) $add($g->user, 'request'); }
+        foreach ($live->viewers()->whereNull('left_at')->with('user')->latest('id')->limit(100)->get() as $v) { if ($v->user && $match($v->user)) $add($v->user, 'viewer'); }
+        foreach ($live->user->friends()->select('users.id', 'first_name', 'last_name', 'username', 'avatar')->limit(200)->get() as $f) { if ($match($f)) $add($f, 'friend'); }
+        return response()->json(['users' => array_slice(array_values($out), 0, 60)]);
     }
 
     /** L'invité accepte : son prochain jeton l'autorise à émettre. */
@@ -339,6 +414,7 @@ class LiveController extends Controller
             $this->livekit->removeParticipant($this->livekit->liveRoom($live->id), Auth::user());
         }
         $live->endBattleOf(Auth::id());
+        $this->dropFocus($live, Auth::id());
         broadcast(new LiveStateChanged($live, 'guest_left', Auth::id()));
         return response()->json(['declined' => true]);
     }
@@ -350,7 +426,20 @@ class LiveController extends Controller
         $g->update(['status' => 'left']);
         $this->livekit->removeParticipant($this->livekit->liveRoom($live->id), $user);
         $live->endBattleOf($user->id);
+        $this->dropFocus($live, $user->id);
         broadcast(new LiveStateChanged($live, 'guest_left', $user->id));
         return response()->json(['removed' => true]);
+    }
+
+    /** Quand la personne mise en vedette quitte la scène, l'écran revient à l'hôte. */
+    private function dropFocus(Live $live, int $userId): void
+    {
+        if ((int) $live->layout_focus === $userId) {
+            $live->update(['layout_focus' => null]);
+            broadcast(new \App\Events\LiveSignal($live, 'settings', [
+                'allow_comments' => (bool) $live->allow_comments, 'allow_reactions' => (bool) $live->allow_reactions, 'slow_mode' => (int) $live->slow_mode_seconds,
+                'goal' => app(\App\Services\Live\LiveStateService::class)->goal($live), 'layout' => $live->layout ?: 'auto', 'layout_focus' => null, 'allow_join_requests' => (bool) $live->allow_join_requests,
+            ]));
+        }
     }
 }

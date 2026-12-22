@@ -138,7 +138,14 @@ class LiveModerationController extends Controller
             'slow_mode_seconds' => ['sometimes', 'integer', Rule::in(config('live.slow_mode_options'))],
             'goal_label'        => 'sometimes|nullable|string|max:60',
             'goal_amount'       => 'sometimes|nullable|numeric|min:100|max:'.(int) config('live.max_goal'),
+            'layout'            => ['sometimes', Rule::in(Live::LAYOUTS)],
+            'layout_focus'      => 'sometimes|nullable|integer',
+            'allow_join_requests' => 'sometimes|boolean',
         ]);
+        // La vedette est l'hôte ou un invité sur scène
+        if (! empty($data['layout_focus']) && (int) $data['layout_focus'] !== $live->user_id && ! $live->guests()->where('user_id', $data['layout_focus'])->where('status', 'joined')->exists()) {
+            $data['layout_focus'] = null;
+        }
         if (! empty($data['goal_label'])) $data['goal_label'] = app(\App\Services\WordFilterService::class)->apply($data['goal_label'], 'goal_label');
         if (array_key_exists('goal_amount', $data) && $data['goal_amount'] === null) $data['goal_label'] = null;
         $live->update($data);
@@ -146,6 +153,7 @@ class LiveModerationController extends Controller
         broadcast(new LiveSignal($live, 'settings', [
             'allow_comments' => (bool) $live->allow_comments, 'allow_reactions' => (bool) $live->allow_reactions,
             'slow_mode' => (int) $live->slow_mode_seconds, 'goal' => $this->state->goal($live),
+            'layout' => $live->layout ?: 'auto', 'layout_focus' => $live->layout_focus ? (int) $live->layout_focus : null, 'allow_join_requests' => (bool) $live->allow_join_requests,
         ]));
         return response()->json($this->state->snapshot($live, Auth::user()));
     }

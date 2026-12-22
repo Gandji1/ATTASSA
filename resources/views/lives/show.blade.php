@@ -8,7 +8,7 @@
     hostId: {{ $live->user_id }}, hostName: @js($live->user->full_name), title: @js($live->title),
     canModerate: @js($canModerate), following: @js($isFollowing), fanLevel: {{ $fanLevel }},
     snapshot: @js($snapshot), recent: @js($recent), gifts: @js($gifts), balance: {{ $balance }},
-    invite: @js($invite ? ['status' => $invite->status] : null),
+    invite: @js($invite && in_array($invite->status, ['requested', 'invited', 'joined'], true) ? ['status' => $invite->status] : null),
     guests: @js($guests->map(fn($g) => ['id' => $g->user_id, 'name' => $g->user->full_name, 'status' => $g->status])->values()),
     favorite: @js($isFavorite ?? false),
     record: @js($isHost && $live->record)
@@ -16,7 +16,7 @@
   <div class="lv-stage {{ $isHost ? 'lv-is-host' : '' }}" :class="{ 'lv-ui-off': uiHidden }">
 
     {{-- Vidéo (LiveKit) --}}
-    <div x-ref="stage" class="lk-stage lk-stage-live lv-video" :data-n="tiles" :class="{ 'lv-battle-on': battle && battle.status==='active' }"></div>
+    <div x-ref="stage" class="lk-stage lk-stage-live lv-video" :data-n="tiles" :data-layout="effLayout" :class="{ 'lv-battle-on': battle && battle.status==='active' }"></div>
     <div x-ref="audio" style="display:none"></div>
 
     {{-- Fond tant que la vidéo n'est pas là --}}
@@ -143,11 +143,15 @@
         <button class="lv-rb" :class="{ on: mirror }" x-show="cam" @click.stop="toggleMirror()" aria-label="Miroir"><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-mirror"/></svg></span><em>Miroir</em></button>
         <button class="lv-rb" :class="{ on: zoomOpen || zoom>1.01 }" x-show="cam" @click.stop="zoomOpen=!zoomOpen" aria-label="Zoom"><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-zoom"/></svg></span><em x-text="zoom>1.01 ? zoom.toFixed(1)+'×' : 'Zoom'"></em></button>
         <button class="lv-rb" x-show="room" @click.stop="panel='filters'" aria-label="Filtres"><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-sparkles"/></svg></span><em>Filtres</em></button>
+        <button class="lv-rb" x-show="status==='live'" @click.stop="openGuests()" aria-label="Inviter sur scène" data-invite-btn><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-users"/></svg><b class="lv-badge" x-show="requests.length" x-text="requests.length"></b></span><em>Inviter</em></button>
         <button class="lv-rb" @click.stop="openGifts()" aria-label="Offrir un cadeau à un spectateur"><span class="lv-rb-ic lv-rb-gift"><svg class="lv-i"><use href="#i-gift"/></svg></span><em>Cadeau</em></button>
         <button class="lv-rb" :class="{ off: !micOn }" x-show="room" @click.stop="toggleMic()" aria-label="Micro"><span class="lv-rb-ic"><svg class="lv-i"><use :href="micOn ? '#i-mic' : '#i-mic-off'"/></svg></span><em x-text="micOn ? 'Micro' : 'Coupé'"></em></button>
         <button class="lv-rb" :class="{ off: !camOn }" x-show="room" @click.stop="toggleCam()" aria-label="Caméra"><span class="lv-rb-ic"><svg class="lv-i"><use :href="camOn ? '#i-video' : '#i-video-off'"/></svg></span><em x-text="camOn ? 'Caméra' : 'Coupée'"></em></button>
         <button class="lv-rb" @click.stop="panel='more'" aria-label="Plus d'options"><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-sliders"/></svg></span><em>Options</em></button>
         @else
+        <button class="lv-rb" x-show="canModerate" x-cloak @click.stop="openGuests()" aria-label="Gérer les invités" data-invite-btn><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-users"/></svg><b class="lv-badge" x-show="requests.length" x-text="requests.length"></b></span><em>Invités</em></button>
+        <button class="lv-rb" x-show="canAskToJoin" x-cloak @click.stop="askToJoin()" aria-label="Demander à rejoindre le live" data-join-btn><span class="lv-rb-ic lv-rb-join"><svg class="lv-i"><use href="#i-mic"/></svg></span><em>Rejoindre</em></button>
+        <button class="lv-rb on" x-show="invite && invite.status==='requested' && role==='viewer'" x-cloak @click.stop="cancelRequest()" aria-label="Annuler ma demande" data-join-pending><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-x"/></svg></span><em>Demande envoyée</em></button>
         <button class="lv-rb" :class="{ on: isFavorite }" @click.stop="toggleFavorite()" aria-label="Mettre en favori"><span class="lv-rb-ic"><svg class="lv-i" :class="{ 'lv-i-fill lv-c-star': isFavorite }"><use href="#i-star"/></svg></span><em x-text="favorites>0 ? fmt(favorites) : 'Favori'"></em></button>
         <button class="lv-rb" @click.stop="share()" aria-label="Partager"><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-share"/></svg></span><em>Partager</em></button>
         <button class="lv-rb" @click.stop="openGifts()" aria-label="Offrir un cadeau"><span class="lv-rb-ic lv-rb-gift"><svg class="lv-i"><use href="#i-gift"/></svg></span><em>Cadeau</em></button>
@@ -271,7 +275,7 @@
         <div class="lv-sheet-head"><b>Options</b></div>
         <div class="lv-menu">
             @if($isHost)
-            <button @click="panel='guests'"><svg class="lv-i"><use href="#i-users"/></svg> Inviter des amis sur scène</button>
+            <button @click="openGuests()"><svg class="lv-i"><use href="#i-users"/></svg> Inviter sur scène et disposition</button>
             <button x-show="guests.some(g=>g.status==='joined')" @click="panel='battle'"><svg class="lv-i"><use href="#i-swords"/></svg> Lancer un duel de cadeaux</button>
             <button @click="panel='settings'"><svg class="lv-i"><use href="#i-sliders"/></svg> Réglages du live</button>
             @endif
@@ -302,19 +306,42 @@
         <div class="lv-filters"><template x-for="(f,k) in filters" :key="k"><button :class="{ on: filterKey===k }" @click="setFilter(k)"><i class="lv-fswatch" :style="'filter:'+(f.css||'none')"></i><small x-text="f.label"></small></button></template></div>
     </div>
 
-    {{-- Invités --}}
+    @endif
+
+    {{-- Invités (hôte et modérateurs) --}}
     <div class="lv-sheet" x-show="panel==='guests'" x-cloak data-no-tap @click.stop>
-        <div class="lv-sheet-head"><b>Invités à l'écran (3 max)</b></div>
-        <div class="p-3 space-y-2">
-            <template x-for="g in guests" :key="g.id"><div class="lv-row"><span class="flex-1" x-text="g.name"></span><small class="opacity-70" x-text="g.status==='joined'?'sur scène':'invité'"></small><button class="btn btn-ghost btn-sm" @click="removeGuest(g.id)">Retirer</button></div></template>
-            <p class="text-sm opacity-70" x-show="guests.length===0">Invitez un ami à vous rejoindre en direct.</p>
-            <select class="select w-full" @change="inviteFriend($event.target.value, $event.target.selectedOptions[0].text); $event.target.value=''">
-                <option value="">+ Inviter un ami…</option>
-                @foreach($amis as $a)<option value="{{ $a->id }}">{{ $a->first_name }} {{ $a->last_name }}</option>@endforeach
-            </select>
+        <div class="lv-sheet-head"><b>Monter sur scène</b><small class="opacity-70">3 invités au maximum</small></div>
+        <div class="p-3 space-y-3 lv-scroll">
+            <div x-show="requests.length" x-cloak>
+                <p class="lv-sub">Demandes</p>
+                <template x-for="g in requests" :key="g.id"><div class="lv-row"><span class="flex-1" x-text="g.name"></span><button class="btn btn-primary btn-sm" @click="answerRequest(g.id,'accept')">Accepter</button><button class="btn btn-ghost btn-sm" @click="answerRequest(g.id,'decline')">Refuser</button></div></template>
+            </div>
+            <div x-show="guests.some(g=>g.status!=='requested')" x-cloak>
+                <p class="lv-sub">À l'écran et invités</p>
+                <template x-for="g in guests.filter(g=>g.status!=='requested')" :key="g.id"><div class="lv-row"><span class="flex-1" x-text="g.name"></span><small class="opacity-70" x-text="g.status==='joined'?'sur scène':'invité'"></small>
+                    <button class="btn btn-ghost btn-sm" x-show="isHost && g.status==='joined'" @click="setFocus(layoutFocus===g.id ? null : g.id)" x-text="layoutFocus===g.id ? 'Vedette ✓' : 'Vedette'"></button>
+                    <button class="btn btn-ghost btn-sm" x-show="isHost" @click="removeGuest(g.id)">Retirer</button></div></template>
+            </div>
+            <div x-show="isHost" x-cloak>
+                <p class="lv-sub">Disposition de l'écran</p>
+                <div class="lv-layouts" data-layouts>
+                    <template x-for="[k,l] in [['auto','Auto'],['split','Côte à côte'],['spotlight','Vedette'],['float','Incrustation']]" :key="k"><button :class="{ on: layout===k }" @click="setLayout(k)"><i :class="'lv-lay lv-lay-'+k"></i><small x-text="l"></small></button></template>
+                </div>
+                <label class="lv-toggle"><input type="checkbox" :checked="allowJoinRequests" @change="toggleRequests()"> Autoriser les spectateurs à demander à rejoindre</label>
+            </div>
+            <div>
+                <p class="lv-sub">Inviter</p>
+                <input type="search" class="input w-full" placeholder="Chercher un spectateur ou un ami…" x-model="invQuery" @input="searchInvitables()" data-invite-search>
+                <div class="mt-2 space-y-1">
+                    <template x-for="u in invitables" :key="u.id"><div class="lv-row"><img :src="u.avatar" class="lv-row-avatar" alt=""><span class="flex-1" x-text="u.name"></span><small class="opacity-70" x-text="u.why==='viewer' ? 'regarde' : (u.why==='request' ? 'demande' : 'ami')"></small>
+                        <button class="btn btn-primary btn-sm" x-show="!u.state" @click="inviteUser(u)">Inviter</button><small class="opacity-70" x-show="u.state && !(u.why==='request' && u.state==='requested')" x-text="u.state==='joined' ? 'sur scène' : (u.state==='invited' ? 'invité' : 'demande')"></small></div></template>
+                    <p class="text-sm opacity-70" x-show="!invitables.length && !invLoading">Personne à inviter pour le moment : les spectateurs apparaissent ici dès qu'ils rejoignent le live.</p>
+                </div>
+            </div>
         </div>
     </div>
 
+    @if($isHost)
     {{-- Réglages --}}
     <div class="lv-sheet" x-show="panel==='settings'" x-cloak data-no-tap @click.stop>
         <div class="lv-sheet-head"><b>Réglages du live</b></div>

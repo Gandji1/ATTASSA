@@ -344,6 +344,9 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::patch('/live/{live}/rediffusion', [\App\Http\Controllers\LiveReplayController::class, 'update'])->whereNumber('live')->name('lives.replay.update');
     Route::delete('/live/{live}/rediffusion', [\App\Http\Controllers\LiveReplayController::class, 'destroy'])->whereNumber('live')->name('lives.replay.destroy');
     Route::post('/live/{live}/invite', [LiveController::class, 'inviteGuest'])->name('lives.invite');
+    Route::get('/live/{live}/invitables', [LiveController::class, 'invitable'])->middleware('throttle:live-snapshot')->name('lives.invitables');
+    Route::post('/live/{live}/guest/request', [LiveController::class, 'requestJoin'])->middleware('throttle:20,1')->name('lives.guest.request');
+    Route::post('/live/{live}/guests/{user}/answer', [LiveController::class, 'answerRequest'])->name('lives.guests.answer');
     Route::get('/live/{live}/audience', [LiveBadgeController::class, 'audience'])->name('lives.audience');
     Route::post('/live/{live}/badges', [LiveBadgeController::class, 'buy'])->middleware('throttle:live-gift')->name('lives.badges.buy');
 
