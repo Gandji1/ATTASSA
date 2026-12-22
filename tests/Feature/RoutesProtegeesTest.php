@@ -24,6 +24,7 @@ class RoutesProtegeesTest extends TestCase
         'GET forgot-password', 'GET login', 'GET register', 'GET reset-password/{token}',
         'GET webhooks/cinetpay', 'POST webhooks/cinetpay',   // notification serveur à serveur : authentifiée par la vérification auprès du prestataire
         'GET webhooks/cinetpay-transfer', 'POST webhooks/cinetpay-transfer',   // notification de transfert : le statut est relu chez CinetPay, jamais cru sur parole
+        'GET webhooks/{provider}', 'POST webhooks/{provider}',   // FedaPay, KKiaPay, PayDunya : signature vérifiée, statut relu chez le prestataire
         'GET broadcasting/auth', 'POST broadcasting/auth',   // 200 seulement avec le diffuseur « null » des tests ; Reverb refuse les visiteurs
     ];
 

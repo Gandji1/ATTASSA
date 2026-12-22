@@ -1,8 +1,12 @@
 <?php
 namespace App\Services\Payments;
 
+use App\Models\PaymentProvider;
 use App\Models\PaymentTransaction;
 use App\Models\User;
+use App\Services\Payments\Contracts\TopupGateway;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 
 /**
@@ -12,11 +16,13 @@ use Illuminate\Support\Facades\Http;
  * Le statut et le montant d'un paiement viennent uniquement de l'appel
  * « vérification » fait par le serveur à CinetPay (check()).
  */
-class CinetPayGateway
+class CinetPayGateway implements TopupGateway
 {
+    public function key(): string { return 'cinetpay'; }
+
     public function configured(): bool
     {
-        return filled(config('services.cinetpay.api_key')) && filled(config('services.cinetpay.site_id'));
+        return filled(PaymentProvider::credential('cinetpay', 'api_key')) && filled(PaymentProvider::credential('cinetpay', 'site_id'));
     }
 
     /** Crée le paiement chez CinetPay et renvoie l'adresse de la page de paiement. */
@@ -24,8 +30,8 @@ class CinetPayGateway
     {
         $reponse = Http::timeout(20)->acceptJson()->asJson()
             ->post($this->url('/payment'), [
-                'apikey'         => config('services.cinetpay.api_key'),
-                'site_id'        => config('services.cinetpay.site_id'),
+                'apikey'         => PaymentProvider::credential('cinetpay', 'api_key'),
+                'site_id'        => PaymentProvider::credential('cinetpay', 'site_id'),
                 'transaction_id' => $tx->reference,
                 'amount'         => (int) round((float) $tx->amount),
                 'currency'       => $tx->currency,
@@ -66,12 +72,20 @@ class CinetPayGateway
      * @return array{status: string, amount: ?float, currency: ?string, method: ?string, raw: array}
      *         status : succeeded | failed | pending
      */
+    public function verify(PaymentTransaction $tx): array
+    {
+        $v = $this->check($tx->reference);
+        $v['provider_status'] = $v['raw']['data']['status'] ?? ($v['raw']['message'] ?? null);
+
+        return $v;
+    }
+
     public function check(string $reference): array
     {
         $reponse = Http::timeout(20)->acceptJson()->asJson()
             ->post($this->url('/payment/check'), [
-                'apikey'         => config('services.cinetpay.api_key'),
-                'site_id'        => config('services.cinetpay.site_id'),
+                'apikey'         => PaymentProvider::credential('cinetpay', 'api_key'),
+                'site_id'        => PaymentProvider::credential('cinetpay', 'site_id'),
                 'transaction_id' => $reference,
             ]);
 
@@ -96,6 +110,29 @@ class CinetPayGateway
             'method'   => $corps['data']['payment_method'] ?? null,
             'raw'      => $corps,
         ];
+    }
+
+    public function testConnection(): array
+    {
+        if (! $this->configured()) return ['ok' => false, 'message' => 'Clé API et identifiant du site CinetPay requis.'];
+        try {
+            $r = $this->check('TESTCONNEXION'.now()->timestamp);
+        } catch (\Throwable $e) {
+            return ['ok' => false, 'message' => 'CinetPay injoignable : '.$e->getMessage()];
+        }
+        $code = (string) ($r['raw']['code'] ?? '');
+        // 625 « transaction inconnue » = les identifiants sont acceptés ; 624/609 etc. = clé ou site refusés
+        return in_array($code, ['625', '662', '00'], true)
+            ? ['ok' => true, 'message' => 'Identifiants acceptés par CinetPay.']
+            : ['ok' => false, 'message' => 'CinetPay a répondu : '.($r['raw']['message'] ?? $r['raw']['description'] ?? 'identifiants refusés').' (code '.($code ?: '?').')'];
+    }
+
+    /** Notification CinetPay : seule la référence compte (query ?reference= ou cpm_trans_id) ; le statut est relu chez CinetPay. */
+    public function handleWebhook(Request $request): ?Model
+    {
+        $reference = (string) ($request->query('reference') ?: $request->input('cpm_trans_id'));
+
+        return $reference !== '' ? PaymentTransaction::where('reference', $reference)->where('provider', 'cinetpay')->first() : null;
     }
 
     private function url(string $chemin): string

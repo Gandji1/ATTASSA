@@ -21,7 +21,7 @@
   ne pas relancer un déploiement `in_progress`.
 - **Assets** : `public/build` est commité exprès. Après tout changement de JS/CSS/classes Blade : `npm run build`
   puis commiter `public/build` (la CI vérifie).
-- **Tests** : PHPUnit sur PostgreSQL (`php vendor/bin/phpunit`), ~753 tests ; `RoutesProtegeesTest` liste les seules routes
+- **Tests** : PHPUnit sur PostgreSQL (`php vendor/bin/phpunit`), ~960 tests ; `RoutesProtegeesTest` liste les seules routes
   publiques autorisées (ajouter ici toute nouvelle route ouverte aux visiteurs) ; `SmokeTest` ; `VisiteursTest`.
 - **Pièges** : Alpine + objets LiveKit → `window.noReactive` ; `{{ '@'.$x }}` dans Blade ; pas de Redis dans les migrations ;
   `assertSee(..., false)` pour les apostrophes ; GitHub GraphQL bloqué (utiliser `gh api repos/Gandji1/ATTASSA/...`).
@@ -29,13 +29,30 @@
 
 ## À faire par le propriétaire (le code est prêt)
 
-Clés CinetPay (`CINETPAY_API_KEY`, `CINETPAY_SITE_ID`, `CINETPAY_SECRET_KEY`), **mot de passe API de transfert
-`CINETPAY_TRANSFER_PASSWORD` + service « Transfert » activé et approvisionné dans le back-office CinetPay (retraits Mobile Money
-automatiques ; sans cela les retraits restent payés à la main)**, fournisseur SMTP, clés Google/Apple,
+**Clés des prestataires de paiement (FedaPay en premier, puis CinetPay, PayDunya, KKiaPay) : à saisir dans Administration → Passerelles de paiement
+(`docs/PASSERELLES.md`) ; solde du prestataire approvisionné pour les retraits automatiques (sans cela les retraits restent payés à la main)**, fournisseur SMTP, clés Google/Apple,
 DNS `attasa.artbenshow.com`, release GitHub v1.0.0 + secrets de signature Android, décision d'arrêt de Neon,
 vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
+
+### 2027-01-06 — Passerelles de paiement multiples gérées dans l'administration (session Sonnet)
+- **Demande du propriétaire** : brancher FedaPay (compte entreprise actif) et prévoir CinetPay, KKiaPay, PayDunya et tout agrégateur, avec les clés saisies
+  dans l'administration ; si un agrégateur ne couvre pas une zone, un autre la couvre. Guide complet : `docs/PASSERELLES.md`.
+- **Fait** : table `payment_providers` (clés chiffrées, mode essais/production, pays, priorité, test de connexion) ; interfaces `TopupGateway` / `PayoutGateway` ;
+  `PaymentRouter` (choix par pays du téléphone, priorité, repli sur le suivant en cas de refus définitif, jamais de double envoi) ; **FedaPay** (recharge,
+  retrait `/payouts` + `/payouts/start`, webhook signé `X-FEDAPAY-SIGNATURE`, test = lecture du solde), **PayDunya** (recharge avec redirection, déboursement
+  v2, IPN contrôlé par SHA-512 de la clé principale), **KKiaPay** (widget + vérification serveur liée à notre référence ; recharges seulement),
+  **CinetPay** rebranché sur le même cadre (variables `CINETPAY_*` toujours acceptées tant qu'aucune ligne en base). Page **Administration → Passerelles de paiement**
+  (`/admin/payment-providers` : clés masquées, activer/désactiver, mode, pays, priorité, adresses de webhook à copier, « Tester la connexion », pas à pas par prestataire,
+  journal d'audit sans valeur des clés). Webhooks génériques `/webhooks/{fedapay|kkiapay|paydunya}` (401 si signature fausse, 500 pour faire renvoyer).
+  Portefeuille : choix du moyen de recharge si plusieurs. Nouveaux opérateurs Mobile Money : Celtiis Cash, Mixx by Yas. Colonnes `payment_transactions.provider_ref`, `withdrawal_requests.payout_provider`.
+  Tests : `PasserellesPaiementTest` (29) ; suite complète 960 tests verts.
+- **Piège** : `PaymentProvider::row()` garde la lecture 5 s en mémoire (les travailleurs de file longue durée voient un changement admin en quelques secondes) ;
+  dans les tests, `Http::fake` s'empile (le premier gagne) → utiliser `$this->fake()` de `PasserellesPaiementTest` pour remplacer les réponses.
+- **Reste (propriétaire)** : saisir la clé FedaPay + secret du webhook dans l'administration (pas dans le chat), déclarer le webhook, approvisionner le solde FedaPay,
+  faire une recharge de 100 XOF et un premier retrait de test ; idem pour les autres prestataires qu'il ouvre. Appels réels non testables depuis le bac à sable.
+- **Suite possible** : Flutterwave / pawaPay (une classe chacune, voir `docs/PASSERELLES.md`) ; KYC avant gros retrait ; conseil juridique monnaie électronique (UEMOA).
 
 ### 2027-01-05 (suite) — Nom public « Attasa » (session Sonnet)
 - Demande du propriétaire : le public ne voit plus « Attasa Book » (pour qu'on ne dise pas que le nom copie Facebook) ; le dépôt, le code,

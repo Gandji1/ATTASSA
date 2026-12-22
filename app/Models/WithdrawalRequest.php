@@ -7,7 +7,7 @@ class WithdrawalRequest extends Model
 {
     protected $fillable = [
         'user_id', 'payment_method_id', 'reference', 'amount', 'fee', 'net_amount', 'currency',
-        'destination', 'status', 'reviewed_by', 'reviewed_at', 'payout_reference', 'rejection_reason', 'payout_error', 'payout_attempted_at',
+        'destination', 'status', 'reviewed_by', 'reviewed_at', 'payout_reference', 'rejection_reason', 'payout_error', 'payout_attempted_at', 'payout_provider',
     ];
 
     protected $casts = [

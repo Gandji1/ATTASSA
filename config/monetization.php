@@ -38,6 +38,8 @@ return [
             'wave'         => 'Wave',
             'moov_money'   => 'Moov Money',
             'free_money'   => 'Free Money',
+            'celtiis_cash' => 'Celtiis Cash',
+            'mixx_yas'     => 'Mixx by Yas (T-Money)',
         ],
     ],
 

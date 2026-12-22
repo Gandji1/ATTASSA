@@ -1,5 +1,8 @@
 # Brancher CinetPay (recharge et retraits Mobile Money) — pas à pas
 
+> Depuis le 2027-01-06, les clés se saisissent dans **Administration → Passerelles de paiement** (voir `docs/PASSERELLES.md`) ; les variables `CINETPAY_*` ci-dessous
+> restent acceptées tant qu'aucune ligne CinetPay n'est enregistrée en administration.
+
 But : que les membres (Bénin, Togo, Côte d'Ivoire, Sénégal…) puissent **recharger** Attasa Pay avec leur Mobile Money ou leur carte,
 et **retirer** leurs gains sur leur Mobile Money. Le code est prêt ; il manque les comptes et les clés (qui ne vont jamais dans le dépôt).
 

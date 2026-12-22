@@ -318,6 +318,18 @@ class Preflight extends Command
         } else {
             $this->good($g, 'Applications installables', count($dl).' lien(s) configuré(s)'.($fp ? ', empreinte Android déclarée' : ''));
         }
+        // Passerelles de paiement administrées (FedaPay, KKiaPay, PayDunya, CinetPay en base)
+        $router = app(\App\Services\Payments\PaymentRouter::class);
+        try {
+            $actifs = [];
+            foreach (\App\Services\Payments\ProviderCatalog::keys() as $k) {
+                if ($router->active($k, 'topup')) $actifs[] = \App\Services\Payments\ProviderCatalog::label($k).($router->active($k, 'payout') ? ' (+retraits)' : '');
+            }
+            $actifs ? $this->good($g, 'Passerelles de paiement', implode(', ', $actifs))
+                    : $this->caution($g, 'Passerelles de paiement', 'aucune active : saisir les clés dans Administration → Passerelles de paiement');
+        } catch (\Throwable $e) {
+            $this->caution($g, 'Passerelles de paiement', 'état illisible : '.$e->getMessage());
+        }
         $cp = config('services.cinetpay');
         $set = array_filter([$cp['api_key'] ?? null, $cp['site_id'] ?? null, $cp['secret_key'] ?? null]);
         if (count($set) === 3) {

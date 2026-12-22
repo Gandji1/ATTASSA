@@ -24,11 +24,16 @@
             <div class="text-2xl mb-1"><x-icon name="list" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </div><p class="text-xs sm:text-sm font-semibold">Historique</p>
         </button>
     </div>
-    <div x-show="tab==='topup'" x-cloak class="card card-body mb-6" x-data="{amount:'', busy:false, err:''}">
+    <div x-show="tab==='topup'" x-cloak class="card card-body mb-6" x-data="{amount:'', provider:'{{ $topupProviders[0]['key'] ?? '' }}', busy:false, err:''}">
         <h3 class="font-bold mb-4">Recharger mon portefeuille</h3>
         @if($topupDisponible)
         <p class="text-sm text-muted mb-3">Paiement sécurisé par Mobile Money ou carte bancaire. Montant de {{ number_format(config('monetization.topup.min'),0,',',' ') }} à {{ number_format(config('monetization.topup.max'),0,',',' ') }} XOF, par multiples de {{ config('monetization.topup.step') }}.</p>
-        <form class="space-y-3" @submit.prevent="busy=true;err='';fetch('{{ route('wallet.topup') }}',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'},body:JSON.stringify({amount:parseInt(amount)})}).then(async r=>{const d=await r.json();if(r.ok&&d.payment_url){window.location=d.payment_url}else{err=d.message||(d.errors?Object.values(d.errors)[0][0]:'Erreur');busy=false}}).catch(()=>{err='Réseau indisponible';busy=false})">
+        <form class="space-y-3" @submit.prevent="busy=true;err='';fetch('{{ route('wallet.topup') }}',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'},body:JSON.stringify({amount:parseInt(amount),provider:provider})}).then(async r=>{const d=await r.json();if(r.ok&&d.payment_url){window.location=d.payment_url}else{err=d.message||(d.errors?Object.values(d.errors)[0][0]:'Erreur');busy=false}}).catch(()=>{err='Réseau indisponible';busy=false})">
+            @if(count($topupProviders) > 1)
+            <select x-model="provider" class="input-field" aria-label="Moyen de recharge">
+                @foreach($topupProviders as $p)<option value="{{ $p['key'] }}">Payer avec {{ $p['label'] }}</option>@endforeach
+            </select>
+            @endif
             <input type="number" x-model="amount" class="input-field" placeholder="Montant (XOF)" min="{{ config('monetization.topup.min') }}" max="{{ config('monetization.topup.max') }}" step="{{ config('monetization.topup.step') }}" required>
             <p class="text-sm text-red-600" x-text="err" x-show="err"></p>
             <button type="submit" class="btn-primary w-full py-3" :disabled="busy" x-text="busy?'Redirection…':'Payer'"></button>

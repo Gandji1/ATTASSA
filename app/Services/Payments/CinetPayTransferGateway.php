@@ -2,7 +2,9 @@
 
 namespace App\Services\Payments;
 
+use App\Models\PaymentProvider;
 use App\Models\WithdrawalRequest;
+use App\Services\Payments\Contracts\PayoutGateway;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 
@@ -15,14 +17,16 @@ use Illuminate\Support\Facades\Http;
  *      (on ne croit jamais ce que dit une notification reçue).
  * Le solde de transfert du compte CinetPay doit être approvisionné : sinon l'envoi échoue et le retrait reste à traiter à la main.
  */
-class CinetPayTransferGateway
+class CinetPayTransferGateway implements PayoutGateway
 {
+    public function key(): string { return 'cinetpay'; }
+
     /** Indicatifs pays pris en charge (du plus long au plus court au moment de la recherche). */
     private const PREFIXES = ['225', '221', '223', '226', '227', '228', '229', '224', '237', '241', '242', '243'];
 
     public function configured(): bool
     {
-        return filled(config('services.cinetpay.api_key')) && filled(config('services.cinetpay.transfer.password'));
+        return filled(PaymentProvider::credential('cinetpay', 'api_key')) && filled(PaymentProvider::credential('cinetpay', 'transfer_password'));
     }
 
     /** Découpe « +2290197441542 » en [indicatif, numéro local], ou null si le pays n'est pas pris en charge. */
@@ -106,7 +110,7 @@ class CinetPayTransferGateway
     {
         return Cache::remember('cinetpay:transfer:token', now()->addMinutes(4), function () {
             $r = $this->call('post', '/auth/login', [], [
-                'apikey' => config('services.cinetpay.api_key'), 'password' => config('services.cinetpay.transfer.password'),
+                'apikey' => PaymentProvider::credential('cinetpay', 'api_key'), 'password' => PaymentProvider::credential('cinetpay', 'transfer_password'),
             ]);
             $token = $r['data']['token'] ?? null;
             if ((int) ($r['code'] ?? -1) !== 0 || ! $token) {

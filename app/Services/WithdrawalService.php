@@ -7,11 +7,11 @@ use App\Models\Wallet;
 use App\Models\WithdrawalRequest;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use App\Services\Payments\CinetPayTransferGateway;
+use App\Services\Payments\PaymentRouter;
 
 /**
  * Retraits : le montant est débité tout de suite du portefeuille (il ne peut plus être dépensé).
- * Mobile Money + clés CinetPay Transfert saisies : l'argent part AUTOMATIQUEMENT (pending → processing → paid ; si
+ * Mobile Money + un prestataire activé en administration (FedaPay, CinetPay, PayDunya…) : l'argent part AUTOMATIQUEMENT (pending → processing → paid ; si
  * l'opérateur refuse, le membre est remboursé). Sinon, ou si l'envoi automatique échoue : un administrateur envoie
  * l'argent puis marque la demande « payée », ou la refuse (remboursement).
  */
@@ -51,7 +51,7 @@ class WithdrawalService
 
         // Au-delà du seuil automatique, un administrateur contrôle la demande avant l'envoi (bouton « Envoyer » du tableau Finances).
         $auto = (int) config('monetization.withdrawal.auto_max');
-        if ($this->autoEnabled() && ($auto <= 0 || $amount <= $auto) && app(CinetPayTransferGateway::class)->supports($retrait)) {
+        if ($this->autoEnabled() && ($auto <= 0 || $amount <= $auto) && app(PaymentRouter::class)->payoutCandidates($retrait) !== []) {
             \App\Jobs\SendWithdrawalPayout::dispatch($retrait->id)->afterCommit();
         }
 
@@ -109,13 +109,13 @@ class WithdrawalService
         }
     }
 
-    /** L'envoi automatique est-il actif ? (réglage + clés CinetPay Transfert saisies) */
+    /** L'envoi automatique est-il actif ? (réglage + au moins un prestataire activé qui sait envoyer de l'argent) */
     public function autoEnabled(): bool
     {
-        return (bool) config('monetization.withdrawal.auto') && app(CinetPayTransferGateway::class)->configured();
+        return (bool) config('monetization.withdrawal.auto') && app(PaymentRouter::class)->payoutAvailable();
     }
 
-    /** Résultat connu chez CinetPay (notification vérifiée ou contrôle périodique) : paid → versé ; failed → remboursé ; pending → on attend. */
+    /** Résultat connu chez le prestataire (notification vérifiée ou contrôle périodique) : paid → versé ; failed → remboursé ; pending → on attend. */
     public function settleFromGateway(WithdrawalRequest $request, string $status, ?string $payoutReference = null): WithdrawalRequest
     {
         return DB::transaction(function () use ($request, $status, $payoutReference) {

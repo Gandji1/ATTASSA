@@ -7,7 +7,7 @@ class PaymentTransaction extends Model
 {
     protected $fillable = [
         'user_id', 'provider', 'purpose', 'reference', 'amount', 'currency', 'status',
-        'provider_status', 'provider_method', 'payment_url', 'provider_data', 'paid_at', 'credited_at',
+        'provider_status', 'provider_method', 'payment_url', 'provider_data', 'paid_at', 'credited_at', 'provider_ref',
     ];
 
     protected $casts = [

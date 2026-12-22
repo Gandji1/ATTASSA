@@ -29,6 +29,7 @@
         </div>
         <div class="flex gap-2">
             <a href="{{ route('admin.finance.index') }}" class="btn-ghost text-sm"><x-icon name="wallet" class="inline-block w-[1em] h-[1em] align-[-0.15em]" /> Commissions &amp; tarifs</a>
+            <a href="{{ route('admin.payment-providers.index') }}" class="btn-ghost text-sm"><x-icon name="link" class="inline-block w-[1em] h-[1em] align-[-0.15em]" /> Passerelles de paiement</a>
             <a href="{{ route('admin.announcements.index') }}" class="btn-ghost text-sm"><x-icon name="megaphone" class="inline-block w-[1em] h-[1em] align-[-0.15em]" /> Annonces</a>
         </div>
     </div>

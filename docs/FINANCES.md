@@ -5,7 +5,7 @@ Tout l'argent passe par le **portefeuille Attasa Pay** de chaque membre (montant
 ## Entrées d'argent
 | Origine | Comment | Trace |
 |---|---|---|
-| Recharge (Mobile Money, carte) | CinetPay → le portefeuille n'est crédité qu'après confirmation serveur à serveur | `payment_transactions` + `wallet_transactions` |
+| Recharge (Mobile Money, carte) | FedaPay / CinetPay / PayDunya / KKiaPay (Administration → Passerelles de paiement) → le portefeuille n'est crédité qu'après confirmation serveur à serveur | `payment_transactions` + `wallet_transactions` |
 | Crédit offert par Attasa | Administration → Finances → « Offrir des crédits » (promotion, test) | `wallet_transactions` + `platform_revenues` (dépense) + journal d'audit |
 
 ## Dépenses entre membres (cadeaux de live, pourboires, étoiles, abonnements de pages)

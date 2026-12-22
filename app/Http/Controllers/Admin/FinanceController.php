@@ -64,8 +64,8 @@ class FinanceController extends Controller
     public function retryWithdrawal(Request $request, WithdrawalRequest $withdrawal, WithdrawalService $service)
     {
         abort_unless($withdrawal->status === 'pending', 409, 'Cette demande a déjà été traitée.');
-        abort_unless($service->autoEnabled(), 422, 'L\'envoi automatique n\'est pas configuré (mot de passe du service de transfert CinetPay manquant).');
-        abort_unless(app(\App\Services\Payments\CinetPayTransferGateway::class)->supports($withdrawal), 422, 'Ce retrait ne peut pas partir automatiquement : envoyez-le à la main.');
+        abort_unless($service->autoEnabled(), 422, 'L\'envoi automatique n\'est pas actif : activez un prestataire qui envoie de l\'argent (page Passerelles de paiement) et le réglage « envoi automatique ».');
+        abort_unless(app(\App\Services\Payments\PaymentRouter::class)->payoutCandidates($withdrawal) !== [], 422, 'Ce retrait ne peut pas partir automatiquement : envoyez-le à la main.');
         \App\Jobs\SendWithdrawalPayout::dispatchSync($withdrawal->id);
         $withdrawal->refresh();
         \App\Support\Audit::log('withdrawal_retry', $withdrawal, ['status' => $withdrawal->status]);

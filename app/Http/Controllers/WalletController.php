@@ -15,12 +15,14 @@ class WalletController extends Controller
         $transactions = $wallet->transactions()->latest()->paginate(20);
         $withdrawals  = $user->withdrawalRequests()->latest()->limit(10)->get();
         $methods      = $user->paymentMethods()->whereIn('type', ['mobile_money', 'bank', 'paypal'])->get();
-        $topupDisponible = app(\App\Services\Payments\TopupService::class)->available();
-        return view('wallet.index', compact('wallet','transactions','withdrawals','methods','topupDisponible'));
+        $topupProviders = app(\App\Services\Payments\TopupService::class)->providersFor($user);
+        $topupDisponible = $topupProviders !== [];
+        return view('wallet.index', compact('wallet','transactions','withdrawals','methods','topupDisponible','topupProviders'));
     }
 
     /**
-     * Recharge : le membre est envoyé sur la page de paiement CinetPay (Mobile Money, carte).
+     * Recharge : le membre est envoyé sur la page de paiement du prestataire activé en administration (FedaPay, CinetPay, PayDunya,
+     * KKiaPay : Mobile Money, carte).
      * Le portefeuille n'est crédité qu'après confirmation serveur à serveur (voir PaymentWebhookController).
      */
     public function topup(Request $request, \App\Services\Payments\TopupService $topup) {
@@ -39,12 +41,15 @@ class WalletController extends Controller
         abort_unless($topup->available(), 503, 'Recharge indisponible : aucun prestataire de paiement n\'est configuré.');
 
         $data = $request->validate([
+            'provider' => ['nullable', 'string', 'max:20'],
             'amount' => ['required', 'integer', 'min:'.config('monetization.topup.min'), 'max:'.config('monetization.topup.max'),
                          fn ($attr, $v, $fail) => $v % config('monetization.topup.step') === 0 ?: $fail('Le montant doit être un multiple de '.config('monetization.topup.step').' XOF.')],
         ]);
 
         try {
-            $tx = $topup->start(Auth::user(), (float) $data['amount']);
+            $tx = $topup->start(Auth::user(), (float) $data['amount'], $data['provider'] ?? null);
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
+            throw $e;   // refus clair (moyen indisponible…) : on le laisse remonter tel quel
         } catch (\Throwable $e) {
             report($e);
             return response()->json(['message' => 'Le service de paiement est momentanément indisponible. Réessayez dans quelques minutes.'], 502);
@@ -59,7 +64,8 @@ class WalletController extends Controller
             ->where('user_id', Auth::id())->firstOrFail();
 
         try {
-            $tx = $topup->settle($tx);
+            // KKiaPay : le navigateur revient avec l'identifiant de transaction (recontrôlé chez KKiaPay, lié à notre référence)
+            $tx = $topup->settle($tx, $request->query('transaction_id') ? (string) $request->query('transaction_id') : null);
         } catch (\Throwable $e) {
             report($e);
             return redirect()->route('wallet.index')->with('error', 'Nous vérifions votre paiement. Votre solde sera mis à jour dès confirmation.');
@@ -70,6 +76,16 @@ class WalletController extends Controller
             'failed'    => redirect()->route('wallet.index')->with('error', 'Le paiement a échoué ou a été annulé. Aucun montant n\'a été débité.'),
             default     => redirect()->route('wallet.index')->with('success', 'Paiement en cours de confirmation. Votre solde sera mis à jour dans quelques instants.'),
         };
+    }
+
+    /** Page KKiaPay : affiche le widget de paiement (clé publique) pour une recharge du membre connecté. */
+    public function topupPay(string $reference, \App\Services\Payments\PaymentRouter $router) {
+        $tx = \App\Models\PaymentTransaction::where('reference', $reference)->where('user_id', Auth::id())
+            ->where('provider', 'kkiapay')->where('status', 'pending')->firstOrFail();
+        $gateway = $router->topupGatewayConfigured('kkiapay');
+        abort_unless($gateway, 503, 'KKiaPay n\'est plus configuré.');
+
+        return view('wallet.kkiapay', ['cfg' => $gateway->widgetConfig($tx, Auth::user(), route('wallet.topup.return', ['reference' => $tx->reference])), 'tx' => $tx]);
     }
 
     /** Demande de retrait vers un moyen de paiement enregistré (validée ensuite par un administrateur). */

@@ -56,6 +56,10 @@ Route::match(['get', 'post'], '/webhooks/cinetpay-transfer', [\App\Http\Controll
     ->middleware('throttle:webhooks')->name('webhooks.cinetpay.transfer');
 Route::match(['get', 'post'], '/webhooks/cinetpay', [\App\Http\Controllers\PaymentWebhookController::class, 'cinetpay'])
     ->middleware('throttle:webhooks')->name('webhooks.cinetpay');
+// FedaPay, KKiaPay, PayDunya : une adresse par prestataire (/webhooks/fedapay…), signature vérifiée dans le contrôleur
+Route::match(['get', 'post'], '/webhooks/{provider}', [\App\Http\Controllers\PaymentWebhookController::class, 'provider'])
+    ->whereIn('provider', ['fedapay', 'kkiapay', 'paydunya'])
+    ->middleware('throttle:webhooks')->name('webhooks.provider');
 
 // ─── Pixel publicitaire (public, sans session ni CSRF : appelé depuis le site de l'annonceur) ───
 Route::middleware(['throttle:pixel'])->withoutMiddleware([
@@ -476,6 +480,7 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::post('/tips', [TipController::class, 'store'])->middleware('throttle:wallet')->name('tips.store');
     Route::get('/wallet', [WalletController::class, 'index'])->name('wallet.index');
     Route::match(['get', 'post'], '/wallet/topup/return', [WalletController::class, 'topupReturn'])->name('wallet.topup.return');
+    Route::get('/wallet/topup/pay/{reference}', [WalletController::class, 'topupPay'])->name('wallet.topup.pay');
     Route::post('/wallet/withdraw', [WalletController::class, 'withdraw'])->middleware('throttle:wallet')->name('wallet.withdraw');
     Route::post('/wallet/topup', [WalletController::class, 'topup'])->middleware('throttle:wallet')->name('wallet.topup');
     Route::post('/wallet/send', [WalletController::class, 'send'])->middleware('throttle:wallet')->name('wallet.send');
@@ -583,6 +588,9 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
             Route::get('/settings', [Admin\AdminSettingsController::class, 'index'])->name('settings.index');
             Route::put('/settings', [Admin\AdminSettingsController::class, 'update'])->name('settings.update');
             Route::post('/settings/reset', [Admin\AdminSettingsController::class, 'reset'])->name('settings.reset');
+            Route::get('/payment-providers', [Admin\PaymentProviderController::class, 'index'])->name('payment-providers.index');
+            Route::put('/payment-providers/{provider}', [Admin\PaymentProviderController::class, 'update'])->name('payment-providers.update');
+            Route::post('/payment-providers/{provider}/test', [Admin\PaymentProviderController::class, 'test'])->middleware('throttle:wallet')->name('payment-providers.test');
             Route::post('/finance/withdrawals/{withdrawal}/retry', [Admin\FinanceController::class, 'retryWithdrawal'])->name('finance.withdrawals.retry');
             Route::post('/finance/withdrawals/{withdrawal}/reject', [Admin\FinanceController::class, 'rejectWithdrawal'])->name('finance.withdrawals.reject');
         });
