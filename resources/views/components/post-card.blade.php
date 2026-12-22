@@ -231,14 +231,8 @@ $isSaved = $me && $isModel
     @if($aVideo && ($peutCreer || ($nbCreations > 0 && $reelOrig)))
     <div class="px-4 py-2 flex items-center gap-2 text-sm" data-video-creations x-data="{ cm:false }">
         @if($nbCreations > 0 && $reelOrig)
-        @php $avatarsCrea = (array) data_get($post, 'creations_avatars', []); @endphp
         <a href="{{ route('reels.creations', $reelOrig) }}" class="inline-flex items-center gap-2 rounded-full pr-3 hover:bg-hover transition" data-creations-link title="{{ $nbCreations }} vidéo{{ $nbCreations > 1 ? 's' : '' }} créée{{ $nbCreations > 1 ? 's' : '' }} à partir de celle-ci" aria-label="{{ $nbCreations }} vidéo{{ $nbCreations > 1 ? 's' : '' }} créée{{ $nbCreations > 1 ? 's' : '' }} à partir de celle-ci">
-            <span class="flex -space-x-2">
-                @foreach($avatarsCrea as $av)
-                <img src="{{ $av['url'] }}" alt="{{ $av['name'] }}" class="w-7 h-7 rounded-full object-cover ring-2 ring-white dark:ring-gray-800" loading="lazy">
-                @endforeach
-                @if(! $avatarsCrea)<span class="w-7 h-7 rounded-full bg-primary/10 text-primary flex items-center justify-center ring-2 ring-white dark:ring-gray-800"><x-icon name="clapper" class="w-4 h-4" /></span>@endif
-            </span>
+            <img src="{{ data_get($user, 'avatar_url') ?? data_get($user, 'avatar') ?? '/images/default-avatar.svg' }}" alt="{{ data_get($user, 'full_name') ?? data_get($user, 'name') }}" class="w-7 h-7 rounded-full object-cover ring-2 ring-white dark:ring-gray-800" loading="lazy">
             <span class="font-semibold text-primary">{{ $nbCreations }}</span>
         </a>
         @endif

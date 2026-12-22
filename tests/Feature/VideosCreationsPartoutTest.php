@@ -135,7 +135,7 @@ class VideosCreationsPartoutTest extends TestCase
         // le compteur cliquable est sous la vidéo, dans le fil et sur la page de la publication
         $this->actingAs($tiers)->get(route('posts.show', $post->id))->assertOk()
             ->assertSee('data-creations-link', false)->assertSee(route('reels.creations', $orig), false)->assertSee('1 vidéo créée', false)
-            ->assertSee('data-create-from-video', false)->assertSee('rounded-full object-cover', false)->assertSee($autre->avatar_url ?? '/images/default-avatar.svg', false);
+            ->assertSee('data-create-from-video', false)->assertSee('rounded-full object-cover', false)->assertSee($auteur->avatar_url ?? '/images/default-avatar.svg', false);
         // filtre par type
         $this->actingAs($tiers)->get(route('reels.creations', [$orig, 'type' => 'stitch']))->assertOk()->assertDontSee('data-creation>', false);
         $this->actingAs($tiers)->get(route('reels.creations', [$orig, 'type' => 'duet']))->assertOk()->assertSee('data-creation', false);

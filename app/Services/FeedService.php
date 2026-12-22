@@ -157,18 +157,12 @@ class FeedService
             $originals = \App\Models\Reel::whereIn('post_id', $videoIds)->pluck('id', 'post_id');
             if ($originals->isNotEmpty()) {
                 $n = \App\Models\Reel::visibleTo($viewer)->whereIn('reels.original_reel_id', $originals->values())->selectRaw('reels.original_reel_id as o, count(*) as n')->groupBy('reels.original_reel_id')->pluck('n', 'o');
-                // Petits ronds : jusqu'à 3 créateurs distincts (les plus récents) par vidéo d'origine
-                $recents = \App\Models\Reel::visibleTo($viewer)->whereIn('reels.original_reel_id', $originals->values())->with('user')->latest('reels.id')->limit(60)->get()->groupBy('original_reel_id');
-                foreach ($originals as $postId => $reelId) {
-                    $avatars = ($recents[$reelId] ?? collect())->pluck('user')->filter()->unique('id')->take(3)
-                        ->map(fn ($u) => ['name' => $u->full_name ?? $u->name, 'url' => $u->avatar_url ?? '/images/default-avatar.svg'])->values()->all();
-                    $creations[$postId] = ['reel' => $reelId, 'n' => (int) ($n[$reelId] ?? 0), 'avatars' => $avatars];
-                }
+                foreach ($originals as $postId => $reelId) $creations[$postId] = ['reel' => $reelId, 'n' => (int) ($n[$reelId] ?? 0)];
             }
         }
 
         return $collection->transform(function (Post $post) use ($visibleShared, $viewer, $creations) {
-            if (isset($creations[$post->id])) { $post->creations_reel_id = $creations[$post->id]['reel']; $post->creations_count = $creations[$post->id]['n']; $post->creations_avatars = $creations[$post->id]['avatars']; }
+            if (isset($creations[$post->id])) { $post->creations_reel_id = $creations[$post->id]['reel']; $post->creations_count = $creations[$post->id]['n']; }
             $post->comments_count = $post->all_comments_count ?? $post->comments_count;
             if ($post->shared_post_id && ! $visibleShared->contains($post->shared_post_id)) {
                 $post->setRelation('sharedPost', null);
