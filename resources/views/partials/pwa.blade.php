@@ -1,5 +1,12 @@
 {{-- Bandeau d'installation (Android/ordinateur : bouton « Installer » ; iPhone/iPad : mode d'emploi) + indicateur hors ligne --}}
-<div x-data x-cloak>
+@php
+    // Fichiers de l'application réellement disponibles (la page /installer annonce les autres « bientôt »)
+    $liensInstall = [];
+    foreach (\App\Http\Controllers\InstallerController::PLATFORMS as $pf) {
+        if (config("installers.downloads.$pf")) $liensInstall[$pf] = route('installer.download', $pf);
+    }
+@endphp
+<div x-data x-cloak x-init="$store.pwa.setLinks(@js($liensInstall))">
     <div x-show="$store.pwa.offline" x-transition x-effect="if($store.pwa.offline) $store.offline.refresh()" class="fixed top-0 inset-x-0 z-[90] bg-gray-900 text-white text-center text-xs font-semibold py-1.5" role="status">
         <span x-text="$store.offline.enabled
             ? ($store.offline.minutesLeft !== null ? 'Hors ligne — vous consultez le contenu enregistré (encore ~' + $store.offline.minutesLeft + ' min sur cette page).' : 'Hors ligne — vous consultez le contenu enregistré ; publier, aimer ou commenter nécessite une connexion.')
@@ -16,11 +23,15 @@
                 <template x-if="$store.pwa.canPrompt">
                     <p class="text-xs text-muted mt-0.5">Accès direct depuis votre écran d'accueil, plein écran, lives et notifications.</p>
                 </template>
+                <template x-if="!$store.pwa.canPrompt && !$store.pwa.safariIos">
+                    <p class="text-xs text-muted mt-0.5" x-text="$store.pwa.dlUrl ? 'Téléchargez l\'application ' + $store.pwa.osLabel + ' : plein écran, lives et notifications.' : 'Ajoutez l\'application à votre appareil : accès direct, plein écran, lives.'"></p>
+                </template>
                 <template x-if="!$store.pwa.canPrompt && $store.pwa.safariIos">
                     <p class="text-xs text-muted mt-0.5">Touchez <strong>Partager</strong> <span aria-hidden="true">⬆️</span> puis <strong>« Sur l'écran d'accueil »</strong>.</p>
                 </template>
                 <div class="flex items-center gap-2 mt-3">
                     <button type="button" class="btn-primary btn-sm" x-show="$store.pwa.canPrompt" @click="$store.pwa.install()">Installer</button>
+                    <a x-show="!$store.pwa.canPrompt && $store.pwa.dlUrl" :href="$store.pwa.dlUrl" class="btn-primary btn-sm" data-install-download data-no-progress>Télécharger</a>
                     <a href="{{ route('installer') }}" class="btn-ghost btn-sm">Toutes les options</a>
                     <button type="button" class="text-xs text-muted ml-auto hover:underline" @click="$store.pwa.dismiss()">Plus tard</button>
                 </div>
