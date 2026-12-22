@@ -36,6 +36,23 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2027-01-19 — Lives à 20 caméras : dispositions, modération par appui long, invitations persistantes (L10)
+
+- **Dispositions** (`Live::LAYOUTS` = auto, grid, split, spotlight, side, float) : jusqu'à 20 cadres, 5 par ligne dès 16
+  (`gridCols` dans `live.js`), vedette choisie par l'hôte (appui long → « Mettre en grand format » ou panneau Invités),
+  bouton Replier/Déplier côté spectateur. Le CSS (`live.css`, fin de fichier) réserve haut/bas/droite quand il y a du monde
+  (`.lv-multi`) pour que barre, chat et boutons ne cachent pas les visages. `applyLayout` pose `--oc`/`--orows`.
+- **Modération** : appui long (ou clic droit) sur un cadre → `data-tile-menu` : vedette, couper micro, couper caméra
+  (`POST /live/{live}/guests/{user}/mute` → LiveKit `GetParticipant` + `MutePublishedTrack`, authoritatif), nommer/retirer
+  modérateur (hôte seul), retirer de la scène (hôte ET modérateurs). Signal `guest_muted` prévient l'intéressé. Les boutons
+  micro/caméra suivent l'état réel de la piste (événement `local` de `lkOpen`), plus de désynchronisation.
+- **Invitations persistantes** : `GET /live/invitations` + bandeau `partials/live-invitations` (layout `app`, toutes les pages
+  sauf le live) avec Accepter/Refuser ; bandeau « En direct » en tête du fil (`FeedController::liveStrip`, amis d'abord).
+- **Fluidité** : plus de limiteur d'images dans `FilteredCamera` (une image dessinée par image caméra, `captureStream()` sans
+  cadence), 30 i/s, 720p si l'appareil est puissant (sinon 540p), débit 2,3 Mb/s ; réception : `adaptiveStream.pixelDensity
+  'screen'` et `setPlayoutDelay(0)` sur chaque piste. Une latence « 0 ms » n'existe pas en WebRTC (≈150–400 ms selon le réseau).
+- Tests : ajoutés dans `LiveDemandesDispositionsTest` (aucun nouveau fichier).
+
 ### 2027-01-18 — Recharge FedaPay : diagnostic du refus de clé
 - Symptôme : « Le service de paiement est momentanément indisponible » à chaque recharge. Cause lue dans les journaux de prod (API Coolify `/applications/{uuid}/logs`) : **FedaPay répond HTTP 401 « Erreur d'authentification »** à `POST /transactions` → la clé saisie est refusée (mauvais type de clé ou mode live/sandbox qui ne correspond pas), pas un bug de code.
 - `FedaPayGateway::authHint()` compare le TYPE de la clé (sk_live_, sk_sandbox_, pk_…, jamais sa valeur) au mode choisi et explique la raison ; elle est écrite dans `last_test_message` du prestataire dès qu'une recharge est refusée en 401/403 (visible dans Administration → Passerelles de paiement) et utilisée aussi par « Tester la connexion ». Le membre voit toujours le message générique (502).

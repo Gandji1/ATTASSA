@@ -29,7 +29,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
         // ── temps réel ───────────────────────────────────────────────
         viewers: 0, likes: 0, favorites: 0, commentsCount: 0, isFavorite: !!cfg.favorite, giftsTotal: 0, goal: null, pinned: null, topGifters: [], battle: null, battleAt: 0, now: Date.now(),
         slowMode: 0, allowComments: true, allowReactions: true, muted: false, slowUntil: 0,
-        layout: 'auto', layoutFocus: null, allowJoinRequests: true, invitables: [], invQuery: '', invLoading: false, _invT: null, reqBusy: false, invPicked: [], invSending: false,
+        layout: 'auto', layoutFocus: null, folded: false, tileMenu: null, modIds: [], camBusy: false, micBusy: false, allowJoinRequests: true, invitables: [], invQuery: '', invLoading: false, _invT: null, reqBusy: false, invPicked: [], invSending: false,
         // ── chat ─────────────────────────────────────────────────────
         messages: [], chatInput: '', modTarget: null, uiHidden: false,
         // ── cadeaux ──────────────────────────────────────────────────
@@ -87,6 +87,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
                 else if (!s.me_guest && this.invite && ['requested', 'invited'].includes(this.invite.status)) this.invite = null;
             }
             if (Array.isArray(s.guests) && this.canModerate) this.guests = s.guests;
+            if (Array.isArray(s.moderator_ids)) this.modIds = s.moderator_ids;
             this.setLayout_(s); this.setBattle(s.battle); this.slowMode = s.slow_mode; this.allowComments = s.allow_comments; this.allowReactions = s.allow_reactions; this.muted = s.muted;
             if (s.status === 'ended' && this.status !== 'ended') this.onEnded();
         },
@@ -97,7 +98,10 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             if (d.allow_join_requests !== undefined) this.allowJoinRequests = !!d.allow_join_requests;
             this.$nextTick(() => this.applyLayout());
         },
-        get effLayout() { return (this.battle && this.battle.status === 'active') || this.tiles > 4 ? 'auto' : this.layout; },
+        get effLayout() { return this.battle && this.battle.status === 'active' ? 'auto' : this.layout; },
+        /** Colonnes de la grille « Auto » / « Grille » : jusqu'à 20 caméras, 5 par ligne dès 16. */
+        get gridCols() { const n = this.tiles; return n > 15 ? 5 : n > 9 ? 4 : n > 6 ? 3 : n > 4 ? 2 : null; },
+        toggleFold() { this.folded = !this.folded; this.$nextTick(() => this.applyLayout()); },
         /** Marque la tuile mise en vedette (l'hôte par défaut) et numérote les autres (incrustation). */
         applyLayout() {
             const stage = this.$refs.stage; if (!stage) return;
@@ -105,6 +109,11 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             const want = 'u' + (this.layoutFocus || this.hostId);
             const focus = tiles.find(t => t.dataset.identity === want) || tiles.find(t => t.dataset.identity === 'u' + this.hostId) || tiles[0];
             let k = 0;
+            // Mise en page des « autres » cadres autour de la vedette : lignes de 5 au plus (vedette) ou colonne latérale (côte)
+            const others = Math.max(0, tiles.length - 1);
+            const oc = this.layout === 'side' ? Math.max(1, Math.ceil(others / 6)) : Math.max(1, Math.min(5, others));
+            stage.style.setProperty('--oc', String(oc));
+            stage.style.setProperty('--orows', String(Math.max(1, Math.ceil(others / oc))));
             tiles.forEach(t => {
                 const f = t === focus;
                 t.classList.toggle('lk-focus', f); t.style.order = f ? '0' : '1';
@@ -179,7 +188,8 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
                 case 'muted': if (d.user_id === this.authId) { this.muted = true; window.toast?.('Vous avez été réduit au silence par l\'hôte.', 'warning'); } break;
                 case 'unmuted': if (d.user_id === this.authId) { this.muted = false; window.toast?.('Vous pouvez de nouveau écrire.', 'success'); } break;
                 case 'kicked': if (d.user_id === this.authId) { window.toast?.('Vous avez été retiré de ce live.', 'error'); this.disconnect(); setTimeout(() => { window.location.href = '/live'; }, 1200); } break;
-                case 'moderator': if (d.user_id === this.authId) { this.canModerate = d.is_moderator; window.toast?.(d.is_moderator ? 'Vous êtes modérateur de ce live 🛡️' : 'Vous n\'êtes plus modérateur.', 'info'); } break;
+                case 'guest_muted': if (d.user_id === this.authId) { window.toast?.(d.kind === 'cam' ? `${d.by || 'L\'hôte'} a coupé votre caméra. Touchez le bouton caméra pour la rallumer.` : `${d.by || 'L\'hôte'} a coupé votre micro. Touchez le bouton micro pour le rallumer.`, 'warning'); } break;
+                case 'moderator': if (d.user_id !== this.authId) { this.modIds = d.is_moderator ? [...new Set([...this.modIds, d.user_id])] : this.modIds.filter(i => i !== d.user_id); } if (d.user_id === this.authId) { this.canModerate = d.is_moderator; window.toast?.(d.is_moderator ? 'Vous êtes modérateur de ce live 🛡️' : 'Vous n\'êtes plus modérateur.', 'info'); } break;
                 case 'settings':
                     this.slowMode = d.slow_mode; this.allowComments = d.allow_comments; this.allowReactions = d.allow_reactions; this.goal = d.goal; this.setLayout_(d); break;
                 case 'battle': this.setBattle(d); break;
@@ -450,7 +460,8 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
                 this.room = await lkOpen({
                     url: data.url, token: data.token, stage: this.$refs.stage, audioHost: this.$refs.audio, hostIdentity: 'u' + this.hostId, frames: true,
                     onTrack: (track, participant, on) => this.remoteAudio(participant.identity, track.mediaStreamTrack, on),
-                    onState: (k, v) => { if (k === 'tiles') { this.tiles = v; this.$nextTick(() => this.applyLayout()); } if (k === 'connection') this.connection = v; if (k === 'audio') this.audioBlocked = !v; },
+                    onState: (k, v) => { if (k === 'tiles') { this.tiles = v; this.$nextTick(() => this.applyLayout()); } if (k === 'connection') this.connection = v; if (k === 'audio') this.audioBlocked = !v; if (k === 'local' && this.room) { this.micOn = v.mic; this.camOn = v.cam; } },
+                    onHold: (identity, name) => this.openTileMenu(identity, name), canHold: (identity) => this.canHoldTile(identity),
                 });
                 if (data.role !== 'viewer') await this.startPublishing();
             } catch (e) { this.error = lkErrorMessage(e); await this.disconnect(); }
@@ -591,8 +602,14 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
         enableAudio() { this.room?.startAudio(); this.audioBlocked = false; },
 
         // ═════════════════════ studio de l'hôte ═════════════════════
-        async toggleMic() { if (!this.room) return; this.micOn = await this.enableMic(!this.micOn); },
-        async toggleCam() { if (!this.room) return; this.camOn = await this.enableCam(!this.camOn); await this.hostExtras(); },
+        async toggleMic() {
+            if (!this.room || this.micBusy) return; this.micBusy = true;
+            try { this.micOn = await this.enableMic(!this.micOn); } finally { this.micBusy = false; }
+        },
+        async toggleCam() {
+            if (!this.room || this.camBusy) return; this.camBusy = true;
+            try { this.camOn = await this.enableCam(!this.camOn); await this.hostExtras(); } finally { this.camBusy = false; }
+        },
         async flipCamera() {
             if (this.flipping) return; this.flipping = true;
             try {
@@ -746,12 +763,66 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             if (ok) { u.state = 'invited'; const g = this.guests.find(x => x.id === u.id); if (g) g.status = 'invited'; else this.guests.push({ id: u.id, name: u.name, status: 'invited' }); window.toast?.('Invitation envoyée à ' + u.name, 'success'); }
             else window.toast?.(data.message || 'Invitation impossible', 'error');
         },
+        // ── Appui long sur un cadre : menu de l'hôte / des modérateurs ──
+        canHoldTile(identity) {
+            if (!this.canModerate && !this.isHost) return false;
+            const id = Number(String(identity).replace(/^u/, ''));
+            return id && id !== this.authId && (this.isHost || id !== this.hostId);
+        },
+        openTileMenu(identity, name) {
+            const id = Number(String(identity).replace(/^u/, '')); if (!this.canHoldTile(identity)) return;
+            this.tileMenu = { id, name: name || 'Participant', isHostTile: id === this.hostId, isMod: this.modIds.includes(id), isFocus: this.layoutFocus === id, busy: false };
+            this.panel = 'tile';
+        },
+        async tileDo(action) {
+            const m = this.tileMenu; if (!m || m.busy) return; m.busy = true;
+            try {
+                if (action === 'focus') { await this.setFocus(m.isFocus ? null : m.id); }
+                else if (action === 'moderator') {
+                    const { ok, data } = await postJson(`/live/${this.id}/moderators/${m.id}`);
+                    if (!ok) { window.toast?.(data.message || 'Action impossible', 'error'); return; }
+                    this.modIds = data.moderator ? [...new Set([...this.modIds, m.id])] : this.modIds.filter(i => i !== m.id);
+                    window.toast?.(data.moderator ? `${m.name} est modérateur` : `${m.name} n'est plus modérateur`, 'success');
+                } else if (action === 'mic' || action === 'cam') {
+                    const { ok, data } = await postJson(`/live/${this.id}/guests/${m.id}/mute`, { kind: action });
+                    if (!ok) { window.toast?.(data.message || 'Action impossible', 'error'); return; }
+                    window.toast?.(action === 'mic' ? `Micro de ${m.name} coupé` : `Caméra de ${m.name} coupée`, data.muted ? 'success' : 'info');
+                } else if (action === 'remove') {
+                    const { ok, data } = await postJson(`/live/${this.id}/guests/${m.id}/remove`);
+                    if (!ok) { window.toast?.(data.message || 'Action impossible', 'error'); return; }
+                    this.guests = this.guests.filter(g => g.id !== m.id); window.toast?.(`${m.name} a quitté la scène`, 'success');
+                }
+                this.panel = null; this.tileMenu = null;
+            } finally { if (this.tileMenu) this.tileMenu.busy = false; }
+        },
         async setLayout(layout) { try { const d = await window.act(`/live/${this.id}/settings`, 'PATCH', { layout }); this.applySnapshot(d); } catch {} },
         async setFocus(userId) { try { const d = await window.act(`/live/${this.id}/settings`, 'PATCH', { layout_focus: userId }); this.applySnapshot(d); } catch {} },
         async toggleRequests() { try { const d = await window.act(`/live/${this.id}/settings`, 'PATCH', { allow_join_requests: !this.allowJoinRequests }); this.applySnapshot(d); } catch {} },
     }));
 
     /** Studio de préparation : aperçu caméra avec filtres, titre, confidentialité, objectif, compte à rebours 3-2-1. */
+    /** Invitations à monter sur scène : bandeau affiché sur toutes les pages tant qu'on n'a ni accepté ni refusé (interrogé toutes les 20 s). */
+    Alpine.data('liveInvites', () => ({
+        items: [], busy: false, _t: null,
+        init() {
+            this.load();
+            this._t = setInterval(() => { if (!document.hidden) this.load(); }, 20000);
+            document.addEventListener('visibilitychange', () => { if (!document.hidden) this.load(); });
+        },
+        async load() { const { ok, data } = await api('/live/invitations'); if (ok) this.items = data.invitations || []; },
+        async accept(i) {
+            this.busy = true;
+            const { ok, data } = await postJson(`/live/${i.live_id}/guest/accept`);
+            this.busy = false;
+            if (!ok) { window.toast?.(data.message || 'Invitation expirée.', 'error'); this.items = this.items.filter(x => x.live_id !== i.live_id); return; }
+            window.location.href = i.url;
+        },
+        async decline(i) {
+            this.busy = true; await postJson(`/live/${i.live_id}/guest/decline`); this.busy = false;
+            this.items = this.items.filter(x => x.live_id !== i.live_id);
+        },
+    }));
+
     /** Visiteur sans compte : regarde et écoute (jeton « spectateur seul »), compteurs et chat en lecture seule, toute action demande la connexion. */
     Alpine.data('liveGuest', (cfg) => ({
         id: cfg.id, hostId: cfg.hostId, status: cfg.status, ready: cfg.ready,

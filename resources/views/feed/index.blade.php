@@ -13,6 +13,20 @@
         <button class="btn btn-primary btn-sm absolute right-1.5 top-1/2 -translate-y-1/2 rounded-full px-4">Chercher</button>
     </form>
 
+    {{-- Lives en cours : repérables d'un coup d'œil, avant les stories --}}
+    @if(($livesNow ?? collect())->count())
+    <section class="feed-lives mb-4" aria-label="En direct" data-feed-lives>
+        <div class="feed-lives-track">
+            @foreach($livesNow as $lv)
+            <a href="{{ route('lives.show', $lv) }}" class="feed-live" @if($lv->thumbnail_url) style="background-image:url('{{ $lv->thumbnail_url }}')" @endif>
+                <span class="live-badge">● EN DIRECT</span>
+                <span class="feed-live-meta"><img src="{{ $lv->user->avatar_url }}" alt=""><b>{{ $lv->user->first_name }}</b><small><x-icon name="eye" class="inline-block w-[1em] h-[1em]" /> {{ number_format(max($lv->watching_count, 0)) }}</small></span>
+            </a>
+            @endforeach
+        </div>
+    </section>
+    @endif
+
     {{-- Stories : cartes arrondies, photo ou vidéo en fond, avatar rond cerclé de dégradé --}}
     <section class="story-strip mb-4" aria-label="Stories">
         <div class="story-strip-track">

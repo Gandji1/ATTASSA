@@ -2280,7 +2280,7 @@ function noReactive(obj) { Object.defineProperty(obj, '__v_skip', { value: true,
 window.noReactive = noReactive;
 
 /** Connexion à une salle LiveKit + gestion des tuiles vidéo/audio dans `stage`. */
-async function lkOpen({ url, token, stage, audioHost, onState, onRemote, onTrack, hostIdentity, tuning, frames }) {
+async function lkOpen({ url, token, stage, audioHost, onState, onRemote, onTrack, hostIdentity, tuning, frames, onHold, canHold }) {
     const { Room, RoomEvent, Track, AudioPresets, VideoPresets } = await import('livekit-client');
 
     // Les réglages « conversation » ne valent que pour un appel : une voix, le plus vite
@@ -2307,7 +2307,8 @@ async function lkOpen({ url, token, stage, audioHost, onState, onRemote, onTrack
         },
     } : {};
 
-    const room = new Room({ adaptiveStream: true, dynacast: true, ...conversation });
+    // pixelDensity « screen » : sur un écran haute définition, on demande la couche vidéo la plus nette que le cadre peut afficher
+    const room = new Room({ adaptiveStream: { pixelDensity: 'screen' }, dynacast: true, ...conversation });
     const tiles = new Map();
 
     // `frames` (lives) : chaque personne sur scène a son cadre dès qu'elle arrive, avec sa photo et son nom, même
@@ -2323,6 +2324,8 @@ async function lkOpen({ url, token, stage, audioHost, onState, onRemote, onTrack
         });
         t.classList.toggle('lk-novideo', !cam);
         t.classList.toggle('lk-micoff', !mic);
+        // L'état réel de MA caméra/MON micro (coupés par moi, par l'hôte ou par un modérateur) pilote mes boutons
+        if (participant.isLocal) onState?.('local', { cam, mic });
     };
     const tileFor = (participant) => {
         let t = tiles.get(participant.identity);
@@ -2330,6 +2333,22 @@ async function lkOpen({ url, token, stage, audioHost, onState, onRemote, onTrack
             t = document.createElement('div');
             t.className = 'lk-tile';
             t.dataset.identity = participant.identity;
+            t.dataset.name = participant.name || '';
+            if (onHold && !participant.isLocal) {
+                // Appui long (ou clic droit) sur le cadre d'une personne : menu de modération, pour l'hôte et ses modérateurs
+                let timer = null, sx = 0, sy = 0, fired = false;
+                const cancel = () => { clearTimeout(timer); timer = null; t.removeAttribute('data-no-tap'); };
+                t.addEventListener('pointerdown', (e) => {
+                    if (!canHold?.(participant.identity) || (e.pointerType === 'mouse' && e.button !== 0)) return;
+                    t.setAttribute('data-no-tap', ''); fired = false; sx = e.clientX; sy = e.clientY;
+                    timer = setTimeout(() => { fired = true; timer = null; try { navigator.vibrate?.(15); } catch {} onHold(participant.identity, participant.name || ''); }, 480);
+                });
+                t.addEventListener('pointermove', (e) => { if (timer && Math.hypot(e.clientX - sx, e.clientY - sy) > 10) cancel(); });
+                ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => t.addEventListener(ev, () => { if (!fired) cancel(); else setTimeout(cancel, 500); }));
+                // Le relâchement après un appui long ne doit pas compter comme un toucher (cœur, masquage de l'interface…)
+                t.addEventListener('click', (e) => { if (fired) { fired = false; e.stopPropagation(); e.preventDefault(); } }, true);
+                t.addEventListener('contextmenu', (e) => { if (canHold?.(participant.identity)) { e.preventDefault(); onHold(participant.identity, participant.name || ''); } });
+            }
             if (hostIdentity) t.style.order = participant.identity === hostIdentity ? '0' : '1';
             if (frames) {
                 const av = document.createElement('div');
@@ -2358,6 +2377,8 @@ async function lkOpen({ url, token, stage, audioHost, onState, onRemote, onTrack
     const dropTile = (identity) => { tiles.get(identity)?.remove(); tiles.delete(identity); onState?.('tiles', tiles.size); };
 
     room.on(RoomEvent.TrackSubscribed, (track, _pub, participant) => {
+        // Le moins de mémoire tampon possible à la réception : image et voix arrivent au plus près du direct
+        try { track.setPlayoutDelay?.(0); } catch { /* facultatif */ }
         if (track.kind === Track.Kind.Video) {
             const el = track.attach(); el.playsInline = true;
             tileFor(participant).prepend(el);

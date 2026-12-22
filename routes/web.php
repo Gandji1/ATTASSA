@@ -329,6 +329,8 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::post('/live/{live}/leave', [LiveController::class, 'leave'])->name('lives.leave');
     Route::post('/live/{live}/guest/accept', [LiveController::class, 'acceptGuest'])->name('lives.guest.accept');
     Route::post('/live/{live}/guest/decline', [LiveController::class, 'declineGuest'])->name('lives.guest.decline');
+    Route::get('/live/invitations', [LiveController::class, 'invitations'])->middleware('throttle:live-snapshot')->name('lives.invitations');
+    Route::post('/live/{live}/guests/{user}/mute', [LiveController::class, 'muteGuest'])->name('lives.guests.mute');
     Route::post('/live/{live}/guests/{user}/remove', [LiveController::class, 'removeGuest'])->name('lives.guests.remove');
     Route::post('/live/{live}/message', [LiveController::class, 'sendMessage'])->middleware('throttle:messages')->name('lives.message');
     Route::post('/live/{live}/react', [LiveController::class, 'react'])->middleware('throttle:live-react')->name('lives.react');

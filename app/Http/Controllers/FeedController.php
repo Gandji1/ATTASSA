@@ -29,7 +29,15 @@ class FeedController extends Controller
             'suggestions'    => $this->people($this->feedService->getFriendSuggestions($user, 5)),
             'birthdays'      => $this->people($this->feedService->getTodayBirthdays($user)),
             'upcomingEvents' => $this->feedService->getUpcomingEvents($user, 3)->toArray(),
+            // Lives en cours : amis d'abord, puis les plus regardés (bandeau « En direct » en haut du fil)
+            'livesNow'       => $this->liveStrip($user),
         ]);
+    }
+
+    private function liveStrip($user)
+    {
+        $amis = $this->feedService->friendIds($user)->flip();
+        return \App\Models\Live::discoverFor($user)->sortByDesc(fn ($l) => isset($amis[$l->user_id]) ? 1 : 0)->take(12)->values();
     }
 
     /** Personnes affichées dans les blocs latéraux : nom, avatar et pseudo (attributs calculés absents de toArray()). */

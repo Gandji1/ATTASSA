@@ -441,7 +441,9 @@ class LiveController extends Controller
 
     /** L'hôte retire un invité : il est déconnecté de la salle immédiatement. */
     public function removeGuest(Live $live, User $user) {
-        abort_unless($live->user_id === Auth::id(), 403);
+        // L'hôte et ses modérateurs peuvent retirer quelqu'un de la scène ; personne ne retire l'hôte
+        abort_unless($live->canModerate(Auth::user()), 403);
+        abort_if($user->id === $live->user_id, 422, 'On ne peut pas retirer l\'hôte.');
         $g = $live->guests()->where('user_id', $user->id)->firstOrFail();
         $g->update(['status' => 'left']);
         $this->livekit->removeParticipant($this->livekit->liveRoom($live->id), $user);
@@ -449,6 +451,28 @@ class LiveController extends Controller
         $this->dropFocus($live, $user->id);
         broadcast(new LiveStateChanged($live, 'guest_left', $user->id));
         return response()->json(['removed' => true]);
+    }
+
+    /** Coupe le micro ou la caméra d'une personne sur scène (hôte ou modérateur, appui long sur son cadre). */
+    public function muteGuest(Request $request, Live $live, User $user) {
+        abort_unless($live->canModerate(Auth::user()), 403);
+        abort_if($live->status !== 'live', 409, 'Le live n\'est pas en cours.');
+        $data = $request->validate(['kind' => 'required|in:mic,cam']);
+        abort_if($user->id === $live->user_id && Auth::id() !== $live->user_id, 422, 'On ne peut pas couper l\'hôte.');
+        abort_unless($user->id === $live->user_id || $live->guests()->where('user_id', $user->id)->where('status', 'joined')->exists(), 404);
+        $ok = $this->livekit->muteMedia($this->livekit->liveRoom($live->id), $user, $data['kind']);
+        broadcast(new \App\Events\LiveSignal($live, 'guest_muted', ['user_id' => $user->id, 'kind' => $data['kind'], 'by' => Auth::user()->first_name]));
+        return response()->json(['muted' => $ok, 'kind' => $data['kind']]);
+    }
+
+    /** Invitations à monter sur scène encore en attente, pour les lives en cours : affichées partout sur le site. */
+    public function invitations() {
+        $rows = \App\Models\LiveGuest::where('user_id', Auth::id())->where('status', 'invited')
+            ->whereHas('live', fn ($q) => $q->where('status', 'live'))->with('live.user')->latest('id')->limit(5)->get();
+        return response()->json(['invitations' => $rows->map(fn ($g) => [
+            'live_id' => $g->live_id, 'title' => $g->live->title, 'host' => $g->live->user->full_name, 'avatar' => $g->live->user->avatar_url,
+            'url' => route('lives.show', $g->live_id),
+        ])->values()]);
     }
 
     /** Quand la personne mise en vedette quitte la scène, l'écran revient à l'hôte. */

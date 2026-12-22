@@ -439,6 +439,13 @@ $navLinks = [
     </aside>
 </div>
 
+{{-- Invitations à monter sur scène dans un live en cours : visibles sur toutes les pages, tant qu'on n'a pas répondu --}}
+@auth
+@unless(request()->routeIs('lives.show', 'lives.create'))
+@include('partials.live-invitations')
+@endunless
+@endauth
+
 {{-- Navigation mobile / tablette : barre du bas + menu complet --}}
 @auth
 @include('partials.mobile-nav')

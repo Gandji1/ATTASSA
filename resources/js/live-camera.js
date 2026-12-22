@@ -22,10 +22,12 @@ export const FILTERS = {
 };
 
 /** Réglages vidéo envoyés à LiveKit : assez léger pour tenir sur la 4G, assez net pour un écran de téléphone. */
-export const PUBLISH_VIDEO = {
-    width: 540, height: 960, fps: 24,
-    encoding: { maxBitrate: 1_100_000, maxFramerate: 24 },
-};
+const modest = typeof navigator !== 'undefined' && ((navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 3);
+export const PUBLISH_VIDEO = modest
+    // Téléphone d'entrée de gamme : 540p, fluide avant tout
+    ? { width: 540, height: 960, fps: 30, encoding: { maxBitrate: 1_300_000, maxFramerate: 30 } }
+    // Appareil récent : 720p à 30 images/s (les spectateurs reçoivent la taille adaptée à leur écran grâce au « simulcast »)
+    : { width: 720, height: 1280, fps: 30, encoding: { maxBitrate: 2_300_000, maxFramerate: 30 } };
 
 export const ZOOM_MAX = 5;
 
@@ -65,8 +67,8 @@ export class FilteredCamera {
      */
     async openStream(facing = this.facing, strict = false) {
         if (this.source) return this.source;
-        // 960×540 suffit pour recadrer en 540×960 : une capture plus lourde fait ramer les téléphones d'entrée de gamme
-        const base = { width: { ideal: 960 }, height: { ideal: 540 }, frameRate: { ideal: this.fps, max: 30 } };
+        // Capture un peu plus large que la sortie : le recadrage vertical garde toute sa netteté
+        const base = { width: { ideal: Math.round(this.h * 16 / 9) }, height: { ideal: this.h * 9 / 16 }, frameRate: { ideal: this.fps, max: 30 } };
         const md = navigator.mediaDevices;
         const tries = [{ ...base, facingMode: { exact: facing } }];
         const id = await this.deviceFor(facing);
@@ -157,6 +159,11 @@ export class FilteredCamera {
             const tick = () => { if (this._stopped) return; this.draw(); this._vfc = v.requestVideoFrameCallback(tick); };
             this._vfc = v.requestVideoFrameCallback(tick);
         }
+        else {
+            // Navigateur sans requestVideoFrameCallback : on suit la cadence de l'écran plutôt qu'un intervalle lent
+            const raf = () => { if (this._stopped) return; this.draw(); this._raf = requestAnimationFrame(raf); };
+            this._raf = requestAnimationFrame(raf);
+        }
         // Veille : si le navigateur ne signale pas les images de la caméra (ou pas en arrière-plan), on dessine à intervalle régulier
         this._watch = setInterval(() => { if (performance.now() - this._lastDraw > 150) this.draw(); }, 100);
     }
@@ -164,9 +171,8 @@ export class FilteredCamera {
     draw() {
         const v = this.video;
         if (!v.videoWidth) return;
-        const now = performance.now();
-        if (now - this._lastDraw < 1000 / (this.fps + 4)) return;   // pas plus d'images que nécessaire
-        this._lastDraw = now;
+        // Une image dessinée par image de caméra reçue : aucun saut d'image, aucun retard ajouté
+        this._lastDraw = performance.now();
         const { ctx, w, h } = this;
         const css = FILTERS[this.filter]?.css || '';
         const two = this.dual && this.video2.videoWidth;
@@ -226,7 +232,8 @@ export class FilteredCamera {
 
     /** Piste vidéo à publier (flux du canvas). */
     get track() {
-        if (!this.out) this.out = this.canvas.captureStream(this.fps);
+        // Sans cadence imposée : une image est émise dès qu'elle est dessinée (le plus bas retard possible)
+        if (!this.out) this.out = this.canvas.captureStream();
         const t = this.out.getVideoTracks()[0];
         try { t.contentHint = 'motion'; } catch { /* facultatif */ }
         return t;
@@ -264,6 +271,7 @@ export class FilteredCamera {
     stop() {
         this._stopped = true;
         clearInterval(this._watch);
+        if (this._raf) cancelAnimationFrame(this._raf);
         if (this._vfc && this.video.cancelVideoFrameCallback) this.video.cancelVideoFrameCallback(this._vfc);
         if (!this.source) this.stream?.getTracks().forEach(t => t.stop());
         this.out?.getTracks().forEach(t => t.stop());

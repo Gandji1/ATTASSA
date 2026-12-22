@@ -13,11 +13,15 @@
     favorite: @js($isFavorite ?? false),
     record: @js($isHost && $live->record)
 })" @click="tap($event)" @pointerdown="holdStart($event)" @pointermove="holdMove($event)" @pointerup="holdEnd()" @pointercancel="holdEnd()" @contextmenu="if(!$event.target.closest('input,textarea')) $event.preventDefault()" @touchstart.passive="touchStart($event)" @touchmove.passive="touchMove($event)" @touchend.passive="touchEnd($event)" @wheel.passive="wheel($event)">
-  <div class="lv-stage {{ $isHost ? 'lv-is-host' : '' }}" :class="{ 'lv-ui-off': uiHidden }">
+  <div class="lv-stage {{ $isHost ? 'lv-is-host' : '' }}" :class="{ 'lv-ui-off': uiHidden, 'lv-multi': tiles > 1 }">
 
     {{-- Vidéo (LiveKit) --}}
-    <div x-ref="stage" class="lk-stage lk-stage-live lv-video" :data-n="tiles" :data-cols="tiles > 12 ? 4 : (tiles > 8 ? 3 : (tiles > 4 ? 2 : null))" :data-layout="effLayout" :class="{ 'lv-battle-on': battle && battle.status==='active' }"></div>
+    <div x-ref="stage" class="lk-stage lk-stage-live lv-video" :data-n="tiles" :data-cols="gridCols" :data-layout="effLayout" :data-fold="folded && tiles > 1 ? 1 : null" :class="{ 'lv-battle-on': battle && battle.status==='active' }"></div>
     <div x-ref="audio" style="display:none"></div>
+    <button type="button" class="lv-fold" x-show="tiles > 2" x-cloak data-no-tap data-no-swipe @click.stop="toggleFold()" data-fold-btn>
+        <svg class="lv-i lv-i-sm"><use :href="folded ? '#i-chevron-down' : '#i-chevron-up'"/></svg>
+        <span x-text="folded ? 'Déplier (' + (tiles - 1) + ')' : 'Replier'"></span>
+    </button>
 
     {{-- Fond tant que la vidéo n'est pas là --}}
     <div class="lv-poster" x-show="tiles===0" @if($live->thumbnail_url) style="background-image:url('{{ $live->thumbnail_url }}')" @endif>
@@ -290,6 +294,18 @@
         </div>
     </div>
 
+    {{-- Appui long sur un cadre : désigner, couper, retirer (hôte et modérateurs) --}}
+    <div class="lv-sheet" x-show="panel==='tile' && tileMenu" x-cloak data-no-tap data-no-swipe @click.stop data-tile-menu>
+        <div class="lv-sheet-head"><b x-text="tileMenu?.name"></b><small class="opacity-70" x-text="tileMenu?.isHostTile ? 'Hôte du live' : (tileMenu?.isMod ? 'Modérateur' : 'Invité sur scène')"></small></div>
+        <div class="lv-menu">
+            <button x-show="isHost" @click="tileDo('focus')" data-tile-focus><svg class="lv-i"><use href="#i-eye"/></svg> <span x-text="tileMenu?.isFocus ? 'Retirer du grand format' : 'Mettre en grand format'"></span></button>
+            <button @click="tileDo('mic')" data-tile-mic><svg class="lv-i"><use href="#i-mic-off"/></svg> Couper son micro</button>
+            <button @click="tileDo('cam')" data-tile-cam><svg class="lv-i"><use href="#i-video-off"/></svg> Couper sa caméra</button>
+            <button x-show="isHost && !tileMenu?.isHostTile" @click="tileDo('moderator')" data-tile-mod><svg class="lv-i"><use href="#i-shield"/></svg> <span x-text="tileMenu?.isMod ? 'Retirer des modérateurs' : 'Nommer modérateur'"></span></button>
+            <button class="lv-danger" x-show="!tileMenu?.isHostTile" @click="tileDo('remove')" data-tile-remove><svg class="lv-i"><use href="#i-ban"/></svg> Retirer de la scène</button>
+        </div>
+    </div>
+
     {{-- Modération d'un message --}}
     <div class="lv-sheet" x-show="panel==='mod'" x-cloak data-no-tap @click.stop>
         <div class="lv-sheet-head"><b x-text="modTarget?.user.name"></b><small class="opacity-70" x-text="modTarget?.content"></small></div>
@@ -341,9 +357,9 @@
                 <p class="text-sm opacity-70 mt-2" x-show="!invitables.length && !invLoading">Aucun résultat. Tapez un nom pour chercher n'importe quel membre.</p>
             </div>
             <div x-show="isHost" x-cloak>
-                <p class="lv-sub">Disposition de l'écran</p>
+                <p class="lv-sub">Disposition de l'écran <small class="opacity-70">(jusqu'à 20 caméras)</small></p>
                 <div class="lv-layouts" data-layouts>
-                    <template x-for="[k,l] in [['auto','Auto'],['split','Côte à côte'],['spotlight','Vedette'],['float','Incrustation']]" :key="k"><button :class="{ on: layout===k }" @click="setLayout(k)"><i :class="'lv-lay lv-lay-'+k"></i><small x-text="l"></small></button></template>
+                    <template x-for="[k,l] in [['auto','Auto'],['grid','Grille'],['spotlight','Vedette'],['side','Sur le côté'],['split','Côte à côte'],['float','Incrustation']]" :key="k"><button :class="{ on: layout===k }" @click="setLayout(k)"><i :class="'lv-lay lv-lay-'+k"></i><small x-text="l"></small></button></template>
                 </div>
                 <label class="lv-toggle"><input type="checkbox" :checked="allowJoinRequests" @change="toggleRequests()"> Autoriser les spectateurs à demander à rejoindre</label>
             </div>

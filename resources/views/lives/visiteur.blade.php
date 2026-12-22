@@ -12,7 +12,7 @@
 @include('partials.live-icons')
 <div class="lv-root" x-data="liveGuest({ id: {{ $live->id }}, hostId: {{ $live->user_id }}, status: @js($live->status), ready: @js($ready), snapshot: @js($snapshot), recent: @js($recent) })">
   <div class="lv-stage">
-    <div x-ref="stage" class="lk-stage lk-stage-live lv-video" :data-n="tiles" :data-cols="tiles > 12 ? 4 : (tiles > 8 ? 3 : (tiles > 4 ? 2 : null))"></div>
+    <div x-ref="stage" class="lk-stage lk-stage-live lv-video" :data-n="tiles" :data-cols="tiles > 15 ? 5 : (tiles > 9 ? 4 : (tiles > 6 ? 3 : (tiles > 4 ? 2 : null)))"></div>
     <div x-ref="audio" style="display:none"></div>
 
     <div class="lv-poster" x-show="tiles===0" @if($live->thumbnail_url) style="background-image:url('{{ $live->thumbnail_url }}')" @endif>

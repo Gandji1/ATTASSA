@@ -88,7 +88,7 @@ class Live extends Model {
 
     /** Invité autorisé à émettre (a accepté l'invitation). */
     /** Dispositions de l'écran proposées à l'hôte quand plusieurs personnes sont à l'image. */
-    public const LAYOUTS = ['auto', 'split', 'spotlight', 'float'];
+    public const LAYOUTS = ['auto', 'grid', 'split', 'spotlight', 'side', 'float'];
 
     public function isGuest(User $user): bool
     {

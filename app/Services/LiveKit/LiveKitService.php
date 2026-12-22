@@ -133,6 +133,57 @@ class LiveKitService
         return $this->twirp('RemoveParticipant', ['room' => $room, 'identity' => $this->identity($user)], ['roomAdmin' => true, 'room' => $room]);
     }
 
+    /**
+     * Coupe (ou rétablit) le micro ou la caméra d'un participant, côté serveur : l'interface de l'invité ne peut pas l'ignorer.
+     * $kind : 'mic' ou 'cam'. Retourne false si le serveur vidéo ne répond pas ou si la personne n'émet pas ce flux.
+     */
+    public function muteMedia(string $room, User|int $user, string $kind, bool $muted = true): bool
+    {
+        if (! $this->isConfigured()) {
+            return false;
+        }
+        $identity = $this->identity($user);
+        $info = $this->twirpJson('GetParticipant', ['room' => $room, 'identity' => $identity], ['roomAdmin' => true, 'room' => $room]);
+        if (! is_array($info)) {
+            return false;
+        }
+        // type LiveKit : 0 = audio, 1 = vidéo (sérialisé en texte « AUDIO » / « VIDEO » ou en nombre selon la version)
+        $want = $kind === 'mic' ? ['AUDIO', 0] : ['VIDEO', 1];
+        $done = false;
+        foreach ((array) ($info['tracks'] ?? []) as $t) {
+            $type = $t['type'] ?? 0;
+            if (! in_array($type, $want, true) || empty($t['sid'])) {
+                continue;
+            }
+            // Le partage d'écran n'est pas la caméra
+            if ($kind === 'cam' && in_array($t['source'] ?? '', ['SCREEN_SHARE', 'SCREEN_SHARE_AUDIO', 3, 4], true)) {
+                continue;
+            }
+            $done = $this->twirp('MutePublishedTrack', ['room' => $room, 'identity' => $identity, 'track_sid' => $t['sid'], 'muted' => $muted], ['roomAdmin' => true, 'room' => $room]) || $done;
+        }
+
+        return $done;
+    }
+
+    /** Comme twirp(), mais renvoie le corps JSON (ou null en cas d'échec). */
+    private function twirpJson(string $method, array $payload, array $grant): ?array
+    {
+        $now = time();
+        $jwt = JWT::encode(['iss' => config('services.livekit.api_key'), 'nbf' => $now, 'exp' => $now + 60, 'video' => $grant], (string) config('services.livekit.api_secret'), 'HS256');
+        try {
+            $res = Http::withToken($jwt)->acceptJson()->timeout(8)->post(rtrim($this->apiUrl(), '/').'/twirp/livekit.RoomService/'.$method, $payload);
+        } catch (\Throwable $e) {
+            Log::warning('LiveKit '.$method.' injoignable', ['error' => $e->getMessage()]);
+            return null;
+        }
+        if (! $res->successful()) {
+            Log::warning('LiveKit '.$method.' refusé', ['status' => $res->status(), 'body' => $res->body()]);
+            return null;
+        }
+
+        return (array) $res->json();
+    }
+
     private function twirp(string $method, array $payload, array $grant): bool
     {
         if (! $this->isConfigured()) {
