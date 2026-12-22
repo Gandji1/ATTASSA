@@ -36,6 +36,14 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2027-01-15 — Portrait ou paysage, studio visible, vidéos créées en petits carrés
+- **Format de l'enregistrement au choix (portrait 9:16 / paysage 16:9)** : studio de reels (`reelStudio` : `orient`, `setOrient`, `capStyle`, contraintes caméra `width/height/aspectRatio`) et fenêtre de publication (`createPost` : `rec.orient`, `setRecOrient`, `recFrameStyle`). L'aperçu suit **ce que la caméra filme vraiment** (`cam.aspect` / `rec.aspect`, mis à jour au `resize`), donc ce qu'on voit est ce qui est enregistré ; si le téléphone filme dans l'autre sens, un message dit de le tourner. Choix retenu dans `localStorage` (`reelOrient`, `postRecOrient` ; défaut portrait sur tactile, paysage sur ordinateur pour la publication).
+- **Montage serveur** : option `orientation` (`portrait|landscape`, validée, stockée dans `ReelDraft.params`). `ReelComposer` : toile de duo/collage en 16:9 (1280×720 HD, 1920×1080 Full HD) ou 9:16 ; en paysage, duo « côte à côte » plein cadre et fenêtre « réaction » en 16:9. Un reel ordinaire (ni duo ni collage) **garde les proportions de la vidéo**.
+- **Fil** : `post-card` utilise `width/height` du média pour afficher une vidéo portrait en fenêtre portrait (plus de mince bande dans un cadre 16:9).
+- **Page « vidéos créées »** : la vidéo principale (lecteur) d'abord, puis les créations en **petits carrés** (4–5 par ligne).
+- **Icône « swoosh »** (`resources/icons.php` → `swoosh`) pour créer à partir d'une vidéo (fil et reels), bouton rond.
+- **Studio plus visible** : barre d'outils (Volume, Filtres, Vitesse, Texte, Qualité) sous l'aperçu ; la fenêtre de publication propose « Studio de montage » (`data-open-studio`). Le montage complet (volume, filtres, texte…) n'existe que dans le studio de reels ; une publication directe ne fait que couper (début/fin).
+
 ### 2027-01-14 (correctif 2) — Auteur toujours autorisé, barre compacte, liens de téléchargement sûrs
 - **Retour du propriétaire** : sur son téléphone, « Duo » a ouvert une **page 404 de GitHub** (pas d'Attasa) → c'était un lien de téléchargement de l'application vers une release GitHub **qui n'existe pas encore**. Désormais `InstallerController::available()` vérifie (HEAD, cache 5 min) que le fichier GitHub existe avant d'afficher le lien ; sinon le bouton n'apparaît pas et `/installer/telecharger/*` renvoie vers `/installer` avec un message. Le bandeau d'installation ne s'affiche plus que sur l'accueil/connexion/découverte (jamais par-dessus le fil, un menu ou un studio).
 - **Règle** : l'auteur d'une vidéo peut **toujours** faire un duo, un collage, utiliser son son ou la remixer, même si le téléchargement est fermé pour les autres (`Reel::allowsFor($membre, $mode)`, utilisé par `create`, `store` et les vues).

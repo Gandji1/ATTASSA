@@ -195,8 +195,14 @@ $isSaved = $me && $isModel
             <x-audio-player :src="$url" :cover="($media['thumbnail_url'] ?? $media->thumbnail_url ?? null)" :title="\Illuminate\Support\Str::limit(pathinfo((string) ($media['original_name'] ?? $media->original_name ?? 'Audio'), PATHINFO_FILENAME) ?: 'Audio', 60)" :post-id="$postId" :download="$allowDl" />
             @elseif($isVideo)
             {{-- Lecteur natif ; la vue n'est comptée qu'à la première lecture (une par membre et par jour, côté serveur) --}}
-            <div x-data="{ played: false }" class="relative">
-                <video x-ref="vid" src="{{ $url }}" poster="{{ $thumb !== $url ? $thumb : '' }}" class="w-full {{ $mCount === 1 ? 'bg-black' : 'h-full object-cover' }}" @if($mCount === 1) style="max-height:34rem;min-height:12rem;aspect-ratio:16/9;object-fit:contain" @endif controls playsinline preload="metadata"
+            @php
+                // Proportions réelles de la vidéo (si connues) : un portrait occupe une fenêtre portrait, un paysage reste en 16:9, sans bandes inutiles
+                $vw = (int) ($media['width'] ?? $media->width ?? 0); $vh = (int) ($media['height'] ?? $media->height ?? 0);
+                $vr = $vw > 0 && $vh > 0 ? max(0.5, min(2.4, $vw / $vh)) : 16 / 9;
+                $vStyle = 'max-height:34rem;aspect-ratio:'.number_format($vr, 4, '.', '').';object-fit:contain;'.($vr < 1 ? 'width:min(100%,'.number_format(34 * $vr, 2, '.', '').'rem);margin:0 auto;display:block;' : 'min-height:12rem;');
+            @endphp
+            <div x-data="{ played: false }" class="relative {{ $mCount === 1 && $vr < 1 ? 'bg-black' : '' }}" data-video-frame data-video-ratio="{{ number_format($vr, 3, '.', '') }}">
+                <video x-ref="vid" src="{{ $url }}" poster="{{ $thumb !== $url ? $thumb : '' }}" class="{{ $vr < 1 && $mCount === 1 ? '' : 'w-full' }} {{ $mCount === 1 ? 'bg-black' : 'h-full object-cover' }}" @if($mCount === 1) style="{{ $vStyle }}" @endif controls playsinline preload="metadata"
                        @unless($allowDl) controlsList="nodownload noremoteplayback" disablepictureinpicture oncontextmenu="return false" @endunless
                        x-on:play="played = true" x-on:ended="played = false"
                        x-on:play.once="fetch('/posts/{{ $postId }}/view',{method:'POST',headers:{'X-CSRF-TOKEN':window.csrfToken,'Accept':'application/json'}}).catch(()=>{})"></video>
@@ -239,7 +245,7 @@ $isSaved = $me && $isModel
         @if($peutCreer)
         <div class="relative ml-auto">
             <button type="button" class="w-9 h-9 rounded-full bg-primary/10 text-primary flex items-center justify-center hover:bg-primary/20 transition" data-create-from-video @click="cm=!cm" @keydown.escape.window="cm=false" aria-haspopup="true" :aria-expanded="cm" title="Créer avec cette vidéo" aria-label="Créer avec cette vidéo : duo, collage, son">
-                <x-icon name="repeat" class="w-5 h-5" />
+                <x-icon name="swoosh" class="w-5 h-5" />
             </button>
             <div x-show="cm" x-cloak @click.outside="cm=false" class="absolute right-0 bottom-full mb-1 z-20 w-60 rounded-xl shadow-lg border bg-white dark:bg-gray-800 text-sm text-gray-900 dark:text-gray-100 overflow-hidden" role="menu">
                 <a role="menuitem" style="color:inherit" href="{{ route('reels.create', ['mode' => 'duet', 'post' => $postId]) }}" class="block px-4 py-2.5 hover:bg-gray-100 dark:hover:bg-gray-700"><b>Duo</b><br><span class="text-xs text-muted">Votre vidéo à côté de celle-ci</span></a>

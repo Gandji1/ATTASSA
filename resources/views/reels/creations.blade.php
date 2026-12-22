@@ -2,14 +2,17 @@
 @section('title', 'Vidéos créées à partir de la vidéo de '.$reel->user->full_name)
 @section('content')
 <div class="max-w-xl mx-auto px-4 py-6" data-creations>
-    <a href="{{ $reel->from_post ? route('posts.show', $reel->post_id) : route('reels.show', $reel) }}" class="text-sm text-primary">← La vidéo d'origine</a>
+    <a href="{{ $reel->from_post ? route('posts.show', $reel->post_id) : route('reels.show', $reel) }}" class="text-sm text-primary">← La publication d'origine</a>
+
+    {{-- La vidéo principale d'abord --}}
+    <div class="mt-3 rounded-2xl overflow-hidden bg-black mx-auto" data-creations-main style="max-width:30rem">
+        <video src="{{ $reel->video_url }}" @if($reel->thumbnail_url) poster="{{ $reel->thumbnail_url }}" @endif controls playsinline preload="metadata" class="w-full bg-black" style="max-height:min(65vh,32rem);object-fit:contain"></video>
+    </div>
     <div class="flex items-center gap-3 mt-3">
-        <div class="w-16 shrink-0 bg-black rounded-lg overflow-hidden" style="aspect-ratio:9/16">
-            @if($reel->thumbnail_url)<img src="{{ $reel->thumbnail_url }}" alt="" class="w-full h-full object-cover">@else<video src="{{ $reel->video_url }}#t=0.5" class="w-full h-full object-cover" preload="metadata" muted></video>@endif
-        </div>
+        <img src="{{ $reel->user->avatar_url ?? '/images/default-avatar.svg' }}" alt="" class="w-10 h-10 rounded-full object-cover shrink-0">
         <div class="min-w-0">
-            <h1 class="text-xl font-bold">{{ $total }} vidéo{{ $total > 1 ? 's' : '' }} créée{{ $total > 1 ? 's' : '' }}</h1>
-            <p class="text-sm text-muted">à partir de la vidéo de <b>{{ $reel->user->full_name }}</b>@if($isOwner) (la vôtre)@endif</p>
+            <h1 class="text-lg font-bold leading-tight">{{ $total }} vidéo{{ $total > 1 ? 's' : '' }} créée{{ $total > 1 ? 's' : '' }}</h1>
+            <p class="text-sm text-muted truncate">à partir de la vidéo de <b>{{ $reel->user->full_name }}</b>@if($isOwner) (la vôtre)@endif</p>
         </div>
     </div>
 
@@ -26,15 +29,15 @@
         <a href="{{ route('reels.create', ['mode' => 'duet', $reel->from_post ? 'post' : 'of' => $reel->from_post ? $reel->post_id : $reel->id]) }}" class="btn btn-primary mx-auto mt-3">Soyez le premier : faire un duo</a>
     </div>
     @else
-    <div class="grid grid-cols-3 gap-3">
+    <div class="grid grid-cols-4 sm:grid-cols-5 gap-1.5" data-creations-grid>
         @foreach($list as $r)
-        <a href="{{ route('reels.show', $r) }}" class="block" data-creation>
-            <div class="bg-black rounded-lg overflow-hidden relative" style="aspect-ratio:9/16">
+        <a href="{{ route('reels.show', $r) }}" class="block" data-creation title="{{ $r->user->full_name }} · {{ \App\Models\Reel::TYPES[$r->remix_type] ?? 'Vidéo' }}">
+            <div class="bg-black rounded-lg overflow-hidden relative" style="aspect-ratio:1/1">
                 @if($r->thumbnail_url)<img src="{{ $r->thumbnail_url }}" alt="" class="w-full h-full object-cover" loading="lazy">@else<video src="{{ $r->video_url }}#t=0.5" class="w-full h-full object-cover" preload="metadata" muted></video>@endif
-                <span class="absolute left-1 top-1 text-[10px] font-semibold px-1.5 py-0.5 rounded-full" style="background:rgba(0,0,0,.6);color:#fff">{{ \App\Models\Reel::TYPES[$r->remix_type] ?? 'Vidéo' }}</span>
-                <span class="absolute left-1 bottom-1 text-[10px]" style="color:#fff;text-shadow:0 1px 3px #000"><x-icon name="eye" class="inline-block w-3 h-3" /> {{ number_format($r->views_count) }}</span>
+                <span class="absolute left-1 top-1 text-[9px] font-semibold px-1 py-px rounded-full" style="background:rgba(0,0,0,.6);color:#fff">{{ \App\Models\Reel::TYPES[$r->remix_type] ?? 'Vidéo' }}</span>
+                <span class="absolute left-1 bottom-1 text-[9px]" style="color:#fff;text-shadow:0 1px 3px #000"><x-icon name="eye" class="inline-block w-2.5 h-2.5" /> {{ number_format($r->views_count) }}</span>
             </div>
-            <p class="text-xs mt-1 truncate">{{ $r->user->full_name }}</p>
+            <p class="text-[10px] mt-0.5 truncate text-muted">{{ $r->user->full_name }}</p>
         </a>
         @endforeach
     </div>

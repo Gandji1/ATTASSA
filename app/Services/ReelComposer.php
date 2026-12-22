@@ -8,7 +8,8 @@ use RuntimeException;
  * Montage d'un reel avec ffmpeg : effets (filtre, vitesse, miroir, volume, découpe), duo, collage (stitch) et « utiliser ce son ».
  * Tout travaille sur des fichiers locaux ; le résultat est un MP4 H.264/AAC de 720 px (HD) ou 1080 px (Full HD) de haut au plus.
  *
- * Toile des duos et collages : 404 × 720 en HD, 606 × 1080 en Full HD (9:16, dimensions paires).
+ * Toile des duos et collages : en portrait 404 × 720 en HD, 606 × 1080 en Full HD (9:16) ; en paysage 1280 × 720 et 1920 × 1080 (16:9) — au choix du membre (option « orientation »).
+ * Un reel ordinaire garde les proportions de la vidéo filmée ou importée, portrait comme paysage.
  * Textes et autocollants : images PNG rognées à leur contenu, posées par leur centre et animées par ffmpeg (entrée, mouvement continu, sortie).
  */
 class ReelComposer
@@ -30,6 +31,8 @@ class ReelComposer
     /** Dimensions de la toile du montage en cours (duo, collage). */
     private int $cw = self::W;
     private int $ch = self::H;
+    /** Toile en paysage (16:9) plutôt qu'en portrait (9:16). */
+    private bool $land = false;
 
     /** Filtres de couleur proposés (ffmpeg). « none » : image d'origine. */
     public const FILTERS = [
@@ -66,7 +69,8 @@ class ReelComposer
         $mode = $spec['mode'];
         $q = $this->quality($o);
         $this->ch = self::QUALITIES[$q];
-        $this->cw = $this->ch === self::H ? self::W : (int) (round($this->ch * self::W / self::H / 2) * 2);
+        $this->land = ($o['orientation'] ?? 'portrait') === 'landscape';
+        $this->cw = $this->land ? (int) (round($this->ch * 16 / 9 / 2) * 2) : ($this->ch === self::H ? self::W : (int) (round($this->ch * self::W / self::H / 2) * 2));
         $volOwn = $this->vol($o['vol_own'] ?? 1);
         $volOther = $this->vol($o['vol_other'] ?? 1);
 
@@ -180,11 +184,14 @@ class ReelComposer
         $half = intdiv($W, 2); $hh = intdiv($H, 2); $mg = (int) round(12 * $k);
         $v = match ($layout) {
             // Côte à côte : l'original à gauche, soi à droite, chacun entier (bandes noires en haut et en bas)
-            'side'  => "[1:v]{$cover($half, intdiv($H, 2))}[o];[0:v]{$cover($half, intdiv($H, 2))}[m];[o][m]hstack=inputs=2,pad={$W}:{$H}:0:".intdiv($H - intdiv($H, 2), 2).':black[v]',
+            // (en paysage, chacun occupe toute la hauteur de sa moitié)
+            'side'  => $this->land
+                ? "[1:v]{$cover($half, $H)}[o];[0:v]{$cover($half, $H)}[m];[o][m]hstack=inputs=2[v]"
+                : "[1:v]{$cover($half, intdiv($H, 2))}[o];[0:v]{$cover($half, intdiv($H, 2))}[m];[o][m]hstack=inputs=2,pad={$W}:{$H}:0:".intdiv($H - intdiv($H, 2), 2).':black[v]',
             // L'un au-dessus de l'autre : l'original en haut, soi en bas
             'stack' => "[1:v]{$cover($W, $hh)}[o];[0:v]{$cover($W, $hh)}[m];[o][m]vstack=inputs=2[v]",
             // Réaction : soi en plein écran, l'original en petite fenêtre en bas à droite
-            default => "[0:v]{$cover($W, $H)}[m];[1:v]{$cover((int) round(130 * $k / 2) * 2, (int) round(232 * $k / 2) * 2)}[o];[m][o]overlay=W-w-{$mg}:H-h-{$mg}[v]",
+            default => "[0:v]{$cover($W, $H)}[m];[1:v]{$cover((int) round(($this->land ? 232 : 130) * $k / 2) * 2, (int) round(($this->land ? 130 : 232) * $k / 2) * 2)}[o];[m][o]overlay=W-w-{$mg}:H-h-{$mg}[v]",
         };
         $a = '[0:a]aresample=48000,aformat=channel_layouts=stereo[a0];[1:a]aresample=48000,aformat=channel_layouts=stereo[a1];[a0][a1]amix=inputs=2:duration=first:normalize=0[a]';
         $this->ff->ffmpeg(['-i', $own, '-i', $orig, '-filter_complex', $v.';'.$a, '-map', '[v]', '-map', '[a]', '-t', $this->t($d), '-map_metadata', '-1',

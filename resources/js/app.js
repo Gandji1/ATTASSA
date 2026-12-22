@@ -451,8 +451,10 @@ Alpine.data('reelStudio', (cfg) => withTrim({
     trimMax: cfg.mode === 'stitch' ? 5 : 0,
     seg: { start: 0, end: 0 },
     // capture
-    cam: { state: 'idle', error: '', res: '', facing: 'user', secs: 0, count: 0, mic: cfg.mode !== 'sound', max: cfg.maxSecs || 60 },
+    cam: { state: 'idle', error: '', res: '', aspect: 0, facing: 'user', secs: 0, count: 0, mic: cfg.mode !== 'sound', max: cfg.maxSecs || 60 },
     layout: cfg.layout || 'side',
+    // format de l'image : portrait (9:16) ou paysage (16:9), au choix du membre (retenu pour les prochaines fois)
+    orient: (() => { try { return localStorage.getItem('reelOrient') === 'landscape' ? 'landscape' : 'portrait'; } catch { return 'portrait'; } })(),
     // vidéo du membre
     file: null, apercu: null, duration: 0, thumbBlob: null,
     // montage
@@ -467,6 +469,11 @@ Alpine.data('reelStudio', (cfg) => withTrim({
     get isDuet() { return this.cfg.mode === 'duet'; },
     get isStitch() { return this.cfg.mode === 'stitch'; },
     get isSound() { return this.cfg.mode === 'sound'; },
+    get isLand() { return this.orient === 'landscape'; },
+    /** Duo et collage : la toile suit le format choisi ; sinon l'image garde les proportions de la caméra (ou de la vidéo importée). */
+    get fixedCanvas() { return this.isDuet || this.isStitch; },
+    /** La caméra filme-t-elle dans l'autre sens que celui choisi ? (téléphone tenu droit alors que « Paysage » est choisi, par exemple) */
+    get orientMismatch() { return (this.cam.state === 'ready' || this.cam.state === 'recording') && this.cam.aspect > 0 && (this.cam.aspect >= 1) !== this.isLand; },
     get recSupported() { return !!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder); },
     get clock() { const f = t => Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); return f(this.cam.secs) + ' / ' + f(this.cam.max); },
     /** Durée estimée du reel publié : sa partie gardée / vitesse (+ l'extrait de l'original pour un collage). */
@@ -481,9 +488,10 @@ Alpine.data('reelStudio', (cfg) => withTrim({
     box(which) {
         const L = this.layout, base = { position: 'absolute', objectFit: 'cover', background: '#000' };
         if (!this.isDuet) return which === 'own' ? { ...base, inset: 0, width: '100%', height: '100%' } : { display: 'none' };
-        if (L === 'side') return { ...base, top: '25%', height: '50%', width: '50%', left: which === 'orig' ? '0' : '50%' };
+        const land = this.isLand;
+        if (L === 'side') return land ? { ...base, top: 0, height: '100%', width: '50%', left: which === 'orig' ? '0' : '50%' } : { ...base, top: '25%', height: '50%', width: '50%', left: which === 'orig' ? '0' : '50%' };
         if (L === 'stack') return { ...base, left: 0, width: '100%', height: '50%', top: which === 'orig' ? '0' : '50%' };
-        return which === 'own' ? { ...base, inset: 0, width: '100%', height: '100%' } : { ...base, width: '32%', height: '32%', right: '3%', bottom: '3%', borderRadius: '8px', border: '2px solid #fff', zIndex: 2 };
+        return which === 'own' ? { ...base, inset: 0, width: '100%', height: '100%' } : { ...base, width: land ? '18%' : '32%', aspectRatio: land ? '16 / 9' : '9 / 16', right: '3%', bottom: '3%', borderRadius: '8px', border: '2px solid #fff', zIndex: 2 };
     },
 
     init() {
@@ -507,12 +515,25 @@ Alpine.data('reelStudio', (cfg) => withTrim({
         this.overlays.push({ id: ++this._ovId, kind: 'bubble', text: r.text, label: 'Réponse à ' + r.name, avatar: r.avatar || '', initial: r.initial || '', color: '#ffffff', style: 'plain', size: 4.4, x: 50, y: 15, rot: 0, a: 0, b: 100 });
     },
     /** Proportions de l'image finale : toile 404×720 pour un duo ou un collage, sinon celles de la vidéo. */
-    get frameAspect() { return this.isDuet || this.isStitch ? 404 / 720 : (this.vidAspect > 0.2 && this.vidAspect < 5 ? this.vidAspect : 9 / 16); },
+    get frameAspect() { return this.fixedCanvas ? (this.isLand ? 16 / 9 : 404 / 720) : (this.vidAspect > 0.2 && this.vidAspect < 5 ? this.vidAspect : 9 / 16); },
     stageStyle() {
         const a = this.frameAspect;
-        return this.isDuet || this.isStitch
-            ? { width: '100%', maxWidth: '22rem', aspectRatio: '404 / 720' }
-            : { width: 'min(100%, 22rem, calc(26rem * ' + a.toFixed(4) + '))', aspectRatio: String(a.toFixed(4)) };
+        return this.fixedCanvas
+            ? { width: '100%', maxWidth: this.isLand ? '34rem' : '22rem', aspectRatio: this.isLand ? '16 / 9' : '404 / 720' }
+            : { width: 'min(100%, 34rem, calc(26rem * ' + a.toFixed(4) + '))', aspectRatio: String(a.toFixed(4)) };
+    },
+    /** Cadre de la caméra : suit le format choisi (duo, collage) ou ce que la caméra filme vraiment, pour que l'aperçu soit exactement ce qui est enregistré. */
+    capStyle() {
+        const a = this.fixedCanvas ? (this.isLand ? 16 / 9 : 404 / 720) : (this.cam.aspect > 0.2 && this.cam.aspect < 5 ? this.cam.aspect : (this.isLand ? 16 / 9 : 9 / 16));
+        return this.fixedCanvas
+            ? { width: '100%', maxWidth: this.isLand ? '34rem' : '22rem', aspectRatio: this.isLand ? '16 / 9' : '404 / 720' }
+            : { width: 'min(100%, 34rem, calc(39rem * ' + a.toFixed(4) + '))', aspectRatio: String(a.toFixed(4)) };
+    },
+    /** Choisit portrait ou paysage (caméra, aperçu et montage), retenu pour les prochaines fois. */
+    async setOrient(o) {
+        if (!['portrait', 'landscape'].includes(o) || this.orient === o || this.cam.state === 'recording' || this.cam.state === 'countdown') return;
+        this.orient = o; try { localStorage.setItem('reelOrient', o); } catch {}
+        if (this._stream) await this.startStream();
     },
     /** Durée de la partie du membre dans le reel final (les durées des textes sont des pourcentages de cette durée). */
     get ownSecs() { return Math.max(0.1, ((this.trim.dur ? (this.trim.end - this.trim.start) : this.duration) || 1) / this.speed); },
@@ -710,13 +731,27 @@ Alpine.data('reelStudio', (cfg) => withTrim({
         this.stopStream();
         try {
             this._stream = await navigator.mediaDevices.getUserMedia({
-                video: { facingMode: this.cam.facing, width: { ideal: REEL_QUALITIES[this.quality].w }, height: { ideal: REEL_QUALITIES[this.quality].h }, frameRate: { ideal: 30 } },
+                video: {
+                    facingMode: this.cam.facing, frameRate: { ideal: 30 },
+                    // Paysage : large (1920×1080) ; portrait : haut (1080×1920). Le navigateur choisit le mode de caméra le plus proche.
+                    width: { ideal: this.isLand ? REEL_QUALITIES[this.quality].w : REEL_QUALITIES[this.quality].h },
+                    height: { ideal: this.isLand ? REEL_QUALITIES[this.quality].h : REEL_QUALITIES[this.quality].w },
+                    aspectRatio: { ideal: this.isLand ? 16 / 9 : 9 / 16 },
+                },
                 audio: this.cam.mic ? { echoCancellation: true, noiseSuppression: true } : false,
             });
             const st = this._stream.getVideoTracks()[0]?.getSettings?.() || {};
             this.cam.res = st.width && st.height ? Math.max(st.width, st.height) + '×' + Math.min(st.width, st.height) : '';
+            this.cam.aspect = st.width && st.height ? st.width / st.height : 0;
             this.cam.state = 'ready';
-            this.$nextTick(() => { const v = this.$refs.cam; if (v) { v.srcObject = this._stream; v.muted = true; v.play().catch(() => {}); } });
+            this.$nextTick(() => {
+                const v = this.$refs.cam;
+                if (v) {
+                    v.srcObject = this._stream; v.muted = true; v.play().catch(() => {});
+                    // L'appareil tourné en cours de route : le cadre suit
+                    v.onresize = () => { if (v.videoWidth && v.videoHeight) this.cam.aspect = v.videoWidth / v.videoHeight; };
+                }
+            });
         } catch (e) {
             this.cam.state = 'error';
             const n = e?.name || '';
@@ -831,7 +866,7 @@ Alpine.data('reelStudio', (cfg) => withTrim({
             fd.append('ov_img[]', v.blob, 'texte.png'); fd.append('ov_start[]', v.a); fd.append('ov_end[]', v.b); fd.append('ov_cx[]', v.cx.toFixed(2)); fd.append('ov_cy[]', v.cy.toFixed(2));
             fd.append('ov_in[]', v.animIn || 'none'); fd.append('ov_out[]', v.animOut || 'none'); fd.append('ov_loop[]', v.animLoop || 'none');
         });
-        fd.set('quality', this.quality); fd.set('fade_io', this.fadeIo ? 1 : 0); fd.set('kenburns', this.kenburns ? 1 : 0);
+        fd.set('quality', this.quality); fd.set('orientation', this.orient); fd.set('fade_io', this.fadeIo ? 1 : 0); fd.set('kenburns', this.kenburns ? 1 : 0);
         fd.set('video', this.file, this.file.name);
         fd.set('mode', this.cfg.mode);
         if (this.cfg.originalId) fd.set('original_reel_id', this.cfg.originalId);
@@ -993,7 +1028,8 @@ Alpine.data('createPost', () => withTrim({
     cover:        null,   // pochette (image) d'une publication audio
     coverUrl:     '',
     // Enregistrement direct (caméra ou micro)
-    rec: { mode: '', state: 'idle', max: 60, secs: 0, facing: 'user', error: '' },
+    // orient : portrait ou paysage (retenu ; par défaut portrait sur téléphone, paysage sur ordinateur) ; aspect : proportions réelles de ce que filme la caméra
+    rec: { mode: '', state: 'idle', max: 60, secs: 0, facing: 'user', error: '', aspect: 0, orient: (() => { try { const o = localStorage.getItem('postRecOrient'); if (o === 'portrait' || o === 'landscape') return o; } catch {} return window.matchMedia && matchMedia('(pointer:coarse)').matches ? 'portrait' : 'landscape'; })() },
     _stream: null, _mr: null, _chunks: [], _timer: null, _mime: '',
     durations: [{ s: 30, l: '30 s' }, { s: 60, l: '1 min' }, { s: 180, l: '3 min' }, { s: 300, l: '5 min' }, { s: 600, l: '10 min' }],
 
@@ -1148,11 +1184,23 @@ Alpine.data('createPost', () => withTrim({
         const video = this.rec.mode === 'video';
         try {
             this._stream = await navigator.mediaDevices.getUserMedia({
-                video: video ? { facingMode: this.rec.facing, width: { ideal: 1280 }, height: { ideal: 720 } } : false,
+                video: video ? {
+                    facingMode: this.rec.facing,
+                    width: { ideal: this.rec.orient === 'landscape' ? 1280 : 720 }, height: { ideal: this.rec.orient === 'landscape' ? 720 : 1280 },
+                    aspectRatio: { ideal: this.rec.orient === 'landscape' ? 16 / 9 : 9 / 16 },
+                } : false,
                 audio: { echoCancellation: true, noiseSuppression: true },
             });
+            const st = video ? (this._stream.getVideoTracks()[0]?.getSettings?.() || {}) : {};
+            this.rec.aspect = st.width && st.height ? st.width / st.height : 0;
             this.rec.state = 'ready';
-            this.$nextTick(() => { const v = this.$refs.recPreview; if (v && video) { v.srcObject = this._stream; v.play().catch(() => {}); } });
+            this.$nextTick(() => {
+                const v = this.$refs.recPreview;
+                if (v && video) {
+                    v.srcObject = this._stream; v.play().catch(() => {});
+                    v.onresize = () => { if (v.videoWidth && v.videoHeight) this.rec.aspect = v.videoWidth / v.videoHeight; };
+                }
+            });
         } catch (e) {
             this.rec.state = 'error';
             const n = e?.name || '';
@@ -1166,6 +1214,17 @@ Alpine.data('createPost', () => withTrim({
         }
     },
 
+    /** Cadre de l'aperçu : exactement les proportions de ce que la caméra filme (portrait ou paysage), sans rien rogner. */
+    recFrameStyle() {
+        const a = this.rec.aspect > 0.2 && this.rec.aspect < 5 ? this.rec.aspect : (this.rec.orient === 'landscape' ? 16 / 9 : 9 / 16);
+        return { aspectRatio: a.toFixed(4), width: 'min(100%, calc(55vh * ' + a.toFixed(4) + '))', margin: '0 auto' };
+    },
+    get recMismatch() { return this.rec.state === 'ready' && this.rec.aspect > 0 && (this.rec.aspect >= 1) !== (this.rec.orient === 'landscape'); },
+    async setRecOrient(o) {
+        if (!['portrait', 'landscape'].includes(o) || this.rec.orient === o || this.rec.state === 'recording') return;
+        this.rec.orient = o; try { localStorage.setItem('postRecOrient', o); } catch {}
+        if (this._stream) await this.startStream();
+    },
     async flipCamera() {
         if (this.rec.state === 'recording') return;
         this.rec.facing = this.rec.facing === 'user' ? 'environment' : 'user';

@@ -81,7 +81,7 @@
         @endif
 
         {{-- Scène : caméra (et vidéo d'origine pour un duo) --}}
-        <div x-show="cam.state !== 'idle' && cam.state !== 'error'" class="relative mx-auto bg-black rounded-lg overflow-hidden" style="width:100%;max-width:22rem;aspect-ratio:404/720">
+        <div x-show="cam.state !== 'idle' && cam.state !== 'error'" class="relative mx-auto bg-black rounded-lg overflow-hidden" :style="capStyle()" data-cam-stage>
             @if($mode === 'duet')<video x-ref="orig" src="{{ $original->video_url }}" playsinline preload="auto" :style="box('orig')"></video>@endif
             <video x-ref="cam" playsinline muted :style="camStyle()"></video>
             <div x-show="cam.state==='countdown'" class="absolute inset-0 flex items-center justify-center" style="z-index:3;background:rgba(0,0,0,.35)">
@@ -108,6 +108,14 @@
             @endforeach
         </div>
         @endif
+        {{-- Format : portrait ou paysage --}}
+        <div class="flex items-center justify-center gap-2 mt-2 text-xs flex-wrap" x-show="cam.state==='ready' || cam.state==='idle' || cam.state==='error'" data-orientation>
+            <span class="text-muted">Format</span>
+            <button type="button" class="px-2.5 py-1 rounded-full border inline-flex items-center gap-1.5" :class="!isLand ? 'bg-primary text-white border-primary' : ''" @click="setOrient('portrait')" data-orient="portrait"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="2.5" width="10" height="19" rx="2"/></svg> Portrait</button>
+            <button type="button" class="px-2.5 py-1 rounded-full border inline-flex items-center gap-1.5" :class="isLand ? 'bg-primary text-white border-primary' : ''" @click="setOrient('landscape')" data-orient="landscape"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2"><rect x="2.5" y="7" width="19" height="10" rx="2"/></svg> Paysage</button>
+        </div>
+        <p class="text-xs text-center mt-1" style="color:#b45309" x-show="orientMismatch" x-cloak data-orient-hint x-text="isLand ? 'Votre caméra filme en portrait : tournez votre téléphone sur le côté pour filmer en paysage.' : 'Votre caméra filme en paysage : tenez votre téléphone droit pour filmer en portrait.'"></p>
+        <p class="text-xs text-muted text-center mt-1" x-show="!fixedCanvas && (cam.state==='idle' || cam.state==='error')">Une vidéo importée garde son format d'origine.</p>
         <div class="flex items-center justify-center gap-2 mt-2 text-xs flex-wrap" x-show="cam.state==='ready' || cam.state==='idle' || cam.state==='error'" data-quality>
             <span class="text-muted">Qualité</span>
             <template x-for="(q, k) in qualities" :key="k"><button type="button" class="px-2 py-0.5 rounded-full border" :class="quality===k ? 'bg-primary text-white border-primary' : ''" @click="setQuality(k)" x-text="q.label"></button></template>
@@ -146,8 +154,21 @@
             @include('partials.trim-bar')
             <p class="text-xs text-muted mt-1">Durée du reel : <b x-text="trimFmt(finalSecs)"></b>@if($mode === 'stitch') (dont <span x-text="trimFmt(seg.end-seg.start)"></span> de l'original)@endif</p>
 
+            {{-- Barre d'outils du studio : un clic mène à l'outil --}}
+            <div class="mt-3 flex gap-2 overflow-x-auto pb-1" data-studio-tools role="toolbar" aria-label="Outils du studio">
+                @php
+                    $outils = [['studio-volume', 'volume', 'Volume'], ['studio-filter', 'palette', 'Filtres'], ['studio-speed', 'clock', 'Vitesse'], ['studio-text', 'text', 'Texte'], ['studio-quality', 'sliders', 'Qualité']];
+                @endphp
+                @foreach($outils as [$id, $ic, $lb])
+                <button type="button" class="shrink-0 flex flex-col items-center gap-1 px-3 py-2 rounded-xl bg-surface text-xs font-semibold hover:bg-hover transition" data-tool="{{ $id }}"
+                        @click="document.getElementById('{{ $id }}')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); stopPreview()">
+                    <x-icon name="{{ $ic }}" class="w-5 h-5 text-primary" /> {{ $lb }}
+                </button>
+                @endforeach
+            </div>
+
             {{-- Texte et autocollants posés sur la vidéo --}}
-            <div class="mt-3 pt-3 border-t" style="border-color:var(--c-border)" data-overlays>
+            <div class="mt-3 pt-3 border-t" style="border-color:var(--c-border)" data-overlays id="studio-text">
                 <div class="flex items-center gap-2 flex-wrap">
                     <button type="button" class="btn btn-secondary text-sm" @click="addText()"><x-icon name="text" class="w-4 h-4" /> Texte</button>
                     <button type="button" class="btn btn-secondary text-sm" @click="stickersOpen = !stickersOpen; if (stickersOpen) { stopPreview(); ovDone(); }"><x-icon name="smile" class="w-4 h-4" /> Autocollants</button>
@@ -194,8 +215,8 @@
         </div>
 
         <div class="card card-body space-y-3">
-            <p class="font-semibold">Effets</p>
-            <div>
+            <p class="font-semibold">Effets et son</p>
+            <div id="studio-filter">
                 <div class="input-label">Filtre</div>
                 <div class="flex gap-2 overflow-x-auto pb-1">
                     @foreach(['none' => 'Aucun', 'cinema' => 'Cinéma', 'vintage' => 'Vintage', 'vhs' => 'VHS', 'glow' => 'Éclat doux', 'drama' => 'Intense', 'neon' => 'Néon', 'lissage' => 'Peau douce', 'vignette' => 'Vignette', 'noir' => 'Noir et blanc', 'sepia' => 'Sépia', 'chaud' => 'Chaud', 'froid' => 'Froid', 'vif' => 'Vif', 'fade' => 'Délavé'] as $k => $l)
@@ -203,7 +224,7 @@
                     @endforeach
                 </div>
             </div>
-            <div>
+            <div id="studio-speed">
                 <div class="input-label">Vitesse</div>
                 <div class="flex gap-2">
                     @foreach([[0.5, '0,5×'], [0.75, '0,75×'], [1, '1×'], [1.5, '1,5×'], [2, '2×']] as [$v, $l])
@@ -216,14 +237,24 @@
             <label class="flex items-center gap-2 text-sm"><input type="checkbox" x-model="fadeIo"> Fondu au début et à la fin</label>
             <label class="flex items-center gap-2 text-sm"><input type="checkbox" x-model="kenburns"> Zoom doux (effet cinéma)</label>
             @endif
-            <div>
+            <div id="studio-quality">
                 <div class="input-label">Qualité de la vidéo</div>
                 <div class="flex gap-2 flex-wrap">
                     <template x-for="(q, k) in qualities" :key="k"><button type="button" class="px-3 py-1 rounded-full border text-sm" :class="quality===k ? 'bg-primary text-white border-primary' : ''" @click="setQuality(k)" x-text="q.label"></button></template>
                 </div>
                 <p class="text-xs text-muted mt-1">Full HD : image la plus nette (fichier plus lourd). HD : plus léger et plus rapide à publier. Une vidéo importée n'est jamais agrandie.</p>
             </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            @if(in_array($mode, ['duet', 'stitch'], true))
+            <div data-orientation-edit>
+                <div class="input-label">Format de la vidéo finale</div>
+                <div class="flex gap-2 text-sm">
+                    <button type="button" class="px-3 py-1 rounded-full border" :class="!isLand ? 'bg-primary text-white border-primary' : ''" @click="setOrient('portrait')">Portrait</button>
+                    <button type="button" class="px-3 py-1 rounded-full border" :class="isLand ? 'bg-primary text-white border-primary' : ''" @click="setOrient('landscape')">Paysage</button>
+                </div>
+            </div>
+            @endif
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-xl bg-surface" id="studio-volume">
+                <p class="sm:col-span-2 text-sm font-semibold flex items-center gap-1.5"><x-icon name="volume" class="w-4 h-4" /> Volume</p>
                 <div><label class="input-label">Ma voix : <b x-text="volOwn+' %'"></b></label><input type="range" min="0" max="200" step="10" x-model.number="volOwn" class="w-full"></div>
                 @if($mode !== 'normal')
                 <div><label class="input-label">{{ $mode === 'sound' ? 'Le son choisi' : 'La vidéo d\'origine' }} : <b x-text="volOther+' %'"></b></label><input type="range" min="0" max="200" step="10" x-model.number="volOther" class="w-full"></div>

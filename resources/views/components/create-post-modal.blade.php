@@ -158,17 +158,29 @@
                             <p class="font-semibold text-sm">Choisir un fichier</p>
                             <p class="text-xs text-muted mt-1">MP4 · MOV · WebM</p>
                         </button>
+                        <a href="{{ route('reels.create') }}" class="col-span-2 flex items-center gap-3 rounded-xl p-3 bg-hover hover:bg-primary/5 transition text-sm" data-open-studio>
+                            <span class="w-10 h-10 rounded-full bg-primary/10 text-primary flex items-center justify-center shrink-0"><x-icon name="sliders" class="w-5 h-5" /></span>
+                            <span class="min-w-0"><b class="block">Studio de montage</b><span class="text-xs text-muted">Volume, filtres, vitesse, texte, autocollants, portrait ou paysage</span></span>
+                        </a>
                     </div>
 
                     {{-- Caméra --}}
                     <div x-show="rec.mode==='video' && (rec.state==='ready' || rec.state==='recording')" x-cloak>
-                        <div class="relative rounded-xl overflow-hidden bg-black" style="aspect-ratio:16/10;max-height:55vh">
+                        <div class="relative rounded-xl overflow-hidden bg-black" :style="recFrameStyle()" data-rec-frame>
                             <video x-ref="recPreview" class="w-full h-full object-cover" :class="rec.facing==='user' ? '-scale-x-100' : ''" muted playsinline autoplay></video>
                             <div x-show="rec.state==='recording'" class="absolute top-3 left-3 flex items-center gap-2 px-2.5 py-1 rounded-full bg-black/60 text-white text-xs font-semibold tabular-nums">
                                 <span class="w-2 h-2 rounded-full bg-red-500 animate-pulse"></span><span x-text="recClock"></span>
                             </div>
                             <button type="button" x-show="rec.state==='ready'" @click="flipCamera()" class="absolute top-3 right-3 w-9 h-9 rounded-full bg-black/60 text-white flex items-center justify-center" aria-label="Changer de caméra"><x-icon name="flip" class="w-5 h-5" /></button>
                             <div x-show="rec.state==='recording'" class="absolute bottom-0 left-0 h-1 bg-red-500" :style="`width:${(rec.secs/rec.max)*100}%`"></div>
+                        </div>
+                        <div x-show="rec.state==='ready'" class="mt-3" data-rec-orientation>
+                            <p class="text-xs text-muted mb-1.5">Format</p>
+                            <div class="flex gap-1.5">
+                                <button type="button" @click="setRecOrient('portrait')" :class="rec.orient==='portrait' ? 'bg-primary text-white' : 'bg-hover text-muted'" class="px-3 py-1.5 rounded-full text-xs font-semibold transition inline-flex items-center gap-1.5" data-orient="portrait"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="2.5" width="10" height="19" rx="2"/></svg> Portrait</button>
+                                <button type="button" @click="setRecOrient('landscape')" :class="rec.orient==='landscape' ? 'bg-primary text-white' : 'bg-hover text-muted'" class="px-3 py-1.5 rounded-full text-xs font-semibold transition inline-flex items-center gap-1.5" data-orient="landscape"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2"><rect x="2.5" y="7" width="19" height="10" rx="2"/></svg> Paysage</button>
+                            </div>
+                            <p class="text-xs mt-1.5" style="color:#b45309" x-show="recMismatch" x-cloak data-orient-hint x-text="rec.orient==='landscape' ? 'Votre caméra filme en portrait : tournez votre téléphone sur le côté pour filmer en paysage.' : 'Votre caméra filme en paysage : tenez votre téléphone droit pour filmer en portrait.'"></p>
                         </div>
                         <div x-show="rec.state==='ready'" class="mt-3">
                             <p class="text-xs text-muted mb-1.5">Durée maximale</p>

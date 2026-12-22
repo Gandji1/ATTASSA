@@ -719,6 +719,50 @@ class ReelsDuoCollageSonTest extends TestCase
         $this->assertSame([606, 1080], [$info['width'], $info['height']]);
     }
 
+    public function test_un_duo_et_un_collage_peuvent_etre_montes_en_paysage(): void
+    {
+        $auteur = $this->membre(); $membre = $this->membre();
+        $orig = $this->reelAvecSon($auteur);
+        // Duo : les trois dispositions en 16:9, en HD (1280×720) puis en Full HD (1920×1080)
+        foreach (['side', 'stack', 'pip'] as $layout) {
+            $r = $this->monter($membre, ['mode' => 'duet', 'original_reel_id' => $orig->id, 'layout' => $layout, 'orientation' => 'landscape', 'duration' => 3], $this->clip(3, '568x320'))->assertStatus(202);
+            $draft = ReelDraft::findOrFail($r->json('draft_id'));
+            $this->assertSame('done', $draft->status, (string) $draft->error);
+            $info = $this->probe($draft->reel->fresh()->video_path);
+            $this->assertSame([1280, 720], [$info['width'], $info['height']], 'duo '.$layout);
+        }
+        $r = $this->monter($membre, ['mode' => 'duet', 'original_reel_id' => $orig->id, 'layout' => 'side', 'orientation' => 'landscape', 'quality' => 'fhd'], $this->clip(3, '568x320'))->assertStatus(202);
+        $draft = ReelDraft::findOrFail($r->json('draft_id'));
+        $this->assertSame('done', $draft->status, (string) $draft->error);
+        $this->assertSame([1920, 1080], array_values(array_intersect_key($this->probe($draft->reel->fresh()->video_path), ['width' => 1, 'height' => 1])));
+
+        // Collage en paysage
+        $r = $this->monter($membre, ['mode' => 'stitch', 'original_reel_id' => $orig->id, 'stitch_start' => 0, 'stitch_end' => 2, 'orientation' => 'landscape'], $this->clip(3, '568x320'))->assertStatus(202);
+        $draft = ReelDraft::findOrFail($r->json('draft_id'));
+        $this->assertSame('done', $draft->status, (string) $draft->error);
+        $info = $this->probe($draft->reel->fresh()->video_path);
+        $this->assertSame([1280, 720], [$info['width'], $info['height']]);
+
+        // Sans choix, ou en portrait : la toile reste 9:16
+        $r = $this->monter($membre, ['mode' => 'duet', 'original_reel_id' => $orig->id, 'orientation' => 'portrait'], $this->clip(3))->assertStatus(202);
+        $info = $this->probe(ReelDraft::findOrFail($r->json('draft_id'))->reel->fresh()->video_path);
+        $this->assertSame([ReelComposer::W, ReelComposer::H], [$info['width'], $info['height']]);
+
+        // Valeur inconnue : refusée
+        $this->monter($membre, ['mode' => 'duet', 'original_reel_id' => $orig->id, 'orientation' => 'diagonale'])->assertStatus(422);
+    }
+
+    public function test_un_reel_ordinaire_garde_son_format_paysage_ou_portrait(): void
+    {
+        $membre = $this->membre();
+        $paysage = $this->monter($membre, ['duration' => 3, 'filter' => 'cinema', 'quality' => 'hd', 'orientation' => 'landscape'], $this->clip(3, '640x360'))->assertStatus(202);
+        $info = $this->probe(ReelDraft::findOrFail($paysage->json('draft_id'))->reel->fresh()->video_path);
+        $this->assertGreaterThan($info['height'], $info['width'], 'Une vidéo filmée en paysage reste en paysage.');
+        $portrait = $this->monter($membre, ['duration' => 3, 'filter' => 'cinema', 'quality' => 'hd', 'orientation' => 'portrait'], $this->clip(3, '360x640'))->assertStatus(202);
+        $info = $this->probe(ReelDraft::findOrFail($portrait->json('draft_id'))->reel->fresh()->video_path);
+        $this->assertGreaterThan($info['width'], $info['height']);
+    }
+
     public function test_tous_les_filtres_et_les_effets_de_fin_fonctionnent(): void
     {
         $membre = $this->membre();

@@ -255,6 +255,7 @@ class ReelController extends Controller
             'ov_out'           => 'nullable|array', 'ov_out.*' => 'in:'.implode(',', ReelComposer::ANIM_OUT),
             'ov_loop'          => 'nullable|array', 'ov_loop.*' => 'in:'.implode(',', ReelComposer::ANIM_LOOP),
             'quality'          => 'nullable|in:'.implode(',', array_keys(ReelComposer::QUALITIES)),
+            'orientation'      => 'nullable|in:portrait,landscape',
             'fade_io'          => 'nullable|boolean',
             'kenburns'         => 'nullable|boolean',
         ]);
@@ -317,7 +318,7 @@ class ReelController extends Controller
                 'vol_own' => ($data['vol_own'] ?? 100) / 100, 'vol_other' => ($data['vol_other'] ?? 100) / 100,
                 'stitch_start' => $data['stitch_start'] ?? null, 'stitch_end' => $data['stitch_end'] ?? null, 'sound_start' => $data['sound_start'] ?? 0,
                 'overlays' => $overlays, 'reply_comment_id' => $replyTo?->id,
-                'quality' => $data['quality'] ?? 'hd', 'fade_io' => $request->boolean('fade_io'), 'kenburns' => $request->boolean('kenburns'),
+                'quality' => $data['quality'] ?? 'hd', 'orientation' => $data['orientation'] ?? 'portrait', 'fade_io' => $request->boolean('fade_io'), 'kenburns' => $request->boolean('kenburns'),
             ],
         ]);
         ComposeReelJob::dispatch($draft->id);

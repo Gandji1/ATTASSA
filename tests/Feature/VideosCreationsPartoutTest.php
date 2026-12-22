@@ -158,4 +158,46 @@ class VideosCreationsPartoutTest extends TestCase
         $post = $this->publicationVideo($auteur, true, ['allow_download' => false]);
         $this->actingAs($autre)->get(route('posts.show', $post->id))->assertOk()->assertDontSee('data-create-from-video', false);
     }
+
+    public function test_la_page_des_creations_montre_d_abord_la_video_principale_puis_de_petits_carres(): void
+    {
+        $auteur = $this->membre(); $autre = $this->membre();
+        $post = $this->publicationVideo($auteur, true);
+        $orig = app(\App\Services\ReelService::class)->adopt($post);
+        $this->actingAs($autre);
+        $html = $this->get(route('reels.creations', $orig))->assertOk()->getContent();
+        $this->assertStringContainsString('data-creations-main', $html);
+        $this->assertStringContainsString('<video', substr($html, strpos($html, 'data-creations-main'), 600), 'La vidéo principale est un vrai lecteur.');
+        // aucune création : pas de grille ; avec une création : la grille vient après la vidéo principale, en petits carrés
+        $this->assertStringNotContainsString('data-creations-grid', $html);
+        $duo = $this->post('/reels', ['video' => $this->clip(3), 'content' => 'Mon duo', 'duration' => 3, 'privacy' => 'public', 'mode' => 'duet', 'original_reel_id' => $orig->id, 'quality' => 'hd'], ['Accept' => 'application/json']);
+        $this->assertContains($duo->status(), [201, 202], $duo->getContent());
+        $html = $this->get(route('reels.creations', $orig))->assertOk()->getContent();
+        $this->assertGreaterThan(strpos($html, 'data-creations-main'), strpos($html, 'data-creations-grid'));
+        $this->assertStringContainsString('aspect-ratio:1/1', $html);
+        $this->assertStringNotContainsString('aspect-ratio:9/16', substr($html, strpos($html, 'data-creations-grid')));
+    }
+
+    public function test_l_icone_de_creation_est_le_swoosh_et_les_outils_du_studio_sont_visibles(): void
+    {
+        $auteur = $this->membre();
+        $post = $this->publicationVideo($auteur, true);
+        $this->actingAs($auteur)->get(route('posts.show', $post->id))->assertOk()->assertSee('M14 4.2 22 12', false);
+        $studio = $this->actingAs($auteur)->get(route('reels.create'))->assertOk();
+        foreach (['data-orientation', 'data-orient="portrait"', 'data-orient="landscape"', 'data-studio-tools', 'id="studio-volume"', 'id="studio-filter"', 'id="studio-speed"', 'id="studio-text"', 'id="studio-quality"'] as $marque) $studio->assertSee($marque, false);
+        // la fenêtre de publication propose le choix du format à l'enregistrement et mène au studio
+        $this->actingAs($auteur)->get('/')->assertOk()->assertSee('data-rec-orientation', false)->assertSee('data-open-studio', false);
+    }
+
+    public function test_une_video_portrait_ou_paysage_garde_ses_proportions_dans_le_fil(): void
+    {
+        $auteur = $this->membre();
+        $port = $this->publicationVideo($auteur, true);
+        $port->media()->where('type', 'video')->update(['width' => 720, 'height' => 1280]);
+        $pay = $this->publicationVideo($auteur, true);
+        $pay->media()->where('type', 'video')->update(['width' => 1280, 'height' => 720]);
+        $this->actingAs($auteur);
+        $this->get(route('posts.show', $port->id))->assertOk()->assertSee('data-video-ratio="0.563"', false);
+        $this->get(route('posts.show', $pay->id))->assertOk()->assertSee('data-video-ratio="1.778"', false);
+    }
 }

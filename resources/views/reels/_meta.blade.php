@@ -42,8 +42,8 @@
         {{-- Créer à partir de ce reel : duo, collage, utiliser ce son --}}
         @if($peutCreer)
         <div class="relative ml-auto">
-            <button type="button" class="text-primary font-semibold hover:underline flex items-center gap-1" @click="menu=!menu" @keydown.escape.window="menu=false" aria-haspopup="true" :aria-expanded="menu">
-                <x-icon name="repeat" class="inline-block w-[1.1em] h-[1.1em]" /> Créer avec ce reel
+            <button type="button" class="w-9 h-9 rounded-full bg-primary/10 text-primary flex items-center justify-center hover:bg-primary/20 transition" data-create-from-reel @click="menu=!menu" @keydown.escape.window="menu=false" aria-haspopup="true" :aria-expanded="menu" title="Créer avec ce reel" aria-label="Créer avec ce reel : duo, collage, son">
+                <x-icon name="swoosh" class="w-5 h-5" />
             </button>
             <div x-show="menu" x-cloak @click.outside="menu=false" class="absolute right-0 bottom-full mb-1 z-20 w-60 rounded-xl shadow-lg border bg-white dark:bg-gray-800 text-sm text-gray-900 dark:text-gray-100 overflow-hidden" role="menu">
                 @if($peutDuo)<a role="menuitem" style="color:inherit" href="{{ route('reels.create', ['mode' => 'duet', 'of' => $reel->id]) }}" class="block px-4 py-2.5 hover:bg-gray-100 dark:hover:bg-gray-700"><b>Duo</b><br><span class="text-xs text-muted">Votre vidéo à côté de celle-ci</span></a>@endif
