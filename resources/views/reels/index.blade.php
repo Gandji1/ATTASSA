@@ -4,7 +4,10 @@
 <div class="max-w-xl mx-auto px-4 py-6">
     <div class="flex items-center justify-between gap-3 mb-4">
         <h1 class="text-2xl font-bold">Reels</h1>
-        <a href="{{ route('reels.create') }}" class="btn btn-primary">+ Créer un reel</a>
+        <div class="flex items-center gap-2">
+            <a href="{{ route('sounds.index') }}" class="btn btn-secondary"><x-icon name="music" class="w-4 h-4" /> Sons</a>
+            <a href="{{ route('reels.create') }}" class="btn btn-primary">+ Créer un reel</a>
+        </div>
     </div>
     <div class="tab-nav mb-4">
         @foreach(['all' => 'Pour vous', 'friends' => 'Amis', 'mine' => 'Mes reels'] as $k => $l)

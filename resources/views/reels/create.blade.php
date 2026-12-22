@@ -16,6 +16,9 @@
     <h1 class="text-2xl font-bold mt-2 mb-4">{{ $titres[$mode] }}</h1>
 
     {{-- Le reel (ou le son) à partir duquel on crée --}}
+    @if($mode === 'normal' && ! $remixOf)
+    <a href="{{ route('sounds.index') }}" class="card card-body mb-3 text-sm flex items-center gap-3"><x-icon name="music" class="w-5 h-5 text-primary" /><span class="flex-1">Envie d'une musique ? <b class="text-primary">Découvrir les sons</b> et tourner avec.</span></a>
+    @endif
     @if($remixOf)
     <div class="card card-body mb-3 text-sm flex items-center gap-3">
         <video src="{{ $remixOf->video_url }}#t=0.5" class="w-16 rounded" preload="metadata" muted></video>

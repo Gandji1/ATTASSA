@@ -1,8 +1,9 @@
 @extends('layouts.app')
 @section('title', $sound->title)
 @section('content')
-<div class="max-w-xl mx-auto px-4 py-6" x-data="{ playing:false, toggle(){ const a=this.$refs.a; if(a.paused){ document.querySelectorAll('audio,video').forEach(m=>{ if(m!==a) m.pause(); }); a.play(); } else a.pause(); } }">
-    <a href="{{ route('reels.index') }}" class="text-sm text-primary">← Reels</a>
+<div class="max-w-xl mx-auto px-4 py-6" x-data="{ playing:false, toggle(){ const a=this.$refs.a; if(a.paused){ document.querySelectorAll('audio,video').forEach(m=>{ if(m!==a) m.pause(); }); a.play(); } else a.pause(); },
+        async fav(url) { try { const d = await act(url); toast(d.favorite ? 'Son ajouté aux favoris' : 'Son retiré des favoris'); return d.favorite; } catch (e) { return null; } } }">
+    <div class="flex justify-between text-sm"><a href="{{ route('reels.index') }}" class="text-primary">← Reels</a><a href="{{ route('sounds.index') }}" class="text-primary">Découvrir les sons</a></div>
     <div class="card card-body mt-3 flex items-center gap-4">
         <button type="button" class="shrink-0 relative rounded-full overflow-hidden" style="width:5rem;height:5rem;background:#111" @click="toggle()" aria-label="Écouter le son">
             @if($sound->sourceReel?->thumbnail_url)<img src="{{ $sound->sourceReel->thumbnail_url }}" alt="" class="w-full h-full object-cover">@else<img src="{{ $sound->user->avatar_url }}" alt="" class="w-full h-full object-cover">@endif
@@ -18,7 +19,13 @@
         </div>
     </div>
     @if($usable)
-    <a href="{{ route('reels.create', ['mode' => 'sound', 'sound' => $sound->id]) }}" class="btn btn-primary w-full mt-3"><x-icon name="camera" class="w-4 h-4" /> Utiliser ce son</a>
+    <div class="flex gap-2 mt-3">
+        <a href="{{ route('reels.create', ['mode' => 'sound', 'sound' => $sound->id]) }}" class="btn btn-primary flex-1"><x-icon name="camera" class="w-4 h-4" /> Utiliser ce son</a>
+        <button type="button" class="btn btn-secondary" x-data="{ on: {{ $favorite ? 'true' : 'false' }} }" :aria-pressed="on"
+                @click="fav('{{ route('sounds.favorite', $sound) }}').then(v => { if (v !== null) on = v })">
+            <span x-show="!on" class="inline-flex items-center gap-1"><x-icon name="star" class="w-4 h-4" /> Favori</span><span x-show="on" x-cloak class="inline-flex items-center gap-1" style="color:#f59e0b"><x-icon name="star-fill" class="w-4 h-4" /> Favori</span>
+        </button>
+    </div>
     @else
     <p class="text-sm text-muted mt-3 text-center">L'auteur n'autorise pas l'utilisation de ce son.</p>
     @endif

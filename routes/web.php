@@ -368,7 +368,9 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::post('/reels', [ReelController::class, 'store'])->middleware('throttle:uploads')->name('reels.store');
     Route::get('/reels/drafts/{draft}', [ReelController::class, 'draft'])->name('reels.draft');
     Route::get('/reels/drafts/{draft}/status', [ReelController::class, 'draftStatus'])->name('reels.draft.status');
+    Route::get('/sounds', [SoundController::class, 'index'])->name('sounds.index');
     Route::get('/sounds/{sound}', [SoundController::class, 'show'])->name('sounds.show');
+    Route::post('/sounds/{sound}/favorite', [SoundController::class, 'favorite'])->name('sounds.favorite');
     Route::get('/reels/{reel}', [ReelController::class, 'show'])->name('reels.show');
     Route::put('/reels/{reel}', [ReelController::class, 'update'])->name('reels.update');
     Route::post('/reels/{reel}/view', [ReelController::class, 'view'])->name('reels.view');

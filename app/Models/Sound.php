@@ -12,6 +12,15 @@ class Sound extends Model
     public function user()        { return $this->belongsTo(User::class); }
     public function sourceReel()  { return $this->belongsTo(Reel::class, 'source_reel_id'); }
     public function reels()       { return $this->hasMany(Reel::class); }
+    public function favoritedBy() { return $this->belongsToMany(User::class, 'sound_favorites')->withTimestamps(); }
+    public function isFavoriteOf(User $u): bool { return $this->favoritedBy()->whereKey($u->id)->exists(); }
+
+    /** Sons que ce membre peut utiliser : reel d'origine supprimé, ou visible par lui et ouvert aux remix et à l'usage du son. */
+    public function scopeUsableBy($q, User $viewer)
+    {
+        return $q->where(fn ($w) => $w->whereNull('sounds.source_reel_id')->orWhereIn('sounds.source_reel_id',
+            Reel::visibleTo($viewer)->where('reels.allow_remix', true)->where('reels.allow_sound', true)->select('reels.id')));
+    }
     /** Reels faits avec ce son (hors reel d'origine). Utiliser : Sound::withUses()->… puis $sound->uses_count */
     public function scopeWithUses($q) { return $q->withCount(['reels as uses_count' => fn ($r) => $r->where('remix_type', 'sound')]); }
     public function getAudioUrlAttribute(): string { return media_url($this->audio_path) ?? ''; }

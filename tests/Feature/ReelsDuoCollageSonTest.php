@@ -416,4 +416,57 @@ class ReelsDuoCollageSonTest extends TestCase
     {
         $this->actingAs($this->membre())->get('/reels/create')->assertOk()->assertSee('Autocollants')->assertSee('Texte');
     }
+
+    // ── Découvrir les sons ──────────────────────────────────────
+
+    public function test_decouvrir_les_sons_liste_recherche_et_classe(): void
+    {
+        $a = $this->membre(); $b = $this->membre(); $c = $this->membre();
+        $r1 = $this->reelAvecSon($a, ['audio_name' => 'Soleil de Cotonou', 'audio_artist' => 'DJ Atta']);
+        $r2 = $this->reelAvecSon($b, ['audio_name' => 'Nuit de Dakar']);
+        $ferme = $this->reelAvecSon($a, ['audio_name' => 'Son secret', 'allow_sound' => 0]);
+        $prive = $this->reelAvecSon($a, ['audio_name' => 'Son prive', 'privacy' => 'only_me']);
+        // deux vidéos utilisent le son de Dakar : il passe devant dans « Tendance »
+        foreach ([$a, $c] as $u) {
+            $this->monter($u, ['mode' => 'sound', 'sound_id' => $r2->sound_id, 'vol_own' => 100, 'filter' => 'noir'], $this->clip(3))->assertStatus(202);
+        }
+
+        $html = $this->actingAs($c)->get('/sounds')->assertOk()->assertSee('Découvrir les sons')->assertSee('Soleil de Cotonou')->assertSee('Nuit de Dakar')->getContent();
+        $this->assertStringNotContainsString('Son secret', $html, 'Un son interdit par son auteur n\'est pas proposé.');
+        $this->assertStringNotContainsString('Son prive', $html, 'Le son d\'un reel privé n\'est pas proposé.');
+        $this->assertLessThan(strpos($html, 'Soleil de Cotonou'), strpos($html, 'Nuit de Dakar'), 'Le son le plus utilisé passe en premier.');
+        $this->assertStringContainsString('2 vidéos', $html);
+
+        $this->actingAs($c)->get('/sounds?q=cotonou')->assertOk()->assertSee('Soleil de Cotonou')->assertDontSee('Nuit de Dakar');
+        $this->actingAs($c)->get('/sounds?q=dj+atta')->assertOk()->assertSee('Soleil de Cotonou');
+        $this->actingAs($c)->get('/sounds?q=zzzz')->assertOk()->assertSee('Aucun son ne correspond');
+        $this->actingAs($c)->get('/sounds?tab=new')->assertOk()->assertSee('Nuit de Dakar');
+    }
+
+    public function test_decouvrir_les_sons_demande_une_connexion(): void
+    {
+        $this->get('/sounds')->assertRedirect('/login');
+        $this->postJson('/sounds/1/favorite')->assertUnauthorized();
+    }
+
+    public function test_sons_favoris(): void
+    {
+        $a = $this->membre(); $c = $this->membre();
+        $r1 = $this->reelAvecSon($a, ['audio_name' => 'Mon favori']);
+        $this->reelAvecSon($a, ['audio_name' => 'Pas favori']);
+
+        $this->actingAs($c)->get('/sounds?tab=fav')->assertOk()->assertSee('pas encore de son favori');
+        $this->actingAs($c)->postJson('/sounds/'.$r1->sound_id.'/favorite')->assertOk()->assertJson(['favorite' => true]);
+        $this->actingAs($c)->get('/sounds?tab=fav')->assertOk()->assertSee('Mon favori')->assertDontSee('Pas favori');
+        $this->actingAs($c)->get('/sounds/'.$r1->sound_id)->assertOk()->assertSee('Favori');
+        $this->actingAs($c)->postJson('/sounds/'.$r1->sound_id.'/favorite')->assertOk()->assertJson(['favorite' => false]);
+        $this->actingAs($c)->get('/sounds?tab=fav')->assertDontSee('Mon favori');
+
+        // un son interdit ne peut pas être mis en favori ; un favori disparaît avec le son
+        $ferme = $this->reelAvecSon($a, ['audio_name' => 'Ferme', 'allow_sound' => 0]);
+        $this->actingAs($c)->postJson('/sounds/'.$ferme->sound_id.'/favorite')->assertNotFound();
+        $this->actingAs($c)->postJson('/sounds/'.$r1->sound_id.'/favorite')->assertOk();
+        $this->actingAs($a)->delete('/reels/'.$r1->id)->assertSuccessful();
+        $this->assertSame(0, \DB::table('sound_favorites')->count());
+    }
 }
