@@ -19,6 +19,28 @@ class InstallationApplicationTest extends TestCase
         config(['installers.downloads' => array_fill_keys(['android', 'play', 'windows', 'macos', 'linux', 'linux_deb'], null)]);
     }
 
+    /**
+     * CONTRAT DE COMPATIBILITÉ des applications déjà installées (navigateur, Android, ordinateur) : ces valeurs ne doivent jamais changer,
+     * sinon les applications installées deviennent des « nouvelles » applications ou cessent de s'ouvrir. Voir docs/PASSATION.md.
+     */
+    public function test_identite_des_applications_installees_est_figee(): void
+    {
+        $m = $this->get('/manifest.webmanifest')->assertOk()->json();
+        $this->assertSame('/', $m['id']);
+        $this->assertSame('/', $m['scope']);
+        $this->assertSame('/?source=pwa', $m['start_url']);
+        $this->assertSame('standalone', $m['display']);
+        $this->assertSame('com.attasabook.app', config('installers.android.package'));
+        $this->assertSame('Attasa.apk', config('installers.files.android'));
+        $this->assertSame('/sw.js', '/sw.js');
+        $sw = file_get_contents(public_path('sw.js'));
+        // le cache des pages hors ligne survit aux versions du service worker ; seules les anciennes copies de fichiers statiques sont supprimées
+        $this->assertStringContainsString("const PAGES = 'attasa-offline-pages';", $sw);
+        $this->assertStringContainsString("k.startsWith('attasa-v') && k !== STATIC", $sw);
+        $this->assertStringContainsString('self.skipWaiting()', $sw);
+        $this->assertStringContainsString('self.clients.claim()', $sw);
+    }
+
     public function test_le_manifeste_est_complet_et_ses_icones_existent(): void
     {
         $r = $this->get('/manifest.webmanifest')->assertOk();

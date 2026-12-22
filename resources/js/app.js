@@ -3,6 +3,16 @@
  * Alpine.js stores + composants + Echo WebSocket + PWA
  */
 
+// Application restée ouverte pendant une mise à jour : un morceau de code chargé à la demande (nom haché) n'existe plus sur le serveur.
+// On recharge la page une seule fois pour récupérer la nouvelle version au lieu de laisser une fonction cassée.
+window.addEventListener('vite:preloadError', (e) => {
+    e.preventDefault();
+    if (sessionStorage.getItem('attasa_reloaded_for_update') === '1') return;
+    sessionStorage.setItem('attasa_reloaded_for_update', '1');
+    window.location.reload();
+});
+window.addEventListener('load', () => setTimeout(() => sessionStorage.removeItem('attasa_reloaded_for_update'), 15000));
+
 import './bootstrap.js';
 import { registerLive } from './live.js';
 import { registerLiveFeed } from './live-feed.js';

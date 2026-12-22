@@ -36,6 +36,14 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2027-01-14 (fin) — Applications déjà installées : contrat de compatibilité
+Le propriétaire utilise déjà l'application installée ; **aucune mise à jour ne doit la faire cesser de fonctionner**. Règles à respecter (le test `test_identite_des_applications_installees_est_figee` verrouille les premières) :
+- **Ne jamais changer** : `id` (`/`), `scope` (`/`) et `start_url` (`/?source=pwa`) du manifeste ; le chemin `/sw.js` ; le paquet Android `com.attasabook.app` et la clé de signature ; les noms de fichiers des installateurs.
+- **Domaine** : la production est `https://attasa.169.58.169.169.sslip.io` (l'adresse `attasa.artbenshow.com` n'est que dans l'environnement de préproduction de Coolify). Une application installée est liée à son domaine : **ne jamais rediriger** l'ancien domaine vers un nouveau ; en ajouter un second dans Coolify sans retirer le premier.
+- L'application Android/ordinateur ne contient que l'adresse du site : une mise à jour du site la met à jour sans réinstallation. Le workflow « Applications » vise maintenant l'adresse de production par défaut (variable GitHub `APP_URL` pour la remplacer) ; avant, il visait `attasabook.com`, qui n'existe pas.
+- Service worker : le cache hors ligne des pages survit aux versions ; `/build/*` est haché ; une application restée ouverte pendant un déploiement se recharge seule une fois si un morceau de code a disparu (`vite:preloadError`).
+- Base de données : migrations additives seulement (pas de suppression/renommage de colonne utilisée par l'ancien code pendant un déploiement).
+
 ### 2027-01-14 (suite) — Installation : bandeau sur le web
 - **Bandeau d'installation** (`partials/pwa.blade.php`, `resources/js/pwa.js`) : en plus de l'invite native (Chrome/Edge/Android) et du mode d'emploi iPhone, un **bouton « Télécharger »** propose le fichier de l'application correspondant à l'appareil (Android, Windows, Mac, Linux) quand il est publié, et les navigateurs sans invite (Firefox, Safari bureau, Samsung…) reçoivent le bandeau après 5 s avec « Toutes les options » (`/installer`). Masquable 14 jours.
 - **Publier les applications** : aucune release n'existe encore. Les sessions de l'assistant ne peuvent pas pousser de tag (refusé par le dépôt) : le propriétaire crée la release `v1.0.0` depuis GitHub (Releases → Draft a new release → tag `v1.0.0` → Publish), ce qui lance le workflow « Applications ». Coolify a déjà `INSTALLERS_GITHUB_REPO`, `ANDROID_PACKAGE`, `ANDROID_SHA256_FINGERPRINTS`. L'APK n'est produit que si les secrets GitHub `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` existent (non vérifiables depuis une session).

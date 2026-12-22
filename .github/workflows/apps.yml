@@ -20,7 +20,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  SITE_URL: ${{ vars.APP_URL || 'https://attasabook.com' }}
+  # Adresse réelle de production (celle des applications déjà installées). Une variable GitHub APP_URL la remplace le jour où un domaine propre est ajouté.
+  SITE_URL: ${{ vars.APP_URL || 'https://attasa.169.58.169.169.sslip.io' }}
 
 jobs:
   android:
