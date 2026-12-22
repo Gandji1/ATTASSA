@@ -119,6 +119,14 @@ class PasserellesPaiementTest extends TestCase
 
         $this->fake(['api.fedapay.com/v1/balances' => Http::response(['message' => 'Unauthenticated'], 401)]);
         $this->actingAs($this->admin())->post('/admin/payment-providers/fedapay/test')->assertSessionHas('error');
+
+        // Recharge refusée pour clé invalide : le membre voit « indisponible », l'administrateur voit la vraie raison (clé live en mode sandbox)
+        PaymentProvider::where('key', 'fedapay')->update(['mode' => 'sandbox']); PaymentProvider::flush();
+        $this->fake(['api.fedapay.com/*' => Http::response(['message' => 'Erreur d\'authentification.'], 401)]);
+        $this->actingAs(User::factory()->create(['phone' => '+22990123456']))->postJson('/wallet/topup', ['amount' => 1000])->assertStatus(502);
+        $msg = PaymentProvider::row('fedapay')->fresh()->last_test_message;
+        $this->assertStringContainsString('clé de production (sk_live_', $msg);
+        $this->assertStringNotContainsString('SECRET1234', $msg);
     }
 
     // ───── Routage ─────

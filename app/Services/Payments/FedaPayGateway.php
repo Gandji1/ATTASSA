@@ -57,6 +57,13 @@ class FedaPayGateway implements TopupGateway
             'customer'           => $customer,
         ]);
         $t = Json::object($r->json(), 'transaction');
+        if ($r->status() === 401 || $r->status() === 403) {
+            // Clé refusée : l'administrateur voit la raison probable sur la page « Passerelles de paiement » sans attendre un test
+            $hint = self::authHint();
+            PaymentProvider::where('key', self::KEY)->update(['last_test_at' => now(), 'last_test_ok' => false, 'last_test_message' => $hint]);
+            PaymentProvider::flush();
+            throw new PaymentGatewayException('FedaPay a refusé la clé : '.$hint);
+        }
         if (! $r->successful() || empty($t['id'])) {
             throw new PaymentGatewayException('FedaPay a refusé la demande : '.Json::error($r->json(), $r->status()));
         }
@@ -108,6 +115,21 @@ class FedaPayGateway implements TopupGateway
         ];
     }
 
+    /**
+     * Pourquoi FedaPay refuse la clé : on compare le TYPE de la clé saisie (sk_live_, sk_sandbox_, pk_… : jamais sa valeur) au mode choisi.
+     */
+    public static function authHint(): string
+    {
+        $key = trim((string) PaymentProvider::credential(self::KEY, 'secret_key'));
+        $mode = PaymentProvider::modeOf(self::KEY);
+        $base = 'Clé refusée par FedaPay (erreur d\'authentification). ';
+        if (str_starts_with($key, 'pk_')) return $base.'Vous avez saisi la clé PUBLIQUE (pk_…) : il faut la clé SECRÈTE (sk_live_… ou sk_sandbox_…).';
+        if (str_starts_with($key, 'sk_sandbox_') && $mode === 'live') return $base.'C\'est une clé d\'essai (sk_sandbox_…) mais le mode est « Production (live) » : passez le mode sur « Essais (sandbox) », ou saisissez la clé sk_live_….';
+        if (str_starts_with($key, 'sk_live_') && $mode === 'sandbox') return $base.'C\'est une clé de production (sk_live_…) mais le mode est « Essais (sandbox) » : passez le mode sur « Production (live) ».';
+        if (! str_starts_with($key, 'sk_')) return $base.'La clé ne commence pas par sk_live_ ou sk_sandbox_ : recopiez la « Clé secrète » depuis FedaPay → Paramètres → Clés API, sans espace.';
+        return $base.'La clé a la bonne forme mais FedaPay la rejette : vérifiez qu\'elle est complète, qu\'elle n\'a pas été régénérée depuis, et que le compte FedaPay est activé (compte entreprise validé pour la production).';
+    }
+
     public function testConnection(): array
     {
         if (! $this->configured()) return ['ok' => false, 'message' => 'Clé secrète FedaPay manquante.'];
@@ -116,7 +138,7 @@ class FedaPayGateway implements TopupGateway
         } catch (\Throwable $e) {
             return ['ok' => false, 'message' => 'FedaPay injoignable : '.$e->getMessage()];
         }
-        if ($r->status() === 401 || $r->status() === 403) return ['ok' => false, 'message' => 'Clé refusée par FedaPay (mode '.PaymentProvider::modeOf(self::KEY).' : une clé « sandbox » ne marche pas en live, et inversement).'];
+        if ($r->status() === 401 || $r->status() === 403) return ['ok' => false, 'message' => $this->authHint()];
         if (! $r->successful()) return ['ok' => false, 'message' => 'FedaPay a répondu : '.Json::error($r->json(), $r->status())];
 
         $soldes = array_map(fn ($b) => number_format((float) ($b['amount'] ?? 0), 0, ',', ' ').' XOF', Json::list($r->json(), 'balance'));
