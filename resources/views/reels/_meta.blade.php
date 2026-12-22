@@ -1,6 +1,7 @@
 {{-- Informations propres au reel (musique, remix, duo, collage, son) sous la carte de publication --}}
 @php
     $son = $reel->sound;
+    if ($son && $son->visibility !== 'public' && (auth()->id() !== $son->user_id)) $son = null;   // son privé de l'auteur : pas de lien vers sa fiche
     $orig = $reel->originalReel;
     $peutDuo = $reel->allowsDuet(); $peutCollage = $reel->allowsStitch(); $peutSon = $son && $reel->allowsSound();
     $peutCreer = $peutDuo || $peutCollage || $peutSon || $reel->allow_remix;
@@ -14,7 +15,7 @@
             <span class="basis-full">
                 <x-icon name="message" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" />
                 @if(isset($quotes[$reel->id]))
-                    Réponse à <b>{{ $quotes[$reel->id]['name'] }}</b> : <a href="{{ $quotes[$reel->id]['url'] }}" class="hover:underline italic">« {{ $quotes[$reel->id]['text'] }} »</a>
+                    Réponse à <b>{{ $quotes[$reel->id]['name'] }}</b> : @if($quotes[$reel->id]['url'])<a href="{{ $quotes[$reel->id]['url'] }}" class="hover:underline italic">« {{ $quotes[$reel->id]['text'] }} »</a>@else<span class="italic">« {{ $quotes[$reel->id]['text'] }} »</span>@endif
                 @elseif($reel->original_reel_id && $orig)
                     <a href="{{ route('reels.show', $orig) }}" class="hover:underline">Réponse à un commentaire sur le reel de {{ $orig->user->full_name }}</a>
                 @else

@@ -497,9 +497,9 @@ class ReelsDuoCollageSonTest extends TestCase
         $this->assertSame($com->id, $reel->reply_comment_id);
         $this->assertSame($orig->id, $reel->original_reel_id);
 
-        // auteur du commentaire : « votre commentaire » ; auteur du reel : « un commentaire sur votre reel »
+        // auteur du commentaire : « votre commentaire » ; auteur du reel : « un commentaire sur votre publication »
         $this->assertStringContainsString('votre commentaire', $fan->notifications()->latest()->first()->data['message']);
-        $this->assertStringContainsString('sur votre reel', $auteur->notifications()->latest()->first()->data['message']);
+        $this->assertStringContainsString('sur votre publication', $auteur->notifications()->latest()->first()->data['message']);
         $this->assertSame(0, $moi->notifications()->count());
 
         // le commentaire renvoie vers la réponse vidéo ; le reel cite le commentaire
@@ -551,22 +551,86 @@ class ReelsDuoCollageSonTest extends TestCase
         $this->get('/reels/create?mode=reply&comment=1')->assertRedirect('/login');
     }
 
-    public function test_commentaire_supprime_garde_la_reponse_sans_citation(): void
+    public function test_commentaire_supprime_la_reponse_garde_sa_citation(): void
     {
         $auteur = $this->membre(); $fan = $this->membre(); $moi = $this->membre();
         $orig = $this->reelAvecSon($auteur); $com = $this->commenter($fan, $orig);
         $reel = Reel::findOrFail($this->monter($moi, ['duration' => 3, 'reply_comment_id' => $com->id], $this->clip(3))->json('reel_id'));
+        $this->assertSame('Super reel, merci !', $reel->reply_quote_text);
         $com->delete();
+        // la bulle est de toute façon dans la vidéo : la citation reste affichée, sans lien vers le commentaire disparu
         $page = $this->actingAs($auteur)->get('/reels/'.$reel->id)->assertOk()->getContent();
-        $this->assertStringNotContainsString('Super reel, merci !', $page);
-        $this->assertStringContainsString('Réponse à un commentaire', $page);
+        $this->assertStringContainsString('Super reel, merci !', $page);
+        $this->assertStringContainsString($fan->full_name, $page);
+        $this->assertSame('reply', $reel->fresh()->remix_type);
     }
 
-    public function test_menu_reponse_video_absent_hors_reels(): void
+    public function test_reponse_par_video_a_un_commentaire_d_une_publication_ordinaire(): void
     {
-        $membre = $this->membre(); $autre = $this->membre();
-        $post = \App\Models\Post::factory()->create(['user_id' => $autre->id]);
-        \App\Models\Comment::create(['post_id' => $post->id, 'user_id' => $autre->id, 'content' => 'Salut']);
-        $this->assertFalse($this->actingAs($membre)->getJson('/posts/'.$post->id.'/comments')->assertOk()->json('data.0.can_video_reply'));
+        $auteur = $this->membre(); $fan = $this->membre(); $moi = $this->membre();
+        $post = \App\Models\Post::factory()->create(['user_id' => $auteur->id, 'privacy' => 'public']);
+        $com = \App\Models\Comment::create(['post_id' => $post->id, 'user_id' => $fan->id, 'content' => 'Belle photo !']);
+
+        $this->assertTrue($this->actingAs($moi)->getJson('/posts/'.$post->id.'/comments')->assertOk()->json('data.0.can_video_reply'));
+        $this->actingAs($moi)->get('/reels/create?mode=reply&comment='.$com->id)->assertOk()->assertSee('Belle photo !')->assertSee('sur la publication de', false);
+        $reel = Reel::findOrFail($this->monter($moi, ['duration' => 3, 'reply_comment_id' => $com->id], $this->clip(3))->assertCreated()->json('reel_id'));
+        $this->assertSame('reply', $reel->remix_type);
+        $this->assertNull($reel->original_reel_id);
+        $this->assertSame($com->id, $reel->reply_comment_id);
+        $this->assertStringContainsString('votre commentaire', $fan->notifications()->latest()->first()->data['message']);
+        $this->assertStringContainsString('sur votre publication', $auteur->notifications()->latest()->first()->data['message']);
+
+        $json = $this->actingAs($fan)->getJson('/posts/'.$post->id.'/comments')->json('data.0');
+        $this->assertSame(1, $json['video_reply']['count']);
+        $page = $this->actingAs($auteur)->get('/reels/'.$reel->id)->assertOk()->getContent();
+        $this->assertStringContainsString('Belle photo !', $page);
+        $this->assertStringContainsString(route('posts.show', $post), $page, 'La citation mène à la publication.');
+
+        // publication privée : refusée à un tiers
+        $secret = \App\Models\Post::factory()->create(['user_id' => $auteur->id, 'privacy' => 'only_me']);
+        $comS = \App\Models\Comment::create(['post_id' => $secret->id, 'user_id' => $auteur->id, 'content' => 'Note perso']);
+        $this->monter($moi, ['duration' => 3, 'reply_comment_id' => $comS->id])->assertStatus(422);
+    }
+
+    public function test_un_membre_peut_refuser_les_reponses_par_video_a_ses_commentaires(): void
+    {
+        $auteur = $this->membre(); $fan = $this->membre(); $moi = $this->membre();
+        $orig = $this->reelAvecSon($auteur); $com = $this->commenter($fan, $orig);
+        $this->actingAs($fan)->putJson('/settings/privacy', ['reel_allow_video_reply' => false])->assertOk();
+        $this->assertFalse($fan->fresh()->reel_allow_video_reply);
+
+        $this->assertFalse($this->actingAs($moi)->getJson('/posts/'.$orig->post_id.'/comments')->json('data.0.can_video_reply'));
+        $this->monter($moi, ['duration' => 3, 'reply_comment_id' => $com->id])->assertStatus(403);
+        $this->actingAs($moi)->get('/reels/create?mode=reply&comment='.$com->id)->assertStatus(403);
+        // lui-même peut toujours répondre à son propre commentaire
+        $this->assertTrue($this->actingAs($fan)->getJson('/posts/'.$orig->post_id.'/comments')->json('data.0.can_video_reply'));
+        $this->monter($fan, ['duration' => 3, 'reply_comment_id' => $com->id], $this->clip(3))->assertCreated();
+        // le réglage se rouvre
+        $this->actingAs($fan)->putJson('/settings/privacy', ['reel_allow_video_reply' => true])->assertOk();
+        $this->assertTrue($this->actingAs($moi)->getJson('/posts/'.$orig->post_id.'/comments')->json('data.0.can_video_reply'));
+    }
+
+    public function test_photo_du_commentateur_servie_par_notre_domaine_pour_la_bulle(): void
+    {
+        $auteur = $this->membre(); $fan = $this->membre(); $moi = $this->membre();
+        $orig = $this->reelAvecSon($auteur); $com = $this->commenter($fan, $orig);
+        // sans photo de profil : 404 (le studio dessine l'initiale)
+        $this->actingAs($moi)->get('/comments/'.$com->id.'/reply-avatar')->assertNotFound();
+
+        $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==');
+        Storage::disk('s3')->put('avatars/fan.png', $png);
+        $fan->forceFill(['avatar' => 'avatars/fan.png'])->save();
+        $r = $this->actingAs($moi)->get('/comments/'.$com->id.'/reply-avatar')->assertOk()->assertHeader('Content-Type', 'image/png');
+        $this->assertSame($png, $r->getContent());
+        $page = $this->actingAs($moi)->get('/reels/create?mode=reply&comment='.$com->id)->assertOk()->getContent();
+        $this->assertStringContainsString('reply-avatar', $page);
+        $this->assertStringNotContainsString('http', substr($page, strpos($page, 'reply-avatar') - 40, 40), 'Adresse relative : même domaine, donc dessinable.');
+
+        // mêmes contrôles que la réponse : reel privé, commentaire inexistant
+        $prive = $this->reelAvecSon($auteur, ['privacy' => 'only_me']); $comP = $this->commenter($auteur, $prive);
+        $this->actingAs($moi)->get('/comments/'.$comP->id.'/reply-avatar')->assertStatus(422);
+        $this->actingAs($moi)->get('/comments/999999/reply-avatar')->assertNotFound();
+        auth()->logout();
+        $this->get('/comments/'.$com->id.'/reply-avatar')->assertRedirect('/login');
     }
 }

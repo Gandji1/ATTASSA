@@ -473,7 +473,7 @@ Alpine.data('reelStudio', (cfg) => withTrim({
     addReplyBubble() {
         const r = this.cfg.reply; if (!r || this._bubbleDone) return;
         this._bubbleDone = true;
-        this.overlays.push({ id: ++this._ovId, kind: 'bubble', text: r.text, label: 'Réponse à ' + r.name, color: '#ffffff', style: 'plain', size: 4.4, x: 50, y: 15, rot: 0, a: 0, b: 100 });
+        this.overlays.push({ id: ++this._ovId, kind: 'bubble', text: r.text, label: 'Réponse à ' + r.name, avatar: r.avatar || '', initial: r.initial || '', color: '#ffffff', style: 'plain', size: 4.4, x: 50, y: 15, rot: 0, a: 0, b: 100 });
     },
     /** Proportions de l'image finale : toile 404×720 pour un duo ou un collage, sinon celles de la vidéo. */
     get frameAspect() { return this.isDuet || this.isStitch ? 404 / 720 : (this.vidAspect > 0.2 && this.vidAspect < 5 ? this.vidAspect : 9 / 16); },
@@ -497,7 +497,7 @@ Alpine.data('reelStudio', (cfg) => withTrim({
             width: 'max-content', touchAction: 'none', cursor: 'grab', userSelect: 'none', fontSize: fs + 'px', lineHeight: 1.2, textAlign: 'center', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', maxWidth: '86%',
             outline: o.id === this.sel ? '2px dashed rgba(255,255,255,.9)' : 'none', outlineOffset: '4px' };
         if (o.kind === 'emoji') return { ...base, lineHeight: 1 };
-        if (o.kind === 'bubble') return { ...base, textAlign: 'left', fontWeight: 600, color: '#111111', background: '#ffffff', padding: '.5em .8em', borderRadius: '.9em', boxShadow: '0 2px 10px rgba(0,0,0,.35)', maxWidth: '82%', fontFamily: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif' };
+        if (o.kind === 'bubble') return { ...base, display: 'flex', alignItems: 'flex-start', gap: '.55em', textAlign: 'left', fontWeight: 600, color: '#111111', background: '#ffffff', padding: '.5em .8em', borderRadius: '.9em', boxShadow: '0 2px 10px rgba(0,0,0,.35)', maxWidth: '82%', fontFamily: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif' };
         const t = { ...base, fontWeight: 800, color: o.color, fontFamily: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif' };
         if (o.style === 'box') return { ...t, color: this.ovContrast(o.color), background: o.color, padding: '.25em .55em', borderRadius: '.35em' };
         if (o.style === 'outline') return { ...t, WebkitTextStroke: (fs * 0.16) + 'px ' + this.ovContrast(o.color), paintOrder: 'stroke fill' };
@@ -569,7 +569,13 @@ Alpine.data('reelStudio', (cfg) => withTrim({
             g.textAlign = 'center'; g.textBaseline = 'middle';
             g.translate(o.x / 100 * W, o.y / 100 * H); g.rotate(o.rot * Math.PI / 180);
             if (o.kind === 'bubble') {
-                const lab = fs * 0.72, padX = fs * 0.8, padY = fs * 0.5, maxW = W * 0.82 - padX * 2, lines = [];
+                // photo de profil de l'auteur du commentaire (servie par notre domaine pour pouvoir être dessinée), sinon son initiale
+                const av = fs * 1.9, gap = fs * 0.55;
+                let img = null;
+                if (o.avatar) {
+                    img = await new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = o.avatar; });
+                }
+                const lab = fs * 0.72, padX = fs * 0.8, padY = fs * 0.5, maxW = W * 0.82 - padX * 2 - av - gap, lines = [];
                 g.textAlign = 'left'; g.font = '600 ' + fs + 'px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
                 for (const raw of o.text.split('\n')) {
                     let line = '';
@@ -581,14 +587,21 @@ Alpine.data('reelStudio', (cfg) => withTrim({
                 g.font = '700 ' + lab + 'px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
                 const labW = g.measureText(o.label).width;
                 g.font = '600 ' + fs + 'px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
-                const textW = Math.max(...lines.map(l => g.measureText(l).width)), bw = Math.min(W * 0.82, Math.max(textW, labW) + padX * 2), lh = fs * 1.25;
-                const bh = padY * 2 + lab * 1.3 + lines.length * lh;
+                const textW = Math.max(...lines.map(l => g.measureText(l).width)), bw = Math.min(W * 0.82, Math.max(textW, labW) + padX * 2 + av + gap), lh = fs * 1.25;
+                const bh = padY * 2 + Math.max(av, lab * 1.3 + lines.length * lh);
                 g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = fs * 0.5; g.shadowOffsetY = fs * 0.12; g.fillStyle = '#ffffff';
                 g.beginPath(); g.roundRect ? g.roundRect(-bw / 2, -bh / 2, bw, bh, fs * 0.9) : g.rect(-bw / 2, -bh / 2, bw, bh); g.fill();
-                g.shadowColor = 'transparent'; g.shadowBlur = 0; g.shadowOffsetY = 0; g.textBaseline = 'top';
-                g.fillStyle = '#6b7280'; g.font = '700 ' + lab + 'px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'; g.fillText(o.label, -bw / 2 + padX, -bh / 2 + padY);
+                g.shadowColor = 'transparent'; g.shadowBlur = 0; g.shadowOffsetY = 0;
+                const ax = -bw / 2 + padX, ay = -bh / 2 + padY;
+                g.save(); g.beginPath(); g.arc(ax + av / 2, ay + av / 2, av / 2, 0, Math.PI * 2); g.clip();
+                if (img) g.drawImage(img, ax, ay, av, av);
+                else { g.fillStyle = '#f97316'; g.fillRect(ax, ay, av, av); g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 ' + av * 0.5 + 'px system-ui, sans-serif'; g.fillText(o.initial || '?', ax + av / 2, ay + av / 2 + av * 0.03); }
+                g.restore();
+                const tx = ax + av + gap;
+                g.textAlign = 'left'; g.textBaseline = 'top';
+                g.fillStyle = '#6b7280'; g.font = '700 ' + lab + 'px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'; g.fillText(o.label, tx, ay);
                 g.fillStyle = '#111111'; g.font = '600 ' + fs + 'px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
-                lines.forEach((l, i) => g.fillText(l, -bw / 2 + padX, -bh / 2 + padY + lab * 1.3 + i * lh));
+                lines.forEach((l, i) => g.fillText(l, tx, ay + lab * 1.3 + i * lh));
             } else if (o.kind === 'emoji') {
                 g.font = fs + 'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; g.fillText(o.text, 0, 0);
             } else {
@@ -772,6 +785,98 @@ Alpine.data('reelStudio', (cfg) => withTrim({
         };
         x.onerror = () => { this.err = 'Connexion perdue pendant l\'envoi : réessayez.'; this.envoi = false; };
         x.send(fd);
+    },
+}));
+
+/** Ajouter un son : fichier audio ou vidéo de n'importe quel format, ou enregistrement de la voix / d'un son ambiant. */
+Alpine.data('soundAdd', (cfg) => ({
+    open: !!cfg.open, mode: 'file', file: null, title: '', artist: '', category: '', visibility: 'private', rights: false, start: 0,
+    rec: false, recSecs: 0, recUrl: '', recErr: '', busy: false, pct: 0, err: '', _mr: null, _chunks: [], _tick: null, _stream: null,
+    get recMax() { return 300; },
+    get ready() { return !!this.file; },
+    fmt(t) { t = Math.max(0, Math.round(t)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); },
+    pick(e) {
+        const f = e.target.files && e.target.files[0]; if (!f) return;
+        this.file = f; this.recUrl = ''; this.err = '';
+        if (!this.title) this.title = f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').slice(0, 80);
+    },
+    async startRec() {
+        this.recErr = ''; this.err = '';
+        if (!navigator.mediaDevices || !window.MediaRecorder) { this.recErr = 'Votre navigateur ne permet pas l\'enregistrement. Importez plutôt un fichier.'; return; }
+        try {
+            this._stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } });
+        } catch (e) { this.recErr = 'Le micro est inaccessible : autorisez-le dans votre navigateur puis réessayez.'; return; }
+        const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'].find(m => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) || '';
+        this._chunks = [];
+        this._mr = new MediaRecorder(this._stream, mime ? { mimeType: mime } : undefined);
+        this._mr.ondataavailable = (ev) => { if (ev.data && ev.data.size) this._chunks.push(ev.data); };
+        this._mr.onstop = () => {
+            this._stream.getTracks().forEach(t => t.stop());
+            const type = this._mr.mimeType || mime || 'audio/webm';
+            const ext = type.includes('mp4') ? 'm4a' : type.includes('ogg') ? 'ogg' : 'webm';
+            const blob = new Blob(this._chunks, { type });
+            if (blob.size < 500) { this.recErr = 'Rien n\'a été enregistré : réessayez.'; return; }
+            this.file = new File([blob], 'enregistrement.' + ext, { type });
+            this.recUrl = URL.createObjectURL(blob);
+            if (!this.title) this.title = 'Mon enregistrement';
+        };
+        this.file = null; this.recUrl = ''; this.recSecs = 0; this.rec = true;
+        this._mr.start(1000);
+        this._tick = setInterval(() => { this.recSecs++; if (this.recSecs >= this.recMax) this.stopRec(); }, 1000);
+    },
+    stopRec() { clearInterval(this._tick); this.rec = false; if (this._mr && this._mr.state !== 'inactive') this._mr.stop(); },
+    resetRec() { this.file = null; this.recUrl = ''; this.recSecs = 0; },
+    submit() {
+        this.err = '';
+        if (!this.file) { this.err = 'Choisissez un fichier ou faites un enregistrement.'; return; }
+        if (!this.title.trim()) { this.err = 'Donnez un titre à votre son.'; return; }
+        if (this.visibility === 'public' && !this.rights) { this.err = 'Pour partager un son avec tout le monde, confirmez que vous avez le droit de l\'utiliser.'; return; }
+        const fd = new FormData();
+        fd.set('file', this.file, this.file.name); fd.set('title', this.title.trim()); fd.set('artist', this.artist.trim());
+        fd.set('category', this.category); fd.set('visibility', this.visibility); fd.set('rights', this.rights ? 1 : 0);
+        fd.set('origin', this.recUrl ? 'record' : 'upload'); if (this.start > 0) fd.set('start', this.start);
+        this.busy = true; this.pct = 0;
+        const x = new XMLHttpRequest();
+        x.open('POST', cfg.url); x.setRequestHeader('X-CSRF-TOKEN', window.csrfToken); x.setRequestHeader('Accept', 'application/json');
+        x.upload.onprogress = (ev) => { if (ev.lengthComputable) this.pct = Math.round(ev.loaded / ev.total * 100); };
+        x.onload = () => {
+            let d = {}; try { d = JSON.parse(x.responseText); } catch {}
+            if (x.status >= 200 && x.status < 300) { location.href = cfg.mine; return; }
+            this.err = d.message || (d.errors ? Object.values(d.errors)[0][0] : 'Erreur pendant l\'envoi, réessayez.'); this.busy = false;
+        };
+        x.onerror = () => { this.err = 'Connexion perdue pendant l\'envoi : réessayez.'; this.busy = false; };
+        x.send(fd);
+    },
+}));
+
+/** Une ligne de « Mes sons » : suivi du traitement, renommage, partage privé/public, suppression. */
+Alpine.data('soundRow', (cfg) => ({
+    status: cfg.status, error: cfg.error || '', title: cfg.title, visibility: cfg.visibility, edit: false, draft: '', gone: false, audioUrl: cfg.audioUrl || '', duration: cfg.duration || 0,
+    init() { if (this.status === 'processing') this.poll(0); },
+    poll(n) {
+        setTimeout(async () => {
+            try {
+                const d = await (await fetch(cfg.statusUrl, { headers: { 'Accept': 'application/json' } })).json();
+                this.status = d.status; this.error = d.error || '';
+                if (d.status === 'ready') { location.reload(); return; }
+                if (d.status === 'failed') return;
+            } catch {}
+            this.poll(n + 1);
+        }, Math.min(6000, 1500 + n * 500));
+    },
+    save(data) { return window.act(cfg.url, 'PUT', data); },
+    async rename() {
+        const t = this.draft.trim(); if (!t || t === this.title) { this.edit = false; return; }
+        try { await this.save({ title: t }); this.title = t; this.edit = false; toast('Titre modifié'); } catch (e) {}
+    },
+    async toggleVis() {
+        const to = this.visibility === 'public' ? 'private' : 'public';
+        if (to === 'public' && !confirm('Partager ce son avec tout le monde ? Confirmez que vous avez le droit de l\'utiliser (c\'est votre voix, votre création, ou un son libre de droits).')) return;
+        try { await this.save({ visibility: to, rights: to === 'public' ? 1 : 0 }); this.visibility = to; toast(to === 'public' ? 'Son partagé' : 'Son rendu privé'); } catch (e) {}
+    },
+    async remove() {
+        if (!confirm('Supprimer ce son ? Les reels déjà publiés avec ce son ne changent pas.')) return;
+        try { await window.act(cfg.url, 'DELETE'); this.gone = true; toast('Son supprimé'); } catch (e) {}
     },
 }));
 
@@ -2203,7 +2308,9 @@ Alpine.data('shareLinks', (url, title, text) => ({
 
     async native() {
         try {
-            await navigator.share({ title: this.title, text: this.text, url: this.url });
+            // Le lien est mis dans le texte lui-même : plusieurs applications (WhatsApp, SMS…) ignorent le champ « url » quand un texte est présent.
+            const text = this.text && this.text.includes(this.url) ? this.text : [this.text || this.title, this.url].filter(Boolean).join('\n');
+            await navigator.share({ title: this.title, text });
         } catch {
             // L'utilisateur a simplement fermé la fenêtre de partage.
         }

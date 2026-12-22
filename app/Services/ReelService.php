@@ -38,6 +38,8 @@ class ReelService
                 'user_id' => $me->id, 'post_id' => $post->id, 'video_path' => $media->path, 'thumbnail' => $thumb,
                 'duration' => $d['duration'], 'audio_name' => $d['audio_name'] ?? null, 'audio_artist' => $d['audio_artist'] ?? null,
                 'original_reel_id' => $original?->id, 'remix_type' => $type, 'sound_id' => $sound?->id, 'reply_comment_id' => $replyTo?->id,
+                'reply_quote_name' => $replyTo?->user?->full_name ? mb_substr($replyTo->user->full_name, 0, 120) : null,
+                'reply_quote_text' => $replyTo ? mb_substr(trim((string) $replyTo->content) ?: 'GIF', 0, 300) : null,
                 'allow_remix' => $d['allow_remix'] ?? true, 'allow_duet' => $d['allow_duet'] ?? true,
                 'allow_stitch' => $d['allow_stitch'] ?? true, 'allow_sound' => $d['allow_sound'] ?? true,
             ]);
@@ -45,10 +47,11 @@ class ReelService
         });
 
         if ($replyTo) {
-            // Réponse par vidéo : l'auteur du commentaire est prévenu, puis l'auteur du reel s'il est quelqu'un d'autre
+            // Réponse par vidéo : l'auteur du commentaire est prévenu, puis l'auteur de la publication s'il est quelqu'un d'autre
             $owner = $replyTo->user;
+            $postOwner = $replyTo->post?->user;
             if ($owner && $owner->id !== $me->id) $owner->notify(new ReelRemixed($reel, $me, $owner->id));
-            if ($original?->user && $original->user_id !== $me->id && $original->user_id !== $owner?->id) $original->user->notify(new ReelRemixed($reel, $me, $owner?->id));
+            if ($postOwner && $postOwner->id !== $me->id && $postOwner->id !== $owner?->id) $postOwner->notify(new ReelRemixed($reel, $me, $owner?->id));
         } elseif ($original && $original->user_id !== $me->id && $original->user) {
             $original->user->notify(new ReelRemixed($reel, $me));
         }
@@ -56,18 +59,26 @@ class ReelService
     }
 
     /**
-     * Le commentaire auquel on veut répondre par une vidéo, avec le reel qui le porte. Refuse (404/403/422) si le reel ou le commentaire
-     * n'est pas visible par le membre, si les commentaires sont fermés pour lui, ou si le commentaire a été supprimé.
-     * @return array{0:Comment,1:Reel}
+     * Le commentaire auquel on veut répondre par une vidéo, et sa publication. Refuse (422/403) si la publication n'est pas visible par le membre,
+     * si les commentaires sont fermés pour lui, si le commentaire a été supprimé ou si son auteur refuse les réponses par vidéo.
+     * Sur un reel, le reel est renvoyé (il devient l'original du lien) ; sur toute autre publication, null.
+     * @return array{0:Comment,1:?Reel}
      */
     public function replyTarget(User $me, int $commentId): array
     {
-        $comment = Comment::with(['user', 'post'])->find($commentId);
+        $comment = Comment::with(['user', 'post.user'])->find($commentId);
         abort_unless($comment && $comment->post, 422, 'Ce commentaire n\'existe plus.');
-        $reel = Reel::visibleTo($me)->where('post_id', $comment->post_id)->with('user')->first();
-        abort_unless($reel, 422, 'Ce commentaire n\'est pas sur un reel que vous pouvez voir.');
-        abort_unless($me->can('comment', $comment->post), 403, 'Les commentaires sont fermés : impossible de répondre par une vidéo.');
-        abort_if(Comment::visibleTo($me, $comment->post)->whereKey($comment->id)->doesntExist(), 422, 'Ce commentaire n\'est pas disponible.');
+        $post = $comment->post;
+        $reel = null;
+        if ($post->type === 'reel') {
+            $reel = Reel::visibleTo($me)->where('post_id', $post->id)->with('user')->first();
+            abort_unless($reel, 422, 'Ce commentaire n\'est pas sur une publication que vous pouvez voir.');
+        } else {
+            abort_unless($me->can('view', $post), 422, 'Ce commentaire n\'est pas sur une publication que vous pouvez voir.');
+        }
+        abort_unless($me->can('comment', $post), 403, 'Les commentaires sont fermés : impossible de répondre par une vidéo.');
+        abort_if(Comment::visibleTo($me, $post)->whereKey($comment->id)->doesntExist(), 422, 'Ce commentaire n\'est pas disponible.');
+        abort_if($comment->user && $comment->user_id !== $me->id && ! $comment->user->reel_allow_video_reply, 403, 'Cette personne n\'autorise pas les réponses par vidéo à ses commentaires.');
         return [$comment, $reel];
     }
 }

@@ -5,7 +5,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 class Reel extends Model {
-    protected $fillable = ['user_id','post_id','video_path','thumbnail','duration','audio_name','audio_artist','audio_path','original_reel_id','views_count','shares_count','allow_remix','remix_type','sound_id','allow_duet','allow_stitch','allow_sound','reply_comment_id'];
+    protected $fillable = ['user_id','post_id','video_path','thumbnail','duration','audio_name','audio_artist','audio_path','original_reel_id','views_count','shares_count','allow_remix','remix_type','sound_id','allow_duet','allow_stitch','allow_sound','reply_comment_id','reply_quote_name','reply_quote_text'];
     protected $casts = ['allow_remix' => 'boolean', 'allow_duet' => 'boolean', 'allow_stitch' => 'boolean', 'allow_sound' => 'boolean', 'duration' => 'integer'];
     public const TYPES = ['duet' => 'Duo', 'stitch' => 'Collage', 'sound' => 'Son', 'reply' => 'Réponse'];
     public function user()         { return $this->belongsTo(User::class); }

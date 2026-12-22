@@ -80,6 +80,7 @@ class SettingsController extends Controller
             'reel_allow_duet'      => 'boolean',
             'reel_allow_stitch'    => 'boolean',
             'reel_allow_sound'     => 'boolean',
+            'reel_allow_video_reply' => 'boolean',
         ]);
         Auth::user()->update($validated);
         return response()->json(['success' => true]);

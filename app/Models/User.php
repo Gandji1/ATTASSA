@@ -31,7 +31,7 @@ class User extends Authenticatable
         'account_type','two_factor_secret','two_factor_recovery_codes','two_factor_confirmed_at',
         'privacy_profile','privacy_friends','privacy_posts_default','privacy_search_email','privacy_search_phone',
         'interests','who_can_add_friends','show_online_status','show_read_receipts','last_seen_at','notification_preferences',
-        'reel_allow_duet','reel_allow_stitch','reel_allow_sound',
+        'reel_allow_duet','reel_allow_stitch','reel_allow_sound','reel_allow_video_reply',
     ];
 
     protected $hidden = ['password','remember_token','two_factor_secret','two_factor_recovery_codes'];
@@ -53,6 +53,7 @@ class User extends Authenticatable
         'show_online_status'        => 'boolean',
         'show_read_receipts'        => 'boolean',
         'reel_allow_duet'           => 'boolean',
+        'reel_allow_video_reply'    => 'boolean',
         'reel_allow_stitch'         => 'boolean',
         'reel_allow_sound'          => 'boolean',
         'two_factor_recovery_codes' => 'array',

@@ -68,21 +68,48 @@ class ReelController extends Controller
     }
 
     /**
-     * Pour les reels qui répondent à un commentaire : la citation (auteur + texte) à afficher, seulement si le membre peut voir
-     * le reel d'origine et ce commentaire (blocages, comptes masqués). Clé : id du reel.
-     * @return array<int,array{name:string,text:string,url:string}>
+     * Pour les reels qui répondent à un commentaire : la citation (auteur + texte) à afficher. Si le commentaire existe encore, elle n'est montrée
+     * que si le membre peut voir la publication et ce commentaire (blocages, comptes masqués) ; s'il a été supprimé, la citation conservée à la
+     * publication de la réponse reste affichée (sans lien). Clé : id du reel.
+     * @return array<int,array{name:string,text:string,url:?string}>
      */
     private function replyQuotes(User $me, $reels): array
     {
         $out = [];
         foreach ($reels as $r) {
-            $c = $r->replyComment; $orig = $r->originalReel;
-            if ($r->remix_type !== 'reply' || ! $c || ! $orig || ! $c->user) continue;
-            $post = Post::find($c->post_id);
-            if (! $post || Reel::visibleTo($me)->whereKey($orig->id)->doesntExist() || Comment::visibleTo($me, $post)->whereKey($c->id)->doesntExist()) continue;
-            $out[$r->id] = ['name' => $c->user->full_name, 'text' => \Illuminate\Support\Str::limit(trim((string) $c->content), 160), 'url' => route('reels.show', $orig)];
+            if ($r->remix_type !== 'reply') continue;
+            $c = $r->replyComment;
+            if ($c && $c->user) {
+                $post = Post::find($c->post_id);
+                if (! $post || Comment::visibleTo($me, $post)->whereKey($c->id)->doesntExist()) continue;
+                $orig = $r->originalReel;
+                if ($post->type === 'reel') {
+                    if (! $orig || Reel::visibleTo($me)->whereKey($orig->id)->doesntExist()) continue;
+                    $url = route('reels.show', $orig);
+                } else {
+                    if (! $me->can('view', $post)) continue;
+                    $url = route('posts.show', $post);
+                }
+                $out[$r->id] = ['name' => $c->user->full_name, 'text' => \Illuminate\Support\Str::limit(trim((string) $c->content) ?: 'GIF', 160), 'url' => $url];
+            } elseif ($r->reply_quote_name && $r->reply_quote_text) {
+                $out[$r->id] = ['name' => $r->reply_quote_name, 'text' => \Illuminate\Support\Str::limit($r->reply_quote_text, 160), 'url' => null];
+            }
         }
         return $out;
+    }
+
+    /**
+     * Photo de profil de l'auteur d'un commentaire, servie depuis notre propre domaine : le studio la dessine dans la bulle incrustée
+     * sur la vidéo, et le navigateur interdit de lire les pixels d'une image venue d'un autre domaine. 404 → le studio dessine l'initiale.
+     */
+    public function replyAvatar(Comment $comment, ReelService $reels)
+    {
+        [$comment] = $reels->replyTarget(Auth::user(), $comment->id);
+        $path = $comment->user?->avatar;
+        $disk = Storage::disk(media_disk());
+        abort_if(! $path || preg_match('#^https?://#i', $path) || ! $disk->exists($path), 404);
+        $mime = ['jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp', 'gif' => 'image/gif'][strtolower(pathinfo($path, PATHINFO_EXTENSION))] ?? 'image/jpeg';
+        return response($disk->get($path), 200, ['Content-Type' => $mime, 'Cache-Control' => 'private, max-age=3600', 'X-Content-Type-Options' => 'nosniff']);
     }
 
     /**
@@ -97,7 +124,8 @@ class ReelController extends Controller
         if ($request->query('mode') === 'reply') {
             // Réponse par vidéo à un commentaire : studio d'un reel ordinaire, avec la bulle du commentaire posée sur la vidéo
             [$comment, $reel] = app(ReelService::class)->replyTarget($me, (int) $request->query('comment'));
-            $reply = ['id' => $comment->id, 'name' => $comment->user->full_name, 'text' => \Illuminate\Support\Str::limit(trim((string) $comment->content) ?: 'GIF', 200), 'reelAuthor' => $reel->user->full_name];
+            $reply = ['id' => $comment->id, 'name' => $comment->user->full_name, 'text' => \Illuminate\Support\Str::limit(trim((string) $comment->content) ?: 'GIF', 200), 'reelAuthor' => $comment->post->user?->full_name ?? 'un membre',
+                'avatar' => route('reels.reply-avatar', $comment, false), 'initial' => mb_strtoupper(mb_substr($comment->user->full_name, 0, 1))];
         } elseif ($mode === 'duet' || $mode === 'stitch') {
             $original = Reel::visibleTo($me)->with('user')->find($request->query('of'));
             abort_unless($original && $original->allows($mode), 404);

@@ -168,11 +168,11 @@ class CommentController extends Controller
         return $out;
     }
 
-    /** Les commentaires d'un reel peuvent recevoir une réponse par vidéo (calculé une fois par publication). */
+    /** Les commentaires d'une publication peuvent recevoir une réponse par vidéo si les commentaires sont ouverts (calculé une fois par publication). */
     private function canVideoReply(Post $post, User $viewer): bool
     {
         static $memo = [];
-        return $memo[$post->id.'-'.$viewer->id] ??= $post->type === 'reel' && $viewer->can('comment', $post);
+        return $memo[$post->id.'-'.$viewer->id] ??= $viewer->can('comment', $post);
     }
 
     private function format(Comment $c, Post $post, User $viewer, ?array $videoReply = null): array
@@ -196,7 +196,7 @@ class CommentController extends Controller
             'can_edit'     => $viewer->can('update', $c),
             'can_delete'   => $viewer->can('delete', $c),
             'can_pin'      => ! $c->parent_id && $viewer->can('update', $post),
-            'can_video_reply' => $this->canVideoReply($post, $viewer),
+            'can_video_reply' => $this->canVideoReply($post, $viewer) && ($c->user_id === $viewer->id || (bool) ($c->user?->reel_allow_video_reply ?? true)),
             'video_reply'  => $videoReply,
         ];
     }

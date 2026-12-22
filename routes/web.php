@@ -368,8 +368,13 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::post('/reels', [ReelController::class, 'store'])->middleware('throttle:uploads')->name('reels.store');
     Route::get('/reels/drafts/{draft}', [ReelController::class, 'draft'])->name('reels.draft');
     Route::get('/reels/drafts/{draft}/status', [ReelController::class, 'draftStatus'])->name('reels.draft.status');
+    Route::get('/comments/{comment}/reply-avatar', [ReelController::class, 'replyAvatar'])->whereNumber('comment')->name('reels.reply-avatar');
     Route::get('/sounds', [SoundController::class, 'index'])->name('sounds.index');
+    Route::post('/sounds', [SoundController::class, 'store'])->middleware('throttle:20,1')->name('sounds.store');
     Route::get('/sounds/{sound}', [SoundController::class, 'show'])->name('sounds.show');
+    Route::get('/sounds/{sound}/status', [SoundController::class, 'status'])->name('sounds.status');
+    Route::put('/sounds/{sound}', [SoundController::class, 'update'])->name('sounds.update');
+    Route::delete('/sounds/{sound}', [SoundController::class, 'destroy'])->name('sounds.destroy');
     Route::post('/sounds/{sound}/favorite', [SoundController::class, 'favorite'])->name('sounds.favorite');
     Route::get('/reels/{reel}', [ReelController::class, 'show'])->name('reels.show');
     Route::put('/reels/{reel}', [ReelController::class, 'update'])->name('reels.update');
@@ -593,7 +598,10 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
             Route::get('/settings', [Admin\AdminSettingsController::class, 'index'])->name('settings.index');
             Route::put('/settings', [Admin\AdminSettingsController::class, 'update'])->name('settings.update');
             Route::post('/settings/reset', [Admin\AdminSettingsController::class, 'reset'])->name('settings.reset');
-            Route::get('/payment-providers', [Admin\PaymentProviderController::class, 'index'])->name('payment-providers.index');
+            Route::get('/sound-library', [Admin\SoundLibraryController::class, 'index'])->name('sound-library.index');
+        Route::post('/sound-library', [Admin\SoundLibraryController::class, 'store'])->middleware('throttle:20,1')->name('sound-library.store');
+        Route::delete('/sound-library/{sound}', [Admin\SoundLibraryController::class, 'destroy'])->name('sound-library.destroy');
+        Route::get('/payment-providers', [Admin\PaymentProviderController::class, 'index'])->name('payment-providers.index');
             Route::put('/payment-providers/{provider}', [Admin\PaymentProviderController::class, 'update'])->name('payment-providers.update');
             Route::post('/payment-providers/{provider}/test', [Admin\PaymentProviderController::class, 'test'])->middleware('throttle:wallet')->name('payment-providers.test');
             Route::post('/finance/withdrawals/{withdrawal}/retry', [Admin\FinanceController::class, 'retryWithdrawal'])->name('finance.withdrawals.retry');

@@ -49,7 +49,7 @@
                     <span><x-icon name="cookie" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Publicité personnalisée : <strong>{{ $u->ad_personalization === true ? 'acceptée' : ($u->ad_personalization === false ? 'refusée' : 'non choisie (publicités non ciblées)') }}</strong></span>
                     <button type="button" class="btn-ghost text-xs" onclick="window.dispatchEvent(new Event('cookie-settings'))">Modifier mon choix</button>
                 </div>
-                <form class="space-y-4" onsubmit="event.preventDefault();const f=Object.fromEntries(new FormData(this));['show_online_status','show_read_receipts','reel_allow_duet','reel_allow_stitch','reel_allow_sound'].forEach(k=>f[k]=f[k]==='1');act('/settings/privacy','PUT',f).then(()=>toast('Confidentialité enregistrée','success'))">
+                <form class="space-y-4" onsubmit="event.preventDefault();const f=Object.fromEntries(new FormData(this));['show_online_status','show_read_receipts','reel_allow_duet','reel_allow_stitch','reel_allow_sound','reel_allow_video_reply'].forEach(k=>f[k]=f[k]==='1');act('/settings/privacy','PUT',f).then(()=>toast('Confidentialité enregistrée','success'))">
                     @foreach([
                         'privacy_profile'       => ['Qui peut voir mon profil ?', ['public'=>'Tout le monde','friends'=>'Mes amis','only_me'=>'Moi uniquement']],
                         'privacy_friends'       => ['Qui peut voir ma liste d\'amis ?', ['public'=>'Tout le monde','friends'=>'Mes amis','only_me'=>'Moi uniquement']],
@@ -61,7 +61,7 @@
                     <div><label class="text-sm font-medium block mb-1">{{ $label }}</label>
                     <select name="{{ $field }}" class="input-field">@foreach($options as $val=>$text)<option value="{{ $val }}" @selected($u->$field === $val)>{{ $text }}</option>@endforeach</select></div>
                     @endforeach
-                    @foreach(['show_online_status'=>'Afficher mon statut « en ligne »','show_read_receipts'=>'Accusés de lecture (messages « vu »)','reel_allow_duet'=>'Reels : autoriser les duos (par défaut)','reel_allow_stitch'=>'Reels : autoriser les collages (par défaut)','reel_allow_sound'=>'Reels : autoriser l\'usage du son de mes reels (par défaut)'] as $field=>$label)
+                    @foreach(['show_online_status'=>'Afficher mon statut « en ligne »','show_read_receipts'=>'Accusés de lecture (messages « vu »)','reel_allow_duet'=>'Reels : autoriser les duos (par défaut)','reel_allow_stitch'=>'Reels : autoriser les collages (par défaut)','reel_allow_sound'=>'Reels : autoriser l\'usage du son de mes reels (par défaut)','reel_allow_video_reply'=>'Autoriser les réponses par vidéo à mes commentaires'] as $field=>$label)
                     <div><label class="text-sm font-medium block mb-1">{{ $label }}</label>
                     <select name="{{ $field }}" class="input-field"><option value="1" @selected($u->$field)>Activé</option><option value="0" @selected(! $u->$field)>Désactivé</option></select></div>
                     @endforeach

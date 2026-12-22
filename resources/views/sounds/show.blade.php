@@ -15,7 +15,7 @@
         <div class="min-w-0 flex-1">
             <h1 class="font-bold text-lg truncate">{{ $sound->title }}</h1>
             <p class="text-sm text-muted truncate">{{ $sound->artist ?: $sound->user->full_name }}</p>
-            <p class="text-xs text-muted mt-1">{{ $sound->uses_count }} vidéo{{ $sound->uses_count > 1 ? 's' : '' }} avec ce son {{ $sound->duration ? '· '.floor($sound->duration / 60).':'.str_pad($sound->duration % 60, 2, '0', STR_PAD_LEFT) : '' }}</p>
+            <p class="text-xs text-muted mt-1">{{ $sound->category_label ? $sound->category_label.' · ' : '' }}{{ $sound->visibility === 'private' ? 'Privé · ' : '' }}{{ $sound->origin === 'library' ? 'Bibliothèque Attasa · ' : '' }}{{ $sound->uses_count }} vidéo{{ $sound->uses_count > 1 ? 's' : '' }} avec ce son {{ $sound->duration ? '· '.floor($sound->duration / 60).':'.str_pad($sound->duration % 60, 2, '0', STR_PAD_LEFT) : '' }}</p>
         </div>
     </div>
     @if($usable)
@@ -26,6 +26,10 @@
             <span x-show="!on" class="inline-flex items-center gap-1"><x-icon name="star" class="w-4 h-4" /> Favori</span><span x-show="on" x-cloak class="inline-flex items-center gap-1" style="color:#f59e0b"><x-icon name="star-fill" class="w-4 h-4" /> Favori</span>
         </button>
     </div>
+    @elseif($sound->status === 'processing')
+    <p class="text-sm text-muted mt-3 text-center">Ce son est en cours de traitement…</p>
+    @elseif($sound->status === 'failed')
+    <p class="text-sm mt-3 text-center" style="color:#dc2626">{{ $sound->error ?: 'Ce son n\'a pas pu être traité.' }}</p>
     @else
     <p class="text-sm text-muted mt-3 text-center">L'auteur n'autorise pas l'utilisation de ce son.</p>
     @endif

@@ -15,9 +15,7 @@
     $cibles  = $service->targets($subject);
     $lien    = $service->url($subject);
     $titre   = $service->title($subject);
-    $natif   = $subject instanceof \App\Models\MarketplaceListing
-        ? $service->whatsappText($subject)
-        : $titre;
+    $natif   = $service->whatsappText($subject);   // accroche + lien
 @endphp
 
 <div x-data="shareLinks(@js($lien), @js($titre), @js($natif))"

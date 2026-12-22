@@ -19,12 +19,12 @@
     {{-- Le reel (ou le son) à partir duquel on crée --}}
     @if($reply)
     <div class="card card-body mb-3 text-sm">
-        <p><b>Réponse à un commentaire</b> de <strong>{{ $reply['name'] }}</strong> sur le reel de {{ $reply['reelAuthor'] }}. Son commentaire s'affichera sur votre vidéo (vous pouvez le déplacer, le réduire ou le retirer), et il sera prévenu.</p>
+        <p><b>Réponse à un commentaire</b> de <strong>{{ $reply['name'] }}</strong> sur la publication de {{ $reply['reelAuthor'] }}. Son commentaire s'affichera sur votre vidéo (vous pouvez le déplacer, le réduire ou le retirer), et il sera prévenu.</p>
         <p class="mt-2 px-3 py-2 rounded-xl bg-surface italic break-words">« {{ $reply['text'] }} »</p>
     </div>
     @endif
     @if($mode === 'normal' && ! $remixOf && ! $reply)
-    <a href="{{ route('sounds.index') }}" class="card card-body mb-3 text-sm flex items-center gap-3"><x-icon name="music" class="w-5 h-5 text-primary" /><span class="flex-1">Envie d'une musique ? <b class="text-primary">Découvrir les sons</b> et tourner avec.</span></a>
+    <div class="card card-body mb-3 text-sm flex items-center gap-3"><x-icon name="music" class="w-5 h-5 text-primary shrink-0" /><span class="flex-1">Envie d'une musique ? <a href="{{ route('sounds.index') }}" class="font-bold text-primary">Découvrir les sons</a> ou <a href="{{ route('sounds.index', ['tab' => 'mine']) }}" class="font-bold text-primary">choisir parmi mes sons</a> (fichiers audio, vidéos, enregistrements).</span></div>
     @endif
     @if($remixOf)
     <div class="card card-body mb-3 text-sm flex items-center gap-3">
@@ -132,7 +132,7 @@
                 <video x-ref="prev" :src="apercu" playsinline preload="metadata" :style="prevStyle()"
                        @loadedmetadata="vidAspect = $el.videoWidth / ($el.videoHeight || 1); trimInit($el); applyVolumes()" @timeupdate="onTick($el)" @play="onPlay()" @pause="onPause()" @ended="onPause()"></video>
                 <template x-for="o in overlays" :key="o.id">
-                    <div x-show="ovShown(o)" :style="ovStyle(o)" @click.stop @pointerdown="ovDown($event, o)" @pointermove="ovMove($event, o)" @pointerup="ovUp($event)" @pointercancel="ovUp($event)" :class="o.text ? '' : 'opacity-60'"><span x-show="o.kind === 'bubble'" x-text="o.label" class="block" style="font-size:.72em;font-weight:700;color:#6b7280"></span><span x-text="o.text || 'Votre texte'"></span></div>
+                    <div x-show="ovShown(o)" :style="ovStyle(o)" @click.stop @pointerdown="ovDown($event, o)" @pointermove="ovMove($event, o)" @pointerup="ovUp($event)" @pointercancel="ovUp($event)" :class="o.text ? '' : 'opacity-60'"><img x-show="o.kind === 'bubble' && o.avatar && !o.avatarBad" :src="o.avatar" alt="" x-on:error="o.avatarBad = true" style="width:1.9em;height:1.9em;border-radius:9999px;object-fit:cover;flex:none"><span x-show="o.kind === 'bubble' && (!o.avatar || o.avatarBad)" x-text="o.initial" style="width:1.9em;height:1.9em;border-radius:9999px;background:#f97316;color:#fff;flex:none;display:flex;align-items:center;justify-content:center;font-weight:700"></span><span class="block min-w-0"><span x-show="o.kind === 'bubble'" x-text="o.label" class="block" style="font-size:.72em;font-weight:700;color:#6b7280"></span><span x-text="o.text || 'Votre texte'"></span></span></div>
                 </template>
                 <span x-show="!trim.playing && !sel" class="absolute inset-0 flex items-center justify-center pointer-events-none" style="z-index:3">
                     <span class="flex items-center justify-center rounded-full" style="width:3.6rem;height:3.6rem;background:rgba(0,0,0,.55);color:#fff"><x-icon name="play" class="w-7 h-7" /></span>

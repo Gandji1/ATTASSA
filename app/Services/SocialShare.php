@@ -155,9 +155,7 @@ class SocialShare
     public function targets(Post|MarketplaceListing $subject): array
     {
         $url   = $this->url($subject);
-        $texte = $subject instanceof MarketplaceListing
-            ? $this->whatsappText($subject)
-            : $this->title($subject);
+        $texte = $this->whatsappText($subject);          // accroche + lien, pour une annonce comme pour une publication
 
         return [
             'whatsapp' => [

@@ -73,8 +73,7 @@ class ComposeReelJob implements ShouldQueue
             $type = in_array($draft->mode, ['duet', 'stitch', 'sound'], true) ? $draft->mode : null;
             // Réponse par vidéo : si le commentaire a été supprimé entre-temps, le reel est publié tel quel, sans lien avec l'original
             $replyTo = ! empty($p['reply_comment_id']) ? Comment::with('user')->find($p['reply_comment_id']) : null;
-            if ($replyTo && $draft->originalReel) $type = 'reply';
-            else $replyTo = null;
+            if ($replyTo) $type = 'reply';
             // Le son d'un reel n'est crédité à son auteur que si le reel d'origine existe encore
             $original = $draft->originalReel ?? ($draft->mode === 'sound' ? $draft->sound?->sourceReel : null);
             if (! empty($p['reply_comment_id']) && ! $replyTo) $original = null;

@@ -224,6 +224,28 @@ class PartageReseauxSociauxTest extends TestCase
         $this->assertArrayHasKey('telegram', $cibles);
     }
 
+    public function test_le_partage_d_une_publication_envoie_toujours_le_lien(): void
+    {
+        $post = $this->publication(['type' => 'video']);
+        $lien = route('share.post', $post);
+        $cibles = app(SocialShare::class)->targets($post);
+
+        // WhatsApp : le message contient l'accroche ET le lien (avant, seul le titre partait)
+        parse_str((string) parse_url($cibles['whatsapp']['url'], PHP_URL_QUERY), $q);
+        $this->assertStringContainsString('Bonjour la communauté', $q['text']);
+        $this->assertStringContainsString($lien, $q['text']);
+        $this->assertStringContainsString($lien, rawurldecode($cibles['facebook']['url']));
+        $this->assertStringContainsString($lien, rawurldecode($cibles['x']['url']));
+        $this->assertStringContainsString($lien, rawurldecode($cibles['telegram']['url']));
+
+        // la carte de publication propose bien le menu, avec le lien dans le texte du partage natif
+        $html = $this->actingAs($this->membre())->get(route('posts.show', $post))->assertOk()->getContent();
+        $this->assertStringContainsString('data-share="whatsapp"', $html);
+        $this->assertStringContainsString('shareLinks(', $html);
+        // adresse pour « Copier » + texte du partage natif (accroche + lien) : deux fois dans le composant
+        $this->assertGreaterThanOrEqual(2, substr_count($html, str_replace('/', '\\/', $lien)));
+    }
+
     public function test_juste_apres_la_publication_le_partage_est_mis_en_avant(): void
     {
         $vendeur = $this->membre();
