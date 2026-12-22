@@ -411,6 +411,12 @@ const REEL_FILTERS = {
     none: '', noir: 'grayscale(1) contrast(1.1)', sepia: 'sepia(1)', chaud: 'sepia(.25) saturate(1.3) hue-rotate(-10deg)',
     froid: 'saturate(1.1) hue-rotate(15deg) brightness(1.02)', vif: 'saturate(1.6) contrast(1.08)', fade: 'saturate(.7) contrast(.88) brightness(1.05)',
 };
+/** Couleurs, styles et autocollants proposés dans le studio de reels (texte et autocollants posés sur la vidéo). */
+const REEL_TEXT_COLORS = ['#ffffff', '#111111', '#ffd60a', '#ff453a', '#ff2d92', '#bf5af2', '#0a84ff', '#30d158', '#ff9f0a'];
+const REEL_STICKERS = ['😂','🤣','😍','🥰','😎','🤩','😭','😱','🥳','🤔','😴','😡','🙏','👏','👍','🔥','❤️','💔','✨','💯','🎉','🎶','🎵','💃','🕺','🙌','💪','👀','🤝','😅','😉','🥺','🤪','😇','🤗','🙈','💥','⭐','🌟','🌈','☀️','🌙','🌹','🍕','🍔','🍺','☕','⚽','🏀','🚗','✈️','📍','💰','🎁','👑','💎','📸','🎬','🇧🇯','🇨🇮','🇸🇳','🇹🇬','🇨🇲','🇧🇫','🇲🇱','🇨🇩','🇬🇦','🇳🇪','🇬🇳','🇲🇦'];
+const REEL_FRAME = 720;      // hauteur (px) des images de texte envoyées au montage
+const REEL_MAX_OVERLAYS = 10;
+
 Alpine.data('reelStudio', (cfg) => withTrim({
     cfg, step: cfg.mode === 'stitch' ? 'segment' : 'capture',
     trimMax: cfg.mode === 'stitch' ? 5 : 0,
@@ -422,6 +428,8 @@ Alpine.data('reelStudio', (cfg) => withTrim({
     file: null, apercu: null, duration: 0, thumbBlob: null,
     // montage
     filter: 'none', speed: 1, mirror: false, volOwn: 100, volOther: 100, soundStart: 0, filters: REEL_FILTERS,
+    // texte et autocollants posés sur la vidéo
+    overlays: [], sel: null, stickersOpen: false, stageW: 320, vidAspect: 9 / 16, nowPct: 0, stickers: REEL_STICKERS, textColors: REEL_TEXT_COLORS, _ovId: 0,
     // publication
     envoi: false, sendPct: 0, err: '',
 
@@ -437,7 +445,7 @@ Alpine.data('reelStudio', (cfg) => withTrim({
     },
     get previewStyle() { return { filter: REEL_FILTERS[this.filter] || '', transform: this.mirror ? 'scaleX(-1)' : '' }; },
     camStyle() { return { ...this.box('own'), ...(this.cam.facing === 'user' ? { transform: 'scaleX(-1)' } : {}) }; },
-    prevStyle() { return { ...(this.isDuet ? this.box('own') : {}), ...this.previewStyle }; },
+    prevStyle() { return { ...this.box('own'), ...this.previewStyle }; },
     /** Place la vidéo d'origine et la sienne selon la disposition du duo (mêmes proportions que le montage final). */
     box(which) {
         const L = this.layout, base = { position: 'absolute', objectFit: 'cover', background: '#000' };
@@ -451,12 +459,138 @@ Alpine.data('reelStudio', (cfg) => withTrim({
         this.$watch('speed', (v) => { const p = this.$refs.prev; if (p) p.playbackRate = v; const o = this.$refs.prevOrig; if (o) o.playbackRate = v; });
         this.$watch('volOwn', () => this.applyVolumes());
         this.$watch('volOther', () => this.applyVolumes());
+        this.$nextTick(() => { const st = this.$refs.stage; if (st && window.ResizeObserver) new ResizeObserver(() => { this.stageW = st.clientWidth || this.stageW; }).observe(st); });
     },
     applyVolumes() {
         const p = this.$refs.prev, o = this.$refs.prevOrig, a = this.$refs.snd;
         if (p) p.volume = Math.min(1, this.volOwn / 100);
         if (o) o.volume = Math.min(1, this.volOther / 100);
         if (a) a.volume = Math.min(1, this.volOther / 100);
+    },
+
+    // ── Texte et autocollants ──
+    /** Proportions de l'image finale : toile 404×720 pour un duo ou un collage, sinon celles de la vidéo. */
+    get frameAspect() { return this.isDuet || this.isStitch ? 404 / 720 : (this.vidAspect > 0.2 && this.vidAspect < 5 ? this.vidAspect : 9 / 16); },
+    stageStyle() {
+        const a = this.frameAspect;
+        return this.isDuet || this.isStitch
+            ? { width: '100%', maxWidth: '22rem', aspectRatio: '404 / 720' }
+            : { width: 'min(100%, 22rem, calc(26rem * ' + a.toFixed(4) + '))', aspectRatio: String(a.toFixed(4)) };
+    },
+    /** Durée de la partie du membre dans le reel final (les durées des textes sont des pourcentages de cette durée). */
+    get ownSecs() { return Math.max(0.1, ((this.trim.dur ? (this.trim.end - this.trim.start) : this.duration) || 1) / this.speed); },
+    get cur() { return this.overlays.find(o => o.id === this.sel) || null; },
+    ovSecs(pct) { return (pct / 100 * this.ownSecs).toFixed(1).replace('.', ',') + ' s'; },
+    ovShown(o) { return o.id === this.sel || !this.trim.playing || (this.nowPct >= o.a && this.nowPct <= o.b); },
+    ovFs(o) { return Math.max(6, o.size / 100 * this.stageW); },
+    ovLum(c) { const n = parseInt(c.slice(1), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255; },
+    ovContrast(c) { return this.ovLum(c) > 0.6 ? '#111111' : '#ffffff'; },
+    ovStyle(o) {
+        const fs = this.ovFs(o);
+        const base = { position: 'absolute', left: o.x + '%', top: o.y + '%', transform: 'translate(-50%,-50%) rotate(' + o.rot + 'deg)', zIndex: o.id === this.sel ? 6 : 5,
+            width: 'max-content', touchAction: 'none', cursor: 'grab', userSelect: 'none', fontSize: fs + 'px', lineHeight: 1.2, textAlign: 'center', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', maxWidth: '86%',
+            outline: o.id === this.sel ? '2px dashed rgba(255,255,255,.9)' : 'none', outlineOffset: '4px' };
+        if (o.kind === 'emoji') return { ...base, lineHeight: 1 };
+        const t = { ...base, fontWeight: 800, color: o.color, fontFamily: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif' };
+        if (o.style === 'box') return { ...t, color: this.ovContrast(o.color), background: o.color, padding: '.25em .55em', borderRadius: '.35em' };
+        if (o.style === 'outline') return { ...t, WebkitTextStroke: (fs * 0.16) + 'px ' + this.ovContrast(o.color), paintOrder: 'stroke fill' };
+        return { ...t, textShadow: '0 1px 4px rgba(0,0,0,.7)' };
+    },
+    _ovNew(kind, text) {
+        if (this.overlays.length >= REEL_MAX_OVERLAYS) { this.err = 'Dix éléments au maximum sur une vidéo.'; return null; }
+        this.err = '';
+        const o = { id: ++this._ovId, kind, text, color: '#ffffff', style: 'outline', size: kind === 'emoji' ? 20 : 8, x: 50, y: kind === 'emoji' ? 45 : 40, rot: 0, a: 0, b: 100 };
+        this.overlays.push(o); this.sel = o.id; return o;
+    },
+    addText() {
+        this.stopPreview(); this.stickersOpen = false;
+        if (this._ovNew('text', '')) this.$nextTick(() => this.$refs.ovText?.focus());
+    },
+    addSticker(e) { this.stopPreview(); this._ovNew('emoji', e); this.stickersOpen = false; },
+    ovSelect(o) { this.stopPreview(); this.dropEmpty(); this.sel = o.id; this.stickersOpen = false; if (o.kind === 'text') this.$nextTick(() => this.$refs.ovText?.focus()); },
+    /** Un texte laissé vide n'est pas gardé. */
+    dropEmpty() { this.overlays = this.overlays.filter(o => o.kind !== 'text' || o.text.trim() !== '' || o.id === this.sel); },
+    ovDone() { this.sel = null; this.dropEmpty(); },
+    ovRemove() { this.overlays = this.overlays.filter(o => o.id !== this.sel); this.sel = null; },
+    ovTime(which, v) {
+        const o = this.cur; if (!o) return; v = Math.round(+v);
+        if (which === 'a') { o.a = Math.min(v, o.b - 3); } else { o.b = Math.max(v, o.a + 3); }
+    },
+    /** Un doigt : déplacer ; deux doigts : agrandir et tourner. */
+    ovDown(ev, o) {
+        ev.preventDefault(); ev.stopPropagation();
+        if (this.sel !== o.id) this.ovSelect(o);
+        this._ptr = this._ptr || new Map();
+        try { ev.currentTarget.setPointerCapture(ev.pointerId); } catch {}
+        this._ptr.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+        this._ovBase = { x: o.x, y: o.y, size: o.size, rot: o.rot, px: ev.clientX, py: ev.clientY, pinch: null };
+        if (this._ptr.size === 2) this._ovPinchStart();
+    },
+    _ovPinchStart() {
+        const [p, q] = [...this._ptr.values()];
+        this._ovBase.pinch = { d: Math.hypot(q.x - p.x, q.y - p.y) || 1, ang: Math.atan2(q.y - p.y, q.x - p.x) };
+        this._ovBase.size0 = this.cur?.size; this._ovBase.rot0 = this.cur?.rot;
+    },
+    ovMove(ev, o) {
+        if (!this._ptr?.has(ev.pointerId) || !this._ovBase) return;
+        ev.preventDefault();
+        this._ptr.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+        const r = this.$refs.stage.getBoundingClientRect(), b = this._ovBase;
+        if (this._ptr.size >= 2 && b.pinch) {
+            const [p, q] = [...this._ptr.values()];
+            o.size = Math.max(3, Math.min(o.kind === 'emoji' ? 60 : 30, b.size0 * (Math.hypot(q.x - p.x, q.y - p.y) / b.pinch.d)));
+            let deg = b.rot0 + (Math.atan2(q.y - p.y, q.x - p.x) - b.pinch.ang) * 180 / Math.PI;
+            o.rot = Math.round(((deg + 540) % 360) - 180);
+        } else if (this._ptr.size === 1) {
+            o.x = Math.max(0, Math.min(100, b.x + (ev.clientX - b.px) / r.width * 100));
+            o.y = Math.max(0, Math.min(100, b.y + (ev.clientY - b.py) / r.height * 100));
+        }
+    },
+    ovUp(ev) {
+        this._ptr?.delete(ev.pointerId);
+        if (this._ptr?.size === 1 && this.cur) { const [id] = this._ptr.keys(); const pt = this._ptr.get(id); this._ovBase = { x: this.cur.x, y: this.cur.y, size: this.cur.size, rot: this.cur.rot, px: pt.x, py: pt.y, pinch: null }; }
+    },
+    /** Dessine chaque élément sur une image transparente aux proportions de la vidéo finale : le serveur la pose sur la vidéo à l'instant voulu. */
+    async renderOverlays() {
+        const items = this.overlays.filter(o => o.kind !== 'text' || o.text.trim() !== '');
+        if (!items.length) return [];
+        try { await document.fonts?.ready; } catch {}
+        const H = REEL_FRAME, W = Math.max(2, Math.round(H * this.frameAspect / 2) * 2), out = [];
+        for (const o of items) {
+            const c = document.createElement('canvas'); c.width = W; c.height = H;
+            const g = c.getContext('2d'), fs = o.size / 100 * W;
+            g.textAlign = 'center'; g.textBaseline = 'middle';
+            g.translate(o.x / 100 * W, o.y / 100 * H); g.rotate(o.rot * Math.PI / 180);
+            if (o.kind === 'emoji') {
+                g.font = fs + 'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; g.fillText(o.text, 0, 0);
+            } else {
+                g.font = '800 ' + fs + 'px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+                const maxW = W * 0.86 - (o.style === 'box' ? fs * 1.1 : 0), lines = [];
+                for (const raw of o.text.split('\n')) {
+                    let line = '';
+                    for (const w of raw.split(/(\s+)/)) {
+                        if (g.measureText(line + w).width > maxW && line.trim()) { lines.push(line.trim()); line = w.trimStart(); } else line += w;
+                    }
+                    lines.push(line.trim());
+                }
+                const lh = fs * 1.2, top = -(lines.length - 1) * lh / 2;
+                if (o.style === 'box') {
+                    const bw = Math.max(...lines.map(l => g.measureText(l).width)) + fs * 1.1, bh = lines.length * lh + fs * 0.5;
+                    g.fillStyle = o.color; g.beginPath(); g.roundRect ? g.roundRect(-bw / 2, -bh / 2, bw, bh, fs * 0.35) : g.rect(-bw / 2, -bh / 2, bw, bh); g.fill();
+                    g.fillStyle = this.ovContrast(o.color);
+                    lines.forEach((l, i) => g.fillText(l, 0, top + i * lh));
+                } else if (o.style === 'outline') {
+                    g.lineJoin = 'round'; g.lineWidth = fs * 0.16; g.strokeStyle = this.ovContrast(o.color); g.fillStyle = o.color;
+                    lines.forEach((l, i) => { g.strokeText(l, 0, top + i * lh); g.fillText(l, 0, top + i * lh); });
+                } else {
+                    g.shadowColor = 'rgba(0,0,0,.7)'; g.shadowBlur = fs * 0.12; g.shadowOffsetY = fs * 0.03; g.fillStyle = o.color;
+                    lines.forEach((l, i) => g.fillText(l, 0, top + i * lh));
+                }
+            }
+            const blob = await new Promise(res => c.toBlob(res, 'image/png'));
+            if (blob) out.push({ blob, a: o.a, b: o.b });
+        }
+        return out;
     },
 
     // ── Collage : choisir l'extrait de la vidéo d'origine ──
@@ -571,16 +705,20 @@ Alpine.data('reelStudio', (cfg) => withTrim({
     onPause() { this.trim.playing = false; this.$refs.prevOrig?.pause(); this.$refs.snd?.pause(); },
     onTick(el) {
         this.trimTick(el);
+        this.nowPct = Math.max(0, Math.min(100, ((el.currentTime - (this.trim.start || 0)) / this.speed) / this.ownSecs * 100));
         const o = this.$refs.prevOrig; if (this.isDuet && o && !o.paused && Math.abs(o.currentTime - el.currentTime) > 0.35) o.currentTime = el.currentTime;
     },
     stopPreview() { try { this.$refs.prev?.pause(); } catch {} this.onPause(); },
 
     // ── Publication ──
-    submit(el) {
+    async submit(el) {
         if (!this.file) { this.err = 'Filmez ou importez une vidéo.'; return; }
         if (this.finalSecs > 180) { this.err = 'Le reel dépasse 3 minutes : raccourcissez-le avec la barre de découpe.'; return; }
-        this.envoi = true; this.err = ''; this.sendPct = 0; this.stopPreview();
+        this.envoi = true; this.err = ''; this.sendPct = 0; this.stopPreview(); this.dropEmpty(); this.sel = null;
+        let ovs = [];
+        try { ovs = await this.renderOverlays(); } catch (e) { this.err = 'Impossible de préparer les textes et autocollants : ' + (e?.message || 'erreur'); this.envoi = false; return; }
         const fd = new FormData(el);
+        ovs.forEach(v => { fd.append('ov_img[]', v.blob, 'texte.png'); fd.append('ov_start[]', v.a); fd.append('ov_end[]', v.b); });
         fd.set('video', this.file, this.file.name);
         fd.set('mode', this.cfg.mode);
         if (this.cfg.originalId) fd.set('original_reel_id', this.cfg.originalId);

@@ -81,6 +81,7 @@ Schedule::call(function () {
     $disk = \Illuminate\Support\Facades\Storage::disk(media_disk());
     \App\Models\ReelDraft::where('status', 'processing')->where('created_at', '<', now()->subHours(2))->each(function ($d) use ($disk) {
         try { $disk->delete($d->clip_path); } catch (\Throwable) {}
+        foreach ((array) ($d->params['overlays'] ?? []) as $ov) { try { $disk->delete($ov['path'] ?? ''); } catch (\Throwable) {} }
         $d->update(['status' => 'failed', 'error' => 'le montage a pris trop de temps, réessayez.']);
     });
     \App\Models\ReelDraft::where('status', '!=', 'processing')->where('updated_at', '<', now()->subDays(7))->delete();

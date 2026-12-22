@@ -338,4 +338,82 @@ class ReelsDuoCollageSonTest extends TestCase
         $this->assertStringContainsString('name="allow_stitch" checked', $html);
         $this->actingAs($u)->get('/settings')->assertOk()->assertSee('autoriser les duos');
     }
+
+    // ── Texte et autocollants ───────────────────────────────────
+
+    /** PNG plein cadre d'une couleur unie (le « texte » du test). */
+    private function png(int $r = 255, int $g = 0, int $b = 255, int $w = 100, int $h = 178): UploadedFile
+    {
+        $im = imagecreatetruecolor($w, $h); imagealphablending($im, false); imagesavealpha($im, true);
+        imagefill($im, 0, 0, imagecolorallocatealpha($im, $r, $g, $b, 0));
+        $f = tempnam(sys_get_temp_dir(), 'ov').'.png'; imagepng($im, $f);
+        return new UploadedFile($f, 'texte.png', 'image/png', null, true);
+    }
+
+    /** Couleur moyenne (R, G, B) de l'image de la vidéo à l'instant $t. */
+    private function couleur(string $path, float $t): array
+    {
+        $tmp = tempnam(sys_get_temp_dir(), 'px');
+        file_put_contents($tmp, Storage::disk('s3')->get($path));
+        $p = new Process([config('media.video.ffmpeg'), '-v', 'error', '-ss', (string) $t, '-i', $tmp, '-frames:v', '1', '-vf', 'scale=1:1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-']);
+        $p->run(); @unlink($tmp);
+        return array_values(unpack('C3', $p->getOutput()));
+    }
+
+    private function estMagenta(array $c): bool { return $c[0] > 200 && $c[1] < 60 && $c[2] > 200; }
+
+    public function test_un_texte_apparait_seulement_pendant_sa_plage(): void
+    {
+        $membre = $this->membre();
+        $r = $this->monter($membre, ['duration' => 4, 'ov_img' => [$this->png()], 'ov_start' => [50], 'ov_end' => [100]], $this->clip(4))->assertStatus(202);
+        $draft = ReelDraft::findOrFail($r->json('draft_id'));
+        $this->assertSame('done', $draft->status, (string) $draft->error);
+        $path = $draft->reel->fresh()->video_path;
+        $this->assertFalse($this->estMagenta($this->couleur($path, 1.0)), 'Avant sa plage, le texte est invisible.');
+        $this->assertTrue($this->estMagenta($this->couleur($path, 3.0)), 'Pendant sa plage, le texte couvre l\'image.');
+        $this->assertNotNull($this->probe($path)['audio_codec'], 'Le son de la vidéo est conservé.');
+        $this->assertEqualsWithDelta(4.0, $this->probe($path)['duration_f'], 0.8);
+        $this->assertSame([], Storage::disk('s3')->allFiles('reel-drafts'), 'Les images de texte et la vidéo brute sont effacées après le montage.');
+    }
+
+    public function test_dans_un_collage_les_textes_suivent_la_partie_du_membre(): void
+    {
+        $auteur = $this->membre(); $membre = $this->membre();
+        $orig = $this->reelAvecSon($auteur);
+        $r = $this->monter($membre, ['mode' => 'stitch', 'original_reel_id' => $orig->id, 'stitch_start' => 0, 'stitch_end' => 2,
+            'ov_img' => [$this->png()], 'ov_start' => [0], 'ov_end' => [100]], $this->clip(3))->assertStatus(202);
+        $draft = ReelDraft::findOrFail($r->json('draft_id'));
+        $this->assertSame('done', $draft->status, (string) $draft->error);
+        $path = $draft->reel->fresh()->video_path;
+        $this->assertFalse($this->estMagenta($this->couleur($path, 1.0)), 'Pendant l\'extrait de l\'original, pas de texte.');
+        $this->assertTrue($this->estMagenta($this->couleur($path, 3.5)), 'Sur la partie du membre, le texte est là.');
+    }
+
+    public function test_texte_sur_un_duo_garde_la_toile_du_duo(): void
+    {
+        $auteur = $this->membre(); $membre = $this->membre();
+        $orig = $this->reelAvecSon($auteur);
+        $r = $this->monter($membre, ['mode' => 'duet', 'original_reel_id' => $orig->id, 'layout' => 'stack',
+            'ov_img' => [$this->png(255, 0, 255, 404, 720), $this->png(0, 255, 0, 50, 50)], 'ov_start' => [0, 0], 'ov_end' => [100, 10]], $this->clip(3))->assertStatus(202);
+        $draft = ReelDraft::findOrFail($r->json('draft_id'));
+        $this->assertSame('done', $draft->status, (string) $draft->error);
+        $info = $this->probe($draft->reel->fresh()->video_path);
+        $this->assertSame([ReelComposer::W, ReelComposer::H], [$info['width'], $info['height']]);
+    }
+
+    public function test_les_images_de_texte_sont_controlees(): void
+    {
+        $membre = $this->membre();
+        $faux = UploadedFile::fake()->create('texte.exe', 10, 'application/octet-stream');
+        $this->monter($membre, ['duration' => 3, 'ov_img' => [$faux], 'ov_start' => [0], 'ov_end' => [100]])->assertStatus(422);
+        $trop = array_map(fn () => $this->png(), range(1, ReelComposer::MAX_OVERLAYS + 1));
+        $this->monter($membre, ['duration' => 3, 'ov_img' => $trop, 'ov_start' => array_fill(0, count($trop), 0), 'ov_end' => array_fill(0, count($trop), 100)])->assertStatus(422);
+        $this->monter($membre, ['duration' => 3, 'ov_img' => [$this->png()], 'ov_start' => [-5], 'ov_end' => [100]])->assertStatus(422);
+        $this->assertSame(0, ReelDraft::count());
+    }
+
+    public function test_le_studio_propose_texte_et_autocollants(): void
+    {
+        $this->actingAs($this->membre())->get('/reels/create')->assertOk()->assertSee('Autocollants')->assertSee('Texte');
+    }
 }

@@ -117,16 +117,56 @@
     {{-- ÉTAPE : montage et publication --}}
     <form class="space-y-3" enctype="multipart/form-data" x-show="step==='edit'" x-cloak x-on:submit.prevent="submit($el)">
         <div class="card card-body">
-            <div class="relative mx-auto bg-black rounded-lg overflow-hidden" style="width:100%;max-width:22rem;{{ in_array($mode, ['duet']) ? 'aspect-ratio:404/720' : 'max-height:26rem' }}" @click="trimToggle()">
+            <div x-ref="stage" class="relative mx-auto bg-black rounded-lg overflow-hidden" :style="stageStyle()" @click="trimToggle()">
                 @if($mode === 'duet')<video x-ref="prevOrig" src="{{ $original->video_url }}" playsinline preload="auto" :style="box('orig')"></video>@endif
-                <video x-ref="prev" :src="apercu" playsinline preload="metadata" :style="prevStyle()" @if($mode !== 'duet') class="w-full object-contain" style="max-height:26rem" @endif
-                       @loadedmetadata="trimInit($el); applyVolumes()" @timeupdate="onTick($el)" @play="onPlay()" @pause="onPause()" @ended="onPause()"></video>
-                <span x-show="!trim.playing" class="absolute inset-0 flex items-center justify-center pointer-events-none" style="z-index:3">
+                <video x-ref="prev" :src="apercu" playsinline preload="metadata" :style="prevStyle()"
+                       @loadedmetadata="vidAspect = $el.videoWidth / ($el.videoHeight || 1); trimInit($el); applyVolumes()" @timeupdate="onTick($el)" @play="onPlay()" @pause="onPause()" @ended="onPause()"></video>
+                <template x-for="o in overlays" :key="o.id">
+                    <div x-show="ovShown(o)" :style="ovStyle(o)" @click.stop @pointerdown="ovDown($event, o)" @pointermove="ovMove($event, o)" @pointerup="ovUp($event)" @pointercancel="ovUp($event)" x-text="o.text || 'Votre texte'" :class="o.text ? '' : 'opacity-60'"></div>
+                </template>
+                <span x-show="!trim.playing && !sel" class="absolute inset-0 flex items-center justify-center pointer-events-none" style="z-index:3">
                     <span class="flex items-center justify-center rounded-full" style="width:3.6rem;height:3.6rem;background:rgba(0,0,0,.55);color:#fff"><x-icon name="play" class="w-7 h-7" /></span>
                 </span>
             </div>
             @include('partials.trim-bar')
             <p class="text-xs text-muted mt-1">Durée du reel : <b x-text="trimFmt(finalSecs)"></b>@if($mode === 'stitch') (dont <span x-text="trimFmt(seg.end-seg.start)"></span> de l'original)@endif</p>
+
+            {{-- Texte et autocollants posés sur la vidéo --}}
+            <div class="mt-3 pt-3 border-t" style="border-color:var(--c-border)" data-overlays>
+                <div class="flex items-center gap-2 flex-wrap">
+                    <button type="button" class="btn btn-secondary text-sm" @click="addText()"><x-icon name="text" class="w-4 h-4" /> Texte</button>
+                    <button type="button" class="btn btn-secondary text-sm" @click="stickersOpen = !stickersOpen; if (stickersOpen) { stopPreview(); ovDone(); }"><x-icon name="smile" class="w-4 h-4" /> Autocollants</button>
+                    <span class="text-xs text-muted" x-show="overlays.length" x-text="overlays.length + ' élément(s) · touchez-en un pour le modifier'"></span>
+                </div>
+                @if($mode === 'stitch')<p class="text-xs text-muted mt-1">En collage, les textes et autocollants apparaissent sur votre partie de la vidéo.</p>@endif
+                <div x-show="stickersOpen" x-cloak class="mt-2 p-2 rounded-xl bg-surface flex flex-wrap gap-1 overflow-y-auto" style="max-height:9rem">
+                    <template x-for="e in stickers" :key="e"><button type="button" class="text-2xl leading-none p-1 rounded-lg hover:bg-black/10" @click="addSticker(e)" x-text="e"></button></template>
+                </div>
+
+                <template x-if="cur"><div class="mt-3 p-3 rounded-xl bg-surface space-y-3">
+                    <template x-if="cur && cur.kind === 'text'">
+                        <div class="space-y-3">
+                            <textarea x-ref="ovText" x-model="cur.text" rows="2" maxlength="120" class="textarea w-full" placeholder="Écrivez votre texte…"></textarea>
+                            <div class="flex gap-2 flex-wrap">
+                                <template x-for="c in textColors" :key="c"><button type="button" class="rounded-full" :style="'width:1.7rem;height:1.7rem;background:'+c+';border:2px solid '+(cur.color===c ? 'var(--c-primary,#f97316)' : 'rgba(128,128,128,.5)')" :aria-label="'Couleur '+c" @click="cur.color=c"></button></template>
+                            </div>
+                            <div class="flex gap-2 text-sm">
+                                <template x-for="[k,l] in [['outline','Contour'],['plain','Simple'],['box','Fond']]" :key="k"><button type="button" class="px-3 py-1 rounded-full border" :class="cur.style===k ? 'bg-primary text-white border-primary' : ''" @click="cur.style=k" x-text="l"></button></template>
+                            </div>
+                        </div>
+                    </template>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div><label class="input-label">Taille</label><input type="range" :min="3" :max="cur && cur.kind === 'emoji' ? 60 : 30" step="0.5" x-model.number="cur.size" class="w-full"></div>
+                        <div><label class="input-label">Rotation : <b x-text="(cur ? cur.rot : 0) + '°'"></b></label><input type="range" min="-180" max="180" step="5" x-model.number="cur.rot" class="w-full"></div>
+                        <div><label class="input-label">Apparaît à : <b x-text="cur ? ovSecs(cur.a) : ''"></b></label><input type="range" min="0" max="100" step="1" :value="cur ? cur.a : 0" @input="ovTime('a', $event.target.value)" class="w-full"></div>
+                        <div><label class="input-label">Disparaît à : <b x-text="cur ? ovSecs(cur.b) : ''"></b></label><input type="range" min="0" max="100" step="1" :value="cur ? cur.b : 100" @input="ovTime('b', $event.target.value)" class="w-full"></div>
+                    </div>
+                    <div class="flex gap-2">
+                        <button type="button" class="btn btn-secondary text-sm" style="color:#dc2626" @click="ovRemove()"><x-icon name="trash" class="w-4 h-4" /> Supprimer</button>
+                        <button type="button" class="btn btn-primary text-sm flex-1" @click="ovDone()"><x-icon name="check" class="w-4 h-4" /> OK</button>
+                    </div>
+                </div></template>
+            </div>
         </div>
 
         <div class="card card-body space-y-3">

@@ -16,6 +16,7 @@ class ReelComposer
     public const H = 720;
     public const MAX_SECONDS = 180;
     public const STITCH_MAX = 5.0;
+    public const MAX_OVERLAYS = 10;
 
     /** Filtres de couleur proposés (ffmpeg). « none » : image d'origine. */
     public const FILTERS = [
@@ -34,7 +35,7 @@ class ReelComposer
 
     /**
      * @param array{mode:string,clip:string,orig?:?string,sound?:?string,out:string,tmp:string,opts:array} $spec
-     *   opts : trim_start, trim_end, filter, speed, mirror, vol_own (0–2), vol_other (0–2), layout, stitch_start, stitch_end, sound_start
+     *   opts : overlays [{file, a, b}] (images PNG posées de a % à b % de la partie du membre), trim_start, trim_end, filter, speed, mirror, vol_own (0–2), vol_other (0–2), layout, stitch_start, stitch_end, sound_start
      * @return array{duration:float}
      */
     public function compose(array $spec): array
@@ -53,13 +54,14 @@ class ReelComposer
         ]);
         $info = $this->ff->probe($own);
         $d = (float) ($info['duration_f'] ?? 0);
+        $ownD = $d; $offset = 0.0;
         if ($d < 0.5) throw new RuntimeException('La vidéo est trop courte.');
 
         // 2. Selon le mode
         switch ($mode) {
             case 'duet':
                 if (! $spec['orig']) throw new RuntimeException('La vidéo d\'origine est introuvable.');
-                $d = min($d, (float) self::MAX_SECONDS);
+                $d = min($d, (float) self::MAX_SECONDS); $ownD = $d;
                 // La vidéo d'origine suit la sienne : même début après découpe, même vitesse (elles restent synchronisées)
                 $speed = $this->speed($o['speed'] ?? 1);
                 $ts = max(0.0, (float) ($o['trim_start'] ?? 0));
@@ -76,22 +78,30 @@ class ReelComposer
                 $seg = $tmp.'/seg.mp4';
                 $this->normalize($spec['orig'], $seg, ['start' => $a, 'end' => $b, 'vf' => '', 'speed' => 1.0, 'volume' => $volOther, 'height' => false]);
                 $segInfo = $this->ff->probe($seg);
-                $d = (float) ($segInfo['duration_f'] ?? ($b - $a)) + $d;
+                $offset = (float) ($segInfo['duration_f'] ?? ($b - $a));
+                $d = $offset + $d;
                 $this->stitch($seg, $own, $spec['out']);
                 break;
 
             case 'sound':
                 if (! $spec['sound']) throw new RuntimeException('Le son est introuvable.');
-                $d = min($d, (float) self::MAX_SECONDS);
+                $d = min($d, (float) self::MAX_SECONDS); $ownD = $d;
                 $this->mixSound($own, $spec['sound'], (float) ($o['sound_start'] ?? 0), $volOther, $d, $spec['out']);
                 break;
 
             default:
-                $d = min($d, (float) self::MAX_SECONDS);
+                $d = min($d, (float) self::MAX_SECONDS); $ownD = $d;
                 if (! @rename($own, $spec['out'])) copy($own, $spec['out']);
         }
 
         if (! is_file($spec['out']) || filesize($spec['out']) === 0) throw new RuntimeException('Le montage de la vidéo a échoué.');
+
+        // 3. Textes et autocollants : images transparentes posées sur la vidéo pendant leur plage d'affichage
+        if (! empty($o['overlays'])) {
+            $withText = $tmp.'/texte.mp4';
+            $this->overlay($spec['out'], array_slice((array) $o['overlays'], 0, self::MAX_OVERLAYS), $ownD, $offset, $withText);
+            if (! @rename($withText, $spec['out'])) copy($withText, $spec['out']);
+        }
         $final = $this->ff->probe($spec['out']);
         if (($final['duration_f'] ?? 0) > self::MAX_SECONDS + 1) throw new RuntimeException('Le reel dépasse 3 minutes : raccourcissez la vidéo.');
         return ['duration' => (float) ($final['duration_f'] ?? $d)];
@@ -150,6 +160,34 @@ class ReelComposer
         $this->ff->ffmpeg(['-i', $own, '-i', $orig, '-filter_complex', $v.';'.$a, '-map', '[v]', '-map', '[a]', '-t', $this->t($d), '-map_metadata', '-1',
             '-c:v', 'libx264', '-preset', 'veryfast', '-crf', (string) (int) config('media.video.crf'), '-pix_fmt', 'yuv420p', '-r', '30',
             '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', $out]);
+    }
+
+    /**
+     * Pose chaque image (PNG transparent aux proportions de la vidéo) de $a % à $b % de la partie du membre (décalée de $offset s pour un collage).
+     * @param array<int,array{file:string,a:float|int,b:float|int}> $items
+     */
+    private function overlay(string $in, array $items, float $ownD, float $offset, string $out): void
+    {
+        $info = $this->ff->probe($in);
+        $w = (int) ($info['width'] ?? 0); $h = (int) ($info['height'] ?? 0);
+        if ($w < 2 || $h < 2) throw new RuntimeException('Impossible de lire la taille de la vidéo.');
+        $args = ['-i', $in]; $g = []; $last = '0:v'; $n = 0;
+        foreach ($items as $it) {
+            if (! is_file($it['file'] ?? '')) throw new RuntimeException('Un texte ou un autocollant est introuvable.');
+            $n++;
+            $a = $offset + max(0.0, min(100.0, (float) $it['a'])) / 100 * $ownD;
+            $b = $offset + max(0.0, min(100.0, (float) $it['b'])) / 100 * $ownD;
+            if ($b - $a < 0.1) $b = $a + 0.1;
+            array_push($args, '-i', $it['file']);
+            $g[] = "[{$n}:v]format=rgba,scale={$w}:{$h}[o{$n}]";
+            $g[] = "[{$last}][o{$n}]overlay=0:0:format=auto:enable='between(t,".$this->t($a).','.$this->t($b).")'[v{$n}]";
+            $last = "v{$n}";
+        }
+        if ($n === 0) return;
+        array_push($args, '-filter_complex', implode(';', $g), '-map', "[{$last}]", '-map', '0:a?', '-map_metadata', '-1',
+            '-c:v', 'libx264', '-preset', 'veryfast', '-crf', (string) (int) config('media.video.crf'), '-pix_fmt', 'yuv420p',
+            '-c:a', 'copy', '-movflags', '+faststart', $out);
+        $this->ff->ffmpeg($args);
     }
 
     /** Collage : l'extrait de la vidéo d'origine, puis la sienne. */

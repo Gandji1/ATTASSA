@@ -21,7 +21,7 @@
   ne pas relancer un déploiement `in_progress`.
 - **Assets** : `public/build` est commité exprès. Après tout changement de JS/CSS/classes Blade : `npm run build`
   puis commiter `public/build` (la CI vérifie).
-- **Tests** : PHPUnit sur PostgreSQL (`php vendor/bin/phpunit`), ~977 tests ; `RoutesProtegeesTest` liste les seules routes
+- **Tests** : PHPUnit sur PostgreSQL (`php vendor/bin/phpunit`), ~982 tests ; `RoutesProtegeesTest` liste les seules routes
   publiques autorisées (ajouter ici toute nouvelle route ouverte aux visiteurs) ; `SmokeTest` ; `VisiteursTest`.
 - **Pièges** : Alpine + objets LiveKit → `window.noReactive` ; `{{ '@'.$x }}` dans Blade ; pas de Redis dans les migrations ;
   `assertSee(..., false)` pour les apostrophes ; GitHub GraphQL bloqué (utiliser `gh api repos/Gandji1/ATTASSA/...`).
@@ -35,6 +35,20 @@ DNS `attasa.artbenshow.com`, release GitHub v1.0.0 + secrets de signature Androi
 vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
+
+### 2027-01-08 — Reels : texte et autocollants posés sur la vidéo (session Sonnet)
+- **Fait** : dans le studio de reels (étape de montage, tous les modes : simple, duo, collage, son), boutons **Texte** et **Autocollants** :
+  - Texte : 3 styles (Contour, Simple, Fond), 9 couleurs, taille, rotation, saut de ligne ; autocollants : 68 emojis (visages, gestes, drapeaux d'Afrique de l'Ouest et du Centre…).
+  - On déplace avec un doigt (ou la souris), on agrandit et on tourne à deux doigts ; sélecteurs « Apparaît à / Disparaît à » (plage d'affichage). 10 éléments au maximum.
+  - **Principe** : le navigateur dessine chaque élément en PNG transparent (canvas, aux proportions de la vidéo finale — toile 404×720 pour duo/collage, sinon celles de la vidéo) ; le serveur
+    (`ReelComposer::overlay`, après le montage) les pose avec `overlay=…:enable='between(t,a,b)'`. Aucune police ni emoji n'est nécessaire sur le serveur. Les plages sont des **pourcentages de la partie du membre**
+    (donc elles suivent découpe et vitesse) ; en collage elles sont décalées de la durée de l'extrait de l'original (le texte n'apparaît que sur la partie du membre).
+  - Dès qu'un texte est présent, le reel passe par un montage (brouillon `reel_drafts`, `params.overlays` = chemins des PNG sur le disque média ; effacés à la fin du montage ou par la tâche horaire d'entretien).
+  - Validation côté serveur : `ov_img[]` (PNG réels, 4 Mo, 10 max), `ov_start[]`/`ov_end[]` entre 0 et 100.
+- **Tests** : 5 nouveaux dans `ReelsDuoCollageSonTest` (apparition seulement dans la plage, collage, duo, validations, présence des boutons) + vérification navigateur réelle (texte déplacé, fond jaune, autocollant, duo avec plage, collage) : images extraites de la vidéo publiée conformes à l'éditeur. Suite complète : 982 tests verts.
+- **Pièges** : un élément `position:absolute` avec `left:50%` se réduit à la moitié restante → `width:max-content` ; `<template x-if>` autour du panneau d'édition (sinon `cur.size` plante quand rien n'est sélectionné) ; un deuxième encodage (x264, même CRF) est fait quand il y a des textes ; l'aperçu navigateur approche le rendu (polices système de l'appareil).
+- **Limites** : pas d'animations ni de polices au choix ; autocollants = emojis uniquement (pas de bibliothèque d'images) ; les textes ne sont pas modifiables après publication.
+- **Suite possible** : polices et animations de texte, autocollants image/GIF, page « Découvrir les sons », réponse à un commentaire par une vidéo.
 
 ### 2027-01-07 — Reels : Duo, Collage (stitch), « Utiliser ce son » et studio de montage, façon TikTok (session Sonnet)
 - **Demande du propriétaire** : imiter TikTok (menu sur chaque reel, disque rond à la photo de profil → son, duo, collage, utiliser ce son) avec les outils de
@@ -51,7 +65,7 @@ vérifier la première sauvegarde nocturne `db:backup`.
   - *Droits* : réglage général « remix » + duo / collage / son séparés, par reel (cases sous le reel) et par défaut dans Paramètres → Confidentialité (`users.reel_allow_*`) ; visibilité, blocages respectés
     (pas de duo sur un reel qu'on ne peut pas voir). *Compteurs* : « N duos · N collages · N vidéos avec ce son » ; l'auteur d'origine est prévenu.
   - *Entretien* : tâche horaire `montages-reels-entretien` (montage bloqué > 2 h → échec ; brouillons > 7 jours oubliés). Suppression d'un reel : son son original disparaît s'il n'est plus utilisé.
-  - Tests : `ReelsDuoCollageSonTest` (17, vrai ffmpeg) + navigateur réel (Playwright, caméra factice) : duo, collage, son vérifiés de bout en bout. Suite complète : 977 tests verts.
+  - Tests : `ReelsDuoCollageSonTest` (17, vrai ffmpeg) + navigateur réel (Playwright, caméra factice) : duo, collage, son vérifiés de bout en bout. Suite complète : 982 tests verts.
 - **Pièges** : `@if` collé à un mot (`son@if`) n'est pas compilé par Blade ; clés de tableau PHP flottantes (0,5 → 0) ; `pct` existe déjà dans le mixin de découpe (utiliser `sendPct`) ; l'original d'un duo suit la découpe et la vitesse du membre
   (sinon désynchronisation) ; `ReelComposer::W/H` = 404×720.
 - **Limites honnêtes** : l'aperçu du montage dans le navigateur approche le rendu (filtres CSS ≈ filtres ffmpeg) ; le montage dépend de ffmpeg dans l'image (présent) et du worker `media` ; pas de bibliothèque de musiques sous licence

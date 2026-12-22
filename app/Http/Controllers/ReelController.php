@@ -124,6 +124,13 @@ class ReelController extends Controller
             'stitch_start'     => 'nullable|numeric|min:0|max:86400',
             'stitch_end'       => 'nullable|numeric|gt:stitch_start|max:86400',
             'sound_start'      => 'nullable|numeric|min:0|max:86400',
+            // Textes et autocollants : une image PNG transparente par élément + sa plage d'affichage (en % de la partie du membre)
+            'ov_img'           => 'nullable|array|max:'.ReelComposer::MAX_OVERLAYS,
+            'ov_img.*'         => 'file|mimes:png|max:4096',
+            'ov_start'         => 'nullable|array',
+            'ov_start.*'       => 'numeric|min:0|max:100',
+            'ov_end'           => 'nullable|array',
+            'ov_end.*'         => 'numeric|min:0|max:100',
         ]);
 
         $original = $sound = null;
@@ -162,6 +169,12 @@ class ReelController extends Controller
 
         // Montage : la vidéo envoyée est mise de côté, l'assemblage se fait en file « media »
         $clip = $request->file('video')->store('reel-drafts/'.date('Y/m'), media_disk());
+        $overlays = [];
+        foreach (array_values($request->file('ov_img', [])) as $i => $img) {
+            $a = (float) ($data['ov_start'][$i] ?? 0);
+            $b = (float) ($data['ov_end'][$i] ?? 100);
+            $overlays[] = ['path' => $img->store('reel-drafts/'.date('Y/m'), media_disk()), 'a' => $a, 'b' => max($b, $a + 1)];
+        }
         $draft = ReelDraft::create([
             'user_id' => $me->id, 'mode' => $mode, 'original_reel_id' => $original?->id, 'sound_id' => $sound?->id, 'clip_path' => $clip,
             'params' => $flags + [
@@ -171,6 +184,7 @@ class ReelController extends Controller
                 'layout' => $data['layout'] ?? 'side', 'filter' => $data['filter'] ?? 'none', 'speed' => (float) ($data['speed'] ?? 1), 'mirror' => $request->boolean('mirror'),
                 'vol_own' => ($data['vol_own'] ?? 100) / 100, 'vol_other' => ($data['vol_other'] ?? 100) / 100,
                 'stitch_start' => $data['stitch_start'] ?? null, 'stitch_end' => $data['stitch_end'] ?? null, 'sound_start' => $data['sound_start'] ?? 0,
+                'overlays' => $overlays,
             ],
         ]);
         ComposeReelJob::dispatch($draft->id);
@@ -178,13 +192,14 @@ class ReelController extends Controller
         return response()->json(['draft_id' => $draft->id, 'url' => route('reels.draft', $draft), 'status_url' => route('reels.draft.status', $draft)], 202);
     }
 
-    /** Un montage demande-t-il autre chose qu'une publication directe ? (filtre, vitesse, miroir, volume de la voix) */
+    /** Un montage demande-t-il autre chose qu'une publication directe ? (filtre, vitesse, miroir, volume de la voix, texte ou autocollants) */
     private function hasEffects(Request $r): bool
     {
         return ($r->filled('filter') && $r->input('filter') !== 'none')
             || ($r->filled('speed') && (float) $r->input('speed') !== 1.0)
             || $r->boolean('mirror')
-            || ($r->filled('vol_own') && (int) $r->input('vol_own') !== 100);
+            || ($r->filled('vol_own') && (int) $r->input('vol_own') !== 100)
+            || $r->hasFile('ov_img');
     }
 
     /** Page d'attente d'un montage (suivie par le navigateur jusqu'à la publication). */
