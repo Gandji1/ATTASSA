@@ -10,7 +10,18 @@
     <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
         <span><x-icon name="eye" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ number_format($reel->views_count) }} vue(s)</span>
         @if($reel->audio_name && ! $son)<span><x-icon name="music" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ $reel->audio_name }}@if($reel->audio_artist) — {{ $reel->audio_artist }}@endif</span>@endif
-        @if($reel->original_reel_id && $orig)
+        @if($reel->remix_type === 'reply')
+            <span class="basis-full">
+                <x-icon name="message" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" />
+                @if(isset($quotes[$reel->id]))
+                    Réponse à <b>{{ $quotes[$reel->id]['name'] }}</b> : <a href="{{ $quotes[$reel->id]['url'] }}" class="hover:underline italic">« {{ $quotes[$reel->id]['text'] }} »</a>
+                @elseif($reel->original_reel_id && $orig)
+                    <a href="{{ route('reels.show', $orig) }}" class="hover:underline">Réponse à un commentaire sur le reel de {{ $orig->user->full_name }}</a>
+                @else
+                    Réponse à un commentaire
+                @endif
+            </span>
+        @elseif($reel->original_reel_id && $orig)
             <a href="{{ route('reels.show', $orig) }}" class="hover:underline"><x-icon name="repeat" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" />
                 @switch($reel->remix_type)
                     @case('duet') Duo avec {{ $orig->user->full_name }} @break
@@ -22,6 +33,7 @@
         @endif
         @if($reel->remixes_count ?? 0)<a href="{{ route('reels.show', $reel) }}" class="hover:underline">{{ $reel->remixes_count }} remix</a>@endif
         @if(($reel->duets_count ?? 0) > 0)<span>{{ $reel->duets_count }} duo{{ $reel->duets_count > 1 ? 's' : '' }}</span>@endif
+        @if(($reel->replies_count ?? 0) > 0)<span>{{ $reel->replies_count }} réponse{{ $reel->replies_count > 1 ? 's' : '' }} vidéo</span>@endif
         @if(($reel->stitches_count ?? 0) > 0)<span>{{ $reel->stitches_count }} collage{{ $reel->stitches_count > 1 ? 's' : '' }}</span>@endif
         @if($autresSons > 0 && $son)<a href="{{ route('sounds.show', $son) }}" class="hover:underline">{{ $autresSons }} vidéo{{ $autresSons > 1 ? 's' : '' }} avec ce son</a>@endif
 

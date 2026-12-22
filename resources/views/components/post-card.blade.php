@@ -452,13 +452,15 @@ $isSaved = $me && $isModel
                                             x-text="c.my_reaction ? 'J\'aime ✓' : 'J\'aime'"></button>
                                     <span x-show="c.reactions_total > 0" x-text="'👍 ' + c.reactions_total"></span>
                                     <button x-show="canComment" class="font-semibold hover:underline" @click="startReply(c)">Répondre</button>
+                                    <a x-show="c.video_reply" x-cloak :href="c.video_reply && c.video_reply.url" class="font-semibold text-primary hover:underline"><x-icon name="clapper" class="w-3 h-3 inline" /> <span x-text="c.video_reply && c.video_reply.count > 1 ? 'Réponses vidéo (' + c.video_reply.count + ')' : 'Réponse vidéo'"></span></a>
                                     <div x-show="pickerFor === c.id" x-cloak class="absolute bottom-full left-8 bg-white shadow-lg rounded-full px-2 py-1 flex gap-1 z-10" @click.outside="pickerFor=null">
                                         <template x-for="r in reactionTypes" :key="r[0]"><button class="text-lg hover:scale-125 transition" @click="react(c, r[0])" x-text="r[1]"></button></template>
                                     </div>
                                     <span class="relative" x-data="{m:false}" @click.outside="m=false">
                                         <button class="hover:underline" @click="m=!m" aria-label="Plus">⋯</button>
-                                        <span x-show="m" x-cloak class="absolute left-0 mt-1 w-40 bg-white border rounded-lg shadow-lg z-20 py-1 text-xs text-ink" @click="m=false">
+                                        <span x-show="m" x-cloak class="absolute right-0 mt-1 w-56 bg-white border rounded-lg shadow-lg z-20 py-1 text-xs text-ink" @click="m=false">
                                             <button x-show="c.can_edit" class="block w-full text-left px-3 py-1.5 hover:bg-gray-50" @click="startEdit(c)"><x-icon name="pencil" class="w-4 h-4 inline" /> Modifier</button>
+                                            <a x-show="c.can_video_reply" x-cloak :href="'/reels/create?mode=reply&comment=' + c.id" class="block w-full text-left px-3 py-1.5 hover:bg-gray-50" style="color:inherit"><x-icon name="clapper" class="w-4 h-4 inline" /> Répondre par une vidéo</a>
                                             <button x-show="c.can_pin" class="block w-full text-left px-3 py-1.5 hover:bg-gray-50" @click="togglePin(c)" x-text="c.is_pinned ? 'Désépingler' : 'Épingler'"></button>
                                             <button x-show="c.can_delete" class="block w-full text-left px-3 py-1.5 hover:bg-gray-50 text-red-600" @click="remove(c)"><x-icon name="trash" class="w-4 h-4 inline" /> Supprimer</button>
                                             <button x-show="c.user.id !== meId" class="block w-full text-left px-3 py-1.5 hover:bg-gray-50" @click="report(c)"><x-icon name="flag" class="w-4 h-4 inline" /> Signaler</button>
@@ -489,6 +491,8 @@ $isSaved = $me && $isModel
                                                     <button class="font-semibold hover:underline" :class="r.my_reaction ? 'text-primary' : ''" @click="react(r, r.my_reaction || 'like')" x-text="r.my_reaction ? 'J\'aime ✓' : 'J\'aime'"></button>
                                                     <span x-show="r.reactions_total > 0" x-text="'👍 ' + r.reactions_total"></span>
                                                     <button x-show="canComment" class="font-semibold hover:underline" @click="startReply(r, r.user.url.replace('/',''))">Répondre</button>
+                                                    <a x-show="r.video_reply" x-cloak :href="r.video_reply && r.video_reply.url" class="font-semibold text-primary hover:underline"><x-icon name="clapper" class="w-3 h-3 inline" /> Réponse vidéo</a>
+                                                    <a x-show="r.can_video_reply" x-cloak :href="'/reels/create?mode=reply&comment=' + r.id" class="hover:underline" style="color:inherit">Répondre par vidéo</a>
                                                     <button x-show="r.can_edit" class="hover:underline" @click="startEdit(r)">Modifier</button>
                                                     <button x-show="r.can_delete" class="hover:underline text-red-600" @click="remove(r)">Supprimer</button>
                                                 </div>
@@ -500,7 +504,7 @@ $isSaved = $me && $isModel
                                 {{-- Zone de réponse --}}
                                 <div x-show="replyTo === c.id" x-cloak class="flex gap-2 mt-2">
                                     <div class="flex-1 relative">
-                                        <input :id="'reply-input-{{ $postId }}'" type="text" x-model="replyText" maxlength="8000" placeholder="Écrire une réponse…" class="input text-sm w-full" style="border-radius:var(--r-full)" @input="detectMention($el, 'replyText')" @keydown="mentionKey($event)" @keydown.enter.prevent="mention.open || submitReply()" @keydown.escape="replyTo=null" @blur="setTimeout(() =>
+                                        <input :id="'reply-input-{{ $postId }}'" type="text" x-model="replyText" maxlength="8000" placeholder="Écrire une réponse…" class="input text-sm w-full" style="border-radius:var(--r-full)" @input="detectMention($el, 'replyText')" @keydown="mentionKey($event)" @keydown.enter.prevent="mention.open || submitReply()" @keydown.escape="replyTo=null" @blur="setTimeout(() => mention.open = false, 150)">
                                         <div x-show="mention.open && mention.field === 'replyText'" x-cloak class="absolute left-0 right-0 mt-1 rounded-xl border shadow-lg overflow-hidden text-left text-sm z-20" style="background:var(--c-card);border-color:var(--c-border)">
                                             <template x-for="(it, i) in mention.items" :key="it.word">
                                                 <button type="button" class="w-full flex items-center gap-2 px-3 py-2 text-left hover:bg-hover" :class="i === mention.idx ? 'bg-primary/10' : ''" @mousedown.prevent="pickMention(it)">

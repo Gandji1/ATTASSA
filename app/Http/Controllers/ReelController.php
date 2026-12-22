@@ -1,6 +1,7 @@
 <?php
 namespace App\Http\Controllers;
 
+use App\Models\Comment;
 use App\Models\Post;
 use App\Jobs\ComposeReelJob;
 use App\Models\Reel;
@@ -24,8 +25,8 @@ class ReelController extends Controller
         $me = Auth::user();
         $tab = in_array($request->query('tab'), ['friends', 'mine'], true) ? $request->query('tab') : 'all';
 
-        $q = Reel::visibleTo($me)->with(['user', 'originalReel.user', 'sound' => fn ($q) => $q->withUses(), 'post' => fn ($p) => $p->forViewer($me)->with(['user', 'media', 'postable'])])
-            ->withCount(['remixes', 'duets', 'stitches']);
+        $q = Reel::visibleTo($me)->with(['user', 'originalReel.user', 'replyComment.user', 'sound' => fn ($q) => $q->withUses(), 'post' => fn ($p) => $p->forViewer($me)->with(['user', 'media', 'postable'])])
+            ->withCount(['remixes', 'duets', 'stitches', 'replies']);
         if ($tab === 'mine') $q->where('reels.user_id', $me->id);
         else {
             $q->whereNotIn('reels.post_id', fn ($h) => $h->select('post_id')->from('hidden_posts')->where('user_id', $me->id))
@@ -50,19 +51,38 @@ class ReelController extends Controller
         // Montages en cours (ou échoués) de ce membre : visibles de lui seul
         $drafts = ReelDraft::where('user_id', $me->id)->whereIn('status', ['processing', 'failed'])->where('created_at', '>=', now()->subDay())->latest()->get();
 
-        return view('reels.index', ['reels' => $reels, 'tab' => $tab, 'sponsored' => $sponsored, 'drafts' => $drafts]);
+        return view('reels.index', ['reels' => $reels, 'tab' => $tab, 'sponsored' => $sponsored, 'drafts' => $drafts, 'quotes' => $this->replyQuotes($me, $reels->getCollection())]);
     }
 
     public function show(Reel $reel, FeedService $feed)
     {
         $me = Auth::user();
         abort_unless($reel->post && $me->can('view', $reel->post), 404);
-        $reel->load(['user', 'originalReel.user', 'sound' => fn ($q) => $q->withUses(), 'post' => fn ($p) => $p->forViewer($me)->with(['user', 'media', 'postable'])])->loadCount(['remixes', 'duets', 'stitches']);
+        $reel->load(['user', 'originalReel.user', 'replyComment.user', 'sound' => fn ($q) => $q->withUses(), 'post' => fn ($p) => $p->forViewer($me)->with(['user', 'media', 'postable'])])->loadCount(['remixes', 'duets', 'stitches', 'replies']);
         abort_unless($reel->post, 404); // masquée par le membre
         $feed->decorateCollection(collect([$reel->post]), $me);
         $remixes = Reel::visibleTo($me)->where('original_reel_id', $reel->id)->with('user')->latest()->limit(24)->get();
 
-        return view('reels.show', compact('reel', 'remixes'));
+        $quotes = $this->replyQuotes($me, collect([$reel]));
+        return view('reels.show', compact('reel', 'remixes', 'quotes'));
+    }
+
+    /**
+     * Pour les reels qui répondent à un commentaire : la citation (auteur + texte) à afficher, seulement si le membre peut voir
+     * le reel d'origine et ce commentaire (blocages, comptes masqués). Clé : id du reel.
+     * @return array<int,array{name:string,text:string,url:string}>
+     */
+    private function replyQuotes(User $me, $reels): array
+    {
+        $out = [];
+        foreach ($reels as $r) {
+            $c = $r->replyComment; $orig = $r->originalReel;
+            if ($r->remix_type !== 'reply' || ! $c || ! $orig || ! $c->user) continue;
+            $post = Post::find($c->post_id);
+            if (! $post || Reel::visibleTo($me)->whereKey($orig->id)->doesntExist() || Comment::visibleTo($me, $post)->whereKey($c->id)->doesntExist()) continue;
+            $out[$r->id] = ['name' => $c->user->full_name, 'text' => \Illuminate\Support\Str::limit(trim((string) $c->content), 160), 'url' => route('reels.show', $orig)];
+        }
+        return $out;
     }
 
     /**
@@ -73,8 +93,12 @@ class ReelController extends Controller
     {
         $me = Auth::user();
         $mode = in_array($request->query('mode'), ['duet', 'stitch', 'sound'], true) ? $request->query('mode') : 'normal';
-        $original = $sound = null;
-        if ($mode === 'duet' || $mode === 'stitch') {
+        $original = $sound = $reply = null;
+        if ($request->query('mode') === 'reply') {
+            // Réponse par vidéo à un commentaire : studio d'un reel ordinaire, avec la bulle du commentaire posée sur la vidéo
+            [$comment, $reel] = app(ReelService::class)->replyTarget($me, (int) $request->query('comment'));
+            $reply = ['id' => $comment->id, 'name' => $comment->user->full_name, 'text' => \Illuminate\Support\Str::limit(trim((string) $comment->content) ?: 'GIF', 200), 'reelAuthor' => $reel->user->full_name];
+        } elseif ($mode === 'duet' || $mode === 'stitch') {
             $original = Reel::visibleTo($me)->with('user')->find($request->query('of'));
             abort_unless($original && $original->allows($mode), 404);
         } elseif ($mode === 'sound') {
@@ -86,7 +110,7 @@ class ReelController extends Controller
         }
         return view('reels.create', [
             'mode' => $mode, 'remixOf' => $mode === 'normal' ? $original : null, 'original' => in_array($mode, ['duet', 'stitch'], true) ? $original : null, 'sound' => $sound,
-            'filters' => array_keys(ReelComposer::FILTERS), 'speeds' => ReelComposer::SPEEDS,
+            'filters' => array_keys(ReelComposer::FILTERS), 'speeds' => ReelComposer::SPEEDS, 'reply' => $reply,
         ]);
     }
 
@@ -96,6 +120,7 @@ class ReelController extends Controller
         $me = Auth::user();
         $mode = in_array($request->input('mode'), ['duet', 'stitch', 'sound'], true) ? $request->input('mode') : 'normal';
         $plain = $mode === 'normal' && ! $request->filled('sound_id') && ! $this->hasEffects($request);
+        // (une réponse par vidéo ordinaire sans effet reste une publication directe)
 
         $data = $request->validate([
             'video'            => 'required|file|mimes:mp4,mov,webm|max:204800', // 200 Mo
@@ -115,6 +140,7 @@ class ReelController extends Controller
             'original_reel_id' => 'nullable|integer|exists:reels,id',
             'mode'             => 'nullable|in:normal,duet,stitch,sound',
             'sound_id'         => 'nullable|integer|exists:sounds,id',
+            'reply_comment_id' => 'nullable|integer|exists:comments,id',
             'layout'           => 'nullable|in:'.implode(',', ReelComposer::LAYOUTS),
             'filter'           => 'nullable|in:'.implode(',', array_keys(ReelComposer::FILTERS)),
             'speed'            => 'nullable|numeric|in:'.implode(',', ReelComposer::SPEEDS),
@@ -133,8 +159,12 @@ class ReelController extends Controller
             'ov_end.*'         => 'numeric|min:0|max:100',
         ]);
 
-        $original = $sound = null;
-        if (! empty($data['original_reel_id'])) {
+        $original = $sound = $replyTo = null;
+        if (! empty($data['reply_comment_id'])) {
+            // Réponse par vidéo : pas un remix (la vidéo d'origine n'est pas reprise), donc pas besoin que l'auteur autorise les remix
+            abort_unless($mode === 'normal' && empty($data['sound_id']), 422, 'Une réponse par vidéo ne se combine pas avec un duo, un collage ou un son.');
+            [$replyTo, $original] = app(ReelService::class)->replyTarget($me, (int) $data['reply_comment_id']);
+        } elseif (! empty($data['original_reel_id'])) {
             $original = Reel::visibleTo($me)->find($data['original_reel_id']);
             abort_unless($original && $original->allows($mode), 422, $mode === 'normal' ? 'Ce reel ne peut pas être remixé.' : 'Ce reel n\'autorise pas cette forme de remix.');
         }
@@ -163,7 +193,7 @@ class ReelController extends Controller
                 'content' => $data['content'] ?? null, 'privacy' => $data['privacy'] ?? 'public', 'duration' => $data['duration'],
                 'audio_name' => $data['audio_name'] ?? null, 'audio_artist' => $data['audio_artist'] ?? null,
                 'trim_start' => $data['trim_start'] ?? null, 'trim_end' => $data['trim_end'] ?? null,
-            ], $request->file('video'), $request->file('thumbnail'), $original, null, null);
+            ], $request->file('video'), $request->file('thumbnail'), $original, $replyTo ? 'reply' : null, null, $replyTo);
             return response()->json(['reel_id' => $reel->id, 'url' => route('reels.show', $reel)], 201);
         }
 
@@ -184,7 +214,7 @@ class ReelController extends Controller
                 'layout' => $data['layout'] ?? 'side', 'filter' => $data['filter'] ?? 'none', 'speed' => (float) ($data['speed'] ?? 1), 'mirror' => $request->boolean('mirror'),
                 'vol_own' => ($data['vol_own'] ?? 100) / 100, 'vol_other' => ($data['vol_other'] ?? 100) / 100,
                 'stitch_start' => $data['stitch_start'] ?? null, 'stitch_end' => $data['stitch_end'] ?? null, 'sound_start' => $data['sound_start'] ?? 0,
-                'overlays' => $overlays,
+                'overlays' => $overlays, 'reply_comment_id' => $replyTo?->id,
             ],
         ]);
         ComposeReelJob::dispatch($draft->id);

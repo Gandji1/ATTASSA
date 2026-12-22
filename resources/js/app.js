@@ -469,6 +469,12 @@ Alpine.data('reelStudio', (cfg) => withTrim({
     },
 
     // ── Texte et autocollants ──
+    /** Réponse par vidéo : la bulle du commentaire est posée sur la vidéo (une seule fois), le membre la déplace, la réduit ou la retire. */
+    addReplyBubble() {
+        const r = this.cfg.reply; if (!r || this._bubbleDone) return;
+        this._bubbleDone = true;
+        this.overlays.push({ id: ++this._ovId, kind: 'bubble', text: r.text, label: 'Réponse à ' + r.name, color: '#ffffff', style: 'plain', size: 4.4, x: 50, y: 15, rot: 0, a: 0, b: 100 });
+    },
     /** Proportions de l'image finale : toile 404×720 pour un duo ou un collage, sinon celles de la vidéo. */
     get frameAspect() { return this.isDuet || this.isStitch ? 404 / 720 : (this.vidAspect > 0.2 && this.vidAspect < 5 ? this.vidAspect : 9 / 16); },
     stageStyle() {
@@ -491,6 +497,7 @@ Alpine.data('reelStudio', (cfg) => withTrim({
             width: 'max-content', touchAction: 'none', cursor: 'grab', userSelect: 'none', fontSize: fs + 'px', lineHeight: 1.2, textAlign: 'center', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', maxWidth: '86%',
             outline: o.id === this.sel ? '2px dashed rgba(255,255,255,.9)' : 'none', outlineOffset: '4px' };
         if (o.kind === 'emoji') return { ...base, lineHeight: 1 };
+        if (o.kind === 'bubble') return { ...base, textAlign: 'left', fontWeight: 600, color: '#111111', background: '#ffffff', padding: '.5em .8em', borderRadius: '.9em', boxShadow: '0 2px 10px rgba(0,0,0,.35)', maxWidth: '82%', fontFamily: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif' };
         const t = { ...base, fontWeight: 800, color: o.color, fontFamily: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif' };
         if (o.style === 'box') return { ...t, color: this.ovContrast(o.color), background: o.color, padding: '.25em .55em', borderRadius: '.35em' };
         if (o.style === 'outline') return { ...t, WebkitTextStroke: (fs * 0.16) + 'px ' + this.ovContrast(o.color), paintOrder: 'stroke fill' };
@@ -561,7 +568,28 @@ Alpine.data('reelStudio', (cfg) => withTrim({
             const g = c.getContext('2d'), fs = o.size / 100 * W;
             g.textAlign = 'center'; g.textBaseline = 'middle';
             g.translate(o.x / 100 * W, o.y / 100 * H); g.rotate(o.rot * Math.PI / 180);
-            if (o.kind === 'emoji') {
+            if (o.kind === 'bubble') {
+                const lab = fs * 0.72, padX = fs * 0.8, padY = fs * 0.5, maxW = W * 0.82 - padX * 2, lines = [];
+                g.textAlign = 'left'; g.font = '600 ' + fs + 'px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+                for (const raw of o.text.split('\n')) {
+                    let line = '';
+                    for (const w of raw.split(/(\s+)/)) {
+                        if (g.measureText(line + w).width > maxW && line.trim()) { lines.push(line.trim()); line = w.trimStart(); } else line += w;
+                    }
+                    lines.push(line.trim());
+                }
+                g.font = '700 ' + lab + 'px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+                const labW = g.measureText(o.label).width;
+                g.font = '600 ' + fs + 'px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+                const textW = Math.max(...lines.map(l => g.measureText(l).width)), bw = Math.min(W * 0.82, Math.max(textW, labW) + padX * 2), lh = fs * 1.25;
+                const bh = padY * 2 + lab * 1.3 + lines.length * lh;
+                g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = fs * 0.5; g.shadowOffsetY = fs * 0.12; g.fillStyle = '#ffffff';
+                g.beginPath(); g.roundRect ? g.roundRect(-bw / 2, -bh / 2, bw, bh, fs * 0.9) : g.rect(-bw / 2, -bh / 2, bw, bh); g.fill();
+                g.shadowColor = 'transparent'; g.shadowBlur = 0; g.shadowOffsetY = 0; g.textBaseline = 'top';
+                g.fillStyle = '#6b7280'; g.font = '700 ' + lab + 'px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'; g.fillText(o.label, -bw / 2 + padX, -bh / 2 + padY);
+                g.fillStyle = '#111111'; g.font = '600 ' + fs + 'px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+                lines.forEach((l, i) => g.fillText(l, -bw / 2 + padX, -bh / 2 + padY + lab * 1.3 + i * lh));
+            } else if (o.kind === 'emoji') {
                 g.font = fs + 'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; g.fillText(o.text, 0, 0);
             } else {
                 g.font = '800 ' + fs + 'px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
@@ -683,6 +711,7 @@ Alpine.data('reelStudio', (cfg) => withTrim({
         this.setClip(f, 0);
     },
     setClip(file, secs) {
+        this.addReplyBubble();
         this.trimReset(); this.thumbBlob = null; this.duration = 0; this.err = '';
         this.file = file; this.apercu = URL.createObjectURL(file);
         const v = document.createElement('video'); v.preload = 'metadata'; v.muted = true; v.src = this.apercu;
@@ -723,6 +752,7 @@ Alpine.data('reelStudio', (cfg) => withTrim({
         fd.set('mode', this.cfg.mode);
         if (this.cfg.originalId) fd.set('original_reel_id', this.cfg.originalId);
         if (this.cfg.soundId) fd.set('sound_id', this.cfg.soundId);
+        if (this.cfg.reply) fd.set('reply_comment_id', this.cfg.reply.id);
         fd.set('duration', Math.max(1, this.finalSecs));
         for (const k of ['allow_remix', 'allow_duet', 'allow_stitch', 'allow_sound', 'allow_download']) { if (el[k]) fd.set(k, el[k].checked ? 1 : 0); }
         fd.set('filter', this.filter); fd.set('speed', this.speed); fd.set('mirror', this.mirror ? 1 : 0);

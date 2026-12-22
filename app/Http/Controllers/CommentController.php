@@ -3,6 +3,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Comment;
 use App\Models\Post;
+use App\Models\Reel;
 use App\Models\User;
 use App\Services\MentionService;
 use Illuminate\Http\Request;
@@ -25,8 +26,9 @@ class CommentController extends Controller
             ->orderByDesc('id')
             ->paginate(self::PER_PAGE);
 
+        $vr = $this->videoReplies($page->getCollection(), $viewer);
         return response()->json([
-            'data'         => $page->getCollection()->map(fn (Comment $c) => $this->format($c, $post, $viewer))->values(),
+            'data'         => $page->getCollection()->map(fn (Comment $c) => $this->format($c, $post, $viewer, $vr[$c->id] ?? null))->values(),
             'current_page' => $page->currentPage(),
             'last_page'    => $page->lastPage(),
             'total'        => $page->total(),
@@ -148,10 +150,32 @@ class CommentController extends Controller
         $viewer = Auth::user();
         $replies = Comment::visibleTo($viewer, $post)->where('parent_id', $comment->id)
             ->with('user')->withMyReaction($viewer->id)->orderBy('id')->limit(100)->get();
-        return response()->json($replies->map(fn (Comment $c) => $this->format($c, $post, $viewer))->values());
+        $vr = $this->videoReplies($replies, $viewer);
+        return response()->json($replies->map(fn (Comment $c) => $this->format($c, $post, $viewer, $vr[$c->id] ?? null))->values());
     }
 
-    private function format(Comment $c, Post $post, User $viewer): array
+    /**
+     * Réponses par vidéo (reels) aux commentaires donnés, visibles par $viewer : [id du commentaire => ['url' => dernier reel, 'count' => nombre]].
+     */
+    private function videoReplies($comments, User $viewer): array
+    {
+        $ids = $comments->pluck('id')->all();
+        if (! $ids) return [];
+        $out = [];
+        foreach (Reel::visibleTo($viewer)->whereIn('reply_comment_id', $ids)->select('reels.id', 'reels.reply_comment_id')->orderBy('reels.id')->get() as $r) {
+            $out[$r->reply_comment_id] = ['url' => route('reels.show', $r->id), 'count' => ($out[$r->reply_comment_id]['count'] ?? 0) + 1];
+        }
+        return $out;
+    }
+
+    /** Les commentaires d'un reel peuvent recevoir une réponse par vidéo (calculé une fois par publication). */
+    private function canVideoReply(Post $post, User $viewer): bool
+    {
+        static $memo = [];
+        return $memo[$post->id.'-'.$viewer->id] ??= $post->type === 'reel' && $viewer->can('comment', $post);
+    }
+
+    private function format(Comment $c, Post $post, User $viewer, ?array $videoReply = null): array
     {
         $counts = $c->reactions()->selectRaw('type, COUNT(*) as count')->groupBy('type')->pluck('count', 'type');
         return [
@@ -172,6 +196,8 @@ class CommentController extends Controller
             'can_edit'     => $viewer->can('update', $c),
             'can_delete'   => $viewer->can('delete', $c),
             'can_pin'      => ! $c->parent_id && $viewer->can('update', $post),
+            'can_video_reply' => $this->canVideoReply($post, $viewer),
+            'video_reply'  => $videoReply,
         ];
     }
 }

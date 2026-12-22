@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Models\Comment;
 use App\Models\ReelDraft;
 use App\Notifications\ReelDraftFinished;
 use App\Services\ReelComposer;
@@ -70,14 +71,19 @@ class ComposeReelJob implements ShouldQueue
             $res = $composer->compose(['mode' => $draft->mode, 'clip' => $clip, 'orig' => $orig, 'sound' => $sound, 'out' => $out, 'tmp' => $tmp, 'opts' => $p]);
 
             $type = in_array($draft->mode, ['duet', 'stitch', 'sound'], true) ? $draft->mode : null;
+            // Réponse par vidéo : si le commentaire a été supprimé entre-temps, le reel est publié tel quel, sans lien avec l'original
+            $replyTo = ! empty($p['reply_comment_id']) ? Comment::with('user')->find($p['reply_comment_id']) : null;
+            if ($replyTo && $draft->originalReel) $type = 'reply';
+            else $replyTo = null;
             // Le son d'un reel n'est crédité à son auteur que si le reel d'origine existe encore
             $original = $draft->originalReel ?? ($draft->mode === 'sound' ? $draft->sound?->sourceReel : null);
+            if (! empty($p['reply_comment_id']) && ! $replyTo) $original = null;
             $reel = $reels->publish($draft->user, [
                 'content' => $p['content'] ?? null, 'privacy' => $p['privacy'] ?? 'public', 'allow_download' => (bool) ($p['allow_download'] ?? true),
                 'duration' => max(1, (int) round($res['duration'])), 'audio_name' => $p['audio_name'] ?? null, 'audio_artist' => $p['audio_artist'] ?? null,
                 'allow_remix' => (bool) ($p['allow_remix'] ?? true), 'allow_duet' => (bool) ($p['allow_duet'] ?? true),
                 'allow_stitch' => (bool) ($p['allow_stitch'] ?? true), 'allow_sound' => (bool) ($p['allow_sound'] ?? true),
-            ], new UploadedFile($out, 'reel.mp4', 'video/mp4', null, true), null, $original, $type, $draft->mode === 'sound' ? $draft->sound : null);
+            ], new UploadedFile($out, 'reel.mp4', 'video/mp4', null, true), null, $original, $type, $draft->mode === 'sound' ? $draft->sound : null, $replyTo);
 
             $draft->update(['status' => 'done', 'reel_id' => $reel->id, 'error' => null]);
         } catch (Throwable $e) {

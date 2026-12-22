@@ -5,14 +5,16 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 class Reel extends Model {
-    protected $fillable = ['user_id','post_id','video_path','thumbnail','duration','audio_name','audio_artist','audio_path','original_reel_id','views_count','shares_count','allow_remix','remix_type','sound_id','allow_duet','allow_stitch','allow_sound'];
+    protected $fillable = ['user_id','post_id','video_path','thumbnail','duration','audio_name','audio_artist','audio_path','original_reel_id','views_count','shares_count','allow_remix','remix_type','sound_id','allow_duet','allow_stitch','allow_sound','reply_comment_id'];
     protected $casts = ['allow_remix' => 'boolean', 'allow_duet' => 'boolean', 'allow_stitch' => 'boolean', 'allow_sound' => 'boolean', 'duration' => 'integer'];
-    public const TYPES = ['duet' => 'Duo', 'stitch' => 'Collage', 'sound' => 'Son'];
+    public const TYPES = ['duet' => 'Duo', 'stitch' => 'Collage', 'sound' => 'Son', 'reply' => 'Réponse'];
     public function user()         { return $this->belongsTo(User::class); }
     public function post()         { return $this->belongsTo(Post::class); }
     public function originalReel() { return $this->belongsTo(Reel::class,'original_reel_id'); }
     public function remixes()      { return $this->hasMany(Reel::class,'original_reel_id'); }
     public function sound()        { return $this->belongsTo(Sound::class); }
+    public function replyComment() { return $this->belongsTo(Comment::class, 'reply_comment_id'); }
+    public function replies()      { return $this->hasMany(Reel::class,'original_reel_id')->where('remix_type', 'reply'); }
     public function duets()        { return $this->hasMany(Reel::class,'original_reel_id')->where('remix_type', 'duet'); }
     public function stitches()     { return $this->hasMany(Reel::class,'original_reel_id')->where('remix_type', 'stitch'); }
 
