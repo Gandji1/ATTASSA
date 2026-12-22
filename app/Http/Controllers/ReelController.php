@@ -113,15 +113,36 @@ class ReelController extends Controller
         return response($disk->get($path), 200, ['Content-Type' => $mime, 'Cache-Control' => 'private, max-age=3600', 'X-Content-Type-Options' => 'nosniff']);
     }
 
-    /** L'original d'un duo, d'un collage ou d'un son : un reel (?of=ID) ou une vidéo de publication ordinaire (?post=ID, fiche créée à la demande). */
-    private function originalFromRequest(Request $request, User $me): ?Reel
+    /**
+     * L'original d'un duo, d'un collage ou d'un son : un reel (?of=ID) ou une vidéo de publication ordinaire (?post=ID, fiche créée à la demande).
+     * Renvoie [reel, null] ou [null, raison lisible par le membre].
+     * @return array{0:?Reel,1:?string}
+     */
+    private function originalFromRequest(Request $request, User $me): array
     {
         if ($request->filled('post')) {
-            $post = \App\Models\Post::visibleTo($me)->with('media')->find($request->query('post'));
-            abort_unless($post, 404);
-            return app(ReelService::class)->adopt($post)->load('user', 'sound');
+            $post = \App\Models\Post::visibleTo($me)->with('media')->find((int) $request->query('post'));
+            if (! $post) return [null, "Cette vidéo n'est plus disponible ou vous n'avez pas le droit de la voir."];
+            if ($post->shared_post_id || ! $post->media->contains('type', 'video')) return [null, "Cette publication ne contient pas de vidéo."];
+            if (! $post->allow_download) return [null, $post->user_id === $me->id ? "Le téléchargement est fermé pour cette vidéo : rouvrez-le dans ⋯ Modifier pour permettre duo, collage et son." : "L'auteur n'autorise pas la création de vidéos à partir de la sienne."];
+            try {
+                return [app(ReelService::class)->adopt($post)->load('user', 'sound'), null];
+            } catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) {
+                return [null, $e->getMessage() ?: "Cette vidéo ne peut pas servir d'original."];
+            }
         }
-        return Reel::visibleTo($me)->with('user')->find($request->query('of'));
+        if (! $request->filled('of')) return [null, "Aucune vidéo d'origine n'a été indiquée."];
+        $reel = Reel::visibleTo($me)->with('user', 'sound')->find((int) $request->query('of'));
+        return $reel ? [$reel, null] : [null, "Cette vidéo n'est plus disponible ou vous n'avez pas le droit de la voir."];
+    }
+
+    /** Refus d'ouvrir le studio : message clair au membre (jamais une page 404) et trace dans les journaux du serveur avec la raison exacte. */
+    private function refuseStudio(Request $request, string $raison, array $contexte = [])
+    {
+        error_log('[studio] refus : '.$raison.' — '.json_encode(['membre' => Auth::id(), 'adresse' => $request->getRequestUri()] + $contexte, JSON_UNESCAPED_UNICODE));
+        $retour = url()->previous();
+        $cible = ($retour && ! str_contains($retour, '/reels/create')) ? $retour : route('reels.index');
+        return redirect()->to($cible)->with('error', $raison);
     }
 
     /**
@@ -154,21 +175,25 @@ class ReelController extends Controller
             $reply = ['id' => $comment->id, 'name' => $comment->user->full_name, 'text' => \Illuminate\Support\Str::limit(trim((string) $comment->content) ?: 'GIF', 200), 'reelAuthor' => $comment->post->user?->full_name ?? 'un membre',
                 'avatar' => route('reels.reply-avatar', $comment, false), 'initial' => mb_strtoupper(mb_substr($comment->user->full_name, 0, 1))];
         } elseif ($mode === 'duet' || $mode === 'stitch') {
-            $original = $this->originalFromRequest($request, $me);
-            abort_unless($original && $original->allows($mode), 404);
+            [$original, $raison] = $this->originalFromRequest($request, $me);
+            if (! $original) return $this->refuseStudio($request, $raison);
+            if (! $original->allows($mode)) return $this->refuseStudio($request, $mode === 'duet' ? "L'auteur n'autorise pas les duos sur cette vidéo." : "L'auteur n'autorise pas les collages sur cette vidéo.", ['reel' => $original->id]);
         } elseif ($mode === 'sound') {
             if ($request->filled('post') || $request->filled('of')) {
                 // Le son d'une vidéo (reel ou vidéo de publication ordinaire)
-                $src = $this->originalFromRequest($request, $me);
-                abort_unless($src && $src->allowsSound(), 404);
-                if (! $src->sound_id) return redirect()->back()->with('error', 'Cette vidéo n\'a pas de son à utiliser.');
+                [$src, $raison] = $this->originalFromRequest($request, $me);
+                if (! $src) return $this->refuseStudio($request, $raison);
+                if (! $src->allowsSound()) return $this->refuseStudio($request, "L'auteur n'autorise pas l'utilisation du son de cette vidéo.", ['reel' => $src->id]);
+                if (! $src->sound_id) return $this->refuseStudio($request, "Cette vidéo n'a pas de son à utiliser.", ['reel' => $src->id]);
                 $request->query->set('sound', $src->sound_id);
             }
-            $sound = Sound::with(['user', 'sourceReel'])->withUses()->find($request->query('sound'));
-            abort_unless($sound && $sound->usableBy($me), 404);
+            $sound = Sound::with(['user', 'sourceReel'])->withUses()->find((int) $request->query('sound'));
+            if (! $sound) return $this->refuseStudio($request, "Ce son n'existe plus.");
+            if (! $sound->usableBy($me)) return $this->refuseStudio($request, "Ce son n'est pas disponible : il est privé, en cours de préparation, ou son auteur ne l'autorise pas.", ['son' => $sound->id, 'statut' => $sound->status, 'visibilite' => $sound->visibility]);
         } elseif ($id = $request->query('remix')) {
-            $original = Reel::visibleTo($me)->with('user', 'sound')->find($id);
-            abort_unless($original && $original->allow_remix, 404);
+            $original = Reel::visibleTo($me)->with('user', 'sound')->find((int) $id);
+            if (! $original) return $this->refuseStudio($request, "Cette vidéo n'est plus disponible ou vous n'avez pas le droit de la voir.");
+            if (! $original->allow_remix) return $this->refuseStudio($request, "L'auteur n'autorise pas la création de vidéos à partir de la sienne.", ['reel' => $original->id]);
             // Une vidéo qui a un son : la création reprend ce son (il joue pendant qu'on filme et reste sur la vidéo)
             if ($original->sound && $original->allowsSound() && $original->sound->usableBy($me)) {
                 return redirect()->route('reels.create', ['mode' => 'sound', 'sound' => $original->sound_id]);

@@ -171,7 +171,7 @@ class MesSonsTest extends TestCase
         $this->assertStringNotContainsString('Mon secret', $html);
         $this->actingAs($b)->get('/sounds?tab=mine')->assertOk()->assertDontSee('Mon tube');
         $this->actingAs($b)->get('/sounds/'.$prive->id)->assertNotFound();
-        $this->actingAs($b)->get('/reels/create?mode=sound&sound='.$prive->id)->assertNotFound();
+        $this->actingAs($b)->get('/reels/create?mode=sound&sound='.$prive->id)->assertRedirect()->assertSessionHas('error');
         $this->actingAs($b)->get('/sounds/'.$public->id)->assertOk()->assertSee('Mon tube');
 
         // utilisation dans un reel : le privé par son auteur seulement

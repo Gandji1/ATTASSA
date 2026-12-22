@@ -224,7 +224,7 @@ $isSaved = $me && $isModel
     {{-- Créer à partir d'une vidéo : duo, collage, utiliser le son — pour toute vidéo publiée (pas seulement les reels), et lien vers les vidéos déjà créées --}}
     @php
         $aVideo = $isModel && ! $isShared && $post->type !== 'reel' && collect($mediaArr)->contains(fn ($mm) => ($mm['type'] ?? '') === 'video');
-        $peutCreer = $aVideo && $me && ($allowDl || $isMine);
+        $peutCreer = $aVideo && $me && $allowDl;
         $nbCreations = (int) data_get($post, 'creations_count', 0);
         $reelOrig = data_get($post, 'creations_reel_id');
     @endphp

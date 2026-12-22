@@ -89,10 +89,10 @@ class VideosCreationsPartoutTest extends TestCase
         $this->actingAs($autre)->get(route('reels.create', ['mode' => 'sound', 'post' => $muette->id]))->assertRedirect()->assertSessionHas('error');
 
         $fermee = $this->publicationVideo($auteur, true, ['allow_download' => false]);
-        $this->actingAs($autre)->get(route('reels.create', ['mode' => 'duet', 'post' => $fermee->id]))->assertNotFound();
+        $this->actingAs($autre)->get(route('reels.create', ['mode' => 'duet', 'post' => $fermee->id]))->assertRedirect()->assertSessionHas('error');
         // l'auteur refuse aussi le duo sur sa propre vidéo tant que le téléchargement est fermé : réglage unique et clair
         $privee = $this->publicationVideo($auteur, true, ['privacy' => 'only_me']);
-        $this->actingAs($autre)->get(route('reels.create', ['mode' => 'duet', 'post' => $privee->id]))->assertNotFound();
+        $this->actingAs($autre)->get(route('reels.create', ['mode' => 'duet', 'post' => $privee->id]))->assertRedirect()->assertSessionHas('error');
         // si l'auteur rouvre le téléchargement, c'est pris en compte
         $fermee->update(['allow_download' => true]);
         $this->actingAs($autre)->get(route('reels.create', ['mode' => 'duet', 'post' => $fermee->id]))->assertOk();
@@ -102,7 +102,7 @@ class VideosCreationsPartoutTest extends TestCase
     {
         $auteur = $this->membre(); $autre = $this->membre();
         $texte = Post::create(['user_id' => $auteur->id, 'type' => 'text', 'privacy' => 'public', 'content' => 'bonjour']);
-        $this->actingAs($autre)->get(route('reels.create', ['mode' => 'duet', 'post' => $texte->id]))->assertNotFound();
+        $this->actingAs($autre)->get(route('reels.create', ['mode' => 'duet', 'post' => $texte->id]))->assertRedirect()->assertSessionHas('error');
     }
 
     public function test_remixer_un_reel_avec_son_reprend_son_son(): void

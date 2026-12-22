@@ -195,12 +195,12 @@ class ReelsDuoCollageSonTest extends TestCase
     {
         $auteur = $this->membre(); $membre = $this->membre();
         $ferme = $this->reelAvecSon($auteur, ['allow_sound' => 0]);
-        $this->actingAs($membre)->get('/reels/create?mode=sound&sound='.$ferme->sound_id)->assertNotFound();
+        $this->actingAs($membre)->get('/reels/create?mode=sound&sound='.$ferme->sound_id)->assertRedirect()->assertSessionHas('error');
         $this->monter($membre, ['mode' => 'sound', 'sound_id' => $ferme->sound_id])->assertStatus(422);
         $this->actingAs($membre)->get('/sounds/'.$ferme->sound_id)->assertOk()->assertSee("n'autorise pas", false);
 
         $prive = $this->reelAvecSon($auteur, ['privacy' => 'friends']);
-        $this->actingAs($membre)->get('/reels/create?mode=sound&sound='.$prive->sound_id)->assertNotFound();
+        $this->actingAs($membre)->get('/reels/create?mode=sound&sound='.$prive->sound_id)->assertRedirect()->assertSessionHas('error');
         $this->monter($membre, ['mode' => 'sound', 'sound_id' => $prive->sound_id])->assertStatus(422);
     }
 
@@ -233,13 +233,13 @@ class ReelsDuoCollageSonTest extends TestCase
         $auteur = $this->membre(); $membre = $this->membre();
         $orig = $this->reelAvecSon($auteur);
         $this->actingAs($auteur)->putJson('/reels/'.$orig->id, ['allow_duet' => false])->assertOk()->assertJson(['allow_duet' => false, 'allow_stitch' => true]);
-        $this->actingAs($membre)->get('/reels/create?mode=duet&of='.$orig->id)->assertNotFound();
+        $this->actingAs($membre)->get('/reels/create?mode=duet&of='.$orig->id)->assertRedirect()->assertSessionHas('error');
         $this->monter($membre, ['mode' => 'duet', 'original_reel_id' => $orig->id])->assertStatus(422);
         $this->actingAs($membre)->get('/reels/create?mode=stitch&of='.$orig->id)->assertOk();
 
         $this->actingAs($auteur)->putJson('/reels/'.$orig->id, ['allow_remix' => false])->assertOk();
-        $this->actingAs($membre)->get('/reels/create?mode=stitch&of='.$orig->id)->assertNotFound();
-        $this->actingAs($membre)->get('/reels/create?mode=sound&sound='.$orig->sound_id)->assertNotFound();
+        $this->actingAs($membre)->get('/reels/create?mode=stitch&of='.$orig->id)->assertRedirect()->assertSessionHas('error');
+        $this->actingAs($membre)->get('/reels/create?mode=sound&sound='.$orig->sound_id)->assertRedirect()->assertSessionHas('error');
         $this->actingAs($membre)->get('/reels')->assertOk()->assertDontSee('mode=duet&amp;of='.$orig->id, false);
 
         $this->actingAs($membre)->putJson('/reels/'.$orig->id, ['allow_duet' => true])->assertForbidden();   // seul l'auteur règle
@@ -250,12 +250,12 @@ class ReelsDuoCollageSonTest extends TestCase
     {
         $auteur = $this->membre(); $membre = $this->membre(); $bloque = $this->membre();
         $prive = $this->reelAvecSon($auteur, ['privacy' => 'friends']);
-        $this->actingAs($membre)->get('/reels/create?mode=duet&of='.$prive->id)->assertNotFound();
+        $this->actingAs($membre)->get('/reels/create?mode=duet&of='.$prive->id)->assertRedirect()->assertSessionHas('error');
         $this->monter($membre, ['mode' => 'duet', 'original_reel_id' => $prive->id])->assertStatus(422);
 
         $pub = $this->reelAvecSon($auteur);
         UserBlock::create(['blocker_id' => $auteur->id, 'blocked_id' => $bloque->id]);
-        $this->actingAs($bloque)->get('/reels/create?mode=duet&of='.$pub->id)->assertNotFound();
+        $this->actingAs($bloque)->get('/reels/create?mode=duet&of='.$pub->id)->assertRedirect()->assertSessionHas('error');
         $this->monter($bloque, ['mode' => 'duet', 'original_reel_id' => $pub->id])->assertStatus(422);
         $this->actingAs($bloque)->get('/sounds/'.$pub->sound_id)->assertOk()->assertDontSee('Mon reel');
     }

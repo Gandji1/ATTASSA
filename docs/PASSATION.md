@@ -36,6 +36,11 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2027-01-14 (correctif) — Duo / collage / son : plus jamais de page 404
+- Le propriétaire a reçu une page 404 en cliquant sur Duo, Collage, « Créer à partir de cette vidéo » et « Utiliser ce son » dans l'application installée. **Non reproduit** en local malgré : reels publiés par le studio, vidéos publiées par `PostService`, membre ordinaire / modérateur / admin / super-admin, auteur et autre membre, Watch / fil / page de la publication / liste des reels, navigateur mobile, `php artisan optimize` (comme en production). Cause probable côté données de production, non observable depuis le bac à sable.
+- **Correctif de fond** : `ReelController::create` ne fait plus jamais de 404 pour ces cas ; chaque refus renvoie à la page précédente avec un **message précis** (vidéo indisponible, auteur qui n'autorise pas duo/collage/son, vidéo sans son, son privé ou en préparation, téléchargement fermé…) et écrit dans les journaux du serveur une ligne `[studio] refus : <raison> — {membre, adresse, …}` (lisible dans Coolify → attasa-web → Logs, ou via l'API `/applications/{uuid}/logs`). **Si le message apparaît encore, lire cette ligne en premier.**
+- Règle unique pour les vidéos de publications ordinaires : le bouton « Créer avec cette vidéo » n'apparaît que si le téléchargement est autorisé (y compris pour l'auteur) ; le message l'explique.
+
 ### 2027-01-14 (fin) — Applications déjà installées : contrat de compatibilité
 Le propriétaire utilise déjà l'application installée ; **aucune mise à jour ne doit la faire cesser de fonctionner**. Règles à respecter (le test `test_identite_des_applications_installees_est_figee` verrouille les premières) :
 - **Ne jamais changer** : `id` (`/`), `scope` (`/`) et `start_url` (`/?source=pwa`) du manifeste ; le chemin `/sw.js` ; le paquet Android `com.attasabook.app` et la clé de signature ; les noms de fichiers des installateurs.

@@ -146,8 +146,8 @@ class ReelsWatchTest extends TestCase
         [$ferme] = $this->reel($auteur, ['allow_remix' => 0]);
 
         $this->actingAs($remixeur)->get('/reels/create?remix='.$orig->id)->assertOk()->assertSee('Remix du reel de');
-        $this->actingAs($remixeur)->get('/reels/create?remix='.$ferme->id)->assertNotFound();
-        $this->actingAs($remixeur)->get('/reels/create?remix='.$priv->id)->assertNotFound();
+        $this->actingAs($remixeur)->get('/reels/create?remix='.$ferme->id)->assertRedirect()->assertSessionHas('error');
+        $this->actingAs($remixeur)->get('/reels/create?remix='.$priv->id)->assertRedirect()->assertSessionHas('error');
         $this->actingAs($remixeur)->postJson('/reels', ['video' => UploadedFile::fake()->create('r.mp4', 100, 'video/mp4'), 'duration' => 10, 'original_reel_id' => $priv->id])->assertStatus(422);
         $this->actingAs($remixeur)->postJson('/reels', ['video' => UploadedFile::fake()->create('r.mp4', 100, 'video/mp4'), 'duration' => 10, 'original_reel_id' => $ferme->id])->assertStatus(422);
 
@@ -160,7 +160,7 @@ class ReelsWatchTest extends TestCase
         // L'auteur ferme les remix ; seul lui peut le faire
         $this->actingAs($tiers)->putJson('/reels/'.$orig->id, ['allow_remix' => false])->assertForbidden();
         $this->actingAs($auteur)->putJson('/reels/'.$orig->id, ['allow_remix' => false])->assertOk();
-        $this->actingAs($remixeur)->get('/reels/create?remix='.$orig->id)->assertNotFound();
+        $this->actingAs($remixeur)->get('/reels/create?remix='.$orig->id)->assertRedirect()->assertSessionHas('error');
     }
 
     public function test_suppression_d_un_reel_nettoie_les_fichiers_et_garde_les_remix(): void
