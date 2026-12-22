@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Comment;
+use App\Models\Post;
 use App\Models\Reel;
 use App\Models\Sound;
 use App\Models\User;
@@ -56,6 +57,31 @@ class ReelService
             $original->user->notify(new ReelRemixed($reel, $me));
         }
         return $reel;
+    }
+
+    /**
+     * Fiche « reel » d'une vidéo de publication ordinaire (fil, Watch…), créée à la demande : elle sert d'original pour un duo, un collage
+     * ou « utiliser ce son », exactement comme un reel. Le son de la vidéo est extrait tout de suite. Les autres membres ne peuvent créer
+     * à partir d'une vidéo que si son auteur autorise le téléchargement (même règle que pour enregistrer la vidéo).
+     */
+    public function adopt(Post $post): Reel
+    {
+        abort_if($post->shared_post_id, 404);
+        if ($reel = Reel::where('post_id', $post->id)->first()) {
+            // Le réglage de l'auteur (téléchargement autorisé ou non) est relu à chaque fois
+            if ($reel->from_post && $reel->allow_remix !== (bool) $post->allow_download) $reel->forceFill(['allow_remix' => (bool) $post->allow_download])->save();
+            return $reel;
+        }
+        abort_if($post->type === 'reel', 404);
+        $media = $post->media()->where('type', 'video')->orderBy('id')->first();
+        abort_unless($media, 404, 'Cette publication ne contient pas de vidéo.');
+        $ok = (bool) $post->allow_download;
+        $reel = Reel::create([
+            'user_id' => $post->user_id, 'post_id' => $post->id, 'video_path' => $media->path, 'thumbnail' => $media->thumbnail,
+            'duration' => (int) ($media->duration ?: 1), 'allow_remix' => $ok, 'allow_duet' => true, 'allow_stitch' => true, 'allow_sound' => true, 'from_post' => true,
+        ]);
+        try { \App\Jobs\ExtractReelSoundJob::dispatchSync($reel->id); } catch (\Throwable $e) { \Illuminate\Support\Facades\Log::warning('Son de la vidéo non extrait', ['reel' => $reel->id, 'erreur' => $e->getMessage()]); }
+        return $reel->fresh();
     }
 
     /**

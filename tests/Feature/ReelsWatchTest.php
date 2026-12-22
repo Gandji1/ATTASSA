@@ -154,7 +154,7 @@ class ReelsWatchTest extends TestCase
         [$remix] = $this->reel($remixeur, ['original_reel_id' => $orig->id]);
         $this->assertSame($orig->id, $remix->original_reel_id);
         $this->assertSame(1, $auteur->notifications()->where('data->type', 'reel_remixed')->count());
-        $this->actingAs($tiers)->get('/reels/'.$orig->id)->assertOk()->assertSee('1 remix')->assertSee('Remix (1)', false);
+        $this->actingAs($tiers)->get('/reels/'.$orig->id)->assertOk()->assertSee('1 vidéo créée', false)->assertSee('Remix (1)', false);
         $this->actingAs($tiers)->get('/reels/'.$remix->id)->assertOk()->assertSee('Remix du reel de');
 
         // L'auteur ferme les remix ; seul lui peut le faire

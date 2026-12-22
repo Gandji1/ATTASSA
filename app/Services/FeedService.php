@@ -150,7 +150,19 @@ class FeedService
         $sharedIds  = $collection->pluck('shared_post_id')->filter()->unique()->values();
         $visibleShared = $sharedIds->isEmpty() ? collect() : Post::visibleTo($viewer)->whereIn('posts.id', $sharedIds)->pluck('posts.id');
 
-        return $collection->transform(function (Post $post) use ($visibleShared, $viewer) {
+        // Vidéos de publications ordinaires : nombre de vidéos créées à partir d'elles (duos, collages, sons), pour le lien « N vidéos créées »
+        $videoIds = $collection->filter(fn ($p) => $p->type !== 'reel' && ! $p->shared_post_id && $p->relationLoaded('media') && $p->media->contains('type', 'video'))->pluck('id');
+        $creations = collect();
+        if ($videoIds->isNotEmpty()) {
+            $originals = \App\Models\Reel::whereIn('post_id', $videoIds)->pluck('id', 'post_id');
+            if ($originals->isNotEmpty()) {
+                $n = \App\Models\Reel::visibleTo($viewer)->whereIn('reels.original_reel_id', $originals->values())->selectRaw('reels.original_reel_id as o, count(*) as n')->groupBy('reels.original_reel_id')->pluck('n', 'o');
+                foreach ($originals as $postId => $reelId) $creations[$postId] = ['reel' => $reelId, 'n' => (int) ($n[$reelId] ?? 0)];
+            }
+        }
+
+        return $collection->transform(function (Post $post) use ($visibleShared, $viewer, $creations) {
+            if (isset($creations[$post->id])) { $post->creations_reel_id = $creations[$post->id]['reel']; $post->creations_count = $creations[$post->id]['n']; }
             $post->comments_count = $post->all_comments_count ?? $post->comments_count;
             if ($post->shared_post_id && ! $visibleShared->contains($post->shared_post_id)) {
                 $post->setRelation('sharedPost', null);

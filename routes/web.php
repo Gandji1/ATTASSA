@@ -379,6 +379,7 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::put('/sounds/{sound}', [SoundController::class, 'update'])->name('sounds.update');
     Route::delete('/sounds/{sound}', [SoundController::class, 'destroy'])->name('sounds.destroy');
     Route::post('/sounds/{sound}/favorite', [SoundController::class, 'favorite'])->name('sounds.favorite');
+    Route::get('/reels/{reel}/creations', [ReelController::class, 'creations'])->whereNumber('reel')->name('reels.creations');
     Route::get('/reels/{reel}', [ReelController::class, 'show'])->name('reels.show');
     Route::put('/reels/{reel}', [ReelController::class, 'update'])->name('reels.update');
     Route::post('/reels/{reel}/view', [ReelController::class, 'view'])->name('reels.view');

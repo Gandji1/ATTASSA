@@ -5,8 +5,8 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 class Reel extends Model {
-    protected $fillable = ['user_id','post_id','video_path','thumbnail','duration','audio_name','audio_artist','audio_path','original_reel_id','views_count','shares_count','allow_remix','remix_type','sound_id','allow_duet','allow_stitch','allow_sound','reply_comment_id','reply_quote_name','reply_quote_text'];
-    protected $casts = ['allow_remix' => 'boolean', 'allow_duet' => 'boolean', 'allow_stitch' => 'boolean', 'allow_sound' => 'boolean', 'duration' => 'integer'];
+    protected $fillable = ['user_id','post_id','video_path','thumbnail','duration','audio_name','audio_artist','audio_path','original_reel_id','views_count','shares_count','allow_remix','remix_type','sound_id','allow_duet','allow_stitch','allow_sound','reply_comment_id','reply_quote_name','reply_quote_text','from_post'];
+    protected $casts = ['from_post' => 'boolean', 'allow_remix' => 'boolean', 'allow_duet' => 'boolean', 'allow_stitch' => 'boolean', 'allow_sound' => 'boolean', 'duration' => 'integer'];
     public const TYPES = ['duet' => 'Duo', 'stitch' => 'Collage', 'sound' => 'Son', 'reply' => 'Réponse'];
     public function user()         { return $this->belongsTo(User::class); }
     public function post()         { return $this->belongsTo(Post::class); }
@@ -26,6 +26,15 @@ class Reel extends Model {
     {
         return match ($mode) { 'duet' => $this->allowsDuet(), 'stitch' => $this->allowsStitch(), 'sound' => $this->allowsSound(), default => (bool) $this->allow_remix };
     }
+    /** Reels du fil (les fiches créées pour une vidéo de publication ordinaire n'y figurent pas). */
+    public function scopeInFeed(Builder $q): Builder { return $q->where('reels.from_post', false); }
+
+    /** Créations faites à partir de cette vidéo et visibles par le membre : duos, collages, sons, réponses. */
+    public function scopeCreationsOf(Builder $q, Reel $original, User $viewer): Builder
+    {
+        return $q->visibleTo($viewer)->where('reels.original_reel_id', $original->id);
+    }
+
     public function getVideoUrlAttribute(): string { return media_url($this->video_path) ?? ''; }
     public function getThumbnailUrlAttribute(): ?string { return $this->thumbnail ? media_url($this->thumbnail) : null; }
 

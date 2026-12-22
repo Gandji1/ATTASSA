@@ -120,7 +120,7 @@ class ReelsDuoCollageSonTest extends TestCase
         $this->assertSame(3, $duoiste->notifications()->where('data->type', 'reel_ready')->count());
 
         // compteurs et affichage chez l'auteur d'origine
-        $this->actingAs($auteur)->get('/reels/'.$orig->id)->assertOk()->assertSee('3 duos')->assertSee('3 remix');
+        $this->actingAs($auteur)->get('/reels/'.$orig->id)->assertOk()->assertSee('3 duos')->assertSee('3 vidéos créées', false);
         $this->actingAs($auteur)->get('/reels')->assertOk()->assertSee('Créer avec ce reel');
         $this->assertSame('Duo', Reel::TYPES['duet']);
     }

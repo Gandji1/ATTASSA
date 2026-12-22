@@ -25,7 +25,7 @@ class ReelController extends Controller
         $me = Auth::user();
         $tab = in_array($request->query('tab'), ['friends', 'mine'], true) ? $request->query('tab') : 'all';
 
-        $q = Reel::visibleTo($me)->with(['user', 'originalReel.user', 'replyComment.user', 'sound' => fn ($q) => $q->withUses(), 'post' => fn ($p) => $p->forViewer($me)->with(['user', 'media', 'postable'])])
+        $q = Reel::visibleTo($me)->inFeed()->with(['user', 'originalReel.user', 'replyComment.user', 'sound' => fn ($q) => $q->withUses(), 'post' => fn ($p) => $p->forViewer($me)->with(['user', 'media', 'postable'])])
             ->withCount(['remixes', 'duets', 'stitches', 'replies']);
         if ($tab === 'mine') $q->where('reels.user_id', $me->id);
         else {
@@ -58,6 +58,7 @@ class ReelController extends Controller
     {
         $me = Auth::user();
         abort_unless($reel->post && $me->can('view', $reel->post), 404);
+        if ($reel->from_post) return redirect()->route('posts.show', $reel->post_id);   // vidéo de publication ordinaire : sa page est celle de la publication
         $reel->load(['user', 'originalReel.user', 'replyComment.user', 'sound' => fn ($q) => $q->withUses(), 'post' => fn ($p) => $p->forViewer($me)->with(['user', 'media', 'postable'])])->loadCount(['remixes', 'duets', 'stitches', 'replies']);
         abort_unless($reel->post, 404); // masquée par le membre
         $feed->decorateCollection(collect([$reel->post]), $me);
@@ -112,6 +113,32 @@ class ReelController extends Controller
         return response($disk->get($path), 200, ['Content-Type' => $mime, 'Cache-Control' => 'private, max-age=3600', 'X-Content-Type-Options' => 'nosniff']);
     }
 
+    /** L'original d'un duo, d'un collage ou d'un son : un reel (?of=ID) ou une vidéo de publication ordinaire (?post=ID, fiche créée à la demande). */
+    private function originalFromRequest(Request $request, User $me): ?Reel
+    {
+        if ($request->filled('post')) {
+            $post = \App\Models\Post::visibleTo($me)->with('media')->find($request->query('post'));
+            abort_unless($post, 404);
+            return app(ReelService::class)->adopt($post)->load('user', 'sound');
+        }
+        return Reel::visibleTo($me)->with('user')->find($request->query('of'));
+    }
+
+    /**
+     * Toutes les créations faites à partir d'une vidéo (duos, collages, vidéos avec son son, réponses) : l'auteur comme n'importe quel
+     * membre peut les parcourir (celles que le membre a le droit de voir). ?type=duet|stitch|sound|reply filtre.
+     */
+    public function creations(Request $request, Reel $reel)
+    {
+        $me = Auth::user();
+        abort_unless($reel->post && $me->can('view', $reel->post), 404);
+        $type = in_array($request->query('type'), ['duet', 'stitch', 'sound', 'reply'], true) ? $request->query('type') : null;
+        $base = Reel::creationsOf($reel, $me);
+        $counts = (clone $base)->reorder()->selectRaw('reels.remix_type as t, count(*) as n')->groupBy('reels.remix_type')->pluck('n', 't');
+        $list = (clone $base)->when($type, fn ($q) => $q->where('reels.remix_type', $type))->with(['user', 'post'])->latest('reels.id')->paginate(18)->withQueryString();
+        return view('reels.creations', ['reel' => $reel->load('user'), 'list' => $list, 'type' => $type, 'counts' => $counts, 'total' => (int) $counts->sum(), 'isOwner' => $reel->user_id === $me->id]);
+    }
+
     /**
      * Studio de création : reel ordinaire, ou à partir d'un autre reel — duo (?mode=duet&of=ID), collage (?mode=stitch&of=ID),
      * son d'un reel (?mode=sound&sound=ID). L'ancien ?remix=ID reste accepté (reel ordinaire crédité à l'original).
@@ -127,14 +154,25 @@ class ReelController extends Controller
             $reply = ['id' => $comment->id, 'name' => $comment->user->full_name, 'text' => \Illuminate\Support\Str::limit(trim((string) $comment->content) ?: 'GIF', 200), 'reelAuthor' => $comment->post->user?->full_name ?? 'un membre',
                 'avatar' => route('reels.reply-avatar', $comment, false), 'initial' => mb_strtoupper(mb_substr($comment->user->full_name, 0, 1))];
         } elseif ($mode === 'duet' || $mode === 'stitch') {
-            $original = Reel::visibleTo($me)->with('user')->find($request->query('of'));
+            $original = $this->originalFromRequest($request, $me);
             abort_unless($original && $original->allows($mode), 404);
         } elseif ($mode === 'sound') {
+            if ($request->filled('post') || $request->filled('of')) {
+                // Le son d'une vidéo (reel ou vidéo de publication ordinaire)
+                $src = $this->originalFromRequest($request, $me);
+                abort_unless($src && $src->allowsSound(), 404);
+                if (! $src->sound_id) return redirect()->back()->with('error', 'Cette vidéo n\'a pas de son à utiliser.');
+                $request->query->set('sound', $src->sound_id);
+            }
             $sound = Sound::with(['user', 'sourceReel'])->withUses()->find($request->query('sound'));
             abort_unless($sound && $sound->usableBy($me), 404);
         } elseif ($id = $request->query('remix')) {
-            $original = Reel::visibleTo($me)->with('user')->find($id);
+            $original = Reel::visibleTo($me)->with('user', 'sound')->find($id);
             abort_unless($original && $original->allow_remix, 404);
+            // Une vidéo qui a un son : la création reprend ce son (il joue pendant qu'on filme et reste sur la vidéo)
+            if ($original->sound && $original->allowsSound() && $original->sound->usableBy($me)) {
+                return redirect()->route('reels.create', ['mode' => 'sound', 'sound' => $original->sound_id]);
+            }
         }
         return view('reels.create', [
             'mode' => $mode, 'remixOf' => $mode === 'normal' ? $original : null, 'original' => in_array($mode, ['duet', 'stitch'], true) ? $original : null, 'sound' => $sound,

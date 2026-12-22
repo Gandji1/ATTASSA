@@ -7,7 +7,7 @@
     $peutCreer = $peutDuo || $peutCollage || $peutSon || $reel->allow_remix;
     $autresSons = $son ? ($son->uses_count ?? 0) : 0;
 @endphp
-<div class="px-2 -mt-1 text-xs text-muted" x-data="{menu:false}">
+<div class="px-2 -mt-1 text-xs text-muted" x-data="{menu:false}" data-reel-meta>
     <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
         <span><x-icon name="eye" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ number_format($reel->views_count) }} vue(s)</span>
         @if($reel->audio_name && ! $son)<span><x-icon name="music" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ $reel->audio_name }}@if($reel->audio_artist) — {{ $reel->audio_artist }}@endif</span>@endif
@@ -32,10 +32,10 @@
                 @endswitch
             </a>
         @endif
-        @if($reel->remixes_count ?? 0)<a href="{{ route('reels.show', $reel) }}" class="hover:underline">{{ $reel->remixes_count }} remix</a>@endif
-        @if(($reel->duets_count ?? 0) > 0)<span>{{ $reel->duets_count }} duo{{ $reel->duets_count > 1 ? 's' : '' }}</span>@endif
-        @if(($reel->replies_count ?? 0) > 0)<span>{{ $reel->replies_count }} réponse{{ $reel->replies_count > 1 ? 's' : '' }} vidéo</span>@endif
-        @if(($reel->stitches_count ?? 0) > 0)<span>{{ $reel->stitches_count }} collage{{ $reel->stitches_count > 1 ? 's' : '' }}</span>@endif
+        @if($reel->remixes_count ?? 0)<a href="{{ route('reels.creations', $reel) }}" class="font-semibold text-primary hover:underline" data-creations-link><x-icon name="clapper" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ $reel->remixes_count }} vidéo{{ $reel->remixes_count > 1 ? 's' : '' }} créée{{ $reel->remixes_count > 1 ? 's' : '' }} à partir de celle-ci</a>@endif
+        @if(($reel->duets_count ?? 0) > 0)<a href="{{ route('reels.creations', [$reel, 'type' => 'duet']) }}" class="hover:underline">{{ $reel->duets_count }} duo{{ $reel->duets_count > 1 ? 's' : '' }}</a>@endif
+        @if(($reel->replies_count ?? 0) > 0)<a href="{{ route('reels.creations', [$reel, 'type' => 'reply']) }}" class="hover:underline">{{ $reel->replies_count }} réponse{{ $reel->replies_count > 1 ? 's' : '' }} vidéo</a>@endif
+        @if(($reel->stitches_count ?? 0) > 0)<a href="{{ route('reels.creations', [$reel, 'type' => 'stitch']) }}" class="hover:underline">{{ $reel->stitches_count }} collage{{ $reel->stitches_count > 1 ? 's' : '' }}</a>@endif
         @if($autresSons > 0 && $son)<a href="{{ route('sounds.show', $son) }}" class="hover:underline">{{ $autresSons }} vidéo{{ $autresSons > 1 ? 's' : '' }} avec ce son</a>@endif
 
         {{-- Créer à partir de ce reel : duo, collage, utiliser ce son --}}
