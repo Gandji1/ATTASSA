@@ -782,6 +782,56 @@ class ReelsDuoCollageSonTest extends TestCase
         $this->assertLessThan(array_sum($milieu), array_sum($debut), 'Le fondu part du noir.');
     }
 
+    public function test_mouvements_de_l_image_et_effets_de_voix(): void
+    {
+        $membre = $this->membre();
+        $voix = array_values(array_filter(ReelComposer::VOICES, fn ($v) => $v !== 'none'));
+        foreach (array_values(array_filter(ReelComposer::MOTIONS, fn ($m) => $m !== 'none')) as $i => $mouvement) {
+            $r = $this->monter($membre, ['duration' => 2, 'motion' => $mouvement, 'voice' => $voix[$i]], $this->clip(2))->assertStatus(202);
+            $draft = ReelDraft::findOrFail($r->json('draft_id'));
+            $this->assertSame('done', $draft->status, "mouvement $mouvement + voix {$voix[$i]} : ".$draft->error);
+            $info = $this->probe($draft->reel->fresh()->video_path);
+            $this->assertNotNull($info['audio_codec']);
+            $this->assertEqualsWithDelta(2.0, $info['duration_f'], 0.9, "mouvement $mouvement");
+        }
+        // les voix restantes, une par montage
+        foreach (array_slice($voix, 5) as $v) {
+            $r = $this->monter($membre, ['duration' => 2, 'voice' => $v], $this->clip(2))->assertStatus(202);
+            $draft = ReelDraft::findOrFail($r->json('draft_id'));
+            $this->assertSame('done', $draft->status, "voix $v : ".$draft->error);
+            $this->assertEqualsWithDelta(2.0, $this->probe($draft->reel->fresh()->video_path)['duration_f'], 0.9, "voix $v");
+        }
+        // une voix sans son d'origine : le silence est créé, pas d'échec
+        $r = $this->monter($membre, ['duration' => 2, 'voice' => 'robot', 'motion' => 'pulse'], $this->clip(2, '320x568', false))->assertStatus(202);
+        $this->assertSame('done', ReelDraft::findOrFail($r->json('draft_id'))->status);
+        // valeurs inconnues refusées
+        $this->monter($membre, ['voice' => 'dragon'])->assertStatus(422);
+        $this->monter($membre, ['motion' => 'tourbillon'])->assertStatus(422);
+        $this->monter($membre, ['transition' => 'explosion'])->assertStatus(422);
+    }
+
+    public function test_transitions_du_collage(): void
+    {
+        $auteur = $this->membre(); $membre = $this->membre();
+        $orig = $this->reelAvecSon($auteur);
+        $sans = $this->monter($membre, ['mode' => 'stitch', 'original_reel_id' => $orig->id, 'stitch_start' => 0, 'stitch_end' => 2, 'transition' => 'none'], $this->clip(3))->assertStatus(202);
+        $d0 = ReelDraft::findOrFail($sans->json('draft_id'));
+        $this->assertSame('done', $d0->status, (string) $d0->error);
+        $dureeSans = $this->probe($d0->reel->fresh()->video_path)['duration_f'];
+        foreach (array_values(array_filter(ReelComposer::TRANSITIONS, fn ($t) => $t !== 'none')) as $t) {
+            $r = $this->monter($membre, ['mode' => 'stitch', 'original_reel_id' => $orig->id, 'stitch_start' => 0, 'stitch_end' => 2, 'transition' => $t], $this->clip(3))->assertStatus(202);
+            $draft = ReelDraft::findOrFail($r->json('draft_id'));
+            $this->assertSame('done', $draft->status, "transition $t : ".$draft->error);
+            $info = $this->probe($draft->reel->fresh()->video_path);
+            $this->assertNotNull($info['audio_codec'], "transition $t");
+            $this->assertEqualsWithDelta($dureeSans - 0.6, $info['duration_f'], 0.6, "transition $t : les deux vidéos se chevauchent");
+            $this->assertSame([ReelComposer::W, ReelComposer::H], [$info['width'], $info['height']]);
+        }
+        // trop court pour une transition : simple enchaînement, sans échec
+        $r = $this->monter($membre, ['mode' => 'stitch', 'original_reel_id' => $orig->id, 'stitch_start' => 0, 'stitch_end' => 0.8, 'transition' => 'fade'], $this->clip(1))->assertStatus(202);
+        $this->assertSame('done', ReelDraft::findOrFail($r->json('draft_id'))->status);
+    }
+
     public function test_animations_et_qualite_sont_controlees(): void
     {
         $membre = $this->membre();
@@ -797,7 +847,12 @@ class ReelsDuoCollageSonTest extends TestCase
     {
         $this->actingAs($this->membre())->get('/reels/create')->assertOk()
             ->assertSee('data-fonts', false)->assertSee('data-anims', false)->assertSee('data-quality', false)
-            ->assertSee('Qualité de la vidéo')->assertSee('Cinéma')->assertSee('Zoom doux');
+            ->assertSee('Qualité de la vidéo')->assertSee('Cinéma')->assertSee('Zoom avant')->assertSee('Pulsation')
+            // caméra (grille, lampe torche, zoom, minuteur, pause) et effets enrichis (filtres, mouvements, voix)
+            ->assertSee('data-tool-grid', false)->assertSee('data-tool-torch', false)->assertSee('data-cam-zoom', false)->assertSee('data-timer', false)
+            ->assertSee('data-rec-pause', false)->assertSee('data-motion', false)->assertSee('data-voice', false)->assertSee('Glitch')->assertSee('Robot');
+        // la fenêtre de publication directe offre les mêmes outils de caméra
+        $this->actingAs($this->membre())->get('/')->assertOk()->assertSee('data-rec-tool-grid', false)->assertSee('data-rec-zoom', false)->assertSee('data-rec-timer', false)->assertSee('data-rec-pause', false);
     }
 
     public function test_la_page_des_reels_indique_ou_trouver_les_outils(): void

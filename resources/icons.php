@@ -76,6 +76,8 @@ return [
     'receipt' => '<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 17.5v-11"/>',
     'ban' => '<circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/>',
     // Flèche « swoosh » pleine (comme l'icône de partage de TikTok) : créer à partir d'une vidéo
+    'bolt' => '<path fill="currentColor" stroke="none" d="M13.2 2 4.5 13.4h6L9.8 22l8.7-11.6h-6L13.2 2Z"/>',
+    'grid' => '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/>',
     'swoosh' => '<path fill="currentColor" d="M14 4.2 22 12l-8 7.8v-4.7c-5.3-.2-8.8 1.5-11.2 5.1.4-5.8 3.9-10.4 11.2-11V4.2Z"/>',
     'repeat' => '<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>',
     'plus' => '<path d="M5 12h14"/><path d="M12 5v14"/>',

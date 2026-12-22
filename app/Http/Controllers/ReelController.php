@@ -256,6 +256,9 @@ class ReelController extends Controller
             'ov_loop'          => 'nullable|array', 'ov_loop.*' => 'in:'.implode(',', ReelComposer::ANIM_LOOP),
             'quality'          => 'nullable|in:'.implode(',', array_keys(ReelComposer::QUALITIES)),
             'orientation'      => 'nullable|in:portrait,landscape',
+            'motion'           => 'nullable|in:'.implode(',', ReelComposer::MOTIONS),
+            'voice'            => 'nullable|in:'.implode(',', ReelComposer::VOICES),
+            'transition'       => 'nullable|in:'.implode(',', ReelComposer::TRANSITIONS),
             'fade_io'          => 'nullable|boolean',
             'kenburns'         => 'nullable|boolean',
         ]);
@@ -318,7 +321,7 @@ class ReelController extends Controller
                 'vol_own' => ($data['vol_own'] ?? 100) / 100, 'vol_other' => ($data['vol_other'] ?? 100) / 100,
                 'stitch_start' => $data['stitch_start'] ?? null, 'stitch_end' => $data['stitch_end'] ?? null, 'sound_start' => $data['sound_start'] ?? 0,
                 'overlays' => $overlays, 'reply_comment_id' => $replyTo?->id,
-                'quality' => $data['quality'] ?? 'hd', 'orientation' => $data['orientation'] ?? 'portrait', 'fade_io' => $request->boolean('fade_io'), 'kenburns' => $request->boolean('kenburns'),
+                'quality' => $data['quality'] ?? 'hd', 'orientation' => $data['orientation'] ?? 'portrait', 'motion' => $data['motion'] ?? 'none', 'voice' => $data['voice'] ?? 'none', 'transition' => $data['transition'] ?? 'none', 'fade_io' => $request->boolean('fade_io'), 'kenburns' => $request->boolean('kenburns'),
             ],
         ]);
         ComposeReelJob::dispatch($draft->id);
@@ -335,6 +338,7 @@ class ReelController extends Controller
             || ($r->filled('vol_own') && (int) $r->input('vol_own') !== 100)
             || $r->hasFile('ov_img')
             || $r->boolean('fade_io') || $r->boolean('kenburns')
+            || ($r->filled('motion') && $r->input('motion') !== 'none') || ($r->filled('voice') && $r->input('voice') !== 'none')
             || $this->exceedsQuality($r);
     }
 

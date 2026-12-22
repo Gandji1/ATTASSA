@@ -51,7 +51,23 @@ class ReelComposer
         'neon'     => 'eq=saturation=1.9:contrast=1.15,hue=h=8',
         'lissage'  => 'gblur=sigma=0.6,eq=saturation=1.05:brightness=.03',
         'vignette' => 'vignette=angle=PI/4,eq=contrast=1.05',
+        'glitch'   => 'rgbashift=rh=-5:bh=5:gv=2,noise=alls=14:allf=t+u',
+        'chroma'   => 'chromashift=cbh=-4:crh=4,eq=saturation=1.2',
+        'negatif'  => 'negate',
+        'contour'  => 'edgedetect=mode=colormix:high=0.12:low=0.04',
+        'dore'     => 'colorbalance=rs=.18:gs=.06:bs=-.2:rm=.1:bm=-.1,eq=saturation=1.2:contrast=1.05',
+        'nuit'     => 'colorbalance=rs=-.15:bs=.2:bm=.08,eq=brightness=-.04:saturation=1.1',
+        'rose'     => 'colorbalance=rs=.12:bs=.1:gs=-.08,eq=saturation=1.2',
+        'pastel'   => 'eq=saturation=.7:brightness=.07:contrast=.88',
+        'contraste' => 'hue=s=0,eq=contrast=1.5:brightness=-.02',
     ];
+    /** Mouvements donnés à l'image d'un reel simple (la vidéo bouge doucement, en rythme ou par à-coups). */
+    public const MOTIONS = ['none', 'zoom_in', 'zoom_out', 'pulse', 'shake', 'swing'];
+    /** Effets de voix appliqués à la voix du membre. */
+    public const VOICES = ['none', 'aigu', 'grave', 'echo', 'stade', 'radio', 'robot', 'clair'];
+    /** Transitions du collage entre l'extrait de l'original et la vidéo du membre (noms xfade de ffmpeg). */
+    public const TRANSITIONS = ['none', 'fade', 'fadeblack', 'fadewhite', 'slideleft', 'slideright', 'zoomin', 'circleopen', 'wipeleft', 'pixelize', 'dissolve'];
+    private const TRANSITION_SECS = 0.6;
     public const SPEEDS = [0.5, 0.75, 1.0, 1.5, 2.0];
     public const LAYOUTS = ['side', 'stack', 'pip'];
 
@@ -79,15 +95,18 @@ class ReelComposer
         $this->normalize($spec['clip'], $own, [
             'start' => $this->num($o['trim_start'] ?? null), 'end' => $this->num($o['trim_end'] ?? null),
             'vf' => $this->vf($o), 'speed' => $this->speed($o['speed'] ?? 1), 'volume' => $volOwn, 'height' => self::QUALITIES[$q],
+            'voice' => $this->voice($o['voice'] ?? 'none'),
         ]);
         $info = $this->ff->probe($own);
         $d = (float) ($info['duration_f'] ?? 0);
         $ownD = $d; $offset = 0.0;
         if ($d < 0.5) throw new RuntimeException('La vidéo est trop courte.');
         // Fondu au début et à la fin, zoom doux (reels simples, sons et réponses : un duo ou un collage garde son image fixe)
-        if (! in_array($mode, ['duet', 'stitch'], true) && (! empty($o['fade_io']) || ! empty($o['kenburns']))) {
+        $motion = in_array($o['motion'] ?? 'none', self::MOTIONS, true) ? $o['motion'] : 'none';
+        if ($motion === 'none' && ! empty($o['kenburns'])) $motion = 'zoom_in';     // ancien réglage « zoom doux »
+        if (! in_array($mode, ['duet', 'stitch'], true) && (! empty($o['fade_io']) || $motion !== 'none')) {
             $fx = $tmp.'/fx.mp4';
-            $this->finish($own, $fx, $d, ! empty($o['fade_io']), ! empty($o['kenburns']));
+            $this->finish($own, $fx, $d, ! empty($o['fade_io']), $motion);
             if (! @rename($fx, $own)) copy($fx, $own);
         }
 
@@ -112,9 +131,13 @@ class ReelComposer
                 $seg = $tmp.'/seg.mp4';
                 $this->normalize($spec['orig'], $seg, ['start' => $a, 'end' => $b, 'vf' => '', 'speed' => 1.0, 'volume' => $volOther, 'height' => 0]);
                 $segInfo = $this->ff->probe($seg);
-                $offset = (float) ($segInfo['duration_f'] ?? ($b - $a));
+                $segD = (float) ($segInfo['duration_f'] ?? ($b - $a));
+                // Transition entre l'extrait et la vidéo du membre : les deux se chevauchent pendant $T secondes
+                $tr = in_array($o['transition'] ?? 'none', self::TRANSITIONS, true) ? $o['transition'] : 'none';
+                $T = ($tr !== 'none' && $segD >= 1.2 && $d >= 1.2) ? min(self::TRANSITION_SECS, $segD / 2, $d / 2) : 0.0;
+                $offset = $segD - $T;
                 $d = $offset + $d;
-                $this->stitch($seg, $own, $spec['out']);
+                $this->stitch($seg, $own, $spec['out'], $tr, $T, $segD);
                 break;
 
             case 'sound':
@@ -163,6 +186,7 @@ class ReelComposer
         $vf[] = 'format=yuv420p';
         if ($p['height']) $vf[] = 'scale=trunc(iw/2)*2:trunc(ih/2)*2';
         $af = [];
+        if (! empty($p['voice'])) { $af[] = 'aresample=48000'; $af[] = $p['voice']; }
         if (abs($p['speed'] - 1.0) > 0.01) $af[] = 'atempo='.$this->t($p['speed']);
         $af[] = 'volume='.$this->t($p['volume']);
         $af[] = 'aresample=48000';
@@ -294,16 +318,22 @@ class ReelComposer
         return [implode(',', $f), "{$cx}-w/2+({$dx})", "{$cy}-h/2+({$dy})", $secs];
     }
 
-    /** Fondu au début et à la fin, zoom doux : une passe sur la vidéo du membre. */
-    private function finish(string $in, string $out, float $d, bool $fade, bool $zoom): void
+    /** Fondu au début et à la fin, mouvement de l'image (zoom, pulsation, tremblement, balancier) : une passe sur la vidéo du membre. */
+    private function finish(string $in, string $out, float $d, bool $fade, string $motion): void
     {
         $info = $this->ff->probe($in);
         $w = (int) ($info['width'] ?? 0); $h = (int) ($info['height'] ?? 0);
         $vf = []; $af = [];
-        if ($zoom && $w >= 2 && $h >= 2) {
+        if ($motion !== 'none' && $w >= 2 && $h >= 2) {
             $frames = max(1, (int) round($d * 30));
-            // de 100 % à 112 % sur toute la durée, centré
-            $vf[] = "scale=".($w * 2).":".($h * 2).",zoompan=z='1+.12*on/{$frames}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s={$w}x{$h}:fps=30";
+            $zp = fn (string $z, string $x = "iw/2-(iw/zoom/2)", string $y = "ih/2-(ih/zoom/2)") => "scale=".($w * 2).":".($h * 2).",zoompan=z='{$z}':x='{$x}':y='{$y}':d=1:s={$w}x{$h}:fps=30";
+            $vf[] = match ($motion) {
+                'zoom_in'  => $zp("1+.12*on/{$frames}"),                                        // de 100 % à 112 %
+                'zoom_out' => $zp("1.12-.12*on/{$frames}"),
+                'pulse'    => $zp('1+.06*pow(sin(on/30*PI*1.6),2)'),                            // battement régulier
+                'shake'    => $zp('1.07', "iw/2-(iw/zoom/2)+iw*.011*sin(on*1.9)", "ih/2-(ih/zoom/2)+ih*.011*cos(on*2.3)"),
+                default    => "rotate=a='.035*sin(t*2.2)':c=black:ow=iw:oh=ih,crop=iw*.88:ih*.88,scale={$w}:{$h}",   // balancier
+            };
         }
         if ($fade) {
             $fd = min(0.4, $d / 4);
@@ -321,12 +351,15 @@ class ReelComposer
     private function quality(array $o): string { return array_key_exists($o['quality'] ?? '', self::QUALITIES) ? $o['quality'] : 'hd'; }
 
     /** Collage : l'extrait de la vidéo d'origine, puis la sienne. */
-    private function stitch(string $seg, string $own, string $out): void
+    private function stitch(string $seg, string $own, string $out, string $transition = 'none', float $T = 0.0, float $segD = 0.0): void
     {
         $W = $this->cw; $H = $this->ch;
         $c = "scale={$W}:{$H}:force_original_aspect_ratio=increase,crop={$W}:{$H},setsar=1,fps=30";
         $a = 'aresample=48000,aformat=channel_layouts=stereo';
-        $g = "[0:v]{$c}[v0];[1:v]{$c}[v1];[0:a]{$a}[a0];[1:a]{$a}[a1];[v0][a0][v1][a1]concat=n=2:v=1:a=1[v][a]";
+        $g = $T > 0
+            // Transition : les deux vidéos se chevauchent (image : xfade, son : acrossfade)
+            ? "[0:v]{$c}[v0];[1:v]{$c}[v1];[0:a]{$a}[a0];[1:a]{$a}[a1];[v0][v1]xfade=transition={$transition}:duration=".$this->t($T).':offset='.$this->t(max(0.0, $segD - $T - 0.05))."[v];[a0][a1]acrossfade=d=".$this->t($T)."[a]"
+            : "[0:v]{$c}[v0];[1:v]{$c}[v1];[0:a]{$a}[a0];[1:a]{$a}[a1];[v0][a0][v1][a1]concat=n=2:v=1:a=1[v][a]";
         $this->ff->ffmpeg(['-i', $seg, '-i', $own, '-filter_complex', $g, '-map', '[v]', '-map', '[a]', '-map_metadata', '-1',
             '-c:v', 'libx264', '-preset', 'veryfast', '-crf', (string) (int) config('media.video.crf'), '-pix_fmt', 'yuv420p',
             '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', $out]);
@@ -360,6 +393,21 @@ class ReelComposer
         $f = self::FILTERS[$o['filter'] ?? 'none'] ?? null;
         if ($f) $parts[] = $f;
         return implode(',', $parts);
+    }
+
+    /** Chaîne de filtres audio d'un effet de voix (null = voix naturelle). La hauteur change sans changer la vitesse. */
+    private function voice(string $v): ?string
+    {
+        return match ($v) {
+            'aigu'  => 'asetrate=60000,aresample=48000,atempo=0.8',
+            'grave' => 'asetrate=38400,aresample=48000,atempo=1.25',
+            'echo'  => 'aecho=0.8:0.85:70|140:0.4|0.25',
+            'stade' => 'aecho=0.8:0.9:400|800:0.3|0.2',
+            'radio' => 'highpass=f=450,lowpass=f=3000,acompressor=threshold=0.1:ratio=4,volume=1.3',
+            'robot' => "afftfilt=real='hypot(re,im)':imag='0':win_size=512:overlap=0.75",
+            'clair' => 'highpass=f=90,afftdn=nf=-30,acompressor=threshold=0.15:ratio=3:makeup=2',
+            default => null,
+        };
     }
 
     private function speed($s): float { $s = (float) $s; return in_array($s, self::SPEEDS, true) ? $s : 1.0; }

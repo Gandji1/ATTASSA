@@ -424,7 +424,13 @@ const REEL_FILTERS = {
     vhs: 'saturate(1.3) contrast(1.08) blur(.4px) brightness(1.02)', glow: 'brightness(1.08) contrast(.95) saturate(1.1) blur(.3px)',
     drama: 'contrast(1.3) saturate(.85) brightness(.95)', vignette: 'contrast(1.05) brightness(.97)', lissage: 'blur(.5px) saturate(1.05) brightness(1.04)',
     neon: 'saturate(1.9) contrast(1.15) hue-rotate(8deg)',
+    glitch: 'contrast(1.15) saturate(1.5) hue-rotate(-10deg)', chroma: 'saturate(1.3) contrast(1.05)', negatif: 'invert(1)',
+    contour: 'grayscale(1) contrast(3) brightness(.9)', dore: 'sepia(.5) saturate(1.5) brightness(1.05) hue-rotate(-12deg)',
+    nuit: 'sepia(.3) hue-rotate(160deg) brightness(.85) saturate(1.2)', rose: 'sepia(.3) saturate(1.5) hue-rotate(300deg)',
+    pastel: 'saturate(.7) brightness(1.1) contrast(.88)', contraste: 'grayscale(1) contrast(1.5)',
 };
+/** Aperçu animé des mouvements d'image (le montage final applique le même mouvement). */
+const REEL_MOTION_CSS = { none: '', zoom_in: 'reel-zoom-in 4s ease-in-out infinite alternate', zoom_out: 'reel-zoom-out 4s ease-in-out infinite alternate', pulse: 'reel-pulse 1.1s ease-in-out infinite', shake: 'reel-shake .5s linear infinite', swing: 'reel-swing 2.8s ease-in-out infinite' };
 /** Qualité de la caméra et du montage : hauteur de l'image, débit d'enregistrement (bits/s) et résolution demandée à la caméra. */
 const REEL_QUALITIES = {
     hd:  { label: 'HD 720p',       h: 720,  w: 1280, bps: 4000000 },
@@ -451,7 +457,7 @@ Alpine.data('reelStudio', (cfg) => withTrim({
     trimMax: cfg.mode === 'stitch' ? 5 : 0,
     seg: { start: 0, end: 0 },
     // capture
-    cam: { state: 'idle', error: '', res: '', aspect: 0, facing: 'user', secs: 0, count: 0, mic: cfg.mode !== 'sound', max: cfg.maxSecs || 60 },
+    cam: { state: 'idle', error: '', res: '', aspect: 0, facing: 'user', secs: 0, count: 0, mic: cfg.mode !== 'sound', max: cfg.maxSecs || 60, torch: false, hasTorch: false, zoom: 1, zoomMin: 1, zoomMax: 1, zoomStep: 0.1, grid: false, delay: Number(localStorage.getItem('reelDelay') ?? 3) || 0 },
     layout: cfg.layout || 'side',
     // format de l'image : portrait (9:16) ou paysage (16:9), au choix du membre (retenu pour les prochaines fois)
     orient: (() => { try { return localStorage.getItem('reelOrient') === 'landscape' ? 'landscape' : 'portrait'; } catch { return 'portrait'; } })(),
@@ -459,7 +465,7 @@ Alpine.data('reelStudio', (cfg) => withTrim({
     file: null, apercu: null, duration: 0, thumbBlob: null,
     // montage
     filter: 'none', speed: 1, mirror: false, volOwn: 100, volOther: 100, soundStart: 0, filters: REEL_FILTERS,
-    quality: (() => { try { const q = localStorage.getItem('reelQuality'); return REEL_QUALITIES[q] ? q : 'fhd'; } catch { return 'fhd'; } })(), qualities: REEL_QUALITIES, fadeIo: false, kenburns: false,
+    quality: (() => { try { const q = localStorage.getItem('reelQuality'); return REEL_QUALITIES[q] ? q : 'fhd'; } catch { return 'fhd'; } })(), qualities: REEL_QUALITIES, fadeIo: false, kenburns: false, motion: 'none', voice: 'none', transition: 'none',
     fonts: REEL_FONTS, animsIn: REEL_ANIM_IN, animsLoop: REEL_ANIM_LOOP,
     // texte et autocollants posés sur la vidéo
     overlays: [], sel: null, stickersOpen: false, stageW: 320, vidAspect: 9 / 16, nowPct: 0, stickers: REEL_STICKERS, textColors: REEL_TEXT_COLORS, _ovId: 0,
@@ -473,7 +479,7 @@ Alpine.data('reelStudio', (cfg) => withTrim({
     /** Duo et collage : la toile suit le format choisi ; sinon l'image garde les proportions de la caméra (ou de la vidéo importée). */
     get fixedCanvas() { return this.isDuet || this.isStitch; },
     /** La caméra filme-t-elle dans l'autre sens que celui choisi ? (téléphone tenu droit alors que « Paysage » est choisi, par exemple) */
-    get orientMismatch() { return (this.cam.state === 'ready' || this.cam.state === 'recording') && this.cam.aspect > 0 && (this.cam.aspect >= 1) !== this.isLand; },
+    get orientMismatch() { return (this.cam.state === 'ready' || this.cam.state === 'recording' || this.cam.state === 'paused') && this.cam.aspect > 0 && (this.cam.aspect >= 1) !== this.isLand; },
     get recSupported() { return !!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder); },
     get clock() { const f = t => Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); return f(this.cam.secs) + ' / ' + f(this.cam.max); },
     /** Durée estimée du reel publié : sa partie gardée / vitesse (+ l'extrait de l'original pour un collage). */
@@ -482,8 +488,9 @@ Alpine.data('reelStudio', (cfg) => withTrim({
         return Math.round(own + (this.isStitch ? (this.seg.end - this.seg.start) : 0));
     },
     get previewStyle() { return { filter: REEL_FILTERS[this.filter] || '', transform: this.mirror ? 'scaleX(-1)' : '' }; },
+    get motionStyle() { return { animation: REEL_MOTION_CSS[this.motion] || '' }; },
     camStyle() { return { ...this.box('own'), ...(this.cam.facing === 'user' ? { transform: 'scaleX(-1)' } : {}) }; },
-    prevStyle() { return { ...this.box('own'), ...this.previewStyle }; },
+    prevStyle() { return { ...this.box('own'), ...this.previewStyle, ...this.motionStyle }; },
     /** Place la vidéo d'origine et la sienne selon la disposition du duo (mêmes proportions que le montage final). */
     box(which) {
         const L = this.layout, base = { position: 'absolute', objectFit: 'cover', background: '#000' };
@@ -531,7 +538,7 @@ Alpine.data('reelStudio', (cfg) => withTrim({
     },
     /** Choisit portrait ou paysage (caméra, aperçu et montage), retenu pour les prochaines fois. */
     async setOrient(o) {
-        if (!['portrait', 'landscape'].includes(o) || this.orient === o || this.cam.state === 'recording' || this.cam.state === 'countdown') return;
+        if (!['portrait', 'landscape'].includes(o) || this.orient === o || ['recording','paused','countdown'].includes(this.cam.state)) return;
         this.orient = o; try { localStorage.setItem('reelOrient', o); } catch {}
         if (this._stream) await this.startStream();
     },
@@ -743,6 +750,7 @@ Alpine.data('reelStudio', (cfg) => withTrim({
             const st = this._stream.getVideoTracks()[0]?.getSettings?.() || {};
             this.cam.res = st.width && st.height ? Math.max(st.width, st.height) + '×' + Math.min(st.width, st.height) : '';
             this.cam.aspect = st.width && st.height ? st.width / st.height : 0;
+            this.readCaps();
             this.cam.state = 'ready';
             this.$nextTick(() => {
                 const v = this.$refs.cam;
@@ -762,21 +770,40 @@ Alpine.data('reelStudio', (cfg) => withTrim({
                 : "Impossible de démarrer la caméra (" + (e?.message || n || 'erreur inconnue') + ').';
         }
     },
+    /** Lampe torche et zoom : seulement si la caméra de l'appareil les propose (surtout la caméra arrière des téléphones Android). */
+    readCaps() {
+        const tr = this._stream?.getVideoTracks()[0];
+        const c = tr?.getCapabilities?.() || {};
+        this.cam.hasTorch = !!c.torch; this.cam.torch = false;
+        if (c.zoom && c.zoom.max > c.zoom.min) { this.cam.zoomMin = c.zoom.min; this.cam.zoomMax = Math.min(c.zoom.max, 10); this.cam.zoomStep = c.zoom.step || 0.1; this.cam.zoom = Math.max(c.zoom.min, 1); }
+        else { this.cam.zoomMin = 1; this.cam.zoomMax = 1; this.cam.zoom = 1; }
+    },
+    async toggleTorch() {
+        const tr = this._stream?.getVideoTracks()[0]; if (!tr || !this.cam.hasTorch) return;
+        try { await tr.applyConstraints({ advanced: [{ torch: !this.cam.torch }] }); this.cam.torch = !this.cam.torch; } catch { this.cam.hasTorch = false; }
+    },
+    async setZoom(z) {
+        const tr = this._stream?.getVideoTracks()[0]; if (!tr || this.cam.zoomMax <= this.cam.zoomMin) return;
+        z = Math.min(this.cam.zoomMax, Math.max(this.cam.zoomMin, Number(z) || 1));
+        try { await tr.applyConstraints({ advanced: [{ zoom: z }] }); this.cam.zoom = z; } catch {}
+    },
+    setDelay(s) { this.cam.delay = s; try { localStorage.setItem('reelDelay', String(s)); } catch {} },
     /** Change la qualité de la caméra et du montage (retenue pour les prochaines fois). */
     async setQuality(q) {
-        if (!REEL_QUALITIES[q] || this.cam.state === 'recording' || this.cam.state === 'countdown') return;
+        if (!REEL_QUALITIES[q] || ['recording','paused','countdown'].includes(this.cam.state)) return;
         this.quality = q; try { localStorage.setItem('reelQuality', q); } catch {}
         if (this._stream) await this.startStream();
     },
-    async flipCamera() { if (this.cam.state === 'recording') return; this.cam.facing = this.cam.facing === 'user' ? 'environment' : 'user'; await this.startStream(); },
-    async toggleMic() { if (this.cam.state === 'recording' || this.cam.state === 'countdown') return; this.cam.mic = !this.cam.mic; if (this._stream) await this.startStream(); },
+    async flipCamera() { if (['recording','paused'].includes(this.cam.state)) return; this.cam.facing = this.cam.facing === 'user' ? 'environment' : 'user'; await this.startStream(); },
+    async toggleMic() { if (['recording','paused','countdown'].includes(this.cam.state)) return; this.cam.mic = !this.cam.mic; if (this._stream) await this.startStream(); },
     stopStream() { try { this._stream?.getTracks().forEach(t => t.stop()); } catch {} this._stream = null; },
     closeCamera() { this.stopRec(true); this.stopStream(); this.cam.state = 'idle'; },
 
     /** Décompte 3-2-1 puis enregistrement ; le duo démarre la vidéo d'origine en même temps, le son démarre la piste choisie. */
     startRec() {
         if (!this._stream || this.cam.state !== 'ready') return;
-        this.cam.state = 'countdown'; this.cam.count = 3;
+        if (!this.cam.delay) { this.beginRec(); return; }
+        this.cam.state = 'countdown'; this.cam.count = this.cam.delay;
         const tick = () => {
             if (this.cam.state !== 'countdown') return;
             if (this.cam.count > 1) { this.cam.count--; this._cd = setTimeout(tick, 1000); } else this.beginRec();
@@ -797,6 +824,21 @@ Alpine.data('reelStudio', (cfg) => withTrim({
         // Le duo joue la vidéo d'origine, le « son » joue la piste choisie, pendant qu'on se filme
         const o = this.$refs.orig; if (this.isDuet && o) { o.currentTime = 0; o.muted = false; o.volume = 1; o.play().catch(() => {}); o.onended = () => this.stopRec(); }
         const a = this.$refs.snd; if (this.isSound && a) { a.currentTime = this.soundStart; a.volume = 1; a.play().catch(() => {}); }
+        clearInterval(this._timer);
+        this._timer = setInterval(() => { this.cam.secs++; if (this.cam.secs >= this.cam.max) this.stopRec(); }, 1000);
+    },
+    /** Pause : la vidéo en cours est conservée, l'enregistrement reprend à la suite (une seule vidéo à la fin). */
+    pauseRec() {
+        if (this.cam.state !== 'recording' || this._mr?.state !== 'recording') return;
+        try { this._mr.pause(); } catch { return; }
+        clearInterval(this._timer); this.cam.state = 'paused';
+        const o = this.$refs.orig; if (o) o.pause(); const a = this.$refs.snd; if (a) a.pause();
+    },
+    resumeRec() {
+        if (this.cam.state !== 'paused' || this._mr?.state !== 'paused') return;
+        try { this._mr.resume(); } catch { return; }
+        this.cam.state = 'recording';
+        const o = this.$refs.orig; if (o) o.play().catch(() => {}); const a = this.$refs.snd; if (a) a.play().catch(() => {});
         clearInterval(this._timer);
         this._timer = setInterval(() => { this.cam.secs++; if (this.cam.secs >= this.cam.max) this.stopRec(); }, 1000);
     },
@@ -866,7 +908,7 @@ Alpine.data('reelStudio', (cfg) => withTrim({
             fd.append('ov_img[]', v.blob, 'texte.png'); fd.append('ov_start[]', v.a); fd.append('ov_end[]', v.b); fd.append('ov_cx[]', v.cx.toFixed(2)); fd.append('ov_cy[]', v.cy.toFixed(2));
             fd.append('ov_in[]', v.animIn || 'none'); fd.append('ov_out[]', v.animOut || 'none'); fd.append('ov_loop[]', v.animLoop || 'none');
         });
-        fd.set('quality', this.quality); fd.set('orientation', this.orient); fd.set('fade_io', this.fadeIo ? 1 : 0); fd.set('kenburns', this.kenburns ? 1 : 0);
+        fd.set('quality', this.quality); fd.set('orientation', this.orient); fd.set('fade_io', this.fadeIo ? 1 : 0); fd.set('kenburns', this.kenburns ? 1 : 0); fd.set('motion', this.motion); fd.set('voice', this.voice); fd.set('transition', this.transition);
         fd.set('video', this.file, this.file.name);
         fd.set('mode', this.cfg.mode);
         if (this.cfg.originalId) fd.set('original_reel_id', this.cfg.originalId);
@@ -1029,7 +1071,7 @@ Alpine.data('createPost', () => withTrim({
     coverUrl:     '',
     // Enregistrement direct (caméra ou micro)
     // orient : portrait ou paysage (retenu ; par défaut portrait sur téléphone, paysage sur ordinateur) ; aspect : proportions réelles de ce que filme la caméra
-    rec: { mode: '', state: 'idle', max: 60, secs: 0, facing: 'user', error: '', aspect: 0, orient: (() => { try { const o = localStorage.getItem('postRecOrient'); if (o === 'portrait' || o === 'landscape') return o; } catch {} return window.matchMedia && matchMedia('(pointer:coarse)').matches ? 'portrait' : 'landscape'; })() },
+    rec: { mode: '', state: 'idle', max: 60, secs: 0, facing: 'user', error: '', aspect: 0, torch: false, hasTorch: false, zoom: 1, zoomMin: 1, zoomMax: 1, zoomStep: 0.1, grid: false, count: 0, delay: Number(localStorage.getItem('postRecDelay') ?? 0) || 0, orient: (() => { try { const o = localStorage.getItem('postRecOrient'); if (o === 'portrait' || o === 'landscape') return o; } catch {} return window.matchMedia && matchMedia('(pointer:coarse)').matches ? 'portrait' : 'landscape'; })() },
     _stream: null, _mr: null, _chunks: [], _timer: null, _mime: '',
     durations: [{ s: 30, l: '30 s' }, { s: 60, l: '1 min' }, { s: 180, l: '3 min' }, { s: 300, l: '5 min' }, { s: 600, l: '10 min' }],
 
@@ -1193,6 +1235,7 @@ Alpine.data('createPost', () => withTrim({
             });
             const st = video ? (this._stream.getVideoTracks()[0]?.getSettings?.() || {}) : {};
             this.rec.aspect = st.width && st.height ? st.width / st.height : 0;
+            this.recCaps();
             this.rec.state = 'ready';
             this.$nextTick(() => {
                 const v = this.$refs.recPreview;
@@ -1219,20 +1262,59 @@ Alpine.data('createPost', () => withTrim({
         const a = this.rec.aspect > 0.2 && this.rec.aspect < 5 ? this.rec.aspect : (this.rec.orient === 'landscape' ? 16 / 9 : 9 / 16);
         return { aspectRatio: a.toFixed(4), width: 'min(100%, calc(55vh * ' + a.toFixed(4) + '))', margin: '0 auto' };
     },
-    get recMismatch() { return this.rec.state === 'ready' && this.rec.aspect > 0 && (this.rec.aspect >= 1) !== (this.rec.orient === 'landscape'); },
+    get recMismatch() { return (this.rec.state === 'ready' || this.rec.state === 'paused') && this.rec.aspect > 0 && (this.rec.aspect >= 1) !== (this.rec.orient === 'landscape'); },
     async setRecOrient(o) {
-        if (!['portrait', 'landscape'].includes(o) || this.rec.orient === o || this.rec.state === 'recording') return;
+        if (!['portrait', 'landscape'].includes(o) || this.rec.orient === o || ['recording', 'paused', 'countdown'].includes(this.rec.state)) return;
         this.rec.orient = o; try { localStorage.setItem('postRecOrient', o); } catch {}
         if (this._stream) await this.startStream();
     },
+    /** Lampe torche et zoom : seulement si la caméra de l'appareil les propose. */
+    recCaps() {
+        const c = this._stream?.getVideoTracks()[0]?.getCapabilities?.() || {};
+        this.rec.hasTorch = !!c.torch; this.rec.torch = false;
+        if (c.zoom && c.zoom.max > c.zoom.min) { this.rec.zoomMin = c.zoom.min; this.rec.zoomMax = Math.min(c.zoom.max, 10); this.rec.zoomStep = c.zoom.step || 0.1; this.rec.zoom = Math.max(c.zoom.min, 1); }
+        else { this.rec.zoomMin = 1; this.rec.zoomMax = 1; this.rec.zoom = 1; }
+    },
+    async recTorch() {
+        const tr = this._stream?.getVideoTracks()[0]; if (!tr || !this.rec.hasTorch) return;
+        try { await tr.applyConstraints({ advanced: [{ torch: !this.rec.torch }] }); this.rec.torch = !this.rec.torch; } catch { this.rec.hasTorch = false; }
+    },
+    async recZoom(z) {
+        const tr = this._stream?.getVideoTracks()[0]; if (!tr || this.rec.zoomMax <= this.rec.zoomMin) return;
+        z = Math.min(this.rec.zoomMax, Math.max(this.rec.zoomMin, Number(z) || 1));
+        try { await tr.applyConstraints({ advanced: [{ zoom: z }] }); this.rec.zoom = z; } catch {}
+    },
+    setRecDelay(s) { this.rec.delay = s; try { localStorage.setItem('postRecDelay', String(s)); } catch {} },
+    pauseRec() {
+        if (this.rec.state !== 'recording' || this._mr?.state !== 'recording') return;
+        try { this._mr.pause(); } catch { return; }
+        clearInterval(this._timer); this.rec.state = 'paused';
+    },
+    resumeRec() {
+        if (this.rec.state !== 'paused' || this._mr?.state !== 'paused') return;
+        try { this._mr.resume(); } catch { return; }
+        this.rec.state = 'recording';
+        clearInterval(this._timer);
+        this._timer = setInterval(() => { this.rec.secs++; if (this.rec.secs >= this.rec.max) this.stopRec(); }, 1000);
+    },
     async flipCamera() {
-        if (this.rec.state === 'recording') return;
+        if (this.rec.state === 'recording' || this.rec.state === 'paused' || this.rec.state === 'countdown') return;
         this.rec.facing = this.rec.facing === 'user' ? 'environment' : 'user';
         await this.startStream();
     },
 
+    /** Minuteur (aucun, 3, 5 ou 10 s) puis enregistrement. */
     startRec() {
-        if (!this._stream || this.rec.state === 'recording') return;
+        if (!this._stream || this.rec.state !== 'ready') return;
+        if (!this.rec.delay || this.rec.mode !== 'video') { this.beginRec(); return; }
+        this.rec.state = 'countdown'; this.rec.count = this.rec.delay;
+        const tick = () => {
+            if (this.rec.state !== 'countdown') return;
+            if (this.rec.count > 1) { this.rec.count--; this._cd = setTimeout(tick, 1000); } else this.beginRec();
+        };
+        this._cd = setTimeout(tick, 1000);
+    },
+    beginRec() {
         const video = this.rec.mode === 'video';
         this._chunks = [];
         this._mime = this.pickMime(video);
@@ -1258,8 +1340,9 @@ Alpine.data('createPost', () => withTrim({
     },
 
     stopRec() {
-        clearInterval(this._timer);
+        clearInterval(this._timer); clearTimeout(this._cd);
         if (this._mr && this._mr.state !== 'inactive') this._mr.stop();
+        else if (this.rec.state === 'countdown') this.rec.state = 'ready';
     },
 
     finishRec() {
@@ -1291,7 +1374,8 @@ Alpine.data('createPost', () => withTrim({
         if (this._mr && this._mr.state !== 'inactive') { this._mr.onstop = null; try { this._mr.stop(); } catch {} }
         this._mr = null;
         this.stopStream();
-        if (this.rec.state === 'recording' || this.rec.state === 'ready' || this.rec.state === 'error') this.rec.state = 'idle';
+        clearTimeout(this._cd);
+        if (['recording', 'paused', 'countdown', 'ready', 'error'].includes(this.rec.state)) this.rec.state = 'idle';
     },
 
     addPollOption() { if (this.pollOptions.length < 6) this.pollOptions.push(''); },

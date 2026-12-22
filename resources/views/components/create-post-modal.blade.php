@@ -165,14 +165,24 @@
                     </div>
 
                     {{-- Caméra --}}
-                    <div x-show="rec.mode==='video' && (rec.state==='ready' || rec.state==='recording')" x-cloak>
+                    <div x-show="rec.mode==='video' && ['ready','recording','paused','countdown'].includes(rec.state)" x-cloak>
                         <div class="relative rounded-xl overflow-hidden bg-black" :style="recFrameStyle()" data-rec-frame>
                             <video x-ref="recPreview" class="w-full h-full object-cover" :class="rec.facing==='user' ? '-scale-x-100' : ''" muted playsinline autoplay></video>
-                            <div x-show="rec.state==='recording'" class="absolute top-3 left-3 flex items-center gap-2 px-2.5 py-1 rounded-full bg-black/60 text-white text-xs font-semibold tabular-nums">
-                                <span class="w-2 h-2 rounded-full bg-red-500 animate-pulse"></span><span x-text="recClock"></span>
+                            <div x-show="rec.grid" x-cloak class="absolute inset-0 pointer-events-none" style="background-image:linear-gradient(to right,transparent calc(33.33% - .5px),rgba(255,255,255,.55) calc(33.33% - .5px),rgba(255,255,255,.55) calc(33.33% + .5px),transparent calc(33.33% + .5px),transparent calc(66.66% - .5px),rgba(255,255,255,.55) calc(66.66% - .5px),rgba(255,255,255,.55) calc(66.66% + .5px),transparent calc(66.66% + .5px)),linear-gradient(to bottom,transparent calc(33.33% - .5px),rgba(255,255,255,.55) calc(33.33% - .5px),rgba(255,255,255,.55) calc(33.33% + .5px),transparent calc(33.33% + .5px),transparent calc(66.66% - .5px),rgba(255,255,255,.55) calc(66.66% - .5px),rgba(255,255,255,.55) calc(66.66% + .5px),transparent calc(66.66% + .5px))" data-rec-grid></div>
+                            <div x-show="rec.state==='countdown'" x-cloak class="absolute inset-0 flex items-center justify-center bg-black/35"><span class="text-white font-bold" style="font-size:5rem" x-text="rec.count"></span></div>
+                            <div x-show="rec.state==='recording' || rec.state==='paused'" class="absolute top-3 left-3 flex items-center gap-2 px-2.5 py-1 rounded-full bg-black/60 text-white text-xs font-semibold tabular-nums">
+                                <span class="w-2 h-2 rounded-full" :class="rec.state==='paused' ? 'bg-yellow-400' : 'bg-red-500 animate-pulse'"></span><span x-text="(rec.state==='paused' ? 'Pause · ' : '') + recClock"></span>
+                            </div>
+                            <div class="absolute top-14 right-3 flex flex-col gap-2" data-rec-tools>
+                                <button type="button" @click="rec.grid=!rec.grid" class="w-9 h-9 rounded-full text-white flex items-center justify-center" :class="rec.grid ? 'bg-primary' : 'bg-black/60'" aria-label="Grille de cadrage" title="Grille de cadrage" data-rec-tool-grid><x-icon name="grid" class="w-4 h-4" /></button>
+                                <button type="button" x-show="rec.hasTorch" x-cloak @click="recTorch()" class="w-9 h-9 rounded-full flex items-center justify-center" :class="rec.torch ? 'bg-yellow-400 text-black' : 'bg-black/60 text-white'" aria-label="Lampe torche" title="Lampe torche" data-rec-tool-torch><x-icon name="bolt" class="w-4 h-4" /></button>
+                            </div>
+                            <div x-show="rec.zoomMax > rec.zoomMin" x-cloak class="absolute left-3 right-3 bottom-3 flex items-center gap-2 text-white text-xs" data-rec-zoom>
+                                <span x-text="rec.zoom.toFixed(1) + '×'" style="min-width:2.2rem"></span>
+                                <input type="range" class="flex-1" :min="rec.zoomMin" :max="rec.zoomMax" :step="rec.zoomStep" :value="rec.zoom" @input="recZoom($event.target.value)" aria-label="Zoom">
                             </div>
                             <button type="button" x-show="rec.state==='ready'" @click="flipCamera()" class="absolute top-3 right-3 w-9 h-9 rounded-full bg-black/60 text-white flex items-center justify-center" aria-label="Changer de caméra"><x-icon name="flip" class="w-5 h-5" /></button>
-                            <div x-show="rec.state==='recording'" class="absolute bottom-0 left-0 h-1 bg-red-500" :style="`width:${(rec.secs/rec.max)*100}%`"></div>
+                            <div x-show="rec.state==='recording' || rec.state==='paused'" class="absolute bottom-0 left-0 h-1 bg-red-500" :style="`width:${(rec.secs/rec.max)*100}%`"></div>
                         </div>
                         <div x-show="rec.state==='ready'" class="mt-3" data-rec-orientation>
                             <p class="text-xs text-muted mb-1.5">Format</p>
@@ -181,6 +191,14 @@
                                 <button type="button" @click="setRecOrient('landscape')" :class="rec.orient==='landscape' ? 'bg-primary text-white' : 'bg-hover text-muted'" class="px-3 py-1.5 rounded-full text-xs font-semibold transition inline-flex items-center gap-1.5" data-orient="landscape"><svg viewBox="0 0 24 24" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2"><rect x="2.5" y="7" width="19" height="10" rx="2"/></svg> Paysage</button>
                             </div>
                             <p class="text-xs mt-1.5" style="color:#b45309" x-show="recMismatch" x-cloak data-orient-hint x-text="rec.orient==='landscape' ? 'Votre caméra filme en portrait : tournez votre téléphone sur le côté pour filmer en paysage.' : 'Votre caméra filme en paysage : tenez votre téléphone droit pour filmer en portrait.'"></p>
+                        </div>
+                        <div x-show="rec.state==='ready'" class="mt-3" data-rec-timer>
+                            <p class="text-xs text-muted mb-1.5">Minuteur avant l'enregistrement</p>
+                            <div class="flex gap-1.5 flex-wrap">
+                                <template x-for="d in [[0,'Aucun'],[3,'3 s'],[5,'5 s'],[10,'10 s']]" :key="d[0]">
+                                    <button type="button" @click="setRecDelay(d[0])" :class="rec.delay===d[0] ? 'bg-primary text-white' : 'bg-hover text-muted'" class="px-3 py-1.5 rounded-full text-xs font-semibold transition" x-text="d[1]"></button>
+                                </template>
+                            </div>
                         </div>
                         <div x-show="rec.state==='ready'" class="mt-3">
                             <p class="text-xs text-muted mb-1.5">Durée maximale</p>
@@ -192,7 +210,10 @@
                         </div>
                         <div class="flex items-center justify-center gap-3 mt-3">
                             <button type="button" x-show="rec.state==='ready'" @click="startRec()" class="btn btn-lg flex items-center gap-2 text-white" style="background:#EF4444"><x-icon name="record" class="w-5 h-5" /> Démarrer</button>
-                            <button type="button" x-show="rec.state==='recording'" @click="stopRec()" class="btn btn-lg flex items-center gap-2 text-white" style="background:#1C1E21"><x-icon name="stop" class="w-5 h-5" /> Terminer</button>
+                            <button type="button" x-show="rec.state==='recording'" @click="pauseRec()" class="btn btn-lg flex items-center gap-2 btn-secondary" data-rec-pause><x-icon name="pause" class="w-5 h-5" /> Pause</button>
+                            <button type="button" x-show="rec.state==='paused'" x-cloak @click="resumeRec()" class="btn btn-lg flex items-center gap-2 btn-secondary" data-rec-resume><x-icon name="play" class="w-5 h-5" /> Reprendre</button>
+                            <button type="button" x-show="rec.state==='countdown'" x-cloak @click="stopRec()" class="btn btn-lg btn-secondary">Annuler</button>
+                            <button type="button" x-show="rec.state==='recording' || rec.state==='paused'" @click="stopRec()" class="btn btn-lg flex items-center gap-2 text-white" style="background:#1C1E21"><x-icon name="stop" class="w-5 h-5" /> Terminer</button>
                         </div>
                     </div>
 

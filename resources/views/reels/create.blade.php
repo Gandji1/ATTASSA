@@ -84,21 +84,38 @@
         <div x-show="cam.state !== 'idle' && cam.state !== 'error'" class="relative mx-auto bg-black rounded-lg overflow-hidden" :style="capStyle()" data-cam-stage>
             @if($mode === 'duet')<video x-ref="orig" src="{{ $original->video_url }}" playsinline preload="auto" :style="box('orig')"></video>@endif
             <video x-ref="cam" playsinline muted :style="camStyle()"></video>
+            <div x-show="cam.grid" x-cloak class="absolute inset-0 pointer-events-none" style="z-index:2;background-image:linear-gradient(to right,transparent calc(33.33% - .5px),rgba(255,255,255,.55) calc(33.33% - .5px),rgba(255,255,255,.55) calc(33.33% + .5px),transparent calc(33.33% + .5px),transparent calc(66.66% - .5px),rgba(255,255,255,.55) calc(66.66% - .5px),rgba(255,255,255,.55) calc(66.66% + .5px),transparent calc(66.66% + .5px)),linear-gradient(to bottom,transparent calc(33.33% - .5px),rgba(255,255,255,.55) calc(33.33% - .5px),rgba(255,255,255,.55) calc(33.33% + .5px),transparent calc(33.33% + .5px),transparent calc(66.66% - .5px),rgba(255,255,255,.55) calc(66.66% - .5px),rgba(255,255,255,.55) calc(66.66% + .5px),transparent calc(66.66% + .5px))" data-grid></div>
+            <div x-show="cam.state==='ready' || cam.state==='recording' || cam.state==='paused'" x-cloak class="absolute top-2 right-2 flex flex-col gap-2" style="z-index:4" data-cam-tools>
+                <button type="button" class="flex items-center justify-center rounded-full text-white" style="width:2.4rem;height:2.4rem" :style="cam.grid ? 'background:#f97316' : 'background:rgba(0,0,0,.5)'" @click.stop="cam.grid=!cam.grid" aria-label="Grille" title="Grille de cadrage" data-tool-grid><x-icon name="grid" class="w-4 h-4" /></button>
+                <button type="button" x-show="cam.hasTorch" x-cloak class="flex items-center justify-center rounded-full text-white" style="width:2.4rem;height:2.4rem" :style="cam.torch ? 'background:#eab308;color:#111' : 'background:rgba(0,0,0,.5)'" @click.stop="toggleTorch()" aria-label="Lampe torche" title="Lampe torche" data-tool-torch><x-icon name="bolt" class="w-4 h-4" /></button>
+            </div>
+            <div x-show="cam.zoomMax > cam.zoomMin && (cam.state==='ready' || cam.state==='recording' || cam.state==='paused')" x-cloak class="absolute left-3 right-3 bottom-2 flex items-center gap-2 text-white text-xs" style="z-index:4" data-cam-zoom>
+                <span x-text="cam.zoom.toFixed(1) + '×'" style="min-width:2.2rem"></span>
+                <input type="range" class="flex-1" :min="cam.zoomMin" :max="cam.zoomMax" :step="cam.zoomStep" :value="cam.zoom" @input="setZoom($event.target.value)" aria-label="Zoom">
+            </div>
             <div x-show="cam.state==='countdown'" class="absolute inset-0 flex items-center justify-center" style="z-index:3;background:rgba(0,0,0,.35)">
                 <span class="text-white font-bold" style="font-size:6rem" x-text="cam.count"></span>
             </div>
-            <div x-show="cam.state==='recording'" class="absolute top-2 left-2 flex items-center gap-1 text-white text-xs font-semibold" style="z-index:3;background:rgba(0,0,0,.5);padding:.2rem .5rem;border-radius:999px">
-                <span style="width:.55rem;height:.55rem;border-radius:50%;background:#ef4444"></span><span x-text="clock"></span>
+            <div x-show="cam.state==='recording' || cam.state==='paused'" class="absolute top-2 left-2 flex items-center gap-1 text-white text-xs font-semibold" style="z-index:3;background:rgba(0,0,0,.5);padding:.2rem .5rem;border-radius:999px">
+                <span style="width:.55rem;height:.55rem;border-radius:50%" :class="cam.state==='paused' ? 'bg-yellow-400' : 'bg-red-500'"></span><span x-text="cam.state==='paused' ? 'Pause · ' + clock : clock"></span>
             </div>
         </div>
         <p x-show="cam.state==='error'" x-cloak x-text="cam.error" class="text-sm mb-2" style="color:#dc2626"></p>
 
-        <div class="flex flex-wrap items-center justify-center gap-3 mt-3" x-show="cam.state==='ready' || cam.state==='recording' || cam.state==='countdown'">
+        <div class="flex flex-wrap items-center justify-center gap-3 mt-3" x-show="cam.state==='ready' || cam.state==='recording' || cam.state==='paused' || cam.state==='countdown'">
             <button type="button" class="btn btn-secondary btn-sm" x-show="cam.state==='ready'" @click="flipCamera()"><x-icon name="flip" class="w-4 h-4" /> Retourner</button>
             <button type="button" class="btn btn-secondary btn-sm" x-show="cam.state==='ready'" @click="toggleMic()"><span x-show="cam.mic"><x-icon name="mic" class="w-4 h-4" /></span><span x-show="!cam.mic" x-cloak><x-icon name="mic-off" class="w-4 h-4" /></span> <span x-text="cam.mic ? 'Ma voix : oui' : 'Ma voix : non'"></span></button>
             <button type="button" aria-label="Enregistrer" x-show="cam.state==='ready'" @click="startRec()" class="flex items-center justify-center rounded-full" style="width:4rem;height:4rem;border:4px solid #fff;background:#ef4444;box-shadow:0 0 0 2px #ef4444"></button>
-            <button type="button" aria-label="Arrêter" x-show="cam.state==='recording'" @click="stopRec()" class="flex items-center justify-center rounded-full" style="width:4rem;height:4rem;border:4px solid #fff;background:#ef4444;box-shadow:0 0 0 2px #ef4444"><x-icon name="stop" class="w-6 h-6 text-white" /></button>
+            <button type="button" class="btn btn-secondary btn-sm" x-show="cam.state==='recording'" @click="pauseRec()" data-rec-pause><x-icon name="pause" class="w-4 h-4" /> Pause</button>
+            <button type="button" class="btn btn-secondary btn-sm" x-show="cam.state==='paused'" x-cloak @click="resumeRec()" data-rec-resume><x-icon name="play" class="w-4 h-4" /> Reprendre</button>
+            <button type="button" aria-label="Arrêter" x-show="cam.state==='recording' || cam.state==='paused'" @click="stopRec()" class="flex items-center justify-center rounded-full" style="width:4rem;height:4rem;border:4px solid #fff;background:#ef4444;box-shadow:0 0 0 2px #ef4444"><x-icon name="stop" class="w-6 h-6 text-white" /></button>
             <button type="button" class="btn btn-secondary btn-sm" x-show="cam.state==='ready' || cam.state==='countdown'" @click="closeCamera()">Annuler</button>
+        </div>
+        <div class="flex items-center justify-center gap-2 mt-2 text-xs" x-show="cam.state==='ready'" data-timer>
+            <span class="text-muted inline-flex items-center gap-1"><x-icon name="clock" class="w-3.5 h-3.5" /> Minuteur</span>
+            @foreach([0 => 'Aucun', 3 => '3 s', 5 => '5 s', 10 => '10 s'] as $s => $l)
+            <button type="button" class="px-2 py-0.5 rounded-full border" :class="cam.delay==={{ $s }} ? 'bg-primary text-white border-primary' : ''" @click="setDelay({{ $s }})">{{ $l }}</button>
+            @endforeach
         </div>
         @if($mode !== 'duet')
         <div class="flex items-center justify-center gap-2 mt-2 text-xs" x-show="cam.state==='ready'">
@@ -157,7 +174,7 @@
             {{-- Barre d'outils du studio : un clic mène à l'outil --}}
             <div class="mt-3 flex gap-2 overflow-x-auto pb-1" data-studio-tools role="toolbar" aria-label="Outils du studio">
                 @php
-                    $outils = [['studio-volume', 'volume', 'Volume'], ['studio-filter', 'palette', 'Filtres'], ['studio-speed', 'clock', 'Vitesse'], ['studio-text', 'text', 'Texte'], ['studio-quality', 'sliders', 'Qualité']];
+                    $outils = [['studio-volume', 'volume', 'Volume'], ['studio-filter', 'palette', 'Filtres'], ['studio-voice', 'mic', 'Voix'], ['studio-speed', 'clock', 'Vitesse'], ['studio-text', 'text', 'Texte'], ['studio-quality', 'sliders', 'Qualité']];
                 @endphp
                 @foreach($outils as [$id, $ic, $lb])
                 <button type="button" class="shrink-0 flex flex-col items-center gap-1 px-3 py-2 rounded-xl bg-surface text-xs font-semibold hover:bg-hover transition" data-tool="{{ $id }}"
@@ -219,7 +236,7 @@
             <div id="studio-filter">
                 <div class="input-label">Filtre</div>
                 <div class="flex gap-2 overflow-x-auto pb-1">
-                    @foreach(['none' => 'Aucun', 'cinema' => 'Cinéma', 'vintage' => 'Vintage', 'vhs' => 'VHS', 'glow' => 'Éclat doux', 'drama' => 'Intense', 'neon' => 'Néon', 'lissage' => 'Peau douce', 'vignette' => 'Vignette', 'noir' => 'Noir et blanc', 'sepia' => 'Sépia', 'chaud' => 'Chaud', 'froid' => 'Froid', 'vif' => 'Vif', 'fade' => 'Délavé'] as $k => $l)
+                    @foreach(['none' => 'Aucun', 'cinema' => 'Cinéma', 'dore' => 'Heure dorée', 'nuit' => 'Nuit', 'rose' => 'Rose', 'pastel' => 'Pastel', 'vintage' => 'Vintage', 'vhs' => 'VHS', 'glitch' => 'Glitch', 'chroma' => 'Aberration', 'glow' => 'Éclat doux', 'drama' => 'Intense', 'neon' => 'Néon', 'lissage' => 'Peau douce', 'vignette' => 'Vignette', 'contraste' => 'Contraste', 'contour' => 'Contour', 'negatif' => 'Négatif', 'noir' => 'Noir et blanc', 'sepia' => 'Sépia', 'chaud' => 'Chaud', 'froid' => 'Froid', 'vif' => 'Vif', 'fade' => 'Délavé'] as $k => $l)
                     <button type="button" class="px-3 py-1 rounded-full border text-sm whitespace-nowrap" :class="filter==='{{ $k }}' ? 'bg-primary text-white border-primary' : ''" @click="filter='{{ $k }}'">{{ $l }}</button>
                     @endforeach
                 </div>
@@ -235,8 +252,35 @@
             <label class="flex items-center gap-2 text-sm"><input type="checkbox" x-model="mirror"> Miroir (inverser gauche et droite)</label>
             @if(! in_array($mode, ['duet', 'stitch'], true))
             <label class="flex items-center gap-2 text-sm"><input type="checkbox" x-model="fadeIo"> Fondu au début et à la fin</label>
-            <label class="flex items-center gap-2 text-sm"><input type="checkbox" x-model="kenburns"> Zoom doux (effet cinéma)</label>
+            <div id="studio-motion" data-motion>
+                <div class="input-label">Mouvement de l'image</div>
+                <div class="flex gap-2 overflow-x-auto pb-1">
+                    @foreach(['none' => 'Aucun', 'zoom_in' => 'Zoom avant', 'zoom_out' => 'Zoom arrière', 'pulse' => 'Pulsation', 'shake' => 'Tremblement', 'swing' => 'Balancier'] as $k => $l)
+                    <button type="button" class="px-3 py-1 rounded-full border text-sm whitespace-nowrap" :class="motion==='{{ $k }}' ? 'bg-primary text-white border-primary' : ''" @click="motion='{{ $k }}'">{{ $l }}</button>
+                    @endforeach
+                </div>
+                <p class="text-xs text-muted mt-1">L'aperçu bouge en boucle ; le mouvement est appliqué à la vidéo publiée.</p>
+            </div>
             @endif
+            @if($mode === 'stitch')
+            <div id="studio-transition" data-transition>
+                <div class="input-label">Transition entre l'original et votre vidéo</div>
+                <div class="flex gap-2 overflow-x-auto pb-1">
+                    @foreach(['none' => 'Coupure', 'fade' => 'Fondu', 'fadeblack' => 'Fondu noir', 'fadewhite' => 'Flash blanc', 'dissolve' => 'Dissolution', 'slideleft' => 'Glisse à gauche', 'slideright' => 'Glisse à droite', 'wipeleft' => 'Balayage', 'zoomin' => 'Zoom', 'circleopen' => 'Cercle', 'pixelize' => 'Pixels'] as $k => $l)
+                    <button type="button" class="px-3 py-1 rounded-full border text-sm whitespace-nowrap" :class="transition==='{{ $k }}' ? 'bg-primary text-white border-primary' : ''" @click="transition='{{ $k }}'">{{ $l }}</button>
+                    @endforeach
+                </div>
+            </div>
+            @endif
+            <div id="studio-voice" data-voice>
+                <div class="input-label">Effet de voix</div>
+                <div class="flex gap-2 overflow-x-auto pb-1">
+                    @foreach(['none' => 'Naturelle', 'clair' => 'Voix nette', 'aigu' => 'Aiguë', 'grave' => 'Grave', 'echo' => 'Écho', 'stade' => 'Stade', 'radio' => 'Radio', 'robot' => 'Robot'] as $k => $l)
+                    <button type="button" class="px-3 py-1 rounded-full border text-sm whitespace-nowrap" :class="voice==='{{ $k }}' ? 'bg-primary text-white border-primary' : ''" @click="voice='{{ $k }}'">{{ $l }}</button>
+                    @endforeach
+                </div>
+                <p class="text-xs text-muted mt-1">Appliqué à votre voix lors du montage (pas d'aperçu avant la publication).</p>
+            </div>
             <div id="studio-quality">
                 <div class="input-label">Qualité de la vidéo</div>
                 <div class="flex gap-2 flex-wrap">

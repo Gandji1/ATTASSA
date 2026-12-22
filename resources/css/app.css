@@ -1505,3 +1505,11 @@ input[type=file]:not(.sr-only)::file-selector-button { margin-right:.75rem; padd
 .ra-in-pop { animation: ra-pop .5s both } .ra-in-zoom { animation: ra-zoom .5s ease-out both } .ra-in-write { animation: ra-write .9s linear both }
 .ra-loop-float { animation: ra-float 1.8s ease-in-out infinite } .ra-loop-pulse { animation: ra-pulse 1s ease-in-out infinite }
 .ra-loop-bounce { animation: ra-bounce .7s ease-in-out infinite } .ra-loop-shake { animation: ra-shake .12s linear infinite } .ra-loop-wiggle { animation: ra-wiggle .5s ease-in-out infinite }
+
+/* Studio de reels : aperçu des mouvements d'image (propriétés individuelles : elles se combinent avec le miroir) */
+@keyframes reel-zoom-in  { from { scale: 1; } to { scale: 1.12; } }
+@keyframes reel-zoom-out { from { scale: 1.12; } to { scale: 1; } }
+@keyframes reel-pulse    { 0%,100% { scale: 1; } 50% { scale: 1.06; } }
+@keyframes reel-shake    { 0% { translate: 0 0; } 25% { translate: 1.1% .6%; } 50% { translate: -.8% -1%; } 75% { translate: .6% 1%; } 100% { translate: 0 0; } }
+@keyframes reel-swing    { 0%,100% { rotate: -2deg; scale: 1.12; } 50% { rotate: 2deg; scale: 1.12; } }
+@media (prefers-reduced-motion: reduce) { [data-cam-stage] video, [x-ref=stage] video { animation: none !important; } }
