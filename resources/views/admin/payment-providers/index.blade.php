@@ -8,6 +8,16 @@
     @if(session('error'))<div class="mb-4 p-3 rounded-xl bg-red-50 text-red-800 text-sm">{{ session('error') }}</div>@endif
     @if($errors->any())<div class="mb-4 p-3 rounded-xl bg-red-50 text-red-800 text-sm">{{ $errors->first() }}</div>@endif
 
+    <div class="card card-body mb-4 text-sm" data-server-ip>
+        <p class="font-semibold mb-1">Adresse IP de ce serveur</p>
+        @if($serverIp)
+            <p>Les prestataires qui filtrent les envois d'argent par adresse IP (FedaPay : « Adresses IP autorisées ») doivent autoriser : <code class="font-bold select-all">{{ $serverIp }}</code></p>
+        @else
+            <p class="text-muted">Adresse non détectée pour le moment ; actualisez la page dans quelques minutes.</p>
+        @endif
+        <p class="text-muted mt-1">Ce filtre ne concerne que les <b>retraits automatiques</b> (envois d'argent). Les recharges des membres n'en ont pas besoin.</p>
+    </div>
+
     <div class="card card-body mb-6 text-sm">
         <p class="font-semibold mb-1">Ordre actuel pour les recharges</p>
         @if($order)

@@ -68,7 +68,7 @@ class PasserellesPaiementTest extends TestCase
     public function test_la_page_est_reservee_aux_administrateurs(): void
     {
         $this->actingAs($this->membre())->get('/admin/payment-providers')->assertForbidden();
-        $this->actingAs($this->admin())->get('/admin/payment-providers')->assertOk()->assertSee('FedaPay')->assertSee('KKiaPay')->assertSee('PayDunya')->assertSee('CinetPay');
+        $this->actingAs($this->admin())->get('/admin/payment-providers')->assertOk()->assertSee('data-server-ip', false)->assertSee('FedaPay')->assertSee('KKiaPay')->assertSee('PayDunya')->assertSee('CinetPay');
     }
 
     public function test_les_cles_sont_chiffrees_masquees_et_jamais_journalisees(): void

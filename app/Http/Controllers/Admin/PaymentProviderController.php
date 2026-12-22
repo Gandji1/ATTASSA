@@ -56,7 +56,26 @@ class PaymentProviderController extends Controller
             'countries' => PhoneCountry::NAMES,
             'autoPayout' => (bool) config('monetization.withdrawal.auto'),
             'order' => collect($providers)->filter(fn ($p) => $p['topup_active'])->keys()->all(),
+            'serverIp' => $this->outboundIp(),
         ]);
+    }
+
+    /**
+     * Adresse IP publique avec laquelle CE serveur contacte les prestataires : c'est celle à autoriser chez ceux qui filtrent
+     * les envois d'argent par IP (FedaPay : « Adresses IP autorisées »). Lue une fois toutes les 6 heures, jamais bloquante.
+     */
+    private function outboundIp(): ?string
+    {
+        return \Illuminate\Support\Facades\Cache::remember('payments.outbound_ip', 6 * 3600, function () {
+            foreach (['https://api.ipify.org', 'https://ifconfig.me/ip'] as $url) {
+                try {
+                    $ip = trim(\Illuminate\Support\Facades\Http::connectTimeout(2)->timeout(4)->get($url)->body());
+                    if (filter_var($ip, FILTER_VALIDATE_IP)) return $ip;
+                } catch (\Throwable) {
+                }
+            }
+            return null;
+        });
     }
 
     public function update(Request $request, string $provider)
