@@ -410,11 +410,30 @@ const withTrim = (obj) => Object.defineProperties(obj, Object.getOwnPropertyDesc
 const REEL_FILTERS = {
     none: '', noir: 'grayscale(1) contrast(1.1)', sepia: 'sepia(1)', chaud: 'sepia(.25) saturate(1.3) hue-rotate(-10deg)',
     froid: 'saturate(1.1) hue-rotate(15deg) brightness(1.02)', vif: 'saturate(1.6) contrast(1.08)', fade: 'saturate(.7) contrast(.88) brightness(1.05)',
+    cinema: 'contrast(1.12) saturate(1.15) hue-rotate(-6deg) brightness(.97)', vintage: 'sepia(.45) contrast(.95) saturate(1.25) brightness(1.03)',
+    vhs: 'saturate(1.3) contrast(1.08) blur(.4px) brightness(1.02)', glow: 'brightness(1.08) contrast(.95) saturate(1.1) blur(.3px)',
+    drama: 'contrast(1.3) saturate(.85) brightness(.95)', vignette: 'contrast(1.05) brightness(.97)', lissage: 'blur(.5px) saturate(1.05) brightness(1.04)',
+    neon: 'saturate(1.9) contrast(1.15) hue-rotate(8deg)',
 };
+/** Qualité de la caméra et du montage : hauteur de l'image, débit d'enregistrement (bits/s) et résolution demandée à la caméra. */
+const REEL_QUALITIES = {
+    hd:  { label: 'HD 720p',       h: 720,  w: 1280, bps: 4000000 },
+    fhd: { label: 'Full HD 1080p', h: 1080, w: 1920, bps: 8000000 },
+};
+/** Polices du texte (auto-hébergées, voir app.css) : [clé, nom affiché, famille CSS, graisse]. */
+const REEL_FONTS = [
+    ['sys', 'Standard', 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif', 800], ['poppins', 'Moderne', 'Poppins, sans-serif', 700],
+    ['bebas', 'Affiche', '"Bebas Neue", Impact, sans-serif', 400], ['oswald', 'Titre', 'Oswald, sans-serif', 600], ['playfair', 'Élégant', '"Playfair Display", Georgia, serif', 700],
+    ['pacifico', 'Script', 'Pacifico, cursive', 400], ['lobster', 'Rétro', 'Lobster, cursive', 400], ['marker', 'Marqueur', '"Permanent Marker", cursive', 400],
+    ['typewriter', 'Machine', '"Special Elite", "Courier New", monospace', 400],
+];
+/** Animations du texte et des autocollants : entrée, mouvement continu, sortie (rendues par ffmpeg sur la vidéo finale). */
+const REEL_ANIM_IN = [['none', 'Aucune'], ['fade', 'Fondu'], ['slide_up', 'Monte'], ['slide_down', 'Descend'], ['slide_left', 'Vient de droite'], ['slide_right', 'Vient de gauche'], ['pop', 'Rebond'], ['zoom', 'Zoom'], ['write', 'Écriture']];
+const REEL_ANIM_LOOP = [['none', 'Aucun'], ['float', 'Flotte'], ['pulse', 'Pulse'], ['bounce', 'Saute'], ['shake', 'Tremble'], ['wiggle', 'Balance']];
 /** Couleurs, styles et autocollants proposés dans le studio de reels (texte et autocollants posés sur la vidéo). */
 const REEL_TEXT_COLORS = ['#ffffff', '#111111', '#ffd60a', '#ff453a', '#ff2d92', '#bf5af2', '#0a84ff', '#30d158', '#ff9f0a'];
 const REEL_STICKERS = ['😂','🤣','😍','🥰','😎','🤩','😭','😱','🥳','🤔','😴','😡','🙏','👏','👍','🔥','❤️','💔','✨','💯','🎉','🎶','🎵','💃','🕺','🙌','💪','👀','🤝','😅','😉','🥺','🤪','😇','🤗','🙈','💥','⭐','🌟','🌈','☀️','🌙','🌹','🍕','🍔','🍺','☕','⚽','🏀','🚗','✈️','📍','💰','🎁','👑','💎','📸','🎬','🇧🇯','🇨🇮','🇸🇳','🇹🇬','🇨🇲','🇧🇫','🇲🇱','🇨🇩','🇬🇦','🇳🇪','🇬🇳','🇲🇦'];
-const REEL_FRAME = 720;      // hauteur (px) des images de texte envoyées au montage
+const REEL_FRAME = 1080;     // hauteur (px) des images de texte envoyées au montage (le serveur les réduit si l'export est en 720p)
 const REEL_MAX_OVERLAYS = 10;
 
 Alpine.data('reelStudio', (cfg) => withTrim({
@@ -422,12 +441,14 @@ Alpine.data('reelStudio', (cfg) => withTrim({
     trimMax: cfg.mode === 'stitch' ? 5 : 0,
     seg: { start: 0, end: 0 },
     // capture
-    cam: { state: 'idle', error: '', facing: 'user', secs: 0, count: 0, mic: cfg.mode !== 'sound', max: cfg.maxSecs || 60 },
+    cam: { state: 'idle', error: '', res: '', facing: 'user', secs: 0, count: 0, mic: cfg.mode !== 'sound', max: cfg.maxSecs || 60 },
     layout: cfg.layout || 'side',
     // vidéo du membre
     file: null, apercu: null, duration: 0, thumbBlob: null,
     // montage
     filter: 'none', speed: 1, mirror: false, volOwn: 100, volOther: 100, soundStart: 0, filters: REEL_FILTERS,
+    quality: (() => { try { const q = localStorage.getItem('reelQuality'); return REEL_QUALITIES[q] ? q : 'fhd'; } catch { return 'fhd'; } })(), qualities: REEL_QUALITIES, fadeIo: false, kenburns: false,
+    fonts: REEL_FONTS, animsIn: REEL_ANIM_IN, animsLoop: REEL_ANIM_LOOP,
     // texte et autocollants posés sur la vidéo
     overlays: [], sel: null, stickersOpen: false, stageW: 320, vidAspect: 9 / 16, nowPct: 0, stickers: REEL_STICKERS, textColors: REEL_TEXT_COLORS, _ovId: 0,
     // publication
@@ -498,7 +519,8 @@ Alpine.data('reelStudio', (cfg) => withTrim({
             outline: o.id === this.sel ? '2px dashed rgba(255,255,255,.9)' : 'none', outlineOffset: '4px' };
         if (o.kind === 'emoji') return { ...base, lineHeight: 1 };
         if (o.kind === 'bubble') return { ...base, display: 'flex', alignItems: 'flex-start', gap: '.55em', textAlign: 'left', fontWeight: 600, color: '#111111', background: '#ffffff', padding: '.5em .8em', borderRadius: '.9em', boxShadow: '0 2px 10px rgba(0,0,0,.35)', maxWidth: '82%', fontFamily: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif' };
-        const t = { ...base, fontWeight: 800, color: o.color, fontFamily: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif' };
+        const f = REEL_FONTS.find(x => x[0] === o.font) || REEL_FONTS[0];
+        const t = { ...base, fontWeight: f[3], color: o.color, fontFamily: f[2] };
         if (o.style === 'box') return { ...t, color: this.ovContrast(o.color), background: o.color, padding: '.25em .55em', borderRadius: '.35em' };
         if (o.style === 'outline') return { ...t, WebkitTextStroke: (fs * 0.16) + 'px ' + this.ovContrast(o.color), paintOrder: 'stroke fill' };
         return { ...t, textShadow: '0 1px 4px rgba(0,0,0,.7)' };
@@ -506,7 +528,7 @@ Alpine.data('reelStudio', (cfg) => withTrim({
     _ovNew(kind, text) {
         if (this.overlays.length >= REEL_MAX_OVERLAYS) { this.err = 'Dix éléments au maximum sur une vidéo.'; return null; }
         this.err = '';
-        const o = { id: ++this._ovId, kind, text, color: '#ffffff', style: 'outline', size: kind === 'emoji' ? 20 : 8, x: 50, y: kind === 'emoji' ? 45 : 40, rot: 0, a: 0, b: 100 };
+        const o = { id: ++this._ovId, kind, text, color: '#ffffff', style: 'outline', font: 'sys', animIn: 'none', animOut: 'none', animLoop: 'none', pin: '', ploop: '', size: kind === 'emoji' ? 20 : 8, x: 50, y: kind === 'emoji' ? 45 : 40, rot: 0, a: 0, b: 100 };
         this.overlays.push(o); this.sel = o.id; return o;
     },
     addText() {
@@ -557,11 +579,32 @@ Alpine.data('reelStudio', (cfg) => withTrim({
         this._ptr?.delete(ev.pointerId);
         if (this._ptr?.size === 1 && this.cur) { const [id] = this._ptr.keys(); const pt = this._ptr.get(id); this._ovBase = { x: this.cur.x, y: this.cur.y, size: this.cur.size, rot: this.cur.rot, px: pt.x, py: pt.y, pinch: null }; }
     },
+    /** Rectangle (pixels) qui contient tout ce qui est dessiné (alpha > 0), avec une petite marge ; null si la toile est vide. */
+    ovBox(c) {
+        const w = c.width, h = c.height, d = c.getContext('2d').getImageData(0, 0, w, h).data;
+        let x0 = w, y0 = h, x1 = -1, y1 = -1;
+        for (let y = 0; y < h; y++) { const row = y * w * 4; for (let x = 0; x < w; x++) { if (d[row + x * 4 + 3] > 0) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } } }
+        if (x1 < 0) return null;
+        const pad = 6; x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(w - 1, x1 + pad); y1 = Math.min(h - 1, y1 + pad);
+        return { x: x0, y: y0, w: Math.max(2, x1 - x0 + 1), h: Math.max(2, y1 - y0 + 1) };
+    },
+    /** Rejoue l'animation choisie sur l'élément sélectionné (aperçu dans le studio ; le rendu final est fait par le serveur). */
+    previewAnim() {
+        const o = this.cur; if (!o) return;
+        o.pin = ''; o.ploop = '';
+        this.$nextTick(() => {
+            o.pin = o.animIn !== 'none' ? 'ra-in-' + o.animIn : ''; o.ploop = o.animLoop !== 'none' ? 'ra-loop-' + o.animLoop : '';
+            clearTimeout(this._pvT); this._pvT = setTimeout(() => { o.pin = ''; o.ploop = ''; }, 2600);
+        });
+    },
     /** Dessine chaque élément sur une image transparente aux proportions de la vidéo finale : le serveur la pose sur la vidéo à l'instant voulu. */
     async renderOverlays() {
         const items = this.overlays.filter(o => o.kind !== 'text' || o.text.trim() !== '');
         if (!items.length) return [];
-        try { await document.fonts?.ready; } catch {}
+        try {
+            for (const o of items) { if (o.kind === 'text') { const f = REEL_FONTS.find(x => x[0] === o.font) || REEL_FONTS[0]; await document.fonts?.load(f[3] + ' 40px ' + f[2].split(',')[0], o.text); } }
+            await document.fonts?.ready;
+        } catch {}
         const H = REEL_FRAME, W = Math.max(2, Math.round(H * this.frameAspect / 2) * 2), out = [];
         for (const o of items) {
             const c = document.createElement('canvas'); c.width = W; c.height = H;
@@ -605,7 +648,8 @@ Alpine.data('reelStudio', (cfg) => withTrim({
             } else if (o.kind === 'emoji') {
                 g.font = fs + 'px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; g.fillText(o.text, 0, 0);
             } else {
-                g.font = '800 ' + fs + 'px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+                const fnt = REEL_FONTS.find(x => x[0] === o.font) || REEL_FONTS[0];
+                g.font = fnt[3] + ' ' + fs + 'px ' + fnt[2];
                 const maxW = W * 0.86 - (o.style === 'box' ? fs * 1.1 : 0), lines = [];
                 for (const raw of o.text.split('\n')) {
                     let line = '';
@@ -628,8 +672,13 @@ Alpine.data('reelStudio', (cfg) => withTrim({
                     lines.forEach((l, i) => g.fillText(l, 0, top + i * lh));
                 }
             }
-            const blob = await new Promise(res => c.toBlob(res, 'image/png'));
-            if (blob) out.push({ blob, a: o.a, b: o.b });
+            // L'image est réduite à son contenu : le serveur la place par son centre (cx, cy en %) et peut l'animer sans déplacer le reste
+            const box = this.ovBox(c);
+            if (!box) continue;
+            const crop = document.createElement('canvas'); crop.width = box.w; crop.height = box.h;
+            crop.getContext('2d').drawImage(c, box.x, box.y, box.w, box.h, 0, 0, box.w, box.h);
+            const blob = await new Promise(res => crop.toBlob(res, 'image/png'));
+            if (blob) out.push({ blob, a: o.a, b: o.b, cx: (box.x + box.w / 2) / W * 100, cy: (box.y + box.h / 2) / H * 100, animIn: o.animIn, animOut: o.animOut, animLoop: o.animLoop });
         }
         return out;
     },
@@ -651,9 +700,11 @@ Alpine.data('reelStudio', (cfg) => withTrim({
         this.stopStream();
         try {
             this._stream = await navigator.mediaDevices.getUserMedia({
-                video: { facingMode: this.cam.facing, width: { ideal: 1280 }, height: { ideal: 720 } },
+                video: { facingMode: this.cam.facing, width: { ideal: REEL_QUALITIES[this.quality].w }, height: { ideal: REEL_QUALITIES[this.quality].h }, frameRate: { ideal: 30 } },
                 audio: this.cam.mic ? { echoCancellation: true, noiseSuppression: true } : false,
             });
+            const st = this._stream.getVideoTracks()[0]?.getSettings?.() || {};
+            this.cam.res = st.width && st.height ? Math.max(st.width, st.height) + '×' + Math.min(st.width, st.height) : '';
             this.cam.state = 'ready';
             this.$nextTick(() => { const v = this.$refs.cam; if (v) { v.srcObject = this._stream; v.muted = true; v.play().catch(() => {}); } });
         } catch (e) {
@@ -665,6 +716,12 @@ Alpine.data('reelStudio', (cfg) => withTrim({
                 : n === 'NotReadableError' ? 'La caméra est déjà utilisée par une autre application.'
                 : "Impossible de démarrer la caméra (" + (e?.message || n || 'erreur inconnue') + ').';
         }
+    },
+    /** Change la qualité de la caméra et du montage (retenue pour les prochaines fois). */
+    async setQuality(q) {
+        if (!REEL_QUALITIES[q] || this.cam.state === 'recording' || this.cam.state === 'countdown') return;
+        this.quality = q; try { localStorage.setItem('reelQuality', q); } catch {}
+        if (this._stream) await this.startStream();
     },
     async flipCamera() { if (this.cam.state === 'recording') return; this.cam.facing = this.cam.facing === 'user' ? 'environment' : 'user'; await this.startStream(); },
     async toggleMic() { if (this.cam.state === 'recording' || this.cam.state === 'countdown') return; this.cam.mic = !this.cam.mic; if (this._stream) await this.startStream(); },
@@ -686,7 +743,7 @@ Alpine.data('reelStudio', (cfg) => withTrim({
         const list = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'];
         this._mime = list.find(m => MediaRecorder.isTypeSupported(m)) || '';
         try {
-            this._mr = new MediaRecorder(this._stream, { ...(this._mime ? { mimeType: this._mime } : {}), audioBitsPerSecond: 64000, videoBitsPerSecond: 1200000 });
+            this._mr = new MediaRecorder(this._stream, { ...(this._mime ? { mimeType: this._mime } : {}), audioBitsPerSecond: 128000, videoBitsPerSecond: REEL_QUALITIES[this.quality].bps });
         } catch (e) { this.cam.state = 'error'; this.cam.error = "Ce navigateur ne sait pas enregistrer. Utilisez « Importer une vidéo »."; return; }
         this._mr.ondataavailable = ev => { if (ev.data && ev.data.size) this._chunks.push(ev.data); };
         this._mr.onstop = () => this.finishRec();
@@ -760,7 +817,11 @@ Alpine.data('reelStudio', (cfg) => withTrim({
         let ovs = [];
         try { ovs = await this.renderOverlays(); } catch (e) { this.err = 'Impossible de préparer les textes et autocollants : ' + (e?.message || 'erreur'); this.envoi = false; return; }
         const fd = new FormData(el);
-        ovs.forEach(v => { fd.append('ov_img[]', v.blob, 'texte.png'); fd.append('ov_start[]', v.a); fd.append('ov_end[]', v.b); });
+        ovs.forEach(v => {
+            fd.append('ov_img[]', v.blob, 'texte.png'); fd.append('ov_start[]', v.a); fd.append('ov_end[]', v.b); fd.append('ov_cx[]', v.cx.toFixed(2)); fd.append('ov_cy[]', v.cy.toFixed(2));
+            fd.append('ov_in[]', v.animIn || 'none'); fd.append('ov_out[]', v.animOut || 'none'); fd.append('ov_loop[]', v.animLoop || 'none');
+        });
+        fd.set('quality', this.quality); fd.set('fade_io', this.fadeIo ? 1 : 0); fd.set('kenburns', this.kenburns ? 1 : 0);
         fd.set('video', this.file, this.file.name);
         fd.set('mode', this.cfg.mode);
         if (this.cfg.originalId) fd.set('original_reel_id', this.cfg.originalId);

@@ -55,6 +55,70 @@
     "file": "assets/plus-jakarta-sans-vietnamese-wght-normal-qRpaaN48.woff2",
     "src": "node_modules/@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-vietnamese-wght-normal.woff2"
   },
+  "node_modules/@fontsource/bebas-neue/files/bebas-neue-latin-400-normal.woff": {
+    "file": "assets/bebas-neue-latin-400-normal-Bi-ndsyu.woff",
+    "src": "node_modules/@fontsource/bebas-neue/files/bebas-neue-latin-400-normal.woff"
+  },
+  "node_modules/@fontsource/bebas-neue/files/bebas-neue-latin-400-normal.woff2": {
+    "file": "assets/bebas-neue-latin-400-normal-9mHNbWWO.woff2",
+    "src": "node_modules/@fontsource/bebas-neue/files/bebas-neue-latin-400-normal.woff2"
+  },
+  "node_modules/@fontsource/lobster/files/lobster-latin-400-normal.woff": {
+    "file": "assets/lobster-latin-400-normal-Cc8ENR_t.woff",
+    "src": "node_modules/@fontsource/lobster/files/lobster-latin-400-normal.woff"
+  },
+  "node_modules/@fontsource/lobster/files/lobster-latin-400-normal.woff2": {
+    "file": "assets/lobster-latin-400-normal-VmWungf4.woff2",
+    "src": "node_modules/@fontsource/lobster/files/lobster-latin-400-normal.woff2"
+  },
+  "node_modules/@fontsource/oswald/files/oswald-latin-600-normal.woff": {
+    "file": "assets/oswald-latin-600-normal-DRToI_2E.woff",
+    "src": "node_modules/@fontsource/oswald/files/oswald-latin-600-normal.woff"
+  },
+  "node_modules/@fontsource/oswald/files/oswald-latin-600-normal.woff2": {
+    "file": "assets/oswald-latin-600-normal-plFmSr5g.woff2",
+    "src": "node_modules/@fontsource/oswald/files/oswald-latin-600-normal.woff2"
+  },
+  "node_modules/@fontsource/pacifico/files/pacifico-latin-400-normal.woff": {
+    "file": "assets/pacifico-latin-400-normal-DArfF-vd.woff",
+    "src": "node_modules/@fontsource/pacifico/files/pacifico-latin-400-normal.woff"
+  },
+  "node_modules/@fontsource/pacifico/files/pacifico-latin-400-normal.woff2": {
+    "file": "assets/pacifico-latin-400-normal-7HIToT7q.woff2",
+    "src": "node_modules/@fontsource/pacifico/files/pacifico-latin-400-normal.woff2"
+  },
+  "node_modules/@fontsource/permanent-marker/files/permanent-marker-latin-400-normal.woff": {
+    "file": "assets/permanent-marker-latin-400-normal-BnZj5c41.woff",
+    "src": "node_modules/@fontsource/permanent-marker/files/permanent-marker-latin-400-normal.woff"
+  },
+  "node_modules/@fontsource/permanent-marker/files/permanent-marker-latin-400-normal.woff2": {
+    "file": "assets/permanent-marker-latin-400-normal-BF23djCy.woff2",
+    "src": "node_modules/@fontsource/permanent-marker/files/permanent-marker-latin-400-normal.woff2"
+  },
+  "node_modules/@fontsource/playfair-display/files/playfair-display-latin-700-normal.woff": {
+    "file": "assets/playfair-display-latin-700-normal-Bc_1Q1cG.woff",
+    "src": "node_modules/@fontsource/playfair-display/files/playfair-display-latin-700-normal.woff"
+  },
+  "node_modules/@fontsource/playfair-display/files/playfair-display-latin-700-normal.woff2": {
+    "file": "assets/playfair-display-latin-700-normal-CuDiGg7c.woff2",
+    "src": "node_modules/@fontsource/playfair-display/files/playfair-display-latin-700-normal.woff2"
+  },
+  "node_modules/@fontsource/poppins/files/poppins-latin-700-normal.woff": {
+    "file": "assets/poppins-latin-700-normal-BVuQR_eA.woff",
+    "src": "node_modules/@fontsource/poppins/files/poppins-latin-700-normal.woff"
+  },
+  "node_modules/@fontsource/poppins/files/poppins-latin-700-normal.woff2": {
+    "file": "assets/poppins-latin-700-normal-Qrb0O0WB.woff2",
+    "src": "node_modules/@fontsource/poppins/files/poppins-latin-700-normal.woff2"
+  },
+  "node_modules/@fontsource/special-elite/files/special-elite-latin-400-normal.woff": {
+    "file": "assets/special-elite-latin-400-normal-BtSRmyJ6.woff",
+    "src": "node_modules/@fontsource/special-elite/files/special-elite-latin-400-normal.woff"
+  },
+  "node_modules/@fontsource/special-elite/files/special-elite-latin-400-normal.woff2": {
+    "file": "assets/special-elite-latin-400-normal-YjDd9tmf.woff2",
+    "src": "node_modules/@fontsource/special-elite/files/special-elite-latin-400-normal.woff2"
+  },
   "node_modules/livekit-client/dist/livekit-client.esm.mjs": {
     "file": "assets/livekit-client.esm-CghhGePy.js",
     "name": "livekit-client.esm",
@@ -62,12 +126,12 @@
     "isDynamicEntry": true
   },
   "resources/css/app.css": {
-    "file": "assets/app-DS3s3nCw.css",
+    "file": "assets/app-Bhd6mI91.css",
     "src": "resources/css/app.css",
     "isEntry": true
   },
   "resources/js/app.js": {
-    "file": "assets/app-CXF34fB2.js",
+    "file": "assets/app-BHOqn992.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,

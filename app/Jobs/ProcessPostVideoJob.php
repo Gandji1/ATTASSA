@@ -85,7 +85,7 @@ class ProcessPostVideoJob implements ShouldQueue
             // 2. Conversion
             $oldPath = $media->path;
             try {
-                $ff->convert($src, $tmp.'/out.mp4', $info);
+                $ff->convert($src, $tmp.'/out.mp4', $info, (int) config('media.video.feed_max_height'));
                 $newPath = $dir.'/'.$name.'.mp4';
                 $disk->put($newPath, file_get_contents($tmp.'/out.mp4'));
                 $out = $ff->probe($tmp.'/out.mp4');

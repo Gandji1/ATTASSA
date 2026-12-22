@@ -64,21 +64,22 @@ class VideoProcessor
     }
 
     /** Un MP4 H.264/AAC déjà à la bonne taille n'a besoin que d'un « démarrage rapide », pas d'un ré-encodage. */
-    public function needsReencode(array $info): bool
+    public function needsReencode(array $info, ?int $maxHeight = null): bool
     {
-        $maxH = (int) config('media.video.max_height');
+        $maxH = $maxHeight ?: (int) config('media.video.max_height');
         return ! (str_contains($info['container'], 'mp4') && $info['video_codec'] === 'h264'
             && ($info['audio_codec'] === null || $info['audio_codec'] === 'aac')
             && ($info['height'] ?? 0) <= $maxH);
     }
 
     /** Produit un MP4 lisible partout, sans métadonnées, au plus config('media.video.max_height') de haut. */
-    public function convert(string $in, string $out, array $info): void
+    public function convert(string $in, string $out, array $info, ?int $maxHeight = null): void
     {
         $ff = config('media.video.ffmpeg');
-        $cmd = $this->needsReencode($info)
+        $maxH = $maxHeight ?: (int) config('media.video.max_height');
+        $cmd = $this->needsReencode($info, $maxH)
             ? [$ff, '-y', '-v', 'error', '-i', $in, '-map', '0:v:0', '-map', '0:a:0?', '-map_metadata', '-1',
-               '-vf', 'scale=-2:min('.(int) config('media.video.max_height').'\,ih)',
+               '-vf', 'scale=-2:min('.$maxH.'\,ih)',
                '-c:v', 'libx264', '-preset', 'veryfast', '-crf', (string) (int) config('media.video.crf'), '-pix_fmt', 'yuv420p',
                '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', $out]
             : [$ff, '-y', '-v', 'error', '-i', $in, '-map', '0:v:0', '-map', '0:a:0?', '-map_metadata', '-1', '-c', 'copy', '-movflags', '+faststart', $out];

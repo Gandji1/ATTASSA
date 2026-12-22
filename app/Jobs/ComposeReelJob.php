@@ -64,7 +64,8 @@ class ComposeReelJob implements ShouldQueue
 
             $p['overlays'] = [];
             foreach (array_slice((array) ($draft->params['overlays'] ?? []), 0, ReelComposer::MAX_OVERLAYS) as $i => $ov) {
-                $p['overlays'][] = ['file' => $this->fetch($disk, $ov['path'], $tmp.'/ov'.$i.'.png'), 'a' => $ov['a'] ?? 0, 'b' => $ov['b'] ?? 100];
+                $p['overlays'][] = ['file' => $this->fetch($disk, $ov['path'], $tmp.'/ov'.$i.'.png'), 'a' => $ov['a'] ?? 0, 'b' => $ov['b'] ?? 100,
+                    'cx' => $ov['cx'] ?? null, 'cy' => $ov['cy'] ?? null, 'in' => $ov['in'] ?? 'none', 'out' => $ov['out'] ?? 'none', 'loop' => $ov['loop'] ?? 'none'];
             }
 
             $out = $tmp.'/final.mp4';

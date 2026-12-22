@@ -185,6 +185,15 @@ class ReelController extends Controller
             'ov_start.*'       => 'numeric|min:0|max:100',
             'ov_end'           => 'nullable|array',
             'ov_end.*'         => 'numeric|min:0|max:100',
+            // Position du centre de chaque image (en % de la vidéo) et animations (entrée, mouvement continu, sortie)
+            'ov_cx'            => 'nullable|array', 'ov_cx.*' => 'numeric|min:0|max:100',
+            'ov_cy'            => 'nullable|array', 'ov_cy.*' => 'numeric|min:0|max:100',
+            'ov_in'            => 'nullable|array', 'ov_in.*' => 'in:'.implode(',', ReelComposer::ANIM_IN),
+            'ov_out'           => 'nullable|array', 'ov_out.*' => 'in:'.implode(',', ReelComposer::ANIM_OUT),
+            'ov_loop'          => 'nullable|array', 'ov_loop.*' => 'in:'.implode(',', ReelComposer::ANIM_LOOP),
+            'quality'          => 'nullable|in:'.implode(',', array_keys(ReelComposer::QUALITIES)),
+            'fade_io'          => 'nullable|boolean',
+            'kenburns'         => 'nullable|boolean',
         ]);
 
         $original = $sound = $replyTo = null;
@@ -231,7 +240,9 @@ class ReelController extends Controller
         foreach (array_values($request->file('ov_img', [])) as $i => $img) {
             $a = (float) ($data['ov_start'][$i] ?? 0);
             $b = (float) ($data['ov_end'][$i] ?? 100);
-            $overlays[] = ['path' => $img->store('reel-drafts/'.date('Y/m'), media_disk()), 'a' => $a, 'b' => max($b, $a + 1)];
+            $overlays[] = ['path' => $img->store('reel-drafts/'.date('Y/m'), media_disk()), 'a' => $a, 'b' => max($b, $a + 1),
+                'cx' => isset($data['ov_cx'][$i]) ? (float) $data['ov_cx'][$i] : null, 'cy' => isset($data['ov_cy'][$i]) ? (float) $data['ov_cy'][$i] : null,
+                'in' => $data['ov_in'][$i] ?? 'none', 'out' => $data['ov_out'][$i] ?? 'none', 'loop' => $data['ov_loop'][$i] ?? 'none'];
         }
         $draft = ReelDraft::create([
             'user_id' => $me->id, 'mode' => $mode, 'original_reel_id' => $original?->id, 'sound_id' => $sound?->id, 'clip_path' => $clip,
@@ -243,6 +254,7 @@ class ReelController extends Controller
                 'vol_own' => ($data['vol_own'] ?? 100) / 100, 'vol_other' => ($data['vol_other'] ?? 100) / 100,
                 'stitch_start' => $data['stitch_start'] ?? null, 'stitch_end' => $data['stitch_end'] ?? null, 'sound_start' => $data['sound_start'] ?? 0,
                 'overlays' => $overlays, 'reply_comment_id' => $replyTo?->id,
+                'quality' => $data['quality'] ?? 'hd', 'fade_io' => $request->boolean('fade_io'), 'kenburns' => $request->boolean('kenburns'),
             ],
         ]);
         ComposeReelJob::dispatch($draft->id);
@@ -257,7 +269,19 @@ class ReelController extends Controller
             || ($r->filled('speed') && (float) $r->input('speed') !== 1.0)
             || $r->boolean('mirror')
             || ($r->filled('vol_own') && (int) $r->input('vol_own') !== 100)
-            || $r->hasFile('ov_img');
+            || $r->hasFile('ov_img')
+            || $r->boolean('fade_io') || $r->boolean('kenburns')
+            || $this->exceedsQuality($r);
+    }
+
+    /** Qualité HD choisie alors que la vidéo est plus grande : il faut la réduire, donc passer par le montage. */
+    private function exceedsQuality(Request $r): bool
+    {
+        if ($r->input('quality') !== 'hd' || ! $r->hasFile('video') || ! $r->file('video')->isValid()) return false;
+        try {
+            $h = (int) (app(\App\Services\VideoProcessor::class)->probe($r->file('video')->getRealPath())['height'] ?? 0);
+        } catch (\Throwable) { return false; }
+        return $h > ReelComposer::QUALITIES['hd'] + 8;
     }
 
     /** Page d'attente d'un montage (suivie par le navigateur jusqu'à la publication). */

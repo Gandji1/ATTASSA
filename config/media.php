@@ -36,6 +36,8 @@ return [
         'ffmpeg'      => env('FFMPEG_BIN', 'ffmpeg'),
         'ffprobe'     => env('FFPROBE_BIN', 'ffprobe'),
         'max_height'  => (int) env('VIDEO_MAX_HEIGHT', 720),
+        // Vidéos des publications et des reels : le membre choisit HD (720) ou Full HD (1080) dans le studio ; ce plafond est le maximum conservé
+        'feed_max_height' => (int) env('VIDEO_FEED_MAX_HEIGHT', 1080),
         'crf'         => (int) env('VIDEO_CRF', 26),
         'timeout'     => (int) env('VIDEO_TIMEOUT', 1800),   // secondes, par vidéo
     ],

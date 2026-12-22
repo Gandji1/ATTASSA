@@ -9,6 +9,19 @@
             <a href="{{ route('reels.create') }}" class="btn btn-primary">+ Créer un reel</a>
         </div>
     </div>
+    {{-- Où trouver les outils de création (masquable) --}}
+    <div class="card card-body mb-4 text-sm" data-reels-tips x-data="{ open: (() => { try { return localStorage.getItem('reelsTips2') !== '1'; } catch { return true; } })() }" x-show="open" x-cloak>
+        <div class="flex items-start justify-between gap-3">
+            <p class="font-semibold">Nouveau dans les reels</p>
+            <button type="button" class="text-muted" aria-label="Masquer" @click="open = false; try { localStorage.setItem('reelsTips2', '1') } catch {}"><x-icon name="x" class="w-4 h-4" /></button>
+        </div>
+        <ul class="mt-2 space-y-1 text-muted">
+            <li><a href="{{ route('reels.create') }}" class="text-primary font-semibold">Créer un reel</a> : filtres, texte avec polices et animations, autocollants, qualité HD ou Full HD.</li>
+            <li><b>Duo et Collage</b> : sous chaque reel, touchez « Créer avec ce reel ».</li>
+            <li><a href="{{ route('sounds.index') }}" class="text-primary font-semibold">Sons</a> : découvrez les sons, ou importez les vôtres (audio, vidéo, enregistrement) dans « Mes sons ».</li>
+            <li><b>Répondre par une vidéo</b> : dans les commentaires, menu « ⋯ » d'un commentaire.</li>
+        </ul>
+    </div>
     <div class="tab-nav mb-4">
         @foreach(['all' => 'Pour vous', 'friends' => 'Amis', 'mine' => 'Mes reels'] as $k => $l)
         <a href="{{ route('reels.index', $k === 'all' ? [] : ['tab' => $k]) }}" class="tab-item {{ $tab === $k ? 'active' : '' }}">{{ $l }}</a>

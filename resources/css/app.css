@@ -6,6 +6,15 @@
 /* Polices servies par nos propres serveurs (aucune requête vers un tiers : pas d'adresse IP transmise à Google) */
 @import '@fontsource-variable/inter';
 @import '@fontsource-variable/plus-jakarta-sans';
+/* Polices du studio de reels (texte sur les vidéos) : seul le jeu « latin » est chargé, et seulement quand un texte les utilise */
+@import '@fontsource/poppins/latin-700.css';
+@import '@fontsource/bebas-neue/latin-400.css';
+@import '@fontsource/pacifico/latin-400.css';
+@import '@fontsource/permanent-marker/latin-400.css';
+@import '@fontsource/playfair-display/latin-700.css';
+@import '@fontsource/lobster/latin-400.css';
+@import '@fontsource/oswald/latin-600.css';
+@import '@fontsource/special-elite/latin-400.css';
 @import './live.css';
 
 @tailwind base;
@@ -1475,3 +1484,24 @@ input[type=file]:not(.sr-only)::file-selector-button { margin-right:.75rem; padd
 .suggest-add:hover { background: color-mix(in srgb, var(--c-primary) 22%, transparent); transform: scale(1.06); }
 .suggest-add:disabled { cursor: default; transform: none; }
 .suggest-add.is-done { color: #fff; background: #16a34a; }
+
+
+/* ── Studio de reels : aperçu des animations du texte et des autocollants ── */
+@keyframes ra-fade { from { opacity: 0 } to { opacity: 1 } }
+@keyframes ra-up { from { opacity: 0; transform: translateY(45%) } to { opacity: 1; transform: none } }
+@keyframes ra-down { from { opacity: 0; transform: translateY(-45%) } to { opacity: 1; transform: none } }
+@keyframes ra-left { from { opacity: 0; transform: translateX(45%) } to { opacity: 1; transform: none } }
+@keyframes ra-right { from { opacity: 0; transform: translateX(-45%) } to { opacity: 1; transform: none } }
+@keyframes ra-pop { 0% { opacity: 0; transform: scale(0) } 60% { opacity: 1; transform: scale(1.18) } 100% { transform: scale(1) } }
+@keyframes ra-zoom { from { opacity: 0; transform: scale(.5) } to { opacity: 1; transform: none } }
+@keyframes ra-write { from { clip-path: inset(0 100% 0 0) } to { clip-path: inset(0 0 0 0) } }
+@keyframes ra-float { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-7%) } }
+@keyframes ra-pulse { 0%, 100% { transform: scale(1) } 50% { transform: scale(1.08) } }
+@keyframes ra-bounce { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-12%) } }
+@keyframes ra-shake { 0%, 100% { transform: translateX(0) } 25% { transform: translateX(-2%) } 75% { transform: translateX(2%) } }
+@keyframes ra-wiggle { 0%, 100% { transform: rotate(-4deg) } 50% { transform: rotate(4deg) } }
+.ra-in-fade { animation: ra-fade .5s both } .ra-in-slide_up { animation: ra-up .5s ease-out both } .ra-in-slide_down { animation: ra-down .5s ease-out both }
+.ra-in-slide_left { animation: ra-left .5s ease-out both } .ra-in-slide_right { animation: ra-right .5s ease-out both }
+.ra-in-pop { animation: ra-pop .5s both } .ra-in-zoom { animation: ra-zoom .5s ease-out both } .ra-in-write { animation: ra-write .9s linear both }
+.ra-loop-float { animation: ra-float 1.8s ease-in-out infinite } .ra-loop-pulse { animation: ra-pulse 1s ease-in-out infinite }
+.ra-loop-bounce { animation: ra-bounce .7s ease-in-out infinite } .ra-loop-shake { animation: ra-shake .12s linear infinite } .ra-loop-wiggle { animation: ra-wiggle .5s ease-in-out infinite }

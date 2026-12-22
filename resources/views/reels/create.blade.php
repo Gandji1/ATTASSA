@@ -108,6 +108,11 @@
             @endforeach
         </div>
         @endif
+        <div class="flex items-center justify-center gap-2 mt-2 text-xs flex-wrap" x-show="cam.state==='ready' || cam.state==='idle' || cam.state==='error'" data-quality>
+            <span class="text-muted">Qualité</span>
+            <template x-for="(q, k) in qualities" :key="k"><button type="button" class="px-2 py-0.5 rounded-full border" :class="quality===k ? 'bg-primary text-white border-primary' : ''" @click="setQuality(k)" x-text="q.label"></button></template>
+            <span class="text-muted" x-show="cam.res && cam.state==='ready'" x-text="'Caméra : ' + cam.res"></span>
+        </div>
         @if($mode === 'sound')
         <div class="mt-3 text-sm" x-show="cam.state==='ready' || cam.state==='idle' || cam.state==='error'">
             <label class="input-label">Début du son : <b x-text="trimFmt(soundStart)"></b></label>
@@ -132,7 +137,7 @@
                 <video x-ref="prev" :src="apercu" playsinline preload="metadata" :style="prevStyle()"
                        @loadedmetadata="vidAspect = $el.videoWidth / ($el.videoHeight || 1); trimInit($el); applyVolumes()" @timeupdate="onTick($el)" @play="onPlay()" @pause="onPause()" @ended="onPause()"></video>
                 <template x-for="o in overlays" :key="o.id">
-                    <div x-show="ovShown(o)" :style="ovStyle(o)" @click.stop @pointerdown="ovDown($event, o)" @pointermove="ovMove($event, o)" @pointerup="ovUp($event)" @pointercancel="ovUp($event)" :class="o.text ? '' : 'opacity-60'"><img x-show="o.kind === 'bubble' && o.avatar && !o.avatarBad" :src="o.avatar" alt="" x-on:error="o.avatarBad = true" style="width:1.9em;height:1.9em;border-radius:9999px;object-fit:cover;flex:none"><span x-show="o.kind === 'bubble' && (!o.avatar || o.avatarBad)" x-text="o.initial" style="width:1.9em;height:1.9em;border-radius:9999px;background:#f97316;color:#fff;flex:none;display:flex;align-items:center;justify-content:center;font-weight:700"></span><span class="block min-w-0"><span x-show="o.kind === 'bubble'" x-text="o.label" class="block" style="font-size:.72em;font-weight:700;color:#6b7280"></span><span x-text="o.text || 'Votre texte'"></span></span></div>
+                    <div x-show="ovShown(o)" :style="ovStyle(o)" @click.stop @pointerdown="ovDown($event, o)" @pointermove="ovMove($event, o)" @pointerup="ovUp($event)" @pointercancel="ovUp($event)" :class="o.text ? '' : 'opacity-60'"><span class="block" :class="o.pin || ''"><span :class="o.ploop || ''" :style="o.kind === 'bubble' ? 'display:flex;align-items:flex-start;gap:.55em' : 'display:block'"><img x-show="o.kind === 'bubble' && o.avatar && !o.avatarBad" :src="o.avatar" alt="" x-on:error="o.avatarBad = true" style="width:1.9em;height:1.9em;border-radius:9999px;object-fit:cover;flex:none"><span x-show="o.kind === 'bubble' && (!o.avatar || o.avatarBad)" x-text="o.initial" style="width:1.9em;height:1.9em;border-radius:9999px;background:#f97316;color:#fff;flex:none;display:flex;align-items:center;justify-content:center;font-weight:700"></span><span class="block min-w-0"><span x-show="o.kind === 'bubble'" x-text="o.label" class="block" style="font-size:.72em;font-weight:700;color:#6b7280"></span><span x-text="o.text || 'Votre texte'"></span></span></span></span></div>
                 </template>
                 <span x-show="!trim.playing && !sel" class="absolute inset-0 flex items-center justify-center pointer-events-none" style="z-index:3">
                     <span class="flex items-center justify-center rounded-full" style="width:3.6rem;height:3.6rem;background:rgba(0,0,0,.55);color:#fff"><x-icon name="play" class="w-7 h-7" /></span>
@@ -160,6 +165,9 @@
                             <div class="flex gap-2 flex-wrap">
                                 <template x-for="c in textColors" :key="c"><button type="button" class="rounded-full" :style="'width:1.7rem;height:1.7rem;background:'+c+';border:2px solid '+(cur.color===c ? 'var(--c-primary,#f97316)' : 'rgba(128,128,128,.5)')" :aria-label="'Couleur '+c" @click="cur.color=c"></button></template>
                             </div>
+                            <div class="flex gap-2 overflow-x-auto pb-1" data-fonts>
+                                <template x-for="f in fonts" :key="f[0]"><button type="button" class="px-3 py-1 rounded-full border whitespace-nowrap" :class="cur.font===f[0] ? 'bg-primary text-white border-primary' : ''" :style="'font-family:'+f[2]+';font-weight:'+f[3]+';font-size:1rem'" @click="cur.font=f[0]" x-text="f[1]"></button></template>
+                            </div>
                             <div class="flex gap-2 text-sm">
                                 <template x-for="[k,l] in [['outline','Contour'],['plain','Simple'],['box','Fond']]" :key="k"><button type="button" class="px-3 py-1 rounded-full border" :class="cur.style===k ? 'bg-primary text-white border-primary' : ''" @click="cur.style=k" x-text="l"></button></template>
                             </div>
@@ -171,6 +179,12 @@
                         <div><label class="input-label">Apparaît à : <b x-text="cur ? ovSecs(cur.a) : ''"></b></label><input type="range" min="0" max="100" step="1" :value="cur ? cur.a : 0" @input="ovTime('a', $event.target.value)" class="w-full"></div>
                         <div><label class="input-label">Disparaît à : <b x-text="cur ? ovSecs(cur.b) : ''"></b></label><input type="range" min="0" max="100" step="1" :value="cur ? cur.b : 100" @input="ovTime('b', $event.target.value)" class="w-full"></div>
                     </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3" data-anims>
+                        <div><label class="input-label">Entrée</label><select x-model="cur.animIn" class="input w-full" @change="previewAnim()"><template x-for="a in animsIn" :key="a[0]"><option :value="a[0]" x-text="a[1]" :selected="cur.animIn===a[0]"></option></template></select></div>
+                        <div><label class="input-label">Mouvement</label><select x-model="cur.animLoop" class="input w-full" @change="previewAnim()"><template x-for="a in animsLoop" :key="a[0]"><option :value="a[0]" x-text="a[1]" :selected="cur.animLoop===a[0]"></option></template></select></div>
+                        <div><label class="input-label">Sortie</label><select x-model="cur.animOut" class="input w-full"><option value="none">Coupure nette</option><option value="fade">Fondu</option></select></div>
+                    </div>
+                    <p class="text-xs text-muted" x-show="cur.animIn !== 'none' || cur.animLoop !== 'none'"><button type="button" class="text-primary font-semibold" @click="previewAnim()">Voir l'animation</button> · le rendu final est fait sur la vidéo publiée.</p>
                     <div class="flex gap-2">
                         <button type="button" class="btn btn-secondary text-sm" style="color:#dc2626" @click="ovRemove()"><x-icon name="trash" class="w-4 h-4" /> Supprimer</button>
                         <button type="button" class="btn btn-primary text-sm flex-1" @click="ovDone()"><x-icon name="check" class="w-4 h-4" /> OK</button>
@@ -184,7 +198,7 @@
             <div>
                 <div class="input-label">Filtre</div>
                 <div class="flex gap-2 overflow-x-auto pb-1">
-                    @foreach(['none' => 'Aucun', 'noir' => 'Noir et blanc', 'sepia' => 'Sépia', 'chaud' => 'Chaud', 'froid' => 'Froid', 'vif' => 'Vif', 'fade' => 'Délavé'] as $k => $l)
+                    @foreach(['none' => 'Aucun', 'cinema' => 'Cinéma', 'vintage' => 'Vintage', 'vhs' => 'VHS', 'glow' => 'Éclat doux', 'drama' => 'Intense', 'neon' => 'Néon', 'lissage' => 'Peau douce', 'vignette' => 'Vignette', 'noir' => 'Noir et blanc', 'sepia' => 'Sépia', 'chaud' => 'Chaud', 'froid' => 'Froid', 'vif' => 'Vif', 'fade' => 'Délavé'] as $k => $l)
                     <button type="button" class="px-3 py-1 rounded-full border text-sm whitespace-nowrap" :class="filter==='{{ $k }}' ? 'bg-primary text-white border-primary' : ''" @click="filter='{{ $k }}'">{{ $l }}</button>
                     @endforeach
                 </div>
@@ -198,6 +212,17 @@
                 </div>
             </div>
             <label class="flex items-center gap-2 text-sm"><input type="checkbox" x-model="mirror"> Miroir (inverser gauche et droite)</label>
+            @if(! in_array($mode, ['duet', 'stitch'], true))
+            <label class="flex items-center gap-2 text-sm"><input type="checkbox" x-model="fadeIo"> Fondu au début et à la fin</label>
+            <label class="flex items-center gap-2 text-sm"><input type="checkbox" x-model="kenburns"> Zoom doux (effet cinéma)</label>
+            @endif
+            <div>
+                <div class="input-label">Qualité de la vidéo</div>
+                <div class="flex gap-2 flex-wrap">
+                    <template x-for="(q, k) in qualities" :key="k"><button type="button" class="px-3 py-1 rounded-full border text-sm" :class="quality===k ? 'bg-primary text-white border-primary' : ''" @click="setQuality(k)" x-text="q.label"></button></template>
+                </div>
+                <p class="text-xs text-muted mt-1">Full HD : image la plus nette (fichier plus lourd). HD : plus léger et plus rapide à publier. Une vidéo importée n'est jamais agrandie.</p>
+            </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div><label class="input-label">Ma voix : <b x-text="volOwn+' %'"></b></label><input type="range" min="0" max="200" step="10" x-model.number="volOwn" class="w-full"></div>
                 @if($mode !== 'normal')

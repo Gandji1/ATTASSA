@@ -58,6 +58,7 @@ class TraitementVideosTest extends TestCase
         $this->creerVideo($f);
         $m = $this->media(file_get_contents($f));
 
+        config(['media.video.feed_max_height' => 720]);
         ProcessPostVideoJob::dispatchSync($m);
 
         $m->refresh();

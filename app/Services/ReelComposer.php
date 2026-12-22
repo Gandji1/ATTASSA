@@ -6,9 +6,10 @@ use RuntimeException;
 
 /**
  * Montage d'un reel avec ffmpeg : effets (filtre, vitesse, miroir, volume, découpe), duo, collage (stitch) et « utiliser ce son ».
- * Tout travaille sur des fichiers locaux ; le résultat est un MP4 H.264/AAC de 720 px de haut au plus (donc pas ré-encodé ensuite).
+ * Tout travaille sur des fichiers locaux ; le résultat est un MP4 H.264/AAC de 720 px (HD) ou 1080 px (Full HD) de haut au plus.
  *
- * Toile des duos et collages : 404 × 720 (9:16, pair, même plafond de 720 px que le reste de la plateforme).
+ * Toile des duos et collages : 404 × 720 en HD, 606 × 1080 en Full HD (9:16, dimensions paires).
+ * Textes et autocollants : images PNG rognées à leur contenu, posées par leur centre et animées par ffmpeg (entrée, mouvement continu, sortie).
  */
 class ReelComposer
 {
@@ -17,6 +18,18 @@ class ReelComposer
     public const MAX_SECONDS = 180;
     public const STITCH_MAX = 5.0;
     public const MAX_OVERLAYS = 10;
+    /** Qualités proposées : hauteur de l'image finale. */
+    public const QUALITIES = ['hd' => 720, 'fhd' => 1080];
+    /** Hauteur (px) de la toile sur laquelle le navigateur dessine les textes : sert à régler la taille des images posées. */
+    public const OVERLAY_FRAME = 1080;
+    public const ANIM_IN = ['none', 'fade', 'slide_up', 'slide_down', 'slide_left', 'slide_right', 'pop', 'zoom', 'write'];
+    public const ANIM_OUT = ['none', 'fade'];
+    public const ANIM_LOOP = ['none', 'float', 'pulse', 'bounce', 'shake', 'wiggle'];
+    private const ANIM_SECS = 0.45;
+
+    /** Dimensions de la toile du montage en cours (duo, collage). */
+    private int $cw = self::W;
+    private int $ch = self::H;
 
     /** Filtres de couleur proposés (ffmpeg). « none » : image d'origine. */
     public const FILTERS = [
@@ -27,6 +40,14 @@ class ReelComposer
         'froid' => 'colorbalance=rs=-.1:bs=.14,eq=saturation=1.05',
         'vif'   => 'eq=saturation=1.55:contrast=1.08',
         'fade'  => 'eq=saturation=.7:contrast=.88:brightness=.05',
+        'cinema'   => 'eq=contrast=1.12:saturation=1.12:brightness=-.02,colorbalance=rs=.06:bs=-.08:rh=-.04:bh=.08',
+        'vintage'  => 'colorchannelmixer=.5:.4:.1:0:.3:.55:.15:0:.2:.35:.35,eq=contrast=.95:saturation=1.2,noise=alls=6:allf=t',
+        'vhs'      => 'eq=saturation=1.3:contrast=1.08,noise=alls=10:allf=t,gblur=sigma=0.7',
+        'glow'     => 'eq=brightness=.05:contrast=.95:saturation=1.1,gblur=sigma=0.6',
+        'drama'    => 'eq=contrast=1.3:saturation=.85:brightness=-.03',
+        'neon'     => 'eq=saturation=1.9:contrast=1.15,hue=h=8',
+        'lissage'  => 'gblur=sigma=0.6,eq=saturation=1.05:brightness=.03',
+        'vignette' => 'vignette=angle=PI/4,eq=contrast=1.05',
     ];
     public const SPEEDS = [0.5, 0.75, 1.0, 1.5, 2.0];
     public const LAYOUTS = ['side', 'stack', 'pip'];
@@ -43,6 +64,9 @@ class ReelComposer
         $o = $spec['opts'];
         $tmp = $spec['tmp'];
         $mode = $spec['mode'];
+        $q = $this->quality($o);
+        $this->ch = self::QUALITIES[$q];
+        $this->cw = $this->ch === self::H ? self::W : (int) (round($this->ch * self::W / self::H / 2) * 2);
         $volOwn = $this->vol($o['vol_own'] ?? 1);
         $volOther = $this->vol($o['vol_other'] ?? 1);
 
@@ -50,12 +74,18 @@ class ReelComposer
         $own = $tmp.'/own.mp4';
         $this->normalize($spec['clip'], $own, [
             'start' => $this->num($o['trim_start'] ?? null), 'end' => $this->num($o['trim_end'] ?? null),
-            'vf' => $this->vf($o), 'speed' => $this->speed($o['speed'] ?? 1), 'volume' => $volOwn, 'height' => true,
+            'vf' => $this->vf($o), 'speed' => $this->speed($o['speed'] ?? 1), 'volume' => $volOwn, 'height' => self::QUALITIES[$q],
         ]);
         $info = $this->ff->probe($own);
         $d = (float) ($info['duration_f'] ?? 0);
         $ownD = $d; $offset = 0.0;
         if ($d < 0.5) throw new RuntimeException('La vidéo est trop courte.');
+        // Fondu au début et à la fin, zoom doux (reels simples, sons et réponses : un duo ou un collage garde son image fixe)
+        if (! in_array($mode, ['duet', 'stitch'], true) && (! empty($o['fade_io']) || ! empty($o['kenburns']))) {
+            $fx = $tmp.'/fx.mp4';
+            $this->finish($own, $fx, $d, ! empty($o['fade_io']), ! empty($o['kenburns']));
+            if (! @rename($fx, $own)) copy($fx, $own);
+        }
 
         // 2. Selon le mode
         switch ($mode) {
@@ -66,7 +96,7 @@ class ReelComposer
                 $speed = $this->speed($o['speed'] ?? 1);
                 $ts = max(0.0, (float) ($o['trim_start'] ?? 0));
                 $orig = $tmp.'/orig.mp4';
-                $this->normalize($spec['orig'], $orig, ['start' => $ts, 'end' => $ts + $d * $speed + 0.3, 'vf' => '', 'speed' => $speed, 'volume' => $volOther, 'height' => false]);
+                $this->normalize($spec['orig'], $orig, ['start' => $ts, 'end' => $ts + $d * $speed + 0.3, 'vf' => '', 'speed' => $speed, 'volume' => $volOther, 'height' => 0]);
                 $this->duet($own, $orig, in_array($o['layout'] ?? 'side', self::LAYOUTS, true) ? $o['layout'] : 'side', $d, $spec['out']);
                 break;
 
@@ -76,7 +106,7 @@ class ReelComposer
                 $b = min((float) ($o['stitch_end'] ?? $a + self::STITCH_MAX), $a + self::STITCH_MAX);
                 if ($b - $a < 0.5) throw new RuntimeException('L\'extrait gardé de la vidéo d\'origine est trop court.');
                 $seg = $tmp.'/seg.mp4';
-                $this->normalize($spec['orig'], $seg, ['start' => $a, 'end' => $b, 'vf' => '', 'speed' => 1.0, 'volume' => $volOther, 'height' => false]);
+                $this->normalize($spec['orig'], $seg, ['start' => $a, 'end' => $b, 'vf' => '', 'speed' => 1.0, 'volume' => $volOther, 'height' => 0]);
                 $segInfo = $this->ff->probe($seg);
                 $offset = (float) ($segInfo['duration_f'] ?? ($b - $a));
                 $d = $offset + $d;
@@ -109,7 +139,7 @@ class ReelComposer
 
     /**
      * Découpe, effets et uniformisation (30 images/s, son stéréo 48 kHz ; un silence est ajouté si la vidéo n'a pas de son).
-     * @param array{start:?float,end:?float,vf:string,speed:float,volume:float,height:bool} $p
+     * @param array{start:?float,end:?float,vf:string,speed:float,volume:float,height:int} $p  (height : plafond de hauteur en pixels, 0 = taille d'origine)
      */
     private function normalize(string $in, string $out, array $p): void
     {
@@ -125,7 +155,7 @@ class ReelComposer
         if (! $hasAudio) array_push($args, '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo');
 
         $vf = array_filter([$p['vf'], 'setpts=PTS/'.$this->t($p['speed']), 'fps=30', 'setsar=1']);
-        if ($p['height']) $vf[] = 'scale=-2:min('.(int) config('media.video.max_height').'\,ih)';
+        if ($p['height']) $vf[] = 'scale=-2:min('.(int) $p['height'].'\,ih)';
         $vf[] = 'format=yuv420p';
         if ($p['height']) $vf[] = 'scale=trunc(iw/2)*2:trunc(ih/2)*2';
         $af = [];
@@ -145,16 +175,16 @@ class ReelComposer
     /** Duo : la vidéo d'origine et la sienne, jouées ensemble. */
     private function duet(string $own, string $orig, string $layout, float $d, string $out): void
     {
-        $W = self::W; $H = self::H;
+        $W = $this->cw; $H = $this->ch; $k = $H / self::H;
         $cover = fn (int $w, int $h) => "scale={$w}:{$h}:force_original_aspect_ratio=increase,crop={$w}:{$h},setsar=1";
-        $half = intdiv($W, 2); $hh = intdiv($H, 2);
+        $half = intdiv($W, 2); $hh = intdiv($H, 2); $mg = (int) round(12 * $k);
         $v = match ($layout) {
             // Côte à côte : l'original à gauche, soi à droite, chacun entier (bandes noires en haut et en bas)
             'side'  => "[1:v]{$cover($half, intdiv($H, 2))}[o];[0:v]{$cover($half, intdiv($H, 2))}[m];[o][m]hstack=inputs=2,pad={$W}:{$H}:0:".intdiv($H - intdiv($H, 2), 2).':black[v]',
             // L'un au-dessus de l'autre : l'original en haut, soi en bas
             'stack' => "[1:v]{$cover($W, $hh)}[o];[0:v]{$cover($W, $hh)}[m];[o][m]vstack=inputs=2[v]",
             // Réaction : soi en plein écran, l'original en petite fenêtre en bas à droite
-            default => "[0:v]{$cover($W, $H)}[m];[1:v]{$cover(130, 232)}[o];[m][o]overlay=W-w-12:H-h-12[v]",
+            default => "[0:v]{$cover($W, $H)}[m];[1:v]{$cover((int) round(130 * $k / 2) * 2, (int) round(232 * $k / 2) * 2)}[o];[m][o]overlay=W-w-{$mg}:H-h-{$mg}[v]",
         };
         $a = '[0:a]aresample=48000,aformat=channel_layouts=stereo[a0];[1:a]aresample=48000,aformat=channel_layouts=stereo[a1];[a0][a1]amix=inputs=2:duration=first:normalize=0[a]';
         $this->ff->ffmpeg(['-i', $own, '-i', $orig, '-filter_complex', $v.';'.$a, '-map', '[v]', '-map', '[a]', '-t', $this->t($d), '-map_metadata', '-1',
@@ -163,8 +193,9 @@ class ReelComposer
     }
 
     /**
-     * Pose chaque image (PNG transparent aux proportions de la vidéo) de $a % à $b % de la partie du membre (décalée de $offset s pour un collage).
-     * @param array<int,array{file:string,a:float|int,b:float|int}> $items
+     * Pose chaque image (PNG transparent) de $a % à $b % de la partie du membre (décalée de $offset s pour un collage).
+     * Une image « rognée » (cx, cy en % de la vidéo) est posée par son centre et peut être animée ; une image sans position couvre toute la vidéo.
+     * @param array<int,array{file:string,a:float|int,b:float|int,cx?:?float,cy?:?float,in?:string,out?:string,loop?:string}> $items
      */
     private function overlay(string $in, array $items, float $ownD, float $offset, string $out): void
     {
@@ -178,9 +209,22 @@ class ReelComposer
             $a = $offset + max(0.0, min(100.0, (float) $it['a'])) / 100 * $ownD;
             $b = $offset + max(0.0, min(100.0, (float) $it['b'])) / 100 * $ownD;
             if ($b - $a < 0.1) $b = $a + 0.1;
-            array_push($args, '-i', $it['file']);
-            $g[] = "[{$n}:v]format=rgba,scale={$w}:{$h}[o{$n}]";
-            $g[] = "[{$last}][o{$n}]overlay=0:0:format=auto:enable='between(t,".$this->t($a).','.$this->t($b).")'[v{$n}]";
+            $en = "enable='between(t,".$this->t($a).','.$this->t($b).")'";
+
+            $size = @getimagesize($it['file']) ?: [0, 0];
+            if (! isset($it['cx'], $it['cy']) || $size[0] < 2 || $size[1] < 2) {
+                // Image pleine vidéo (anciens montages) : posée telle quelle
+                array_push($args, '-i', $it['file']);
+                $g[] = "[{$n}:v]format=rgba,scale={$w}:{$h}[o{$n}]";
+                $g[] = "[{$last}][o{$n}]overlay=0:0:format=auto:{$en}[v{$n}]";
+                $last = "v{$n}";
+                continue;
+            }
+            [$chain, $x, $y, $secs] = $this->animatedOverlay($it, $size, $w, $h, $a, $b);
+            if ($secs === null) array_push($args, '-i', $it['file']);
+            else array_push($args, '-loop', '1', '-framerate', '30', '-t', $this->t($secs), '-i', $it['file']);
+            $g[] = "[{$n}:v]{$chain}[o{$n}]";
+            $g[] = "[{$last}][o{$n}]overlay=x='{$x}':y='{$y}':eval=frame:format=auto:{$en}[v{$n}]";
             $last = "v{$n}";
         }
         if ($n === 0) return;
@@ -190,10 +234,89 @@ class ReelComposer
         $this->ff->ffmpeg($args);
     }
 
+    /**
+     * Filtres et expressions de position d'une image animée.
+     * @return array{0:string,1:string,2:string,3:?float} [chaîne de filtres, x, y, durée de l'entrée à fournir (null = image fixe)]
+     */
+    private function animatedOverlay(array $it, array $size, int $w, int $h, float $a, float $b): array
+    {
+        $in = in_array($it['in'] ?? 'none', self::ANIM_IN, true) ? $it['in'] : 'none';
+        $out = in_array($it['out'] ?? 'none', self::ANIM_OUT, true) ? $it['out'] : 'none';
+        $loop = in_array($it['loop'] ?? 'none', self::ANIM_LOOP, true) ? $it['loop'] : 'none';
+        $k = $h / self::OVERLAY_FRAME;
+        $tw = max(2, (int) round($size[0] * $k)); $th = max(2, (int) round($size[1] * $k));
+        $cx = round(max(0.0, min(100.0, (float) $it['cx'])) / 100 * $w, 1);
+        $cy = round(max(0.0, min(100.0, (float) $it['cy'])) / 100 * $h, 1);
+        $D = self::ANIM_SECS; $A = $this->t($a);
+        // progression de l'entrée (0 → 1) et son inverse adouci
+        $p = "min(1,max(0,(t-{$A})/{$D}))";
+        $rest = "pow(1-{$p},3)";
+
+        $sc = '1';                      // facteur d'échelle
+        $dx = '0'; $dy = '0';           // décalage de position (pixels)
+        switch ($in) {
+            case 'slide_up':    $dy = "{$h}*.12*{$rest}"; break;
+            case 'slide_down':  $dy = "-{$h}*.12*{$rest}"; break;
+            case 'slide_left':  $dx = "{$w}*.3*{$rest}"; break;
+            case 'slide_right': $dx = "-{$w}*.3*{$rest}"; break;
+            case 'pop':         $sc = "(1+2.70158*pow({$p}-1,3)+1.70158*pow({$p}-1,2))"; break;
+            case 'zoom':        $sc = "(.5+.5*(1-{$rest}))"; break;
+        }
+        $rot = false;
+        switch ($loop) {
+            case 'float':  $dy .= "-{$h}*.012*sin(2*PI*t*.6)"; break;
+            case 'bounce': $dy .= "-{$h}*.035*abs(sin(PI*t*1.4))"; break;
+            case 'shake':  $dx .= "+{$w}*.006*sin(t*55)"; break;
+            case 'pulse':  $sc = "({$sc})*(1+.07*sin(2*PI*t*1.2))"; break;
+            case 'wiggle': $rot = true; break;
+        }
+        $scaled = $sc !== '1';
+        $f = ['format=rgba'];
+        if ($in === 'write') $f[] = "geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='if(lte(X,W*min(1,max(0,(T-{$A})/".$this->t($D * 2)."))),alpha(X,Y),0)'";
+        $f[] = $scaled
+            ? "scale=w='max(2,round({$tw}*({$sc})))':h='max(2,round({$th}*({$sc})))':eval=frame"
+            : "scale={$tw}:{$th}";
+        if ($rot) $f[] = "rotate=a='.07*sin(8*t)':c=none:ow='ceil(hypot(iw,ih))':oh='ceil(hypot(iw,ih))'";
+        if ($in === 'fade') $f[] = 'fade=t=in:st='.$A.':d='.$this->t($D).':alpha=1';
+        if ($out === 'fade') $f[] = 'fade=t=out:st='.$this->t(max($a, $b - $D)).':d='.$this->t($D).':alpha=1';
+
+        $animated = $in !== 'none' || $loop !== 'none' || $out === 'fade';
+        // Entrée seule : l'image n'a besoin d'être animée que pendant l'entrée, puis la dernière image est répétée
+        $needsAll = $loop !== 'none' || $out === 'fade';
+        $secs = ! $animated ? null : ($needsAll ? $b + 0.2 : $a + ($in === 'write' ? $D * 2 : $D) + 0.2);
+        return [implode(',', $f), "{$cx}-w/2+({$dx})", "{$cy}-h/2+({$dy})", $secs];
+    }
+
+    /** Fondu au début et à la fin, zoom doux : une passe sur la vidéo du membre. */
+    private function finish(string $in, string $out, float $d, bool $fade, bool $zoom): void
+    {
+        $info = $this->ff->probe($in);
+        $w = (int) ($info['width'] ?? 0); $h = (int) ($info['height'] ?? 0);
+        $vf = []; $af = [];
+        if ($zoom && $w >= 2 && $h >= 2) {
+            $frames = max(1, (int) round($d * 30));
+            // de 100 % à 112 % sur toute la durée, centré
+            $vf[] = "scale=".($w * 2).":".($h * 2).",zoompan=z='1+.12*on/{$frames}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s={$w}x{$h}:fps=30";
+        }
+        if ($fade) {
+            $fd = min(0.4, $d / 4);
+            $vf[] = 'fade=t=in:st=0:d='.$this->t($fd); $vf[] = 'fade=t=out:st='.$this->t(max(0.0, $d - $fd)).':d='.$this->t($fd);
+            $af[] = 'afade=t=in:st=0:d='.$this->t($fd); $af[] = 'afade=t=out:st='.$this->t(max(0.0, $d - $fd)).':d='.$this->t($fd);
+        }
+        $vf[] = 'format=yuv420p';
+        $args = ['-i', $in, '-vf', implode(',', $vf)];
+        if ($af) array_push($args, '-af', implode(',', $af));
+        array_push($args, '-map', '0:v:0', '-map', '0:a?', '-map_metadata', '-1', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', (string) (int) config('media.video.crf'),
+            '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', $out);
+        $this->ff->ffmpeg($args);
+    }
+
+    private function quality(array $o): string { return array_key_exists($o['quality'] ?? '', self::QUALITIES) ? $o['quality'] : 'hd'; }
+
     /** Collage : l'extrait de la vidéo d'origine, puis la sienne. */
     private function stitch(string $seg, string $own, string $out): void
     {
-        $W = self::W; $H = self::H;
+        $W = $this->cw; $H = $this->ch;
         $c = "scale={$W}:{$H}:force_original_aspect_ratio=increase,crop={$W}:{$H},setsar=1,fps=30";
         $a = 'aresample=48000,aformat=channel_layouts=stereo';
         $g = "[0:v]{$c}[v0];[1:v]{$c}[v1];[0:a]{$a}[a0];[1:a]{$a}[a1];[v0][a0][v1][a1]concat=n=2:v=1:a=1[v][a]";

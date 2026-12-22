@@ -633,4 +633,132 @@ class ReelsDuoCollageSonTest extends TestCase
         auth()->logout();
         $this->get('/comments/'.$com->id.'/reply-avatar')->assertRedirect('/login');
     }
+
+    // ── Qualité HD / Full HD, animations et effets modernes ─────
+
+    /** Couleur moyenne d'une zone (x, y, largeur, hauteur en fractions de l'image) de la vidéo à l'instant $t. */
+    private function couleurZone(string $path, float $t, float $x, float $y, float $w, float $h): array
+    {
+        $tmp = tempnam(sys_get_temp_dir(), 'pz');
+        file_put_contents($tmp, Storage::disk('s3')->get($path));
+        $vf = "crop=iw*{$w}:ih*{$h}:iw*{$x}:ih*{$y},scale=1:1";
+        $p = new Process([config('media.video.ffmpeg'), '-v', 'error', '-ss', (string) $t, '-i', $tmp, '-frames:v', '1', '-vf', $vf, '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-']);
+        $p->run(); @unlink($tmp);
+        return array_values(unpack('C3', $p->getOutput()));
+    }
+
+    public function test_une_image_de_texte_est_posee_par_son_centre(): void
+    {
+        $membre = $this->membre();
+        $r = $this->monter($membre, ['duration' => 3, 'ov_img' => [$this->png(255, 0, 255, 216, 216)], 'ov_start' => [0], 'ov_end' => [100],
+            'ov_cx' => [25], 'ov_cy' => [50], 'ov_in' => ['none'], 'ov_out' => ['none'], 'ov_loop' => ['none']], $this->clip(3, '360x640'))->assertStatus(202);
+        $draft = ReelDraft::findOrFail($r->json('draft_id'));
+        $this->assertSame('done', $draft->status, (string) $draft->error);
+        $path = $draft->reel->fresh()->video_path;
+        // 216 px sur une toile de 1080 px de haut = 20 % de la hauteur, centré à 25 % de la largeur
+        $this->assertTrue($this->estMagenta($this->couleurZone($path, 1.5, 0.2, 0.46, 0.1, 0.08)), 'L\'image est au centre demandé.');
+        $this->assertFalse($this->estMagenta($this->couleurZone($path, 1.5, 0.7, 0.46, 0.1, 0.08)), 'Rien ailleurs.');
+    }
+
+    public function test_chaque_animation_d_entree_et_de_mouvement_donne_un_reel(): void
+    {
+        $membre = $this->membre();
+        $essais = [['fade', 'none', 'fade'], ['slide_up', 'float', 'none'], ['slide_down', 'bounce', 'none'], ['slide_left', 'shake', 'none'],
+                   ['slide_right', 'none', 'none'], ['pop', 'pulse', 'fade'], ['zoom', 'wiggle', 'none'], ['write', 'none', 'none']];
+        foreach ($essais as [$in, $loop, $out]) {
+            $r = $this->monter($membre, ['duration' => 3, 'ov_img' => [$this->png(255, 0, 255, 216, 216)], 'ov_start' => [0], 'ov_end' => [100],
+                'ov_cx' => [50], 'ov_cy' => [50], 'ov_in' => [$in], 'ov_out' => [$out], 'ov_loop' => [$loop]], $this->clip(3, '360x640'))->assertStatus(202);
+            $draft = ReelDraft::findOrFail($r->json('draft_id'));
+            $this->assertSame('done', $draft->status, "$in/$loop/$out : ".$draft->error);
+            $path = $draft->reel->fresh()->video_path;
+            // Après l'entrée, le texte est entièrement visible au centre (sauf mouvement : on regarde une zone large)
+            $c = $this->couleurZone($path, 2.4, 0.3, 0.38, 0.4, 0.24);
+            $this->assertGreaterThan(100, $c[0], "$in/$loop/$out : le texte est visible après son entrée.");
+        }
+    }
+
+    public function test_l_entree_en_fondu_part_de_l_invisible(): void
+    {
+        $membre = $this->membre();
+        $r = $this->monter($membre, ['duration' => 3, 'ov_img' => [$this->png(255, 0, 255, 540, 540)], 'ov_start' => [0], 'ov_end' => [100],
+            'ov_cx' => [50], 'ov_cy' => [50], 'ov_in' => ['fade'], 'ov_out' => ['none'], 'ov_loop' => ['none']], $this->clip(3, '360x640'))->assertStatus(202);
+        $draft = ReelDraft::findOrFail($r->json('draft_id'));
+        $this->assertSame('done', $draft->status, (string) $draft->error);
+        $path = $draft->reel->fresh()->video_path;
+        $this->assertFalse($this->estMagenta($this->couleurZone($path, 0.0, 0.4, 0.4, 0.2, 0.1)), 'Au tout début, le texte n\'est pas encore là.');
+        $this->assertTrue($this->estMagenta($this->couleurZone($path, 2.0, 0.4, 0.4, 0.2, 0.1)), 'Ensuite il est pleinement visible.');
+    }
+
+    public function test_full_hd_garde_1080_et_hd_reduit_a_720(): void
+    {
+        $membre = $this->membre();
+        $grand = fn () => $this->clip(2, '1080x1920');
+        // Full HD sans effet : publié tel quel, 1080 px de haut
+        $fhd = $this->monter($membre, ['duration' => 2, 'quality' => 'fhd'], $grand())->assertCreated();
+        $this->assertSame(1080, $this->probe(Reel::findOrFail($fhd->json('reel_id'))->video_path)['height']);
+        // HD : une vidéo plus grande passe par le montage et sort en 720
+        $hd = $this->monter($membre, ['duration' => 2, 'quality' => 'hd'], $grand())->assertStatus(202);
+        $draft = ReelDraft::findOrFail($hd->json('draft_id'));
+        $this->assertSame('done', $draft->status, (string) $draft->error);
+        $this->assertSame(720, $this->probe($draft->reel->fresh()->video_path)['height']);
+        // Full HD avec un effet : le montage garde 1080
+        $fx = $this->monter($membre, ['duration' => 2, 'quality' => 'fhd', 'filter' => 'cinema'], $grand())->assertStatus(202);
+        $draft = ReelDraft::findOrFail($fx->json('draft_id'));
+        $this->assertSame('done', $draft->status, (string) $draft->error);
+        $this->assertSame(1080, $this->probe($draft->reel->fresh()->video_path)['height']);
+    }
+
+    public function test_la_toile_d_un_duo_suit_la_qualite(): void
+    {
+        $auteur = $this->membre(); $membre = $this->membre();
+        $orig = $this->reelAvecSon($auteur);
+        $r = $this->monter($membre, ['mode' => 'duet', 'original_reel_id' => $orig->id, 'layout' => 'pip', 'quality' => 'fhd'], $this->clip(3))->assertStatus(202);
+        $draft = ReelDraft::findOrFail($r->json('draft_id'));
+        $this->assertSame('done', $draft->status, (string) $draft->error);
+        $info = $this->probe($draft->reel->fresh()->video_path);
+        $this->assertSame([606, 1080], [$info['width'], $info['height']]);
+    }
+
+    public function test_tous_les_filtres_et_les_effets_de_fin_fonctionnent(): void
+    {
+        $membre = $this->membre();
+        foreach (array_keys(ReelComposer::FILTERS) as $f) {
+            if ($f === 'none') continue;
+            $r = $this->monter($membre, ['duration' => 2, 'filter' => $f], $this->clip(2))->assertStatus(202);
+            $this->assertSame('done', ReelDraft::findOrFail($r->json('draft_id'))->status, "filtre $f");
+        }
+        $r = $this->monter($membre, ['duration' => 3, 'fade_io' => 1, 'kenburns' => 1, 'quality' => 'fhd'], $this->clip(3))->assertStatus(202);
+        $draft = ReelDraft::findOrFail($r->json('draft_id'));
+        $this->assertSame('done', $draft->status, (string) $draft->error);
+        $path = $draft->reel->fresh()->video_path;
+        $this->assertEqualsWithDelta(3.0, $this->probe($path)['duration_f'], 0.8);
+        $this->assertNotNull($this->probe($path)['audio_codec']);
+        $debut = $this->couleurZone($path, 0.0, 0, 0, 1, 1);
+        $milieu = $this->couleurZone($path, 1.5, 0, 0, 1, 1);
+        $this->assertLessThan(array_sum($milieu), array_sum($debut), 'Le fondu part du noir.');
+    }
+
+    public function test_animations_et_qualite_sont_controlees(): void
+    {
+        $membre = $this->membre();
+        $base = ['duration' => 3, 'ov_img' => [$this->png()], 'ov_start' => [0], 'ov_end' => [100], 'ov_cx' => [50], 'ov_cy' => [50]];
+        $this->monter($membre, $base + ['ov_in' => ['explose']])->assertStatus(422);
+        $this->monter($membre, $base + ['ov_loop' => ['tourne']])->assertStatus(422);
+        $this->monter($membre, $base + ['ov_out' => ['boum']])->assertStatus(422);
+        $this->monter($membre, array_merge($base, ['ov_cx' => [140]]))->assertStatus(422);
+        $this->monter($membre, ['duration' => 3, 'quality' => '4k'])->assertStatus(422);
+    }
+
+    public function test_le_studio_propose_polices_animations_et_qualite(): void
+    {
+        $this->actingAs($this->membre())->get('/reels/create')->assertOk()
+            ->assertSee('data-fonts', false)->assertSee('data-anims', false)->assertSee('data-quality', false)
+            ->assertSee('Qualité de la vidéo')->assertSee('Cinéma')->assertSee('Zoom doux');
+    }
+
+    public function test_la_page_des_reels_indique_ou_trouver_les_outils(): void
+    {
+        $this->actingAs($this->membre())->get('/reels')->assertOk()->assertSee('data-reels-tips', false)
+            ->assertSee('Créer avec ce reel')->assertSee('Mes sons')->assertSee('Répondre par une vidéo');
+    }
 }
