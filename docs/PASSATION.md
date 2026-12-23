@@ -38,7 +38,7 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ### 2027-01-24 — Les abonnés : mécanisme unique, l'amitié devient un abonnement réciproque (A1)
 
-**Fait et déployé** (commit `fbdb9fe`)
+**Fait et déployé** (commit `063b488`)
 
 Demande du propriétaire : « chaque utilisateur, toute personne qui s'abonne à lui, on doit pouvoir compter ça,
 comme sur TikTok […] la demande d'amitié doit fonctionner comme s'abonner à ; quand l'autre suit en retour,
