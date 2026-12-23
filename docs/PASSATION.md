@@ -82,7 +82,7 @@ part réellement acquise.
 `running:healthy`. Au navigateur : les trois cases de la séparation, l'avertissement, la catégorie « Gains
 versés aux créateurs » et le résultat au bon signe.
 
-**Commit** : `COMMIT_S6`.
+**Commit** : `df595a4`.
 
 ### 2027-01-27 — Frais de retrait réglables : le formulaire des taux était bloqué par le navigateur
 
