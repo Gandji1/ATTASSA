@@ -25,7 +25,7 @@
     <main class="card">
         <img src="/icons/icon-192.png" alt="">
         <h1>Vous êtes hors ligne</h1>
-        <p>Cette page n'est pas disponible sans connexion : elle n'a pas été consultée dans la dernière heure, ou elle nécessite Internet (messages, paiements, lives en direct). La page se rechargera toute seule dès que la connexion reviendra.</p>
+        <p>Cette page n'est pas disponible sans connexion : vous ne l'avez pas encore ouverte avec du réseau (les pages vues restent 7 jours), ou elle nécessite Internet (messages, paiements, lives en direct). La page se rechargera toute seule dès que la connexion reviendra.</p>
         <section id="cached" hidden>
             <h2>Disponible hors ligne</h2>
             <ul class="list" id="cached-list"></ul>
@@ -34,7 +34,7 @@
     </main>
     <script>
         addEventListener('online', () => location.reload());
-        // Pages consultées il y a moins d'1 h (copies conservées par le mode hors ligne)
+        // Pages vues (7 jours) ou préchargées (1 h), copies conservées par le mode hors ligne
         (async () => {
             try {
                 const c = await caches.open('attasa-offline-pages');
@@ -42,7 +42,7 @@
                 for (const req of await c.keys()) {
                     const res = await c.match(req, { ignoreVary: true });
                     const ts = Number(res && res.headers.get('x-attasa-cached-at'));
-                    const left = Math.round(60 - (Date.now() - ts) / 60000);
+                    const left = Math.round((res.headers.get('x-attasa-seen') === '1' ? 10080 : 60) - (Date.now() - ts) / 60000);
                     if (!ts || left <= 0 || !(res.headers.get('content-type') || '').includes('text/html')) continue;
                     rows.push({ url: req.url, left, title: decodeURIComponent(res.headers.get('x-attasa-title') || '') || new URL(req.url).pathname });
                 }
@@ -52,7 +52,7 @@
                 for (const r of rows.slice(0, 12)) {
                     const a = document.createElement('a'); a.href = r.url;
                     const t = document.createElement('span'); t.textContent = r.title.replace(/\s*[–-]\s*Attasa$/, '');
-                    const m = document.createElement('small'); m.textContent = 'encore ' + r.left + ' min';
+                    const m = document.createElement('small'); m.textContent = 'encore ' + (r.left >= 1440 ? Math.floor(r.left / 1440) + ' j' : r.left + ' min');
                     a.append(t, m); const li = document.createElement('li'); li.appendChild(a); ul.appendChild(li);
                 }
                 document.getElementById('cached').hidden = false;

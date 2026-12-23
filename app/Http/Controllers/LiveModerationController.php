@@ -154,6 +154,33 @@ class LiveModerationController extends Controller
             'allow_comments' => (bool) $live->allow_comments, 'allow_reactions' => (bool) $live->allow_reactions,
             'slow_mode' => (int) $live->slow_mode_seconds, 'goal' => $this->state->goal($live),
             'layout' => $live->layout ?: 'auto', 'layout_focus' => $live->layout_focus ? (int) $live->layout_focus : null, 'allow_join_requests' => (bool) $live->allow_join_requests,
+            'stage' => $this->state->stage($live),
+        ]));
+        return response()->json($this->state->snapshot($live, Auth::user()));
+    }
+
+    /**
+     * Place de chacun sur la scène : liste ordonnée d'identifiants (hôte, invités). La première place est la vedette.
+     * Les personnes oubliées restent à la suite ; les inconnues sont ignorées.
+     */
+    public function slots(Request $request, Live $live)
+    {
+        $this->host($live);
+        abort_if(in_array($live->status, ['ended', 'cancelled'], true), 409, 'Ce live est terminé.');
+        $data = $request->validate(['slots' => 'required|array|min:1|max:'.(int) config('live.max_stage', 40), 'slots.*' => 'integer']);
+        $valid = collect($this->state->stage($live))->pluck('id');
+        $order = collect($data['slots'])->map(fn ($i) => (int) $i)->filter(fn ($i) => $valid->contains($i))->unique()->values();
+        $first = $order->first();
+        $live->update([
+            'layout_slots' => $order->all(),
+            'layout_focus' => $first && $first !== (int) $live->user_id ? $first : null,
+        ]);
+        $live->refresh();
+        broadcast(new LiveSignal($live, 'settings', [
+            'allow_comments' => (bool) $live->allow_comments, 'allow_reactions' => (bool) $live->allow_reactions,
+            'slow_mode' => (int) $live->slow_mode_seconds, 'goal' => $this->state->goal($live),
+            'layout' => $live->layout ?: 'auto', 'layout_focus' => $live->layout_focus ? (int) $live->layout_focus : null, 'allow_join_requests' => (bool) $live->allow_join_requests,
+            'stage' => $this->state->stage($live),
         ]));
         return response()->json($this->state->snapshot($live, Auth::user()));
     }

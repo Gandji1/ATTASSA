@@ -7,7 +7,7 @@
 <div x-data x-cloak x-init="$store.pwa.setLinks(@js($liensInstall))">
     <div x-show="$store.pwa.offline" x-transition x-effect="if($store.pwa.offline) $store.offline.refresh()" class="fixed top-0 inset-x-0 z-[90] bg-gray-900 text-white text-center text-xs font-semibold py-1.5" role="status">
         <span x-text="$store.offline.enabled
-            ? ($store.offline.minutesLeft !== null ? 'Hors ligne — vous consultez le contenu enregistré (encore ~' + $store.offline.minutesLeft + ' min sur cette page).' : 'Hors ligne — vous consultez le contenu enregistré ; publier, aimer ou commenter nécessite une connexion.')
+            ? ($store.offline.minutesLeft !== null ? 'Hors ligne — vous consultez le contenu enregistré (encore ' + ($store.offline.minutesLeft >= 1440 ? Math.floor($store.offline.minutesLeft / 1440) + ' j' : $store.offline.minutesLeft + ' min') + ' sur cette page).' : 'Hors ligne — vous consultez le contenu enregistré ; publier, aimer ou commenter nécessite une connexion.')
             : 'Vous êtes hors ligne — certaines fonctions sont indisponibles.'"></span>
     </div>
 

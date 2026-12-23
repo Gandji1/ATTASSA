@@ -338,6 +338,7 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::post('/live/{live}/guest/accept', [LiveController::class, 'acceptGuest'])->name('lives.guest.accept');
     Route::post('/live/{live}/guest/decline', [LiveController::class, 'declineGuest'])->name('lives.guest.decline');
     Route::get('/live/invitations', [LiveController::class, 'invitations'])->middleware('throttle:live-snapshot')->name('lives.invitations');
+    Route::post('/live/{live}/guests/mute-all', [LiveController::class, 'muteAll'])->name('lives.guests.muteall');
     Route::post('/live/{live}/guests/{user}/mute', [LiveController::class, 'muteGuest'])->name('lives.guests.mute');
     Route::post('/live/{live}/guests/{user}/remove', [LiveController::class, 'removeGuest'])->name('lives.guests.remove');
     Route::post('/live/{live}/message', [LiveController::class, 'sendMessage'])->middleware('throttle:messages')->name('lives.message');
@@ -346,6 +347,7 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::get('/live/{live}/snapshot', [LiveController::class, 'snapshot'])->middleware('throttle:live-snapshot')->name('lives.snapshot');
     Route::post('/live/{live}/thumbnail', [LiveController::class, 'thumbnail'])->middleware('throttle:uploads')->name('lives.thumbnail');
     Route::patch('/live/{live}/settings', [LiveModerationController::class, 'settings'])->name('lives.settings');
+    Route::put('/live/{live}/slots', [LiveModerationController::class, 'slots'])->name('lives.slots');
     Route::post('/live/{live}/pin/{message}', [LiveModerationController::class, 'pin'])->name('lives.pin');
     Route::delete('/live/{live}/pin', [LiveModerationController::class, 'unpin'])->name('lives.unpin');
     Route::delete('/live/{live}/messages/{message}', [LiveModerationController::class, 'deleteMessage'])->name('lives.messages.delete');

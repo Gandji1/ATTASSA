@@ -194,6 +194,7 @@ class LiveController extends Controller
 
         $isHost  = $live->user_id === $me->id;
         $publish = $isHost || $live->isGuest($me);
+        $guestRow = $isHost || ! $publish ? null : $live->guests()->where('user_id', $me->id)->where('status', 'joined')->first();
 
         if (! $isHost) {
             $this->trackViewer($live, $me);
@@ -201,7 +202,7 @@ class LiveController extends Controller
 
         return response()->json([
             'url'   => $this->livekit->url(),
-            'token' => $this->livekit->token($me, $this->livekit->liveRoom($live->id), canPublish: $publish, roomAdmin: $isHost),
+            'token' => $this->livekit->token($me, $this->livekit->liveRoom($live->id), canPublish: $publish, roomAdmin: $isHost, sources: $guestRow && ($guestRow->mic_locked || $guestRow->cam_locked) ? $guestRow->publishSources() : null),
             'role'  => $isHost ? 'host' : ($publish ? 'guest' : 'viewer'),
         ]);
     }
@@ -453,16 +454,52 @@ class LiveController extends Controller
         return response()->json(['removed' => true]);
     }
 
-    /** Coupe le micro ou la caméra d'une personne sur scène (hôte ou modérateur, appui long sur son cadre). */
+    /**
+     * Coupe le micro ou la caméra d'une personne sur scène (hôte ou modérateur) ET verrouille la coupure : la personne ne peut pas
+     * la rallumer tant que l'hôte ou un modérateur ne l'a pas autorisée (`allow` = true). Seul l'hôte peut agir sur un modérateur ;
+     * personne ne peut couper l'hôte.
+     */
     public function muteGuest(Request $request, Live $live, User $user) {
+        $actor = Auth::user();
+        abort_unless($live->canModerate($actor), 403);
+        abort_if($live->status !== 'live', 409, 'Le live n\'est pas en cours.');
+        $data = $request->validate(['kind' => 'required|in:mic,cam', 'allow' => 'sometimes|boolean']);
+        abort_if($user->id === $live->user_id, 422, 'On ne peut pas couper l\'hôte.');
+        abort_if($live->moderators()->where('user_id', $user->id)->exists() && $actor->id !== $live->user_id, 403, 'Seul l\'hôte peut couper un modérateur.');
+        $guest = $live->guests()->where('user_id', $user->id)->where('status', 'joined')->first();
+        abort_unless($guest, 404);
+        $result = $this->applyLock($live, $guest, $data['kind'], ! ($data['allow'] ?? false));
+        return response()->json($result);
+    }
+
+    /** Coupe (ou autorise de nouveau) le micro ou la caméra de TOUS les invités présents, sauf l'hôte et les modérateurs. */
+    public function muteAll(Request $request, Live $live) {
         abort_unless($live->canModerate(Auth::user()), 403);
         abort_if($live->status !== 'live', 409, 'Le live n\'est pas en cours.');
-        $data = $request->validate(['kind' => 'required|in:mic,cam']);
-        abort_if($user->id === $live->user_id && Auth::id() !== $live->user_id, 422, 'On ne peut pas couper l\'hôte.');
-        abort_unless($user->id === $live->user_id || $live->guests()->where('user_id', $user->id)->where('status', 'joined')->exists(), 404);
-        $ok = $this->livekit->muteMedia($this->livekit->liveRoom($live->id), $user, $data['kind']);
-        broadcast(new \App\Events\LiveSignal($live, 'guest_muted', ['user_id' => $user->id, 'kind' => $data['kind'], 'by' => Auth::user()->first_name]));
-        return response()->json(['muted' => $ok, 'kind' => $data['kind']]);
+        $data = $request->validate(['kind' => 'required|in:mic,cam', 'allow' => 'sometimes|boolean']);
+        $mods = $live->moderators()->pluck('user_id')->all();
+        $count = 0;
+        foreach ($live->guests()->where('status', 'joined')->whereNotIn('user_id', $mods)->where('user_id', '!=', $live->user_id)->get() as $guest) {
+            $this->applyLock($live, $guest, $data['kind'], ! ($data['allow'] ?? false));
+            $count++;
+        }
+        return response()->json(['count' => $count, 'kind' => $data['kind'], 'locked' => ! ($data['allow'] ?? false)]);
+    }
+
+    private function applyLock(Live $live, \App\Models\LiveGuest $guest, string $kind, bool $lock): array
+    {
+        $room = $this->livekit->liveRoom($live->id);
+        $guest->update([$kind === 'mic' ? 'mic_locked' : 'cam_locked' => $lock]);
+        $ok = true;
+        if ($lock) $ok = $this->livekit->muteMedia($room, $guest->user_id, $kind);                       // coupe tout de suite ce qui est en cours
+        $this->livekit->setPublishSources($room, $guest->user_id, $guest->publishSources());             // et retire (ou rend) le droit de le rallumer
+        broadcast(new \App\Events\LiveSignal($live, 'guest_muted', ['user_id' => $guest->user_id, 'kind' => $kind, 'locked' => $lock, 'by' => Auth::user()->first_name]));
+        broadcast(new \App\Events\LiveSignal($live, 'settings', [
+            'allow_comments' => (bool) $live->allow_comments, 'allow_reactions' => (bool) $live->allow_reactions, 'slow_mode' => (int) $live->slow_mode_seconds,
+            'goal' => app(\App\Services\Live\LiveStateService::class)->goal($live), 'layout' => $live->layout ?: 'auto', 'layout_focus' => $live->layout_focus ? (int) $live->layout_focus : null,
+            'allow_join_requests' => (bool) $live->allow_join_requests, 'stage' => app(\App\Services\Live\LiveStateService::class)->stage($live),
+        ]));
+        return ['muted' => $ok, 'kind' => $kind, 'locked' => $lock];
     }
 
     /** Invitations à monter sur scène encore en attente, pour les lives en cours : affichées partout sur le site. */
@@ -482,7 +519,7 @@ class LiveController extends Controller
             $live->update(['layout_focus' => null]);
             broadcast(new \App\Events\LiveSignal($live, 'settings', [
                 'allow_comments' => (bool) $live->allow_comments, 'allow_reactions' => (bool) $live->allow_reactions, 'slow_mode' => (int) $live->slow_mode_seconds,
-                'goal' => app(\App\Services\Live\LiveStateService::class)->goal($live), 'layout' => $live->layout ?: 'auto', 'layout_focus' => null, 'allow_join_requests' => (bool) $live->allow_join_requests,
+                'goal' => app(\App\Services\Live\LiveStateService::class)->goal($live), 'layout' => $live->layout ?: 'auto', 'layout_focus' => null, 'allow_join_requests' => (bool) $live->allow_join_requests, 'stage' => app(\App\Services\Live\LiveStateService::class)->stage($live),
             ]));
         }
     }

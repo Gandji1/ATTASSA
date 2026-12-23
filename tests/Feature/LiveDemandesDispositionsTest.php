@@ -168,6 +168,88 @@ class LiveDemandesDispositionsTest extends TestCase
         $this->actingAs($fan)->getJson("/live/{$live->id}/snapshot")->assertOk()->assertJson(['layout' => 'float']);
     }
 
+    public function test_places_reservees_et_ordre_choisi_par_l_hote(): void
+    {
+        [$host, $present, $absent, $fan] = User::factory()->count(4)->create();
+        $live = $this->live($host);
+        $live->guests()->create(['user_id' => $present->id, 'status' => 'joined', 'joined_at' => now()]);
+        $live->guests()->create(['user_id' => $absent->id, 'status' => 'invited']);
+        $ids = fn ($r) => collect($r->json('stage'))->pluck('id')->all();
+
+        // Tout le monde voit les places : l'invité absent a la sienne, réservée
+        $r = $this->actingAs($fan)->getJson("/live/{$live->id}/snapshot")->assertOk();
+        $this->assertSame([$host->id, $present->id, $absent->id], $ids($r));
+        $this->assertSame('invited', collect($r->json('stage'))->firstWhere('id', $absent->id)['status']);
+
+        // L'hôte met l'absent en vedette, ignore les inconnus ; un autre que l'hôte ne peut pas
+        $this->actingAs($fan)->putJson("/live/{$live->id}/slots", ['slots' => [$fan->id]])->assertForbidden();
+        $r = $this->actingAs($host)->putJson("/live/{$live->id}/slots", ['slots' => [$absent->id, $fan->id, $host->id]])->assertOk();
+        $this->assertSame([$absent->id, $host->id, $present->id], $ids($r), 'les oubliés restent à la suite, les inconnus sont ignorés');
+        $this->assertSame($absent->id, $live->fresh()->layout_focus);
+        Event::assertDispatched(LiveSignal::class, fn ($e) => $e->type === 'settings' && ! empty($e->data['stage']));
+        $this->actingAs($host)->putJson("/live/{$live->id}/slots", ['slots' => [$host->id]])->assertOk();
+        $this->assertNull($live->fresh()->layout_focus, 'hôte en première place = pas de vedette particulière');
+        $this->actingAs($host)->get("/live/{$live->id}")->assertOk()->assertSee('data-layouts-btn', false)->assertSee('data-layouts-sheet', false);
+    }
+
+    public function test_couper_micro_et_camera_est_verrouille_pour_tous_les_invites_par_l_hote_et_les_moderateurs(): void
+    {
+        [$host, $mod, $a, $b, $fan] = User::factory()->count(5)->create();
+        $live = $this->live($host);
+        LiveModerator::create(['live_id' => $live->id, 'user_id' => $mod->id]);
+        $live->guests()->create(['user_id' => $a->id, 'status' => 'joined', 'joined_at' => now()]);
+        $live->guests()->create(['user_id' => $b->id, 'status' => 'joined', 'joined_at' => now()]);
+        $absent = User::factory()->create();
+        $live->guests()->create(['user_id' => $absent->id, 'status' => 'invited']);
+        Http::fake([
+            '*GetParticipant' => Http::response(['tracks' => [['sid' => 'TR_a', 'type' => 'AUDIO', 'source' => 'MICROPHONE'], ['sid' => 'TR_v', 'type' => 'VIDEO', 'source' => 'CAMERA']]]),
+            '*MutePublishedTrack' => Http::response([]), '*UpdateParticipant' => Http::response([]),
+        ]);
+        $sources = function (User $u) use ($live) {
+            $jwt = $this->actingAs($u)->postJson("/live/{$live->id}/token")->assertOk()->json('token');
+            $payload = json_decode(base64_decode(strtr(explode('.', $jwt)[1], '-_', '+/')), true);
+            return $payload['video']['canPublishSources'] ?? null;
+        };
+        $this->assertNull($sources($a));                                     // aucun verrou : il émet comme avant
+        // Un modérateur coupe le micro de A : coupé tout de suite ET verrouillé côté serveur vidéo + jeton
+        $this->actingAs($mod)->postJson("/live/{$live->id}/guests/{$a->id}/mute", ['kind' => 'mic'])->assertOk()->assertJson(['muted' => true, 'locked' => true]);
+        Http::assertSent(fn ($r) => str_ends_with($r->url(), 'UpdateParticipant') && $r['identity'] === 'u'.$a->id && $r['permission']['canPublishSources'] === ['CAMERA']);
+        $this->assertSame(['camera'], $sources($a));
+        Event::assertDispatched(LiveSignal::class, fn ($e) => $e->type === 'guest_muted' && $e->data['user_id'] === $a->id && $e->data['locked'] === true);
+        // L'état est visible de l'hôte dans les places de la scène (pour afficher « Autoriser son micro »)
+        $this->actingAs($host)->getJson("/live/{$live->id}/snapshot")->assertJsonFragment(['id' => $a->id, 'locks' => ['mic' => true, 'cam' => false]]);
+        $this->actingAs($a)->getJson("/live/{$live->id}/snapshot")->assertJsonFragment(['me_locks' => ['mic' => true, 'cam' => false]]);
+        // Autoriser de nouveau rend la source
+        $this->actingAs($host)->postJson("/live/{$live->id}/guests/{$a->id}/mute", ['kind' => 'mic', 'allow' => true])->assertOk()->assertJson(['locked' => false]);
+        $this->assertNull($sources($a)); // plus aucun verrou : retour au jeton complet
+        // Couper tout le monde d'un coup : les invités présents seulement (pas l'hôte, pas les modérateurs, pas les absents)
+        $this->actingAs($mod)->postJson("/live/{$live->id}/guests/mute-all", ['kind' => 'cam'])->assertOk()->assertJson(['count' => 2, 'locked' => true]);
+        foreach ([$a, $b] as $u) $this->assertSame(['microphone'], $sources($u));
+        $this->assertFalse((bool) $live->guests()->where('user_id', $absent->id)->value('cam_locked'));
+        $this->actingAs($host)->postJson("/live/{$live->id}/guests/mute-all", ['kind' => 'cam', 'allow' => true])->assertOk()->assertJson(['count' => 2, 'locked' => false]);
+        $this->assertNull($sources($b));
+        // Garde-fous : spectateur et invité n'ont aucun pouvoir ; un modérateur ne coupe ni l'hôte ni un autre modérateur ; invité absent = 404
+        $this->actingAs($fan)->postJson("/live/{$live->id}/guests/{$a->id}/mute", ['kind' => 'mic'])->assertForbidden();
+        $this->actingAs($a)->postJson("/live/{$live->id}/guests/{$b->id}/mute", ['kind' => 'cam'])->assertForbidden();
+        $this->actingAs($fan)->postJson("/live/{$live->id}/guests/mute-all", ['kind' => 'mic'])->assertForbidden();
+        $this->actingAs($a)->postJson("/live/{$live->id}/guests/mute-all", ['kind' => 'mic'])->assertForbidden();
+        $this->actingAs($mod)->postJson("/live/{$live->id}/guests/{$host->id}/mute", ['kind' => 'mic'])->assertStatus(422);
+        $this->actingAs($host)->postJson("/live/{$live->id}/guests/{$fan->id}/mute", ['kind' => 'mic'])->assertNotFound();
+        $this->actingAs($host)->postJson("/live/{$live->id}/guests/{$absent->id}/mute", ['kind' => 'mic'])->assertNotFound();
+        $a2 = User::factory()->create();
+        $live->guests()->create(['user_id' => $a2->id, 'status' => 'joined', 'joined_at' => now()]);
+        LiveModerator::create(['live_id' => $live->id, 'user_id' => $a2->id]);
+        $this->actingAs($mod)->postJson("/live/{$live->id}/guests/{$a2->id}/mute", ['kind' => 'mic'])->assertForbidden();
+        $this->actingAs($host)->postJson("/live/{$live->id}/guests/{$a2->id}/mute", ['kind' => 'mic'])->assertOk();
+        // Une nouvelle invitation repart de zéro : le verrou d'avant ne suit pas
+        $live->guests()->where('user_id', $a2->id)->first()->update(['status' => 'invited']);
+        $this->assertFalse((bool) $live->guests()->where('user_id', $a2->id)->value('mic_locked'));
+        // La liste des spectateurs connectés est aussi ouverte aux modérateurs (« Voir plus »), pas aux autres
+        $this->regarde($live, $fan);
+        $this->actingAs($mod)->getJson("/live/{$live->id}/audience")->assertOk()->assertJsonFragment(['id' => $fan->id]);
+        $this->actingAs($fan)->getJson("/live/{$live->id}/audience")->assertForbidden();
+    }
+
     public function test_quand_la_vedette_quitte_la_scene_l_ecran_revient_a_l_hote(): void
     {
         [$host, $invite] = User::factory()->count(2)->create();
@@ -191,6 +273,7 @@ class LiveDemandesDispositionsTest extends TestCase
         Http::fake([
             '*GetParticipant' => Http::response(['identity' => 'u'.$invite->id, 'tracks' => [['sid' => 'TR_a', 'type' => 'AUDIO', 'source' => 'MICROPHONE'], ['sid' => 'TR_v', 'type' => 'VIDEO', 'source' => 'CAMERA']]]),
             '*MutePublishedTrack' => Http::response([]),
+            '*UpdateParticipant' => Http::response([]),
             '*RemoveParticipant' => Http::response([]),
         ]);
         $this->actingAs($mod)->postJson("/live/{$live->id}/guests/{$invite->id}/mute", ['kind' => 'mic'])->assertOk()->assertJson(['muted' => true, 'kind' => 'mic']);
@@ -231,7 +314,10 @@ class LiveDemandesDispositionsTest extends TestCase
     {
         [$host, $fan] = User::factory()->count(2)->create();
         $live = $this->live($host);
-        $this->actingAs($host)->get("/live/{$live->id}")->assertOk()->assertSee('data-invite-btn', false)->assertSee('data-invite-send', false)->assertSee('Mes amis')->assertSee('data-layouts', false)->assertSee('data-tile-menu', false)->assertSee('data-fold-btn', false)->assertSee('Disposition de l');
+        $this->actingAs($host)->get("/live/{$live->id}")->assertOk()->assertSee('data-invite-btn', false)->assertSee('data-invite-send', false)->assertSee('Mes amis')->assertSee('data-layouts', false)->assertSee('data-tile-menu', false)->assertSee('data-more-btn', false)->assertSee('Affichage du live');
+        // L'hôte et les modérateurs ont les boutons « couper » (micro / caméra, un par un ou tous) ; les autres non
+        $mod = User::factory()->create(); LiveModerator::create(['live_id' => $live->id, 'user_id' => $mod->id]);
+        $this->actingAs($mod)->get("/live/{$live->id}")->assertOk()->assertSee('data-mute-all', false)->assertSee('data-quick-mic', false)->assertSee('data-more-btn', false);
         $this->actingAs($fan)->get("/live/{$live->id}")->assertOk()->assertSee('data-join-btn', false)->assertSee('data-join-pill', false)->assertSee('Demander à rejoindre le live');
     }
 }

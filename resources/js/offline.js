@@ -1,12 +1,14 @@
 /**
  * Mode hors ligne (membre connecté) : prépare, pendant que la connexion fonctionne, ce qui sera consultable sans réseau
- * pendant 1 h (pages, images, vidéos) — l'essentiel du travail est fait par le service worker (public/sw.js).
+ * (pages, images, vidéos) — l'essentiel du travail est fait par le service worker (public/sw.js).
+ *  - ce que la personne a VRAIMENT vu (vidéo lancée, image affichée, page ouverte) reste 7 jours ; le simple préchargé, 1 h ;
  *  - repère les images et vidéos affichées et demande au service worker de les garder ;
  *  - vide tout à la déconnexion, au changement de compte ou si la session a expiré ;
  *  - empêche les actions d'écriture (publier, aimer, commenter…) sans réseau, avec un message clair ;
  *  - expose le magasin Alpine « offline » (réglages, état, durée restante).
  */
 const TTL_MIN = 60;
+const TTL_SEEN_MIN = 7 * 24 * 60;
 const KEY = 'attasa_offline';
 const USER_KEY = 'attasa_offline_user';
 const PAGES = 'attasa-offline-pages';
@@ -77,7 +79,8 @@ export function registerOffline(Alpine) {
                 const key = new URL(location.href); key.searchParams.delete('source'); key.hash = '';
                 const page = await pc.match(key.href, { ignoreVary: true });
                 const ts = page && Number(page.headers.get('x-attasa-cached-at'));
-                this.minutesLeft = ts ? Math.max(0, Math.round(TTL_MIN - (Date.now() - ts) / 60000)) : null;
+                const ttl = page && page.headers.get('x-attasa-seen') === '1' ? TTL_SEEN_MIN : TTL_MIN;
+                this.minutesLeft = ts ? Math.max(0, Math.round(ttl - (Date.now() - ts) / 60000)) : null;
             } catch { /* cache indisponible */ }
         },
         async setEnabled(v) {
@@ -166,8 +169,9 @@ export function registerOffline(Alpine) {
         const st = store();
         if (!active || !st.enabled || !navigator.onLine) return;
         const items = [];
-        const add = (u, kind) => { const c = clean(u); if (c && !seen.has(c)) { seen.add(c); items.push({ url: c, kind }); } };
-        const touch = (u, kind) => { const c = clean(u); if (c) items.push({ url: c, kind }); };   // déjà envoyé : le worker prolonge juste sa validité
+        // Une image affichée a été vue ; une vidéo n'est « vue » que si elle a été lancée (écouteur « play » plus bas)
+        const add = (u, kind) => { const c = clean(u); if (c && !seen.has(c)) { seen.add(c); items.push({ url: c, kind, seen: kind === 'image' }); } };
+        const touch = (u, kind) => { const c = clean(u); if (c) items.push({ url: c, kind, seen: kind === 'image' }); };   // déjà envoyé : le worker prolonge juste sa validité
         const vids = videosAllowed(st.videos);
         root.querySelectorAll('img[src]').forEach((el, i) => { if (i < 120) add(el.getAttribute('src'), 'image'); });
         root.querySelectorAll('video').forEach((v, i) => {
@@ -181,6 +185,22 @@ export function registerOffline(Alpine) {
         }
         if (items.length) send({ type: 'precache', items });
     }
+    // Vidéo réellement lancée : on la garde 7 jours (téléchargée en entier une fois), même au-delà de la limite de 8 vidéos préchargées
+    const played = new Set();
+    document.addEventListener('play', (e) => {
+        const v = e.target;
+        if (!(v instanceof HTMLVideoElement) || !active || !navigator.onLine) return;
+        const st = store();
+        if (!st.enabled || !videosAllowed(st.videos)) return;
+        const src = v.currentSrc || v.getAttribute('src') || '';
+        const c = src && !src.startsWith('blob:') ? clean(src) : null;
+        if (!c || played.has(c)) return;
+        played.add(c);
+        const items = [{ url: c, kind: 'video', seen: true }];
+        if (v.poster) { const p = clean(v.poster); if (p) items.push({ url: p, kind: 'image', seen: true }); }
+        send({ type: 'precache', items });
+        setTimeout(() => store().refresh(), 4000);
+    }, true);
     const schedule = () => { clearTimeout(timer); timer = setTimeout(() => { scan(document); store().refresh(); }, 1800); };
     window.addEventListener('load', () => {
         if (!active) return;

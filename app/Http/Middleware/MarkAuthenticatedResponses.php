@@ -14,7 +14,8 @@ use Symfony\Component\HttpFoundation\Response;
 class MarkAuthenticatedResponses
 {
     /** Pages ouvertes sans compte, qui ne contiennent que du contenu public. */
-    private const PAGES_VISITEUR = ['feed.index', 'profile.show', 'visiteur.more', 'visiteur.search', 'visiteur.marketplace', 'visiteur.videos', 'hashtags.show', 'pages.index', 'pages.show', 'lives.index'];
+    private const PAGES_VISITEUR = ['feed.index', 'profile.show', 'visiteur.more', 'visiteur.search', 'visiteur.marketplace', 'visiteur.videos', 'hashtags.show', 'pages.index', 'pages.show', 'lives.index',
+        'posts.show', 'marketplace.show', 'events.index', 'events.show', 'jobs.index', 'jobs.show', 'groups.index', 'groups.show'];
 
     public function handle(Request $request, Closure $next): Response
     {

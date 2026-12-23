@@ -2,8 +2,8 @@
 namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 class Live extends Model {
-    protected $fillable = ['user_id','liveable_type','liveable_id','title','description','thumbnail','stream_key','stream_url','playback_url','status','privacy','scheduled_at','started_at','ended_at','recording_path','peak_viewers','total_viewers','reactions_count','allow_comments','allow_reactions','is_multi','gifts_total','goal_label','goal_amount','pinned_message_id','slow_mode_seconds','record','allow_download','rec_key','rec_mime','rec_last_at','replay_status','replay_duration','replay_size','replay_views','replay_thumbnail','layout','layout_focus','allow_join_requests'];
-    protected $casts = ['scheduled_at'=>'datetime','started_at'=>'datetime','ended_at'=>'datetime','allow_comments'=>'boolean','allow_reactions'=>'boolean','is_multi'=>'boolean','gifts_total'=>'decimal:2','goal_amount'=>'decimal:2','record'=>'boolean','allow_download'=>'boolean','rec_last_at'=>'datetime','allow_join_requests'=>'boolean','layout_focus'=>'integer'];
+    protected $fillable = ['user_id','liveable_type','liveable_id','title','description','thumbnail','stream_key','stream_url','playback_url','status','privacy','scheduled_at','started_at','ended_at','recording_path','peak_viewers','total_viewers','reactions_count','allow_comments','allow_reactions','is_multi','gifts_total','goal_label','goal_amount','pinned_message_id','slow_mode_seconds','record','allow_download','rec_key','rec_mime','rec_last_at','replay_status','replay_duration','replay_size','replay_views','replay_thumbnail','layout','layout_focus','layout_slots','allow_join_requests'];
+    protected $casts = ['layout_slots'=>'array','scheduled_at'=>'datetime','started_at'=>'datetime','ended_at'=>'datetime','allow_comments'=>'boolean','allow_reactions'=>'boolean','is_multi'=>'boolean','gifts_total'=>'decimal:2','goal_amount'=>'decimal:2','record'=>'boolean','allow_download'=>'boolean','rec_last_at'=>'datetime','allow_join_requests'=>'boolean','layout_focus'=>'integer'];
 
     protected static function booted(): void
     {

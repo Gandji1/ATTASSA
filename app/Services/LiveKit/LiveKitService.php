@@ -46,7 +46,7 @@ class LiveKitService
     /**
      * @param  bool  $canPublish  true = peut émettre audio/vidéo (hôte, invité, participant d'appel)
      */
-    public function token(User $user, string $room, bool $canPublish, bool $roomAdmin = false, ?int $ttl = null): string
+    public function token(User $user, string $room, bool $canPublish, bool $roomAdmin = false, ?int $ttl = null, ?array $sources = null): string
     {
         $this->assertConfigured();
         $now = time();
@@ -62,6 +62,9 @@ class LiveKitService
         $video['canPublish'] = $canPublish;
         if (! $canPublish) {
             $video['canPublishSources'] = [];
+        } elseif ($sources !== null) {
+            // Invité dont le micro et/ou la caméra ont été verrouillés par l'hôte ou un modérateur : seules les sources permises
+            $video['canPublishSources'] = array_values($sources);
         }
         if ($roomAdmin) {
             $video['roomAdmin'] = true;
@@ -163,6 +166,24 @@ class LiveKitService
         }
 
         return $done;
+    }
+
+    /**
+     * Fixe ce qu'un invité a le droit d'émettre ('camera', 'microphone'), côté serveur : une source retirée est coupée tout de suite
+     * et l'invité ne peut plus la rallumer tant qu'elle n'est pas rendue.
+     */
+    public function setPublishSources(string $room, User|int $user, array $sources): bool
+    {
+        $names = ['camera' => 'CAMERA', 'microphone' => 'MICROPHONE'];
+        // Tout est permis : liste vide (= aucune restriction côté LiveKit)
+        $allowed = count(array_intersect($sources, array_keys($names))) === count($names) ? [] : $sources;
+        return $this->twirp('UpdateParticipant', [
+            'room' => $room, 'identity' => $this->identity($user),
+            'permission' => [
+                'canSubscribe' => true, 'canPublish' => true, 'canPublishData' => true,
+                'canPublishSources' => array_values(array_filter(array_map(fn ($s) => $names[$s] ?? null, $allowed))),
+            ],
+        ], ['roomAdmin' => true, 'room' => $room]);
     }
 
     /** Comme twirp(), mais renvoie le corps JSON (ou null en cas d'échec). */

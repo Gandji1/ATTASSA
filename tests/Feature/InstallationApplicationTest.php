@@ -197,6 +197,8 @@ class InstallationApplicationTest extends TestCase
     {
         $this->get('/')->assertOk()->assertHeader('X-Attasa-Guest', '1')->assertHeaderMissing('X-Attasa-Auth');
         $this->get('/videos')->assertOk()->assertHeader('X-Attasa-Guest', '1');
+        $this->get('/events')->assertOk()->assertHeader('X-Attasa-Guest', '1');   // liens partagés ouverts sans compte
+        $this->get('/groups')->assertOk()->assertHeader('X-Attasa-Guest', '1');
         $this->get('/login')->assertOk()->assertHeaderMissing('X-Attasa-Guest');
         $this->actingAs(User::factory()->create())->get('/')->assertHeaderMissing('X-Attasa-Guest');
     }
@@ -217,10 +219,13 @@ class InstallationApplicationTest extends TestCase
         $this->assertStringContainsString("x-if=\"isOpen && story?.type==='video'", $vue, 'pas de lecture (donc pas de son) avant le clic sur une story');
     }
 
-    public function test_le_service_worker_borne_le_hors_ligne_a_une_heure_et_exclut_les_pages_sensibles(): void
+    public function test_le_service_worker_garde_le_vu_7_jours_le_precharge_1_h_et_exclut_les_pages_sensibles(): void
     {
         $sw = file_get_contents(public_path('sw.js'));
         $this->assertStringContainsString('const TTL = 60 * 60 * 1000;', $sw);
+        $this->assertStringContainsString('const TTL_SEEN = 7 * 24 * 60 * 60 * 1000;', $sw, 'vidéo lancée / image vue / page ouverte : 7 jours');
+        $js = file_get_contents(resource_path('js/offline.js'));
+        $this->assertStringContainsString("addEventListener('play'", $js, 'une vidéo lancée est conservée');
         $this->assertStringContainsString("x-attasa-auth') === '1'", $sw, 'seules les pages de membre connecté sont conservées');
         $this->assertSame(1, preg_match('/^const DENY = .*$/m', $sw, $m), 'liste d\'exclusion présente');
         $m[1] = $m[0];

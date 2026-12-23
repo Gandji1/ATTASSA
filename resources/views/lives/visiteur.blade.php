@@ -11,8 +11,12 @@
 @section('content')
 @include('partials.live-icons')
 <div class="lv-root" x-data="liveGuest({ id: {{ $live->id }}, hostId: {{ $live->user_id }}, status: @js($live->status), ready: @js($ready), snapshot: @js($snapshot), recent: @js($recent) })">
-  <div class="lv-stage">
-    <div x-ref="stage" class="lk-stage lk-stage-live lv-video" :data-n="tiles" :data-cols="tiles > 15 ? 5 : (tiles > 9 ? 4 : (tiles > 6 ? 3 : (tiles > 4 ? 2 : null)))"></div>
+  <div class="lv-stage" :class="{ 'lv-multi': slotN > 1 }">
+    <div x-ref="stage" :data-no-swipe="showAll ? '' : null" class="lk-stage lk-stage-live lv-video" :data-n="slotN || tiles" :data-cols="gridCols" :data-layout="effLayout"></div>
+    <button type="button" class="lv-more" x-show="hiddenN > 0 || showAll" x-cloak data-no-tap data-no-swipe @click.stop="toggleAll()" data-more-btn>
+      <svg class="lv-i lv-i-sm"><use :href="showAll ? '#i-chevron-up' : '#i-chevron-down'"/></svg>
+      <span x-text="showAll ? 'Voir moins' : 'Voir plus (' + hiddenN + ')'"></span>
+    </button>
     <div x-ref="audio" style="display:none"></div>
 
     <div class="lv-poster" x-show="tiles===0" @if($live->thumbnail_url) style="background-image:url('{{ $live->thumbnail_url }}')" @endif>

@@ -39,6 +39,27 @@ class LiveStateService
         return $m ? LiveMessageEvent::payload($m) : null;
     }
 
+    /**
+     * Les places de la scène, dans l'ordre choisi par l'hôte (la première est la vedette) : l'hôte, puis chaque invité
+     * (invité ou déjà sur scène). Visible de tous : la place d'une personne reste réservée même si elle n'est pas encore là.
+     * @return array<int,array{id:int,name:string,avatar:?string,status:string,mod:bool}>
+     */
+    public function stage(Live $live): array
+    {
+        $mods = $live->moderators()->pluck('user_id')->map(fn ($i) => (int) $i)->flip();
+        $people = [(int) $live->user_id => ['id' => (int) $live->user_id, 'name' => $live->user->full_name, 'avatar' => $live->user->avatar_url, 'status' => 'host', 'mod' => true, 'locks' => ['mic' => false, 'cam' => false]]];
+        foreach ($live->guests()->whereIn('status', ['invited', 'joined'])->with('user')->orderBy('id')->get() as $g) {
+            if (! $g->user || isset($people[$g->user_id])) continue;
+            $people[(int) $g->user_id] = ['id' => (int) $g->user_id, 'name' => $g->user->full_name, 'avatar' => $g->user->avatar_url, 'status' => $g->status, 'mod' => $mods->has((int) $g->user_id), 'locks' => ['mic' => (bool) $g->mic_locked, 'cam' => (bool) $g->cam_locked]];
+        }
+        $order = collect((array) $live->layout_slots)->map(fn ($i) => (int) $i)->unique()->values();
+        if ($live->layout_focus && ! $order->contains((int) $live->layout_focus)) $order->prepend((int) $live->layout_focus);
+        if (! $order->contains((int) $live->user_id)) $order->splice($order->first() === (int) $live->layout_focus && $live->layout_focus ? 1 : 0, 0, [(int) $live->user_id]);
+        $out = [];
+        foreach ($order as $id) if (isset($people[$id])) { $out[] = $people[$id]; unset($people[$id]); }
+        return array_merge($out, array_values($people));
+    }
+
     public function snapshot(Live $live, ?User $me = null): array
     {
         $battle = $live->status === 'live' ? $live->activeBattle() : null;
@@ -59,10 +80,12 @@ class LiveStateService
             'allow_reactions' => (bool) $live->allow_reactions,
             'layout' => $live->layout ?: 'auto',
             'layout_focus' => $live->layout_focus ? (int) $live->layout_focus : null,
+            'stage' => $this->stage($live),
             'allow_join_requests' => (bool) $live->allow_join_requests,
             'muted' => $me ? (bool) $live->restrictionOf($me, 'mute') : false,
             // Secours si le temps réel a manqué un message : mon statut d'invité, et les demandes en attente pour l'hôte et les modérateurs
             'me_guest' => $me && $me->id !== $live->user_id ? $live->guests()->where('user_id', $me->id)->whereIn('status', ['requested', 'invited', 'joined'])->value('status') : null,
+            'me_locks' => $me && $me->id !== $live->user_id ? (($g = $live->guests()->where('user_id', $me->id)->where('status', 'joined')->first()) ? ['mic' => (bool) $g->mic_locked, 'cam' => (bool) $g->cam_locked] : null) : null,
             'moderator_ids' => $me && $live->canModerate($me) ? $live->moderators()->pluck('user_id')->map(fn ($i) => (int) $i)->values()->all() : null,
             'guests' => $me && $live->canModerate($me)
                 ? $live->guests()->whereIn('status', ['requested', 'invited', 'joined'])->with('user:id,first_name,last_name,username')->get()->map(fn ($g) => ['id' => $g->user_id, 'name' => $g->user->full_name, 'status' => $g->status])->values()->all()

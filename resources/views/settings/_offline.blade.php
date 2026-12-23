@@ -2,7 +2,7 @@
 <div class="card card-body space-y-5" data-offline-settings x-data x-init="$store.offline.refresh()">
     <div>
         <h2 class="text-lg font-bold">Mode hors ligne</h2>
-        <p class="text-sm text-muted mt-1">Quand vous êtes connecté, {{ config('app.name') }} garde sur cet appareil les publications, images et vidéos que vous avez consultées. Sans réseau, vous continuez à les voir pendant <strong>1 heure</strong> après votre dernière visite en ligne (le délai repart à chaque visite).</p>
+        <p class="text-sm text-muted mt-1">Quand vous êtes connecté, {{ config('app.name') }} garde sur cet appareil les publications, images et vidéos que vous avez consultées. Ce que vous avez réellement vu (page ouverte, image affichée, vidéo lancée) reste disponible sans réseau pendant <strong>7 jours</strong> (le délai repart à chaque vue) ; ce qui est seulement préchargé en avance reste 1 heure. Les nouvelles publications, elles, demandent une connexion.</p>
     </div>
 
     <template x-if="!$store.offline.supported">
@@ -27,7 +27,7 @@
                         <option value="always">Toujours garder les vidéos (consomme des données mobiles)</option>
                         <option value="never">Ne pas garder les vidéos</option>
                     </select>
-                    <p class="text-xs text-muted mt-1">Les images et les publications sont toujours gardées. Une vidéo de plus de 80 Mo n'est pas conservée.</p>
+                    <p class="text-xs text-muted mt-1">Les images et les publications sont toujours gardées. Une vidéo de plus de 150 Mo n'est pas conservée ; si la place manque, le préchargé part en premier, puis le plus ancien.</p>
                 </div>
 
                 <div class="grid grid-cols-3 gap-3 text-center">
