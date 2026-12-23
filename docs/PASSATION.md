@@ -70,7 +70,7 @@ nulle part — ni mention « Sponsorisé » sur la publication, ni trace du paie
 **Vérifié** : suite PHPUnit complète, `npm run build`, CI GitHub (4 travaux), déploiement Coolify des 4 applications
 en `running:healthy`, migrations passées dans les journaux de production.
 
-**Commit** : `COMMIT_ICI`.
+**Commit** : `b4a287d`.
 
 **Reste** : la publication de la version `v1.0.0` (applications Android et bureau) attend toujours le propriétaire
 du dépôt — cette session ne peut ni pousser de tag, ni écrire sur l'API GitHub des releases.
