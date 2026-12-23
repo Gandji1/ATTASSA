@@ -96,7 +96,7 @@
             <div><p class="text-xl font-bold text-primary">{{ number_format($stats['ads_month'],0,',',' ') }}</p><p class="text-xs text-muted">XOF ce mois</p></div>
             <div><p class="text-xl font-bold">{{ number_format($stats['ads_total'],0,',',' ') }}</p><p class="text-xs text-muted">XOF depuis le début</p></div>
             <div><p class="text-xl font-bold">{{ number_format($stats['ads_running'],0,',',' ') }}</p><p class="text-xs text-muted">XOF consommés, pas encore inscrits</p></div>
-            <div><p class="text-xl font-bold">{{ number_format($stats['ads_held'],0,',',' ') }}</p><p class="text-xs text-muted">XOF retenus sur {{ $stats['boosts_actifs'] }} boost{{ $stats['boosts_actifs'] > 1 ? 's' : '' }} en cours</p></div>
+            <div><p class="text-xl font-bold">{{ number_format($stats['ads_held'],0,',',' ') }}</p><p class="text-xs text-muted">XOF retenus sur {{ $stats['ads_en_cours'] }} boost{{ $stats['ads_en_cours'] > 1 ? 's' : '' }} ou campagne{{ $stats['ads_en_cours'] > 1 ? 's' : '' }} en cours</p></div>
         </div>
         <p class="text-xs text-muted mt-3">Remboursés aux annonceurs ce mois : <b>{{ number_format($stats['ads_refunded_month'],0,',',' ') }} XOF</b>. <a href="{{ route('admin.ads.index') }}" class="text-primary hover:underline">Voir les boosts et campagnes</a></p>
     </div>

@@ -59,12 +59,14 @@ class FinanceController extends Controller
             (float) (clone $boostsVivants)->sum('spent') - (float) (clone $boostsVivants)->sum('revenue_booked')
             + (float) (clone $campsVivantes)->sum('total_spent') - (float) (clone $campsVivantes)->sum('revenue_booked'), 2);
         // Budgets retenus sur les portefeuilles, pas encore consommés : rendus si le boost s'arrête
+        // (GREATEST par ligne : un boost qui a dépassé son budget ne vient pas diminuer le total des autres)
         $stats['ads_held'] = round(
-            max(0, (float) (clone $boostsVivants)->sum('budget_held') - (float) (clone $boostsVivants)->sum('spent'))
-            + max(0, (float) (clone $campsVivantes)->sum('budget_held') - (float) (clone $campsVivantes)->sum('total_spent')), 2);
+            (float) (clone $boostsVivants)->selectRaw('COALESCE(SUM(GREATEST(budget_held - spent, 0)), 0) as t')->value('t')
+            + (float) (clone $campsVivantes)->selectRaw('COALESCE(SUM(GREATEST(budget_held - total_spent, 0)), 0) as t')->value('t'), 2);
         $stats['ads_refunded_month'] = (float) \App\Models\WalletTransaction::where('reference', 'like', 'ADREFUND-%')
             ->where('created_at', '>=', $month)->sum('amount');
-        $stats['boosts_actifs'] = (int) \App\Models\PostBoost::where('status', 'active')->count();
+        // Même ensemble que la somme ci-dessus, pour que la phrase reste juste
+        $stats['ads_en_cours'] = (int) (clone $boostsVivants)->count() + (int) (clone $campsVivantes)->count();
         $rates = \App\Services\FinanceRates::current();
 
         return view('admin.finance.index', compact('integrity', 'payout_auto', 'rates', 'stats','commissions_by_source','recent_transactions','pending_withdrawals','processed_withdrawals','recent_payments'));
