@@ -36,6 +36,49 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2027-01-24 — Les abonnés : mécanisme unique, l'amitié devient un abonnement réciproque (A1)
+
+**Fait et déployé** (commit `fbdb9fe`)
+
+Demande du propriétaire : « chaque utilisateur, toute personne qui s'abonne à lui, on doit pouvoir compter ça,
+comme sur TikTok […] la demande d'amitié doit fonctionner comme s'abonner à ; quand l'autre suit en retour,
+ça compte aussi pour lui ». Choix retenu, pour qu'il n'y ait **aucune confusion** : **un seul bouton**.
+
+1. **Un seul mécanisme : l'abonnement.** Il n'y a plus de demande d'ami à envoyer, accepter ou refuser.
+   On clique « S'abonner », c'est immédiat, et le compteur de l'autre monte tout de suite.
+2. **L'amitié est dérivée** : quand deux personnes sont abonnées l'une à l'autre, elles sont amies.
+   La ligne dans `friendships` est créée toute seule, donc **tout ce qui dépend des amis continue
+   de marcher sans changement** : confidentialité « Amis », listes d'amis, messagerie, anniversaires,
+   mentions `@amis`, suggestions. Se désabonner rompt l'amitié et laisse l'autre libre de rester abonné.
+3. **Le bouton, partout le même**, avec quatre états lisibles (`resources/views/components/follow-button.blade.php`
+   + composant Alpine `followButton`) : **S'abonner** → **Abonné(e)** → **Suivre en retour** (quand la personne
+   vous suit déjà) → **Amis** (quand c'est réciproque). Il est sur le profil, la recherche, les suggestions,
+   la page Abonnés et amis, et les listes d'abonnés.
+4. **Compteurs** : colonnes `users.followers_count` et `users.following_count`, tenues à jour dans la
+   transaction de chaque abonnement, et recalculées quand un compte est supprimé. Affichés sur le profil
+   (**abonnés · abonnements · amis**, les trois cliquables), sur la carte de visite vue **sans compte**,
+   et dans les listes.
+5. **Nouvelles pages** `/{membre}/abonnes` et `/{membre}/abonnements` (`profile.followers`, `profile.following`).
+6. **Page « Abonnés et amis »** (`/friends`) : les onglets « Demandes » et « Envoyées » laissent la place à
+   **À suivre en retour** (les abonnés que vous ne suivez pas : les suivre fait de vous des amis),
+   **Mes abonnés** et **Mes abonnements**.
+7. **Reprise de l'existant, sans rien perdre** (migration `2027_01_24_100000_abonnes_compteurs`) : chaque amitié
+   acceptée devient un abonnement dans les deux sens ; chaque demande en attente devient un abonnement simple
+   de celui qui l'avait envoyée ; les demandes en attente et refusées disparaissent ; les compteurs sont calculés.
+8. **Réglage « Qui peut m'ajouter » conservé** : il ne bloque plus l'abonnement (public, comme TikTok), il décide
+   désormais qui peut devenir **ami**. Le blocage coupe toujours tout dans les deux sens.
+9. Notification remaniée : « X s'est abonné(e) à vous », et « … en retour : vous êtes maintenant amis » quand
+   l'abonnement devient réciproque.
+
+**Vérifié** : PHPUnit complet (**1074 tests OK**), `npm run build`, et en navigateur réel sur deux comptes :
+21 abonnés → clic → **22 affichés sans recharger** et bouton « Abonné(e) » ; l'autre voit « Suivre en retour »,
+clique, les deux affichent « Amis » et la ligne d'amitié existe ; page `/host1/abonnes` correcte ; un visiteur
+sans compte voit « 22 abonnés » et « S'abonner ».
+
+**Reste / prochaine étape**
+- Tâche #35 (release GitHub `v1.0.0` signée Android + bureau) toujours bloquée : seule la propriétaire ou le
+  propriétaire du dépôt peut créer la release.
+
 ### 2027-01-23 — Hors ligne actif (file d'attente), médias hors ligne, « Lire plus », statuts 30–90 s, boutique en direct (H3)
 
 **Fait et déployé** (commit `376381d`)

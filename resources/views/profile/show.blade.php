@@ -33,9 +33,20 @@
                     @if($profile->is_verified)<span class="text-accent text-xl">✓</span>@endif
                 </h1>
                 @if($profile->bio)<p class="text-muted text-sm mt-1">{{ $profile->bio }}</p>@endif
-                <p class="text-sm text-muted mt-1">
-                    {{ $friends_count ?? 0 }} ami{{ ($friends_count??0)>1?'s':'' }}
-                    @if($mutual_friends->count()) · {{ $mutual_friends->count() }} ami{{ $mutual_friends->count()>1?'s':'' }} en commun @endif
+                {{-- Abonnés, abonnements, amis : les trois chiffres du compte --}}
+                @php $ident = $profile->username ?? $profile->id; @endphp
+                <p class="text-sm mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <a href="{{ route('profile.followers', $ident) }}" class="hover:underline">
+                        <b data-followers-count="{{ $profile->id }}">{{ $followers_count }}</b>
+                        <span class="text-muted">abonné{{ $followers_count > 1 ? 's' : '' }}</span>
+                    </a>
+                    <a href="{{ route('profile.following', $ident) }}" class="hover:underline">
+                        <b>{{ $following_count }}</b> <span class="text-muted">abonnement{{ $following_count > 1 ? 's' : '' }}</span>
+                    </a>
+                    <a href="{{ route('profile.friends', $ident) }}" class="hover:underline">
+                        <b>{{ $friends_count ?? 0 }}</b> <span class="text-muted">ami{{ ($friends_count ?? 0) > 1 ? 's' : '' }}</span>
+                    </a>
+                    @if($mutual_friends->count())<span class="text-muted">· {{ $mutual_friends->count() }} ami{{ $mutual_friends->count()>1?'s':'' }} en commun</span>@endif
                 </p>
                 {{-- Avatars amis communs --}}
                 @if(isset($mutual_friends) && $mutual_friends->count())
@@ -51,23 +62,10 @@
                 @if($is_owner)
                     <a href="{{ route('profile.edit') }}" class="btn-ghost"><x-icon name="pencil" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Modifier le profil</a>
                 @else
-                    @if($friendship_status === 'friends')
-                        <button class="btn-ghost" onclick="if(confirm('Retirer {{ e($profile->first_name) }} de vos amis ?')) act('/friends/{{ $profile->id }}','DELETE').then(()=>location.reload())"><x-icon name="users" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Amis</button>
-                    @elseif($friendship_status === 'sent')
-                        <button class="btn-ghost" onclick="act('/friendships/{{ $friendship_id }}','DELETE').then(()=>location.reload())"><x-icon name="mail" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Demande envoyée · Annuler</button>
-                    @elseif($friendship_status === 'received')
-                        <button class="btn-primary" onclick="act('/friendships/{{ $friendship_id }}/accept').then(()=>location.reload())">✓ Accepter</button>
-                        <button class="btn-ghost" onclick="act('/friendships/{{ $friendship_id }}/decline').then(()=>location.reload())">Refuser</button>
-                    @elseif(! $is_blocked_by_me)
-                        <button class="btn-primary" onclick="act('/friends/{{ $profile->id }}/send').then(()=>location.reload())">+ Ajouter</button>
-                    @endif
                     @unless($is_blocked_by_me)
+                    {{-- Un seul bouton : s'abonner. Deux abonnements croisés font une amitié. --}}
+                    <x-follow-button :user="$profile" :following="$is_following" :follows-me="$follows_me" :friends="$is_friend" />
                     <button class="btn-ghost" onclick="act('/conversations/private','POST',{user_id:{{ $profile->id }}}).then(d=>window.location='/messages/'+d.conversation_id)"><x-icon name="message" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Message</button>
-                    @if($is_following)
-                        <button class="btn-ghost" onclick="act('/users/{{ $profile->id }}/unfollow').then(()=>location.reload())">✓ Suivi</button>
-                    @else
-                        <button class="btn-accent" onclick="act('/users/{{ $profile->id }}/follow').then(()=>location.reload())">+ Suivre</button>
-                    @endif
                     @endunless
                     <div class="relative">
                         <button class="btn-ghost" @click="menu=!menu" @click.outside="menu=false" aria-label="Plus d'options">⋯</button>

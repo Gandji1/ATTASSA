@@ -167,8 +167,8 @@
                 <a href="/{{ $s['username'] ?? $s['id'] }}" class="font-semibold text-sm hover:underline block truncate">{{ $s['full_name'] ?? '' }}</a>
                 <p class="text-xs text-muted truncate">{{ ($s['mutual_count'] ?? 0) > 0 ? $s['mutual_count'].' '.__('app.mutual_friends') : 'Suggestion pour vous' }}</p>
             </div>
-            <button type="button" class="suggest-add" title="Ajouter en ami" aria-label="Ajouter {{ $s['full_name'] ?? '' }} en ami"
-                    onclick="const b=this; b.disabled=true; fetch('/friends/{{ $s['id'] }}/send',{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}','Accept':'application/json'}}).then(r=>{ if(!r.ok) throw 0; b.textContent='✓'; b.classList.add('is-done'); b.title='Demande envoyée'; }).catch(()=>{ b.disabled=false; })">＋</button>
+            <button type="button" class="suggest-add" title="S'abonner" aria-label="S'abonner à {{ $s['full_name'] ?? '' }}"
+                    onclick="const b=this; b.disabled=true; fetch('/users/{{ $s['id'] }}/follow',{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}','Accept':'application/json'}}).then(r=>{ if(!r.ok) throw 0; b.textContent='✓'; b.classList.add('is-done'); b.title='Abonné'; }).catch(()=>{ b.disabled=false; })">＋</button>
         </div>
         @endforeach
     </div>

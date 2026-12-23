@@ -102,6 +102,34 @@ class ProfileController extends Controller
         return view('profile.friends', ['profile' => $profile, 'friends' => $friends, 'hidden' => ! ($can['profile'] && $can['friends'])]);
     }
 
+    /** Les abonnés d'un membre : son public, comme sur TikTok. */
+    public function followers(string $identifier)
+    {
+        return $this->listeAbonnements($identifier, 'abonnes');
+    }
+
+    /** Les comptes auxquels le membre est abonné. */
+    public function followingList(string $identifier)
+    {
+        return $this->listeAbonnements($identifier, 'abonnements');
+    }
+
+    private function listeAbonnements(string $identifier, string $sens)
+    {
+        $profile = $this->findProfile($identifier);
+        $this->guard($profile, Auth::user());
+        $moi = Auth::user();
+
+        $gens = ($sens === 'abonnes' ? $profile->followers() : $profile->following())
+            ->where('is_active', true)->orderByDesc('users.followers_count')->orderBy('users.id')->paginate(30);
+
+        $suivis = app(\App\Services\FollowService::class)->suivisParmi($moi, $gens->pluck('id'));
+
+        return view('profile.abonnements', [
+            'profile' => $profile, 'sens' => $sens, 'gens' => $gens, 'suivis' => $suivis,
+        ]);
+    }
+
     public function photos(string $identifier)
     {
         $profile = $this->findProfile($identifier);

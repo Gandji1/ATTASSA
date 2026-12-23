@@ -40,9 +40,15 @@ class CoeurSocialTest extends TestCase
         return $u;
     }
 
+    /** Amis = abonnement réciproque : on crée les deux abonnements et l'amitié qui en découle. */
     private function amis(User $a, User $b): void
     {
         Friendship::create(['sender_id' => $a->id, 'receiver_id' => $b->id, 'status' => 'accepted', 'accepted_at' => now()]);
+        foreach ([[$a, $b], [$b, $a]] as [$x, $y]) {
+            Follow::firstOrCreate(['follower_id' => $x->id, 'following_id' => $y->id]);
+            $x->increment('following_count');
+            $y->increment('followers_count');
+        }
     }
 
     private function publier(User $auteur, string $privacy = 'public', array $extra = []): Post
@@ -165,53 +171,82 @@ class CoeurSocialTest extends TestCase
 
     // ───────────────────────── Amitiés, suivis, blocages ─────────────────────────
 
-    public function test_flux_de_demande_d_ami(): void
+    public function test_s_abonner_compte_un_abonne_et_l_abonnement_reciproque_rend_amis(): void
     {
         $a = $this->membre(); $b = $this->membre();
-        $this->actingAs($a)->post("/friends/{$b->id}/send")->assertSuccessful();
-        $f = Friendship::first();
-        $this->assertSame('pending', $f->status);
-        // l'envoyeur ne peut pas accepter sa propre demande
-        $this->actingAs($a)->post("/friendships/{$f->id}/accept")->assertForbidden();
-        $this->actingAs($b)->post("/friendships/{$f->id}/accept")->assertSuccessful();
-        $this->assertSame('accepted', $f->fresh()->status);
-        // l'acceptation crée un suivi mutuel
+
+        $this->actingAs($a)->post("/users/{$b->id}/follow")->assertSuccessful()
+            ->assertJson(['following' => true, 'friends' => false, 'followers_count' => 1]);
+        $this->assertSame(1, $b->fresh()->followers_count);
+        $this->assertSame(1, $a->fresh()->following_count);
+        $this->assertSame(0, Friendship::count());         // pas encore amis : l'autre n'a pas suivi en retour
+
+        // b suit en retour : les deux sont amis, et chacun compte un abonné
+        $this->actingAs($b)->post("/users/{$a->id}/follow")->assertSuccessful()
+            ->assertJson(['following' => true, 'friends' => true]);
+        $this->assertSame(1, $a->fresh()->followers_count);
+        $this->assertSame('accepted', Friendship::sole()->status);
+        $this->assertTrue($a->fresh()->friends()->where('users.id', $b->id)->exists());
+
+        // a se désabonne : l'amitié tombe, mais b reste abonné à a
+        $this->actingAs($a)->post("/users/{$b->id}/unfollow")->assertSuccessful()
+            ->assertJson(['following' => false, 'follows_me' => true]);
+        $this->assertSame(0, Friendship::count());
+        $this->assertSame(0, $b->fresh()->followers_count);
+        $this->assertSame(1, $a->fresh()->followers_count);
+    }
+
+    public function test_l_ancien_bouton_ajouter_un_ami_abonne_desormais(): void
+    {
+        $a = $this->membre(); $b = $this->membre();
+        $this->actingAs($a)->post("/friends/{$b->id}/send")->assertSuccessful()->assertJson(['status' => 'sent']);
         $this->assertTrue(Follow::where(['follower_id' => $a->id, 'following_id' => $b->id])->exists());
-        $this->assertTrue(Follow::where(['follower_id' => $b->id, 'following_id' => $a->id])->exists());
-    }
-
-    public function test_demandes_croisees_s_acceptent_automatiquement(): void
-    {
-        $a = $this->membre(); $b = $this->membre();
-        $this->actingAs($a)->post("/friends/{$b->id}/send")->assertSuccessful();
-        $this->actingAs($b)->post("/friends/{$a->id}/send")->assertSuccessful();
+        // En retour : ils deviennent amis sans aucune demande à accepter
+        $this->actingAs($b)->post("/friends/{$a->id}/send")->assertSuccessful()->assertJson(['status' => 'accepted']);
         $this->assertSame(1, Friendship::count());
-        $this->assertSame('accepted', Friendship::first()->status);
     }
 
-    public function test_refus_puis_renvoi_impossible_pendant_14_jours(): void
+    public function test_un_double_abonnement_ne_compte_qu_une_fois_et_pas_sur_soi_meme(): void
     {
         $a = $this->membre(); $b = $this->membre();
-        $this->actingAs($a)->post("/friends/{$b->id}/send");
-        $f = Friendship::first();
-        $this->actingAs($b)->post("/friendships/{$f->id}/decline")->assertSuccessful();
-        $this->actingAs($a)->post("/friends/{$b->id}/send")->assertStatus(422);
+        $this->actingAs($a)->post("/users/{$b->id}/follow")->assertSuccessful();
+        $this->actingAs($a)->post("/users/{$b->id}/follow")->assertSuccessful();
+        $this->assertSame(1, Follow::count());
+        $this->assertSame(1, $b->fresh()->followers_count);
+        $this->actingAs($a)->post("/users/{$a->id}/follow")->assertStatus(422);
     }
 
-    public function test_amis_d_amis_uniquement(): void
+    public function test_amis_d_amis_uniquement_bloque_l_amitie_pas_l_abonnement(): void
     {
         $cible = $this->membre(['who_can_add_friends' => 'friends_of_friends']);
         $inconnu = $this->membre(); $commun = $this->membre();
-        $this->actingAs($inconnu)->post("/friends/{$cible->id}/send")->assertForbidden();
+
+        // L'abonnement reste libre, mais sans ami commun l'amitié ne se noue pas
+        $this->actingAs($inconnu)->post("/users/{$cible->id}/follow")->assertSuccessful();
+        $this->actingAs($cible)->post("/users/{$inconnu->id}/follow")->assertSuccessful()->assertJson(['friends' => false]);
+        $this->assertSame(0, Friendship::count());
+        $this->assertSame(1, $cible->fresh()->followers_count);
+
+        // Avec un ami commun, l'abonnement réciproque devient une amitié
         $this->amis($cible, $commun); $this->amis($inconnu, $commun);
-        $this->actingAs($inconnu)->post("/friends/{$cible->id}/send")->assertSuccessful();
+        $this->actingAs($inconnu)->post("/users/{$cible->id}/follow")->assertSuccessful();
+        $this->assertTrue($cible->fresh()->friends()->where('users.id', $inconnu->id)->exists());
+    }
+
+    public function test_les_abonnes_et_abonnements_ont_leur_page(): void
+    {
+        $a = $this->membre(); $b = $this->membre();
+        $this->actingAs($a)->post("/users/{$b->id}/follow");
+
+        $this->actingAs($a)->get("/{$b->username}/abonnes")->assertOk()->assertSee($a->full_name);
+        $this->actingAs($a)->get("/{$a->username}/abonnements")->assertOk()->assertSee($b->full_name);
+        $this->actingAs($b)->get("/{$b->username}")->assertOk()->assertSee('abonné');
     }
 
     public function test_bloquer_rompt_amitie_suivis_et_listes_et_refuse_les_admins(): void
     {
         $a = $this->membre(); $b = $this->membre(); $admin = User::factory()->create(); $admin->assignRole('admin');
         $this->amis($a, $b);
-        Follow::create(['follower_id' => $a->id, 'following_id' => $b->id]);
         $liste = FriendList::create(['user_id' => $a->id, 'name' => 'Proches']);
         FriendListMember::create(['friend_list_id' => $liste->id, 'user_id' => $b->id]);
 
@@ -219,7 +254,9 @@ class CoeurSocialTest extends TestCase
         $this->assertSame(0, Friendship::count());
         $this->assertSame(0, Follow::count());
         $this->assertSame(0, FriendListMember::count());
-        $this->actingAs($b)->post("/friends/{$a->id}/send")->assertForbidden();
+        $this->assertSame(0, $a->fresh()->followers_count);
+        $this->assertSame(0, $b->fresh()->followers_count);
+        $this->actingAs($b)->post("/users/{$a->id}/follow")->assertForbidden();
         $this->actingAs($a)->post("/users/{$admin->id}/block")->assertForbidden();
         $this->actingAs($a)->post("/users/{$b->id}/unblock")->assertSuccessful();
         $this->assertSame(0, UserBlock::count());

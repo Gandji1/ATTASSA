@@ -20,18 +20,22 @@
         </div>
         <div class="px-4 pb-4 space-y-3">
             @if($ouvert && $profile->bio)<p class="text-sm">{{ $profile->bio }}</p>@endif
-            @if($ouvert)<div class="text-sm text-muted">{{ $amis }} ami{{ $amis > 1 ? 's' : '' }}</div>@endif
+            {{-- Le nombre d'abonnés se voit sans compte : c'est la carte de visite du créateur --}}
+            <div class="text-sm flex flex-wrap items-center gap-x-3">
+                <span><b>{{ $profile->followers_count }}</b> <span class="text-muted">abonné{{ $profile->followers_count > 1 ? 's' : '' }}</span></span>
+                <span><b>{{ $profile->following_count }}</b> <span class="text-muted">abonnement{{ $profile->following_count > 1 ? 's' : '' }}</span></span>
+                @if($ouvert)<span><b>{{ $amis }}</b> <span class="text-muted">ami{{ $amis > 1 ? 's' : '' }}</span></span>@endif
+            </div>
             <div class="flex flex-wrap gap-2">
-                <button type="button" class="btn btn-primary" @click="$store.login.ask('ajouter {{ addslashes($profile->first_name) }} en ami')" x-data><x-icon name="plus" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Ajouter</button>
+                <button type="button" class="btn btn-primary" @click="$store.login.ask('vous abonner à {{ addslashes($profile->first_name) }}')" x-data><x-icon name="plus" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> S'abonner</button>
                 <button type="button" class="btn btn-ghost" @click="$store.login.ask('écrire à {{ addslashes($profile->first_name) }}')" x-data><x-icon name="message" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Message</button>
-                <button type="button" class="btn btn-ghost" @click="$store.login.ask('suivre {{ addslashes($profile->first_name) }}')" x-data><x-icon name="bell" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Suivre</button>
             </div>
         </div>
     </div>
 
     <div class="px-3 sm:px-0 mt-4 space-y-4">
         @if(! $ouvert)
-            <x-empty icon="🔒" title="Ce profil n'est pas public" text="Connectez-vous pour envoyer une demande d'ami." href="{{ route('auth.login', ['next' => request()->getRequestUri()]) }}" action="Se connecter" />
+            <x-empty icon="🔒" title="Ce profil n'est pas public" text="Connectez-vous pour vous abonner à ce compte." href="{{ route('auth.login', ['next' => request()->getRequestUri()]) }}" action="Se connecter" />
         @elseif($posts->isEmpty())
             <x-empty icon="📰" title="Aucune publication publique" text="Cette personne n'a encore rien partagé avec tout le monde." />
         @else

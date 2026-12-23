@@ -154,6 +154,12 @@ class User extends Authenticatable
     public function following() { return $this->belongsToMany(User::class, 'follows', 'follower_id', 'following_id'); }
     public function followers() { return $this->belongsToMany(User::class, 'follows', 'following_id', 'follower_id'); }
 
+    /** Suis-je abonné à cette personne ? */
+    public function isFollowing(User $autre): bool
+    {
+        return \App\Models\Follow::where(['follower_id' => $this->id, 'following_id' => $autre->id])->exists();
+    }
+
     public function blockedUsers() { return $this->hasMany(UserBlock::class, 'blocker_id'); }
     public function blockedBy()    { return $this->hasMany(UserBlock::class, 'blocked_id'); }
     public function restrictions() { return $this->hasMany(UserRestriction::class); }

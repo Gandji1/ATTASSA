@@ -1,43 +1,38 @@
 <?php
 namespace App\Services;
 
-use App\Models\Friendship;
 use App\Models\Post;
 use App\Models\User;
 use Illuminate\Pagination\LengthAwarePaginator;
 
 class ProfileService
 {
-    public function __construct(private FriendService $friendService, private FeedService $feed) {}
+    public function __construct(private FriendService $friendService, private FeedService $feed, private FollowService $follows) {}
 
     public function getProfileData(User $profile, User $viewer): array
     {
         $is_owner = $profile->id === $viewer->id;
         $access   = $profile->visibleTo($viewer);
 
-        $friendship_status = null;   // friends | sent | received | declined
+        // Il n'y a plus de demande d'ami : on s'abonne, et un abonnement réciproque vaut amitié.
+        $friendship_status = null;   // friends | null
         $friendship_id     = null;
-        $is_friend = $is_following = $is_muted = $is_restricted = $is_blocked_by_me = false;
+        $is_friend = $is_following = $follows_me = $is_muted = $is_restricted = $is_blocked_by_me = false;
 
         if (! $is_owner) {
-            $friendship = Friendship::where(fn ($q) => $q->where('sender_id', $viewer->id)->where('receiver_id', $profile->id))
-                ->orWhere(fn ($q) => $q->where('sender_id', $profile->id)->where('receiver_id', $viewer->id))->first();
+            $relation     = $this->follows->etat($viewer, $profile);
+            $is_following = $relation['following'];
+            $follows_me   = $relation['follows_me'];
+            $is_friend    = $relation['friends'];
+            $friendship_status = $is_friend ? 'friends' : null;
 
-            if ($friendship) {
-                $friendship_id = $friendship->id;
-                $friendship_status = match (true) {
-                    $friendship->status === 'accepted' => 'friends',
-                    $friendship->status === 'pending' && $friendship->sender_id === $viewer->id => 'sent',
-                    $friendship->status === 'pending' => 'received',
-                    default => 'declined',
-                };
-            }
-            $is_friend        = $friendship_status === 'friends';
-            $is_following     = $viewer->following()->where('users.id', $profile->id)->exists();
             $is_muted         = $viewer->mutedUsers()->where('muted_user_id', $profile->id)->exists();
             $is_restricted    = $viewer->hasRestricted($profile);
             $is_blocked_by_me = $viewer->hasBlockedUser($profile);
         }
+
+        $followers_count = (int) $profile->followers_count;
+        $following_count = (int) $profile->following_count;
 
         $can_view = $access['profile'];
 
@@ -51,6 +46,7 @@ class ProfileService
 
         return compact(
             'profile', 'is_owner', 'friendship_status', 'friendship_id', 'is_friend', 'is_following',
+            'follows_me', 'followers_count', 'following_count',
             'is_muted', 'is_restricted', 'is_blocked_by_me', 'mutual_friends', 'friends_count',
             'posts', 'can_view', 'work_education', 'story_highlights'
         );

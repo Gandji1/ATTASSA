@@ -1532,6 +1532,39 @@ Alpine.data('listingMedia', (max = 10, existing = 0) => ({
 }));
 
 /* ─────────────────────────────────────────────────────────────
+   COMPOSANT : BOUTON S'ABONNER
+───────────────────────────────────────────────────────────── */
+Alpine.data('followButton', (userId, following, followsMe, friends) => ({
+    suivi: following,
+    meSuit: followsMe,
+    amis: friends,
+    busy: false,
+    get label() {
+        if (this.suivi) return this.amis ? 'Amis' : 'Abonné(e)';
+        return this.meSuit ? 'Suivre en retour' : "S'abonner";
+    },
+    async toggle() {
+        if (this.busy) return;
+        if (this.suivi && !confirm(this.amis ? 'Vous ne serez plus amis. Continuer ?' : 'Se désabonner ?')) return;
+        this.busy = true;
+        const avant = this.suivi;
+        try {
+            const d = await act(`/users/${userId}/${avant ? 'unfollow' : 'follow'}`);
+            this.suivi = !!d.following;
+            this.meSuit = !!d.follows_me;
+            this.amis = !!d.friends;
+            // Met à jour le compteur affiché sur la page du profil, s'il y est
+            const c = document.querySelector(`[data-followers-count="${userId}"]`);
+            if (c && d.followers_count !== undefined) c.textContent = d.followers_count;
+            if (!avant) window.toast?.(d.friends ? 'Vous êtes maintenant amis' : 'Abonnement enregistré', 'success');
+        } catch (e) {
+            window.toast?.(e?.message || 'Action impossible', 'error');
+        }
+        this.busy = false;
+    },
+}));
+
+/* ─────────────────────────────────────────────────────────────
    COMPOSANT : RÉACTIONS
 ───────────────────────────────────────────────────────────── */
 Alpine.data('reactions', (postId, initialType, initialCount) => ({

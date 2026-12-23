@@ -25,8 +25,7 @@ class FriendService
     {
         $friendIds = $user->friends()->pluck('users.id');
         $excludeIds = $friendIds
-            ->merge($user->sentFriendRequests()->pluck('receiver_id'))
-            ->merge($user->receivedFriendRequests()->pluck('sender_id'))
+            ->merge($user->following()->pluck('users.id'))      // déjà abonné : rien à suggérer
             ->merge($user->blockedUsers()->pluck('blocked_id'))
             ->push($user->id);
 
@@ -39,7 +38,9 @@ class FriendService
 
         $suggestions = $friendOfFriends->limit($limit)->get();
         if ($suggestions->count() < $limit) {
-            $extra = User::whereNotIn('id', $excludeIds->merge($suggestions->pluck('id')))->where('is_active', true)->inRandomOrder()->limit($limit - $suggestions->count())->get();
+            // Puis les comptes les plus suivis : c'est ce qu'on découvre en premier sur TikTok
+            $extra = User::whereNotIn('id', $excludeIds->merge($suggestions->pluck('id')))->where('is_active', true)
+                ->orderByDesc('followers_count')->limit($limit - $suggestions->count())->get();
             $suggestions = $suggestions->merge($extra);
         }
         return $suggestions;

@@ -101,7 +101,7 @@
                     </div>
                     <p class="text-xs text-muted">{{ '@'.$u->username }}</p>
                 </div>
-                <button onclick="fetch('/friends/{{ $u->id }}/send',{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}'}}).then(()=>this.textContent='✓').then(()=>this.disabled=true)" class="btn btn-ghost btn-sm text-accent border border-accent/20">+ Ajouter</button>
+                <x-follow-button :user="$u" :following="auth()->user()?->isFollowing($u) ?? false" small />
             </div>
             @endforeach
         </div>

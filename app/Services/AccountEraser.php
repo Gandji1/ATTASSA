@@ -109,6 +109,11 @@ class AccountEraser
             $touchedGroups = DB::table('group_members')->where('user_id', $id)->pluck('group_id');
 
             // ── 4. Suppression des données personnelles (les FK en cascade font le reste) ────
+            // Les abonnés/abonnements de ce compte disparaissent : on note qui doit être recompté
+            $aRecompter = DB::table('follows')->where('follower_id', $id)->pluck('following_id')
+                ->merge(DB::table('follows')->where('following_id', $id)->pluck('follower_id'))
+                ->unique()->values()->all();
+
             DB::table('posts')->where('user_id', $id)->delete();          // médias, sondages, commentaires liés (cascade)
             foreach ([
                 'comments' => 'user_id', 'reactions' => 'user_id', 'poll_votes' => 'user_id', 'hidden_posts' => 'user_id',
@@ -134,6 +139,9 @@ class AccountEraser
                     DB::table($table)->where($col, $id)->delete();
                 }
             }
+            // Compteurs d'abonnés des personnes concernées, remis d'aplomb
+            app(\App\Services\FollowService::class)->recalculer($aRecompter);
+
             DB::table('notifications')->where('notifiable_type', User::class)->where('notifiable_id', $id)->delete();
             DB::table('personal_access_tokens')->where('tokenable_type', User::class)->where('tokenable_id', $id)->delete();
             DB::table('model_has_roles')->where('model_type', User::class)->where('model_id', $id)->delete();

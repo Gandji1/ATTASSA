@@ -639,6 +639,8 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
 
     // ─── Profil public (toujours en DERNIER : capture /{username}) ────────
     Route::get('/{identifier}/friends', [ProfileController::class, 'friends'])->name('profile.friends');
+    Route::get('/{identifier}/abonnes', [ProfileController::class, 'followers'])->name('profile.followers');
+    Route::get('/{identifier}/abonnements', [ProfileController::class, 'followingList'])->name('profile.following');
     Route::get('/{identifier}/photos', [ProfileController::class, 'photos'])->name('profile.photos');
     Route::get('/{identifier}/videos', [ProfileController::class, 'videos'])->name('profile.videos');
     Route::get('/{identifier}/audios', [ProfileController::class, 'audios'])->name('profile.audios');
