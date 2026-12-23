@@ -27,10 +27,11 @@ class PlatformRevenue extends Model
         'publicite'        => 'Campagnes publicitaires',
         'frais_retrait'    => 'Frais de retrait',
         'credit_offert'    => 'Crédits offerts (dépense)',
+        'gains_createurs'  => 'Gains versés aux créateurs (dépense)',
     ];
 
     /** Ce que la plateforme garde pour elle, par opposition aux sommes reversées aux membres. */
-    public const DEPENSES = ['credit_offert'];
+    public const DEPENSES = ['credit_offert', 'gains_createurs'];
 
     public function payer() { return $this->belongsTo(User::class, 'payer_id'); }
     public function payee() { return $this->belongsTo(User::class, 'payee_id'); }

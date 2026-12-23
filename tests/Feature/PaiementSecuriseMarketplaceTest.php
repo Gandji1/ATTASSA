@@ -236,4 +236,32 @@ class PaiementSecuriseMarketplaceTest extends TestCase
     {
         $this->actingAs($this->acheteur)->get("/marketplace/{$this->annonce->id}")->assertOk()->assertSee('Payer en sécurité avec Attasa Pay');
     }
+
+    /** Taux réglé à 0 % : la vente doit tout de même figurer au registre, sinon elle n'existe nulle part. */
+    public function test_une_vente_sans_commission_figure_quand_meme_au_registre(): void
+    {
+        config(['monetization.marketplace.fee_percent' => 0, 'monetization.marketplace.min_fee' => 0]);
+        $commande = $this->payer();
+        $this->assertEqualsWithDelta(0.0, (float) $commande->commission, 0.01);
+
+        app(MarketplaceOrderService::class)->confirm($commande->fresh(), $this->acheteur);
+
+        $ligne = \App\Models\PlatformRevenue::where('reference', $commande->reference)->firstOrFail();
+        $this->assertSame('vente_marketplace', $ligne->source);
+        $this->assertEqualsWithDelta(10000.0, (float) $ligne->gross, 0.01);
+        $this->assertEqualsWithDelta(10000.0, (float) $ligne->payee_amount, 0.01);
+        $this->assertEqualsWithDelta(0.0, (float) $ligne->commission, 0.01);
+    }
+
+    /** Achat remboursé : le registre doit montrer que l'acheteur a payé puis tout récupéré. */
+    public function test_un_achat_rembourse_laisse_une_ecriture_equilibree(): void
+    {
+        $commande = $this->payer();
+        app(MarketplaceOrderService::class)->cancel($commande->fresh(), $this->vendeur);
+
+        $ligne = \App\Models\PlatformRevenue::where('reference', $commande->reference)->firstOrFail();
+        $this->assertEqualsWithDelta(10000.0, (float) $ligne->gross, 0.01);
+        $this->assertEqualsWithDelta(10000.0, (float) $ligne->payee_amount, 0.01);
+        $this->assertEqualsWithDelta(0.0, (float) $ligne->commission, 0.01);
+    }
 }

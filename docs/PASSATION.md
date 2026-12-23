@@ -36,6 +36,54 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2027-01-28 — Recensement de toutes les entrées d'argent et séparation recettes / argent des membres
+
+**Demandé** : recenser toutes les sources d'entrée d'argent, de reversement et de commission, vérifier que tout
+est en place selon la logique « l'argent des membres n'est pas une recette », corriger ce qui manque.
+
+**Recensement des flux** (tout passe par `wallets` et `wallet_transactions`) :
+
+| Flux | Mécanisme | Au registre |
+|---|---|---|
+| Recharge par passerelle | `TopupService` → crédit du portefeuille | Non, et c'est juste : c'est l'argent du membre |
+| Cadeaux de live, pourboires, étoiles, abonnements de pages | `Wallet::transfer` | Oui |
+| Transfert entre membres | `Wallet::transfer`, commission nulle | Oui |
+| Boost, campagne publicitaire | débit puis `inscrireRecette` | Oui, dès le lancement |
+| Vente Marketplace | séquestre puis libération | Oui (corrigé) |
+| Billet d'événement | débit puis règlement | Oui (corrigé) |
+| Frais de retrait | `WithdrawalService` | Oui |
+| Crédit offert par l'administration | `FinanceController@grantCredit` | Oui, en charge |
+| Gains créateurs (vues) | `CreatorEarningsService` | **Non → corrigé** |
+
+**Quatre défauts trouvés et corrigés**
+1. **Les gains versés aux créateurs n'étaient nulle part.** La plateforme crédite les créateurs à la vue, de sa
+   poche, sans aucune écriture : sa plus grosse dépense récurrente était invisible et le résultat surévalué.
+   Nouvelle catégorie de charge `gains_createurs`, inscrite à chaque versement.
+2. **Une vente Marketplace sans commission ne laissait aucune trace** (`if ($o->commission > 0)`), de même pour
+   un billet d'événement. Écriture désormais systématique.
+3. **Un achat ou un billet remboursé ne laissait aucune trace non plus** : l'écriture dit maintenant que le
+   membre a payé puis tout récupéré (payé = reversé, gardé = 0).
+4. **Bogue dans la page Comptabilité livrée la veille** : les charges sont enregistrées en négatif, et le
+   résultat faisait `recettes − charges`, donc les ADDITIONNAIT. 1 000 de recettes et 500 de charges donnaient
+   1 500 au lieu de 500. Corrigé, avec un test qui vérifie le signe.
+
+**Séparation demandée, en haut de la page Comptabilité** — « Ce qui appartient à Attasa, et ce qui ne lui
+appartient pas » : la caisse réelle (encaissé par les passerelles moins les retraits payés), ce qui est dû aux
+membres (portefeuilles, séquestre, budgets de boost non consommés, retraits en attente) et la différence,
+« Disponible pour la plateforme ». Un avertissement s'affiche si cette différence devient négative, avec ses
+trois causes possibles. Les gains comptables cumulés sont rappelés à côté, car ce n'est pas la même chose.
+
+**Point de méthode, à garder en tête** : le budget d'un boost est encaissé dès le lancement mais n'est une
+recette qu'à mesure de sa diffusion, parce que la part non consommée est **remboursée** à l'annonceur
+(références `ADREFUND-`). La colonne « payé par les membres » montre le budget retenu, « gardé par Attasa » la
+part réellement acquise.
+
+**Vérifié** : suite PHPUnit complète, `npm run build`, CI GitHub, déploiement Coolify des 4 applications en
+`running:healthy`. Au navigateur : les trois cases de la séparation, l'avertissement, la catégorie « Gains
+versés aux créateurs » et le résultat au bon signe.
+
+**Commit** : `COMMIT_S6`.
+
 ### 2027-01-27 — Frais de retrait réglables : le formulaire des taux était bloqué par le navigateur
 
 **Demandé** : pouvoir fixer soi-même le pourcentage des frais de retrait dans l'administration.

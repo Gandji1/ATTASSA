@@ -30,8 +30,47 @@
         <div class="card card-body text-center"><p class="text-xl font-bold">{{ $xof($totaux['paye_par_les_membres']) }}</p><p class="text-xs text-muted">XOF payés par les membres</p></div>
         <div class="card card-body text-center"><p class="text-xl font-bold">{{ $xof($totaux['reverse_aux_membres']) }}</p><p class="text-xs text-muted">XOF reversés aux membres</p></div>
         <div class="card card-body text-center"><p class="text-xl font-bold text-green-600">{{ $xof($totaux['recettes']) }}</p><p class="text-xs text-muted">XOF de recettes</p></div>
-        <div class="card card-body text-center"><p class="text-xl font-bold" style="color:#b91c1c">{{ $xof($totaux['charges']) }}</p><p class="text-xs text-muted">XOF de charges</p></div>
+        <div class="card card-body text-center"><p class="text-xl font-bold" style="color:#b91c1c">− {{ $xof($totaux['charges']) }}</p><p class="text-xs text-muted">XOF de charges</p></div>
         <div class="card card-body text-center"><p class="text-xl font-bold text-primary">{{ $xof($totaux['resultat']) }}</p><p class="text-xs text-muted">XOF de résultat {{ $libellePeriode }}</p></div>
+    </div>
+
+    {{-- La séparation : la caisse, ce qu'on doit, ce qui nous reste --}}
+    <div class="card card-body mb-6">
+        <h3 class="font-bold mb-1">Ce qui appartient à Attasa, et ce qui ne lui appartient pas</h3>
+        <p class="text-xs text-muted mb-3">
+            Depuis le début, tous comptes confondus. Tout l'argent est sur les mêmes comptes de paiement, mais une
+            partie seulement est à la plateforme : le reste est l'argent des membres, qu'ils peuvent retirer à tout moment.
+        </p>
+        <div class="grid sm:grid-cols-3 gap-3">
+            <div class="p-3 rounded-xl bg-surface">
+                <p class="text-xs text-muted">Entré par les passerelles, moins les retraits payés</p>
+                <p class="text-lg font-bold">{{ $xof($disponible['caisse']) }} XOF</p>
+                <p class="text-[11px] text-muted mt-1">{{ $xof($disponible['entre']) }} encaissés − {{ $xof($disponible['sorti']) }} versés</p>
+            </div>
+            <div class="p-3 rounded-xl bg-surface">
+                <p class="text-xs text-muted">Dû aux membres (à rendre ou à verser)</p>
+                <p class="text-lg font-bold" style="color:#b91c1c">− {{ $xof($disponible['du']) }} XOF</p>
+                <p class="text-[11px] text-muted mt-1">portefeuilles, séquestre, budgets non consommés, retraits en attente</p>
+            </div>
+            <div class="p-3 rounded-xl" style="background:rgba(16,185,129,.08)">
+                <p class="text-xs text-muted">Disponible pour la plateforme</p>
+                <p class="text-lg font-bold {{ $disponible['a_nous'] >= 0 ? 'text-green-700' : '' }}" @if($disponible['a_nous'] < 0) style="color:#b91c1c" @endif>{{ $xof($disponible['a_nous']) }} XOF</p>
+                <p class="text-[11px] text-muted mt-1">ce qui reste une fois tout l'argent des membres rendu</p>
+            </div>
+        </div>
+        @if($disponible['a_nous'] < 0)
+        <p class="text-sm mt-3 p-3 rounded-xl" style="background:rgba(185,28,28,.08);color:#b91c1c">
+            <b>Attention :</b> la plateforme doit aux membres plus qu'elle n'a réellement encaissé par les passerelles.
+            Trois causes possibles : des gains versés aux créateurs supérieurs aux recettes, des crédits offerts depuis
+            l'administration, ou des soldes créés sans passer par une passerelle de paiement. À regarder avant
+            d'accepter de gros retraits.
+        </p>
+        @endif
+        <p class="text-xs text-muted mt-3">
+            Gains cumulés depuis le début (recettes moins charges) : <b>{{ $xof($disponible['gains']) }} XOF</b>.
+            C'est le bénéfice comptable ; la case verte ci-dessus est l'argent réellement disponible, qui en diffère
+            tant que des membres n'ont pas encore retiré leurs gains.
+        </p>
     </div>
 
     {{-- Produits par catégorie --}}

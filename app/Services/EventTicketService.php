@@ -54,6 +54,10 @@ class EventTicketService
             if (! $g || ! $g->ticket_paid || $g->ticket_settled_at || $g->ticket_refunded_at || ! $g->ticket_amount) return 0.0;
             $amount = (float) $g->ticket_amount;
             Wallet::forUser($g->user)->credit($amount, "Remboursement du billet : {$g->event->title}", $g->ticket_reference.'-RF');
+            // Billet remboursé : payé puis entièrement rendu, la plateforme ne garde rien.
+            \App\Models\PlatformRevenue::inscrire('billet_evenement', (string) $g->ticket_reference, [
+                'gross' => $amount, 'payee_amount' => $amount, 'commission' => 0.0,
+            ], $g->user_id, $g->user_id);
             $g->update(['ticket_paid' => false, 'ticket_refunded_at' => now()]);
             return $amount;
         });
@@ -87,12 +91,10 @@ class EventTicketService
                     if ($net > 0) Wallet::forUser($organizer)->credit($net, "Billet vendu : {$event->title}", $locked->ticket_reference.'-CR');
                     $locked->update(['ticket_settled_at' => now()]);
                     $commission = round((float) $locked->ticket_amount - $net, 2);
-                    if ($commission > 0) {
-                        \App\Models\PlatformRevenue::create([
-                            'source' => 'billet_evenement', 'reference' => $locked->ticket_reference, 'payer_id' => $locked->user_id, 'payee_id' => $organizer->id,
-                            'gross' => $locked->ticket_amount, 'payee_amount' => $net, 'commission' => $commission,
-                        ]);
-                    }
+                    // Écriture systématique, commission nulle comprise : tout billet payé figure au registre.
+                    \App\Models\PlatformRevenue::inscrire('billet_evenement', (string) $locked->ticket_reference, [
+                        'gross' => (float) $locked->ticket_amount, 'payee_amount' => $net, 'commission' => $commission,
+                    ], $locked->user_id, $organizer->id);
                     if ($net > 0 && $g->user) $organizer->notify(new MoneyReceived($g->user, $net, 'event_ticket'));
                     $n++;
                 });

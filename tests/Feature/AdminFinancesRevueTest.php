@@ -153,4 +153,28 @@ class AdminFinancesRevueTest extends TestCase
         }
         $this->assertSame([], $bloquants, "Champs que le navigateur refuserait :\n".implode("\n", $bloquants));
     }
+
+    /** Les gains versés aux créateurs sortent de la poche d'Attasa : ce doit être une charge, pas un oubli. */
+    public function test_les_gains_verses_aux_createurs_sont_une_charge(): void
+    {
+        $admin = $this->compte('admin');
+        $createur = User::factory()->create();
+        $createur->assignRole('user');
+        \App\Models\PlatformRevenue::inscrire('gains_createurs', 'CREATOR-TEST-1', [
+            'gross' => 0, 'payee_amount' => 4000, 'commission' => -4000,
+        ], null, $createur->id);
+        \App\Models\PlatformRevenue::inscrire('cadeau_live', 'GIFT-TEST-1', [
+            'gross' => 10000, 'payee_amount' => 8000, 'commission' => 2000,
+        ], $createur->id, $createur->id);
+
+        $r = $this->actingAs($admin)->get('/admin/comptabilite?periode=tout')->assertOk();
+        $r->assertSee('Gains versés aux créateurs (dépense)', false);
+        $r->assertSee('Ce qui appartient à Attasa', false);
+
+        // Recettes 2 000, charges 4 000 : le résultat doit être négatif, jamais 6 000.
+        $t = $r->viewData('totaux');
+        $this->assertEqualsWithDelta(2000.0, $t['recettes'], 0.01);
+        $this->assertEqualsWithDelta(4000.0, $t['charges'], 0.01);
+        $this->assertEqualsWithDelta(-2000.0, $t['resultat'], 0.01);
+    }
 }

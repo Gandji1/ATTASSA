@@ -87,7 +87,12 @@ class CreatorEarningsService
                 $ligne->save();
 
                 if ($amount > 0) {
-                    Wallet::forUser($p->user)->credit($amount, 'Gains créateur ('.($source === 'reels' ? 'Reels' : 'Watch').') — '.number_format($delta, 0, ',', ' ').' vues', 'CREATOR-'.$p->user_id.'-'.$source.'-'.$today.'-'.$ligne->id.'-'.$ligne->views);
+                    $ref = 'CREATOR-'.$p->user_id.'-'.$source.'-'.$today.'-'.$ligne->id.'-'.$ligne->views;
+                    Wallet::forUser($p->user)->credit($amount, 'Gains créateur ('.($source === 'reels' ? 'Reels' : 'Watch').') — '.number_format($delta, 0, ',', ' ').' vues', $ref);
+                    // Argent que la plateforme verse de sa poche : une charge, inscrite comme telle au registre.
+                    \App\Models\PlatformRevenue::inscrire('gains_createurs', $ref, [
+                        'gross' => 0, 'payee_amount' => $amount, 'commission' => -1 * $amount,
+                    ], null, $p->user_id);
                 }
                 $p->{$col} = $vues[$source];
                 $versé += $amount;

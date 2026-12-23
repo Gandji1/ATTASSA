@@ -35,16 +35,17 @@ class ComptabiliteController extends Controller
         $periode = array_key_exists((string) $request->query('periode'), self::PERIODES) ? (string) $request->query('periode') : 'mois';
         [$depuis, $libellePeriode] = $this->bornes($periode);
 
-        $journal = $this->journal($depuis)->paginate(40)->withQueryString();
+        $journal     = $this->journal($depuis)->paginate(40)->withQueryString();
+        $engagements = $this->engagements();
 
-        return view('admin.comptabilite.index', [
+        return view('admin.comptabilite.index', ['disponible' => $this->disponible($engagements)] + [
             'periode'        => $periode,
             'periodes'       => self::PERIODES,
             'libellePeriode' => $libellePeriode,
             'produits'       => $this->produits($depuis),
             'totaux'         => $this->totaux($depuis),
             'tresorerie'     => $this->tresorerie($depuis),
-            'engagements'    => $this->engagements(),
+            'engagements'    => $engagements,
             'journal'        => $journal,
             'controle'       => $this->controle(),
         ]);
@@ -115,7 +116,9 @@ class ComptabiliteController extends Controller
     {
         $base = fn () => PlatformRevenue::query()->when($depuis, fn ($q) => $q->where('created_at', '>=', $depuis));
         $recettes = (float) $base()->whereNotIn('source', PlatformRevenue::DEPENSES)->sum('commission');
-        $charges  = (float) $base()->whereIn('source', PlatformRevenue::DEPENSES)->sum('commission');
+        // Une charge est enregistrée en négatif (crédit offert, gains créateurs) : on la présente en valeur
+        // absolue et on la RETRANCHE des recettes. Additionner les deux gonflerait le résultat.
+        $charges = abs((float) $base()->whereIn('source', PlatformRevenue::DEPENSES)->sum('commission'));
 
         return [
             'paye_par_les_membres' => (float) $base()->whereNotIn('source', PlatformRevenue::DEPENSES)->sum('gross'),
@@ -157,6 +160,30 @@ class ComptabiliteController extends Controller
                 (float) (clone $boostsVivants)->selectRaw('COALESCE(SUM(GREATEST(budget_held - spent, 0)), 0) as t')->value('t')
                 + (float) (clone $campsVivantes)->selectRaw('COALESCE(SUM(GREATEST(budget_held - total_spent, 0)), 0) as t')->value('t'), 2),
             'retraits_en_attente' => (float) WithdrawalRequest::whereIn('status', ['pending', 'processing'])->sum('amount'),
+        ];
+    }
+
+    /**
+     * La séparation demandée : d'un côté la caisse réelle (tout ce qui est entré par les passerelles depuis
+     * le début, moins tout ce qui est sorti vers les comptes Mobile Money), de l'autre ce que la plateforme
+     * doit encore aux membres. La différence est ce qui lui appartient vraiment et qu'elle peut dépenser.
+     */
+    private function disponible(array $engagements): array
+    {
+        $entre = (float) PaymentTransaction::where('status', 'succeeded')->sum('amount');
+        $sorti = (float) WithdrawalRequest::where('status', 'paid')->sum('net_amount');
+        $caisse = round($entre - $sorti, 2);
+        $du     = round(array_sum([$engagements['portefeuilles'], $engagements['sequestre'],
+                                   $engagements['budgets_pub'], $engagements['retraits_en_attente']]), 2);
+
+        return [
+            'entre'   => $entre,
+            'sorti'   => $sorti,
+            'caisse'  => $caisse,
+            'du'      => $du,
+            'a_nous'  => round($caisse - $du, 2),
+            'gains'   => round((float) PlatformRevenue::whereNotIn('source', PlatformRevenue::DEPENSES)->sum('commission')
+                              - abs((float) PlatformRevenue::whereIn('source', PlatformRevenue::DEPENSES)->sum('commission')), 2),
         ];
     }
 

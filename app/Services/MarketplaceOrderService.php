@@ -193,10 +193,11 @@ class MarketplaceOrderService
             $guard($o);
             $ref = $o->reference;
             Wallet::forUser($o->seller)->credit((float) $o->seller_amount, "Vente sécurisée : {$o->listing->title}", $ref.'-CR');
-            if ((float) $o->commission > 0) {
-                PlatformRevenue::create(['source' => 'vente_marketplace', 'reference' => $ref, 'payer_id' => $o->buyer_id, 'payee_id' => $o->seller_id,
-                    'gross' => $o->amount, 'payee_amount' => $o->seller_amount, 'commission' => $o->commission]);
-            }
+            // Écriture systématique : le registre doit contenir tout ce qu'un acheteur a payé, même si
+            // la commission est nulle (taux réglé à 0 %), sinon la vente n'existe nulle part en comptabilité.
+            PlatformRevenue::inscrire('vente_marketplace', $ref, [
+                'gross' => (float) $o->amount, 'payee_amount' => (float) $o->seller_amount, 'commission' => (float) $o->commission,
+            ], $o->buyer_id, $o->seller_id);
             $o->update(['status' => 'released', 'closed_reason' => $reason, 'released_at' => now(), 'release_at' => null] + $extra);
             $o->listing->update(['status' => 'sold', 'sold_at' => now(), 'sold_to_id' => $o->buyer_id]);
         });
@@ -211,6 +212,10 @@ class MarketplaceOrderService
         $o = $this->transition($order, function (MarketplaceOrder $o) use ($reason, $guard, $extra) {
             $guard($o);
             Wallet::forUser($o->buyer)->credit((float) $o->amount, "Remboursement : {$o->listing->title}", $o->reference.'-RF');
+            // Achat annulé : l'acheteur a bien payé puis tout récupéré. La plateforme ne garde rien.
+            PlatformRevenue::inscrire('vente_marketplace', $o->reference, [
+                'gross' => (float) $o->amount, 'payee_amount' => (float) $o->amount, 'commission' => 0.0,
+            ], $o->buyer_id, $o->buyer_id);
             $o->update(['status' => 'refunded', 'closed_reason' => $reason, 'refunded_at' => now(), 'release_at' => null] + $extra);
             if ($o->listing->status === 'reserved' && $o->listing->sold_to_id === $o->buyer_id) {
                 $o->listing->update(['status' => 'active', 'sold_to_id' => null]);
