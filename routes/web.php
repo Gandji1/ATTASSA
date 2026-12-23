@@ -124,6 +124,19 @@ Route::middleware('throttle:global')->group(function () {
     Route::get('/boosts/{boost}/whatsapp', [AdController::class, 'whatsappClick'])->whereNumber('boost')->middleware('throttle:ads')->name('boosts.whatsapp');
     Route::get('/pages', [PageController::class, 'index'])->name('pages.index');
     Route::get('/pages/{page}', [PageController::class, 'show'])->where('page', '^(?!create$)[^/]+$')->name('pages.show');
+    // Liens partagés : lisibles sans compte (un visiteur voit, la connexion est demandée à l'action). Les membres gardent leurs pages habituelles.
+    Route::get('/posts/{post}', [PostController::class, 'show'])->whereNumber('post')->name('posts.show');
+    Route::get('/reels', [ReelController::class, 'index'])->name('reels.index');
+    Route::get('/reels/{reel}', [ReelController::class, 'show'])->whereNumber('reel')->name('reels.show');
+    Route::get('/watch', [WatchController::class, 'index'])->name('watch.index');
+    Route::get('/marketplace', [MarketplaceController::class, 'index'])->name('marketplace.index');
+    Route::get('/marketplace/{listing}', [MarketplaceController::class, 'show'])->where('listing', '^(?!(orders|create|selling|fresh|filter)$)[^/]+$')->name('marketplace.show');
+    Route::get('/events', [EventController::class, 'index'])->name('events.index');
+    Route::get('/events/{event}', [EventController::class, 'show'])->where('event', '^(?!create$)[^/]+$')->name('events.show');
+    Route::get('/jobs', [JobController::class, 'index'])->name('jobs.index');
+    Route::get('/jobs/{job}', [JobController::class, 'show'])->where('job', '^(?!(applications|recruiter|create)$)[^/]+$')->name('jobs.show');
+    Route::get('/groups', [GroupController::class, 'index'])->name('groups.index');
+    Route::get('/groups/{group}', [GroupController::class, 'show'])->where('group', '^(?!create$)[^/]+$')->name('groups.show');
 });
 
 Route::middleware(['auth', 'throttle:global'])->group(function () {
@@ -143,7 +156,6 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::get('/posts/saved', [PostController::class, 'saved'])->name('posts.saved');
     Route::post('/posts/impressions', [PostStatsController::class, 'impressions'])->middleware('throttle:60,1')->name('posts.impressions');
     Route::get('/posts/{post}/stats', [PostStatsController::class, 'show'])->name('posts.stats');
-    Route::get('/posts/{post}', [PostController::class, 'show'])->name('posts.show');
     Route::put('/posts/{post}', [PostController::class, 'update'])->name('posts.update');
     Route::get('/posts/{post}/download/{media?}', [PostController::class, 'download'])->middleware('throttle:60,1')->whereNumber('media')->name('posts.download');
     Route::delete('/posts/{post}', [PostController::class, 'destroy'])->name('posts.destroy');
@@ -273,10 +285,8 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::post('/pages/{page}/subscribe/resume', [PageSubscriptionController::class, 'resume'])->name('pages.subscribe.resume');
 
     // ─── Groupes ──────────────────────────────────────────────────────────
-    Route::get('/groups', [GroupController::class, 'index'])->name('groups.index');
     Route::get('/groups/create', [GroupController::class, 'create'])->name('groups.create');
     Route::post('/groups', [GroupController::class, 'store'])->name('groups.store');
-    Route::get('/groups/{group}', [GroupController::class, 'show'])->name('groups.show');
     Route::get('/groups/{group}/settings', [GroupController::class, 'settings'])->name('groups.settings');
     Route::put('/groups/{group}', [GroupController::class, 'update'])->name('groups.update');
     Route::post('/groups/{group}/avatar', [GroupController::class, 'updateAvatar'])->middleware('throttle:uploads')->name('groups.avatar');
@@ -300,10 +310,8 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::delete('/groups/{group}/announcements/{post}', [GroupController::class, 'unpinAnnouncement'])->name('groups.unannounce');
 
     // ─── Événements ───────────────────────────────────────────────────────
-    Route::get('/events', [EventController::class, 'index'])->name('events.index');
     Route::post('/events', [EventController::class, 'store'])->name('events.store');
     Route::get('/events/create', [EventController::class, 'create'])->name('events.create');
-    Route::get('/events/{event}', [EventController::class, 'show'])->name('events.show');
     Route::get('/events/{event}/edit', [EventController::class, 'edit'])->name('events.edit');
     Route::put('/events/{event}', [EventController::class, 'update'])->middleware('throttle:uploads')->name('events.update');
     Route::post('/events/{event}/cancel', [EventController::class, 'cancel'])->name('events.cancel');
@@ -374,7 +382,6 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::delete('/stories/{story}', [StoryController::class, 'destroy'])->name('stories.destroy');
 
     // ─── Reels ────────────────────────────────────────────────────────────
-    Route::get('/reels', [ReelController::class, 'index'])->name('reels.index');
     Route::get('/reels/create', [ReelController::class, 'create'])->name('reels.create');
     Route::post('/reels', [ReelController::class, 'store'])->middleware('throttle:uploads')->name('reels.store');
     Route::get('/reels/drafts/{draft}', [ReelController::class, 'draft'])->name('reels.draft');
@@ -389,13 +396,11 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::delete('/sounds/{sound}', [SoundController::class, 'destroy'])->name('sounds.destroy');
     Route::post('/sounds/{sound}/favorite', [SoundController::class, 'favorite'])->name('sounds.favorite');
     Route::get('/reels/{reel}/creations', [ReelController::class, 'creations'])->whereNumber('reel')->name('reels.creations');
-    Route::get('/reels/{reel}', [ReelController::class, 'show'])->name('reels.show');
     Route::put('/reels/{reel}', [ReelController::class, 'update'])->name('reels.update');
     Route::post('/reels/{reel}/view', [ReelController::class, 'view'])->name('reels.view');
     Route::delete('/reels/{reel}', [ReelController::class, 'destroy'])->name('reels.destroy');
 
     // ─── Watch ────────────────────────────────────────────────────────────
-    Route::get('/watch', [WatchController::class, 'index'])->name('watch.index');
     Route::get('/watch/history', [WatchController::class, 'history'])->name('watch.history');
     Route::delete('/watch/history', [WatchController::class, 'clearHistory'])->name('watch.history.clear');
     Route::delete('/watch/history/{post}', [WatchController::class, 'removeFromHistory'])->name('watch.history.remove');
@@ -432,14 +437,12 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::get('/hashtags/search', [HashtagController::class, 'search'])->name('hashtags.search');
 
     // ─── Marketplace ──────────────────────────────────────────────────────
-    Route::get('/marketplace', [MarketplaceController::class, 'index'])->name('marketplace.index');
     Route::get('/marketplace/orders', [MarketplaceOrderController::class, 'index'])->name('marketplace.orders');
     Route::get('/marketplace/create', [MarketplaceController::class, 'create'])->name('marketplace.create');
     Route::get('/marketplace/selling', [MarketplaceController::class, 'seller'])->name('marketplace.seller');
     Route::get('/marketplace/fresh', [MarketplaceController::class, 'fresh'])->name('marketplace.fresh');
     Route::get('/marketplace/filter', [MarketplaceController::class, 'filter'])->name('marketplace.filter');
     Route::post('/marketplace', [MarketplaceController::class, 'store'])->middleware('throttle:uploads')->name('marketplace.store');
-    Route::get('/marketplace/{listing}', [MarketplaceController::class, 'show'])->name('marketplace.show');
     Route::get('/marketplace/{listing}/edit', [MarketplaceController::class, 'edit'])->name('marketplace.edit');
     Route::put('/marketplace/{listing}', [MarketplaceController::class, 'update'])->middleware('throttle:uploads')->name('marketplace.update');
     Route::post('/marketplace/{listing}/status', [MarketplaceController::class, 'setStatus'])->name('marketplace.status');
@@ -457,12 +460,10 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::post('/marketplace/{listing}/offer', [MarketplaceController::class, 'makeOffer'])->name('marketplace.offer');
 
     // ─── Emplois ──────────────────────────────────────────────────────────
-    Route::get('/jobs', [JobController::class, 'index'])->name('jobs.index');
     Route::get('/jobs/applications', [JobController::class, 'applications'])->name('jobs.applications');
     Route::get('/jobs/recruiter', [JobController::class, 'recruiter'])->name('jobs.recruiter');
     Route::get('/jobs/create', [JobController::class, 'create'])->name('jobs.create');
     Route::post('/jobs', [JobController::class, 'store'])->name('jobs.store');
-    Route::get('/jobs/{job}', [JobController::class, 'show'])->name('jobs.show');
     Route::get('/jobs/{job}/edit', [JobController::class, 'edit'])->name('jobs.edit');
     Route::put('/jobs/{job}', [JobController::class, 'update'])->name('jobs.update');
     Route::delete('/jobs/{job}', [JobController::class, 'destroy'])->name('jobs.destroy');

@@ -31,6 +31,7 @@ class WatchController extends Controller
 
     public function index(FeedService $feed)
     {
+        if (! Auth::check()) return redirect()->route('visiteur.videos');
         $me = Auth::user();
         $circle = fn ($q) => $q->where('posts.user_id', $me->id)
             ->orWhereIn('posts.user_id', User::friendIdsOf($me->id))

@@ -46,4 +46,7 @@
         <x-share-menu :subject="$post" variant="row" />
     </div>
 </div>
+
+{{-- Une personne qui clique sur le lien arrive directement sur la vraie page ; les robots des réseaux (qui n'exécutent pas ce script) gardent l'aperçu --}}
+<script>if (!/bot|crawl|spider|facebookexternalhit|whatsapp|telegram|preview|slurp/i.test(navigator.userAgent)) location.replace(@json(route('posts.show', $post)));</script>
 @endsection

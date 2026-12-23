@@ -24,6 +24,7 @@ class EventController extends Controller
 
     public function index()
     {
+        if (! Auth::check()) return app(\App\Http\Controllers\VisiteurController::class)->events();
         $me = Auth::user();
         $base = fn () => Event::visibleTo($me)->with('organizer:id,first_name,last_name,username,avatar');
         $responded = fn (string $status) => $base()->whereIn('events.id', EventGuest::select('event_id')->where('user_id', $me->id)->where('status', $status))
@@ -46,6 +47,7 @@ class EventController extends Controller
 
     public function show(Event $event)
     {
+        if (! Auth::check()) return app(\App\Http\Controllers\VisiteurController::class)->event($event);
         $me = Auth::user();
         // Un événement privé n'existe pas pour qui n'a pas le droit de le voir
         abort_unless($me->can('view', $event), 404);

@@ -36,6 +36,12 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2027-01-20 — Stories qui ne se publiaient pas + liens partagés ouverts sans compte (V3)
+- **Bug story** : `stories/create.blade.php` avait deux `<textarea name="text_content">` (texte + légende) ; le `FormData` envoyait la légende vide en dernier, qui écrasait le texte → `required_if:type,text` échouait et `lang/fr/validation.php` n'avait pas `required_if` (message brut « validation… »). Correctifs : champs `disabled` selon le type (texte / légende / fichier) et ~40 messages FR ajoutés (+ noms d'attributs `text_content`, `media`, `type`). Test dans `StoriesTest`.
+- **Visiteurs** : les GET `posts/{post}`, `reels`, `reels/{reel}`, `watch`, `marketplace`, `marketplace/{listing}`, `events`, `events/{event}`, `jobs`, `jobs/{job}`, `groups`, `groups/{group}` sont maintenant hors du groupe `auth` (`routes/web.php`, juste après `pages.show`). Chaque contrôleur renvoie, si `! Auth::check()`, vers `VisiteurController` (`post`, `reel`, `listing`, `events`, `event`, `jobs`, `job`, `groups`, `group`) ; les membres gardent leurs pages. Vues : `visiteur/post`, `visiteur/fiche`, `visiteur/liste`. `/reels` et `/watch` → `/videos`, `/marketplace` → `/annonces` pour un visiteur. Seul le public est montré (publication « tout le monde », annonce active hors groupe, événement/groupe publics, offre ouverte d'une page publiée) ; le reste → 404. Les boutons d'action ouvrent la fenêtre « Se connecter / Créer un compte » (`$store.login.ask`) et on revient sur la page après connexion.
+- Les pages d'aperçu `/s/publication/…` et `/s/annonce/…` redirigent les personnes (JS) vers la vraie page, les robots gardent l'aperçu OG. `RoutesProtegeesTest::PUBLIQUES` mis à jour ; test ajouté dans `VisiteursTest`.
+- Contrat de l'app installée inchangé (manifeste, `/sw.js`, start_url `/`). Finances non touchées.
+
 ### 2027-01-19 — Lives à 20 caméras : dispositions, modération par appui long, invitations persistantes (L10)
 
 - **Dispositions** (`Live::LAYOUTS` = auto, grid, split, spotlight, side, float) : jusqu'à 20 cadres, 5 par ligne dès 16

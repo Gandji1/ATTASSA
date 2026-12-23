@@ -133,6 +133,121 @@ class VisiteurController extends Controller
         return $posts;
     }
 
+    // ─── Liens partagés : tout s'ouvre sans compte, la connexion n'est demandée qu'à l'interaction ───
+
+    /** Une publication « tout le monde » : la carte complète (vidéo, photos, sondage…), les actions invitent à se connecter. */
+    public function post(Post $post)
+    {
+        $full = Post::publicToAll()->select('posts.*')->withCount(['reactions', 'allComments'])
+            ->with(['user', 'media', 'poll.options', 'postable', 'sharedPost.user', 'sharedPost.media'])->findOrFail($post->id);
+        $full->comments_count = $full->all_comments_count ?? $full->comments_count;
+        if ($full->shared_post_id && $full->sharedPost && $full->sharedPost->privacy !== 'public') {
+            $full->setRelation('sharedPost', null);
+            $full->shared_unavailable = true;
+        }
+        $share = app(\App\Services\SocialShare::class);
+
+        return view('visiteur.post', ['post' => $full, 'share' => $share]);
+    }
+
+    /** Un reel : c'est la page de sa publication (vidéo en lecture, connexion demandée pour réagir). */
+    public function reel(\App\Models\Reel $reel)
+    {
+        abort_unless($reel->post_id, 404);
+        return redirect()->route('posts.show', $reel->post_id);
+    }
+
+    /** Une annonce en ligne (hors groupe) : photos, prix, vendeur ; acheter, contacter ou négocier demande un compte. */
+    public function listing(MarketplaceListing $listing)
+    {
+        $l = $this->listingsQuery(null)->whereKey($listing->id)->firstOrFail();
+        $images = $l->images->map(fn ($i) => $i->thumbnail_url ?? $i->url ?? null)->filter()->values()->all();
+
+        return view('visiteur.fiche', [
+            'titre'  => $l->title,
+            'image'  => $images[0] ?? null, 'galerie' => array_slice($images, 1, 5),
+            'badges' => array_filter([number_format((float) $l->price, 0, ',', ' ').' '.($l->currency ?: 'XOF'), $l->price_negotiable ? 'Prix négociable' : null, $l->status === 'reserved' ? 'Réservé' : null]),
+            'infos'  => array_filter([$l->location_name ? '📍 '.$l->location_name : null, 'Vendu par '.($l->seller?->full_name ?? 'un membre')]),
+            'texte'  => $l->description,
+            'actions' => [['Acheter / Contacter le vendeur', 'acheter ou contacter le vendeur'], ['Faire une offre', 'faire une offre']],
+            'retour' => ['Toutes les annonces', route('visiteur.marketplace')],
+            'og'     => ['type' => 'product', 'lien' => route('marketplace.show', $l), 'image' => app(\App\Services\SocialShare::class)->imageUrl($l)],
+        ]);
+    }
+
+    /** Événements publics à venir. */
+    public function events()
+    {
+        $items = \App\Models\Event::public()->where('is_cancelled', false)->where('starts_at', '>', now()->subHours(3))->orderBy('starts_at')->limit(40)->get()
+            ->map(fn ($e) => ['url' => route('events.show', $e), 'titre' => $e->title, 'image' => $e->cover_url, 'sous' => $e->starts_at->translatedFormat('d M Y · H:i').($e->location_name ? ' · '.$e->location_name : '')]);
+
+        return view('visiteur.liste', ['titre' => 'Événements', 'description' => 'Les événements publics à venir.', 'items' => $items, 'vide' => 'Aucun événement public à venir pour le moment.']);
+    }
+
+    public function event(\App\Models\Event $event)
+    {
+        abort_unless($event->privacy === 'public' && $event->organizer && ! $event->organizer->is_banned, 404);
+
+        return view('visiteur.fiche', [
+            'titre'  => $event->title, 'image' => $event->cover_url, 'galerie' => [],
+            'badges' => array_filter([$event->is_cancelled ? 'Annulé' : null, $event->is_paid ? 'Payant' : 'Gratuit', $event->going_count.' participants']),
+            'infos'  => array_filter(['🗓 '.$event->starts_at->translatedFormat('l d F Y · H:i'), $event->location_name ? '📍 '.$event->location_name : null, $event->online_link ? '💻 En ligne' : null, 'Organisé par '.$event->organizer->full_name]),
+            'texte'  => $event->description,
+            'actions' => [['Je participe', 'participer à cet événement'], ['Ça m\'intéresse', 'vous intéresser à cet événement']],
+            'retour' => ['Tous les événements', route('events.index')],
+            'og'     => ['type' => 'website', 'lien' => route('events.show', $event), 'image' => $event->cover_url],
+        ]);
+    }
+
+    /** Offres d'emploi ouvertes. */
+    public function jobs()
+    {
+        $items = \App\Models\Job::open()->whereIn('jobs_postings.page_id', Page::where('is_published', true)->where('is_banned', false)->select('id'))
+            ->with('page')->latest('jobs_postings.id')->limit(40)->get()
+            ->map(fn ($j) => ['url' => route('jobs.show', $j), 'titre' => $j->title, 'image' => $j->page?->avatar_url, 'sous' => trim(($j->page?->name ?? '').' · '.($j->is_remote ? 'À distance' : ($j->location ?: '')), ' ·')]);
+
+        return view('visiteur.liste', ['titre' => 'Emplois', 'description' => 'Les offres d\'emploi ouvertes.', 'items' => $items, 'vide' => 'Aucune offre ouverte pour le moment.']);
+    }
+
+    public function job(\App\Models\Job $job)
+    {
+        abort_unless($job->isOpen() && $job->page && $job->page->is_published && ! $job->page->is_banned, 404);
+
+        return view('visiteur.fiche', [
+            'titre'  => $job->title, 'image' => $job->page->avatar_url, 'galerie' => [],
+            'badges' => array_filter([$job->type, $job->is_remote ? 'À distance' : null, $job->salary_min ? number_format((float) $job->salary_min, 0, ',', ' ').($job->salary_max ? ' – '.number_format((float) $job->salary_max, 0, ',', ' ') : '').' '.($job->salary_currency ?: 'XOF') : null]),
+            'infos'  => array_filter([$job->page->name, $job->location ? '📍 '.$job->location : null]),
+            'texte'  => $job->description,
+            'actions' => [['Postuler', 'postuler à cette offre']],
+            'retour' => ['Toutes les offres', route('jobs.index')],
+            'og'     => ['type' => 'website', 'lien' => route('jobs.show', $job), 'image' => $job->page->avatar_url],
+        ]);
+    }
+
+    /** Groupes publics. */
+    public function groups()
+    {
+        $items = \App\Models\Group::public()->where('is_active', true)->where('is_banned', false)->orderByDesc('members_count')->limit(40)->get()
+            ->map(fn ($g) => ['url' => route('groups.show', $g), 'titre' => $g->name, 'image' => $g->avatar_url, 'sous' => number_format($g->members_count).' membres']);
+
+        return view('visiteur.liste', ['titre' => 'Groupes', 'description' => 'Les groupes publics de la communauté.', 'items' => $items, 'vide' => 'Aucun groupe public pour le moment.']);
+    }
+
+    public function group(\App\Models\Group $group)
+    {
+        abort_unless($group->privacy === 'public' && $group->is_active && ! $group->is_banned, 404);
+
+        return view('visiteur.fiche', [
+            'titre'  => $group->name, 'image' => $group->cover_url, 'galerie' => [],
+            'badges' => array_filter(['Groupe public', number_format($group->members_count).' membres', $group->category]),
+            'infos'  => array_filter([$group->location ? '📍 '.$group->location : null]),
+            'texte'  => $group->description.($group->rules ? "\n\nRègles : ".$group->rules : ''),
+            'actions' => [['Rejoindre le groupe', 'rejoindre ce groupe']],
+            'retour' => ['Tous les groupes', route('groups.index')],
+            'og'     => ['type' => 'website', 'lien' => route('groups.show', $group), 'image' => $group->cover_url],
+        ]);
+    }
+
     private function listingsQuery(?string $q)
     {
         return MarketplaceListing::query()->with('images', 'seller')

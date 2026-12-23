@@ -38,6 +38,7 @@ class JobController extends Controller
     /** Liste publique des offres ouvertes, avec recherche, filtres et tri. */
     public function index(Request $request)
     {
+        if (! Auth::check()) return app(\App\Http\Controllers\VisiteurController::class)->jobs();
         $request->validate([
             'q' => 'nullable|string|max:100', 'type' => ['nullable', Rule::in(array_keys(self::TYPES))],
             'location' => 'nullable|string|max:100', 'category' => 'nullable|string|max:80',
@@ -61,6 +62,7 @@ class JobController extends Controller
 
     public function show(Job $job)
     {
+        if (! Auth::check()) return app(\App\Http\Controllers\VisiteurController::class)->job($job);
         $me = Auth::user();
         $job->load('page', 'poster');
         $application = JobApplication::where('job_id', $job->id)->where('user_id', $me->id)->first();

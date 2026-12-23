@@ -45,6 +45,7 @@ class PostController extends Controller
 
     public function show(Post $post)
     {
+        if (! Auth::check()) return app(\App\Http\Controllers\VisiteurController::class)->post($post);   // lien partagé ouvert sans compte
         $this->authorize('view', $post);
         $viewer = Auth::user();
         $full = Post::forViewer($viewer)->with(['user', 'media', 'poll.options', 'postable', 'sharedPost.user', 'sharedPost.media'])->findOrFail($post->id);

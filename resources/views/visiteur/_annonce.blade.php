@@ -1,5 +1,5 @@
 @php $photo = $listing->images->first()?->thumbnail_url; @endphp
-<a href="{{ route('share.listing', $listing) }}" class="card card-flush overflow-hidden block hover:shadow-md transition">
+<a href="{{ route('marketplace.show', $listing) }}" class="card card-flush overflow-hidden block hover:shadow-md transition">
     <div class="bg-hover" style="aspect-ratio:1/1">
         <img src="{{ $photo ?: '/images/placeholder.svg' }}" alt="{{ $listing->title }}" loading="lazy" class="w-full h-full {{ $photo ? 'object-cover' : 'object-contain' }}">
     </div>

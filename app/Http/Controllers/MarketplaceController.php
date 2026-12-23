@@ -81,6 +81,7 @@ class MarketplaceController extends Controller
 
     public function index(Request $request)
     {
+        if (! Auth::check()) return redirect()->route('visiteur.marketplace');
         $listings = $this->browseQuery($request)->paginate(24);
         return view('marketplace.index', [
             'listings' => $listings, 'categories' => self::CATEGORIES, 'conditions' => self::CONDITIONS,
@@ -131,6 +132,7 @@ class MarketplaceController extends Controller
 
     public function show(Request $request, MarketplaceListing $listing)
     {
+        if (! Auth::check()) return app(\App\Http\Controllers\VisiteurController::class)->listing($listing);
         $me = Auth::user();
         abort_unless(MarketplaceListing::visibleTo($me)->whereKey($listing->id)->exists(), 404);
         $mine = $listing->user_id === $me->id;

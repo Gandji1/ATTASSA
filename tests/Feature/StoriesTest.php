@@ -163,4 +163,14 @@ class StoriesTest extends TestCase
         $this->actingAs($a)->get('/stories/archive')->assertOk();
         $this->actingAs($a)->get('/')->assertOk()->assertSee('Ma story');
     }
+
+    public function test_une_story_texte_incomplete_donne_un_message_en_francais(): void
+    {
+        $u = User::factory()->create();
+        $r = $this->actingAs($u)->postJson('/stories', ['type' => 'text', 'text_content' => '']);
+        $r->assertStatus(422)->assertJsonValidationErrors('text_content');
+        $this->assertStringNotContainsString('validation.', $r->json('errors.text_content.0'));
+        $this->assertStringContainsString('texte de la story', $r->json('errors.text_content.0'));
+        $this->actingAs($u)->postJson('/stories', ['type' => 'text', 'text_content' => 'Ma première story', 'background_color' => '#e8590c', 'text_color' => '#ffffff', 'privacy' => 'public'])->assertCreated();
+    }
 }

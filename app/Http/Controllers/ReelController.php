@@ -22,6 +22,7 @@ class ReelController extends Controller
     /** Fil des reels visibles par le membre (confidentialité, blocages, comptes masqués), le plus récent d'abord. */
     public function index(Request $request, FeedService $feed)
     {
+        if (! Auth::check()) return redirect()->route('visiteur.videos');
         $me = Auth::user();
         $tab = in_array($request->query('tab'), ['friends', 'mine'], true) ? $request->query('tab') : 'all';
 
@@ -56,6 +57,7 @@ class ReelController extends Controller
 
     public function show(Reel $reel, FeedService $feed)
     {
+        if (! Auth::check()) return app(\App\Http\Controllers\VisiteurController::class)->reel($reel);
         $me = Auth::user();
         abort_unless($reel->post && $me->can('view', $reel->post), 404);
         if ($reel->from_post) return redirect()->route('posts.show', $reel->post_id);   // vidéo de publication ordinaire : sa page est celle de la publication

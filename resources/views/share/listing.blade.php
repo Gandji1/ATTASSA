@@ -58,4 +58,9 @@
         <x-share-menu :subject="$listing" variant="row" />
     </div>
 </div>
+
+{{-- Une personne qui clique sur le lien arrive directement sur la vraie page ; les robots des réseaux (qui n'exécutent pas ce script) gardent l'aperçu --}}
+@if(in_array($listing->status, ['active','reserved'], true))
+<script>if (!/bot|crawl|spider|facebookexternalhit|whatsapp|telegram|preview|slurp/i.test(navigator.userAgent)) location.replace(@json(route('marketplace.show', $listing)));</script>
+@endif
 @endsection

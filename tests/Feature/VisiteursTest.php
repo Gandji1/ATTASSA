@@ -79,6 +79,35 @@ class VisiteursTest extends TestCase
         $this->assertStringContainsString('x-show="$store.login.open"', $html);   // la fenêtre d'invitation est dans la page
     }
 
+    public function test_un_lien_partage_s_ouvre_sans_compte_et_le_prive_reste_ferme(): void
+    {
+        $post = $this->publication(['content' => 'Bonjour tout le monde']);
+        $this->get(route('posts.show', $post))->assertOk()->assertSee('Bonjour tout le monde')->assertSee('data-visiteur-post', false)
+            ->assertSee("\$store.login.ask('commenter')", false)->assertSee('og:title', false);
+        $this->get(route('posts.show', $this->publication(['privacy' => 'friends'])))->assertNotFound();
+
+        $annonce = MarketplaceListing::create(['user_id' => $this->membre()->id, 'title' => 'Vélo tout terrain', 'description' => 'Très bon état', 'category' => 'vehicules', 'price' => 45000, 'currency' => 'XOF', 'status' => 'active']);
+        $this->get(route('marketplace.show', $annonce))->assertOk()->assertSee('Vélo tout terrain')->assertSee('data-visiteur-action', false);
+        $vendue = MarketplaceListing::create(['user_id' => $annonce->user_id, 'title' => 'Déjà vendue', 'description' => 'x', 'category' => 'vehicules', 'price' => 1000, 'currency' => 'XOF', 'status' => 'archived']);
+        $this->get(route('marketplace.show', $vendue))->assertNotFound();
+
+        $groupe = Group::create(['user_id' => $this->membre()->id, 'name' => 'Les voisins', 'slug' => 'les-voisins', 'privacy' => 'public', 'description' => 'Entraide', 'is_active' => true]);
+        $this->get(route('groups.show', $groupe))->assertOk()->assertSee('Les voisins')->assertSee('Rejoindre le groupe');
+        $prive = Group::create(['user_id' => $this->membre()->id, 'name' => 'Secret', 'slug' => 'secret', 'privacy' => 'private', 'is_active' => true]);
+        $this->get(route('groups.show', $prive))->assertNotFound();
+        $this->get(route('groups.index'))->assertOk()->assertSee('Les voisins')->assertDontSee('Secret');
+
+        // Les listes et l'ouverture de l'application ne renvoient plus à la connexion
+        $this->get(route('events.index'))->assertOk();
+        $this->get(route('jobs.index'))->assertOk();
+        $this->get(route('reels.index'))->assertRedirect(route('visiteur.videos'));
+        $this->get(route('watch.index'))->assertRedirect(route('visiteur.videos'));
+        $this->get(route('marketplace.index'))->assertRedirect(route('visiteur.marketplace'));
+        // L'action, elle, reste réservée aux membres
+        $this->get('/marketplace/create')->assertRedirect('/login');
+        $this->get('/posts/saved')->assertRedirect('/login');
+    }
+
     public function test_les_actions_serveur_restent_refusees_a_un_visiteur(): void
     {
         $post = $this->publication();

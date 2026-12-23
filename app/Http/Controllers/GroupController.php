@@ -18,6 +18,7 @@ class GroupController extends Controller
     private const MAX_ANNOUNCEMENTS = 5;
 
     public function index() {
+        if (! Auth::check()) return app(\App\Http\Controllers\VisiteurController::class)->groups();
         $user = Auth::user();
         $mine = Group::whereIn('id', $user->groupMemberships()->where('status', 'approved')->select('group_id'))->get();
         return view('groups.index', [
@@ -27,6 +28,7 @@ class GroupController extends Controller
     }
 
     public function show(Request $request, Group $group) {
+        if (! Auth::check()) return app(\App\Http\Controllers\VisiteurController::class)->group($group);
         $user   = Auth::user();
         $section = $request->filled('section') ? $group->sections()->whereKey($request->integer('section'))->first() : null;
         $member = $group->members()->where('user_id', $user->id)->first();
