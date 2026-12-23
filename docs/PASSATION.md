@@ -38,7 +38,7 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ### 2027-01-23 — Hors ligne actif (file d'attente), médias hors ligne, « Lire plus », statuts 30–90 s, boutique en direct (H3)
 
-**Fait et déployé** (commit `98a62fb`)
+**Fait et déployé** (commit `376381d`)
 
 1. **Hors ligne actif** — `resources/js/outbox.js` (nouveau) : file d'attente IndexedDB des actions faites sans réseau.
    - j'aime / réaction (une seule par publication, la dernière remplace la précédente), commentaire, **publication complète avec photos, vidéo ou audio** (les fichiers sont gardés dans IndexedDB) ;
