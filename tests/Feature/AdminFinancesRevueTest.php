@@ -122,4 +122,35 @@ class AdminFinancesRevueTest extends TestCase
         $this->assertEqualsWithDelta(10000.0, (float) $ligne->gross, 0.01);
         $this->assertEqualsWithDelta((float) $retrait->net_amount, (float) $ligne->payee_amount, 0.01);
     }
+
+    /**
+     * Garde-fou : un « pas » (step) qui ne tombe pas juste sur la valeur en vigueur rend le champ invalide
+     * pour le navigateur, qui refuse alors d'envoyer TOUT le formulaire, sans le moindre message.
+     * Les taux deviennent impossibles à enregistrer. Ce test vérifie que chaque champ reste saisissable.
+     */
+    public function test_le_formulaire_des_taux_reste_enregistrable_dans_un_navigateur(): void
+    {
+        $html = $this->actingAs($this->compte('admin'))->get('/admin/finance')->assertOk()->getContent();
+        $doc = new \DOMDocument();
+        @$doc->loadHTML('<?xml encoding="UTF-8">'.$html);
+        $formulaire = null;
+        foreach ((new \DOMXPath($doc))->query('//form') as $f) {
+            if (str_contains($f->getAttribute('action'), '/finance/rates')) { $formulaire = $f; break; }
+        }
+        $this->assertNotNull($formulaire, 'Formulaire des taux introuvable.');
+
+        $bloquants = [];
+        foreach ((new \DOMXPath($doc))->query('.//input[@type="number"]', $formulaire) as $champ) {
+            $pas = $champ->getAttribute('step');
+            if ($pas === '' || $pas === 'any' || ! is_numeric($pas)) {
+                continue;
+            }
+            $depart = is_numeric($champ->getAttribute('min')) ? (float) $champ->getAttribute('min') : 0.0;
+            $ecart  = ((float) $champ->getAttribute('value') - $depart) / (float) $pas;
+            if (abs($ecart - round($ecart)) > 0.0001) {
+                $bloquants[] = $champ->getAttribute('name').' (valeur '.$champ->getAttribute('value').', pas '.$pas.')';
+            }
+        }
+        $this->assertSame([], $bloquants, "Champs que le navigateur refuserait :\n".implode("\n", $bloquants));
+    }
 }

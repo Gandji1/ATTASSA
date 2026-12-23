@@ -36,6 +36,34 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2027-01-27 — Frais de retrait réglables : le formulaire des taux était bloqué par le navigateur
+
+**Demandé** : pouvoir fixer soi-même le pourcentage des frais de retrait dans l'administration.
+
+**Constat** : le champ « Frais de retrait (%) » existait déjà (Administration → Finances → « Taux de commission
+et retraits »), mais **le formulaire ne pouvait pas être enregistré du tout**. Plusieurs champs portaient un
+« pas » rond (`step="5"`, `"50"`, `"100"`, `"1000"`, `"12"`) alors que la valeur en vigueur ne tombait pas sur
+cette grille : `ads_cpc` valait 60 avec un pas de 5 à partir de 1, donc les seules valeurs acceptées par le
+navigateur étaient 1, 6, 11… 56, 61. Chrome refusait silencieusement l'envoi du formulaire entier — clic sans
+effet, aucun message. **Aucun taux n'était modifiable depuis la mise en ligne de ces champs.**
+
+**Corrigé** : `step="any"` sur les champs décimaux (pourcentages, CPM, CPC) et `step="1"` sur les champs entiers.
+Les bornes `min`/`max` restent, et le serveur valide de toute façon chaque valeur (`FinanceRates::validationRules`).
+
+**Garde-fou permanent** : `AdminFinancesRevueTest::test_le_formulaire_des_taux_reste_enregistrable_dans_un_navigateur`
+lit le HTML rendu et échoue si un champ porte un pas qui rendrait sa propre valeur invalide. Vérifié : en
+remettant `step="5"` sur `ads_cpc`, le test échoue bien avec « ads_cpc (valeur 60, pas 5) ».
+
+**Vérifié au navigateur, bout en bout** : l'administrateur règle les frais à 2,5 % → « Taux enregistrés » et la
+valeur est relue après rechargement ; un membre demande 10 000 XOF → frais 250, net 9 750 ; l'administrateur
+marque le retrait payé → la Comptabilité affiche « Frais de retrait | 1 opération | payé 10 000 | reversé 9 750 |
+gardé 250 » et la référence `WDR…` apparaît au journal.
+
+**À savoir** : les frais restent à **0 %** en production tant que le propriétaire n'a pas saisi son pourcentage
+(maximum autorisé : 20 %). Le montant est arrondi au multiple de 5 XOF le plus proche.
+
+**Commit** : `COMMIT_S5`.
+
 ### 2027-01-26 — Comptabilité : toute dépense d'un membre est encaissée et visible (S3 + S4)
 
 **Signalé** : la mention « Sponsorisé » doit être dans l'en-tête de la publication, comme sur Facebook ;
