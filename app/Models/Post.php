@@ -16,7 +16,7 @@ class Post extends Model {
     ];
     protected $casts = [
         'privacy_custom'=>'array','tagged_users'=>'array','is_pinned'=>'boolean',
-        'is_sponsored'=>'boolean','subscribers_only'=>'boolean','comments_disabled'=>'boolean','reactions_disabled'=>'boolean','allow_download'=>'boolean',
+        'is_sponsored'=>'boolean','is_sensitive'=>'boolean','subscribers_only'=>'boolean','comments_disabled'=>'boolean','reactions_disabled'=>'boolean','allow_download'=>'boolean',
         'published_at'=>'datetime','featured_until'=>'datetime','edited_at'=>'datetime','location_lat'=>'decimal:7','location_lng'=>'decimal:7',
     ];
 

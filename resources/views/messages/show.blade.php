@@ -161,6 +161,15 @@ $other = $conversation->type === 'private' ? $conversation->participants->firstW
             <div x-show="attachments.length" x-cloak class="flex flex-wrap gap-2 mb-2">
                 <template x-for="(f,i) in attachments" :key="i"><span class="text-xs px-2 py-1 rounded-full bg-surface"><x-icon name="paperclip" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> <span x-text="f.name"></span> <button type="button" @click="removeFile(i)">✕</button></span></template>
             </div>
+            @if($conversation->listing && ! $conversation->listing->trashed() && $conversation->listing->user_id !== auth()->id())
+            {{-- Même logique que sur l'annonce : l'acheteur touche une question au lieu de la taper --}}
+            <div class="flex gap-2 overflow-x-auto hide-scroll pb-2 -mx-1 px-1">
+                @foreach($conversation->listing->questionsRapides() as $question)
+                <button type="button" class="quick-ask flex-shrink-0" :disabled="sending"
+                        @click="newMessage = @js($question); send()">{{ $question }}</button>
+                @endforeach
+            </div>
+            @endif
             <div class="flex items-end gap-2">
                 <label class="btn-ghost p-2 cursor-pointer flex-shrink-0">
                     <input type="file" multiple class="hidden" @change="addFiles"><x-icon name="paperclip" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" />                 </label>

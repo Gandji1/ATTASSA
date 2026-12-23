@@ -63,6 +63,33 @@ class ProfileController extends Controller
         return response()->json(['interests' => $interests]);
     }
 
+    /**
+     * Contenu réservé aux adultes : le membre confirme sa majorité et demande à voir ce type de contenu.
+     * Sans cette confirmation, il n'en voit aucun, nulle part.
+     */
+    public function activerContenuAdulte(Request $request)
+    {
+        $data = $request->validate(['retour' => 'nullable|string|max:300']);
+        Auth::user()->forceFill(['adult_opt_in' => true, 'adult_confirmed_at' => now()])->save();
+
+        $retour = $data['retour'] ?? null;
+        $cible = $retour && str_starts_with($retour, url('/')) ? $retour : route('settings.index');
+
+        return $request->expectsJson()
+            ? response()->json(['adult_opt_in' => true])
+            : redirect($cible)->with('status', 'Les contenus réservés aux adultes sont maintenant visibles pour vous.');
+    }
+
+    /** Le membre ne veut plus voir ce type de contenu : il disparaît aussitôt de partout. */
+    public function desactiverContenuAdulte(Request $request)
+    {
+        Auth::user()->forceFill(['adult_opt_in' => false])->save();
+
+        return $request->expectsJson()
+            ? response()->json(['adult_opt_in' => false])
+            : back()->with('status', 'Les contenus réservés aux adultes ne vous seront plus montrés.');
+    }
+
     public function updateAvatar(Request $request)
     {
         $request->validate(['avatar' => 'required|image|max:5120']);

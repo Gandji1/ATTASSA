@@ -16,6 +16,7 @@ window.addEventListener('load', () => setTimeout(() => sessionStorage.removeItem
 import './bootstrap.js';
 import { registerLive } from './live.js';
 import { registerLiveFeed } from './live-feed.js';
+import { registerVideoFeed } from './video-feed.js';
 import { registerPwa } from './pwa.js';
 import './profile-images.js';
 import Alpine from 'alpinejs';
@@ -1103,6 +1104,7 @@ Alpine.data('createPost', () => withTrim({
     pollEndsAt:   '',
     pollMultiple: false,
     allowDownload: true,   // l'auteur autorise (ou non) le téléchargement de ses fichiers
+    isSensitive: false,    // « contenu réservé aux adultes » : diffusion restreinte, jamais publique
     loading:      false,
     charLimit:    63206,
     tab:          'text', // text|photo|video|audio|feeling|checkin|poll|gif
@@ -1436,6 +1438,7 @@ Alpine.data('createPost', () => withTrim({
             this.files.forEach((f, i) => fd.append(`attachments[${i}]`, f));
             if (this.cover && this.type === 'audio') fd.append('audio_cover', this.cover);
             if (this.files.length && ['photo', 'video', 'audio'].includes(this.type)) fd.append('allow_download', this.allowDownload ? '1' : '0');
+            if (this.isSensitive) fd.append('is_sensitive', '1');
             if (this.type === 'video' && this.trimmed) { fd.append('trim_start', this.trim.start.toFixed(2)); fd.append('trim_end', this.trim.end.toFixed(2)); }
             if (this.tab === 'poll') {
                 this.pollOptions.filter(o => o.trim()).forEach((o,i) => fd.append(`poll_options[${i}]`, o));
@@ -3202,6 +3205,7 @@ if ('IntersectionObserver' in window) {
 window.Alpine = Alpine;
 registerPwa(Alpine);
 registerLiveFeed();
+registerVideoFeed();
 Alpine.start();
 
 /* ── Compteur de vues des publications ───────────────────────────────────────────────────────────

@@ -59,6 +59,8 @@ class AdService
         $min = (float) config('monetization.ads.boost_min_budget');
         abort_if($budget < $min, 422, 'Budget minimum : '.number_format($min, 0, ',', ' ').' XOF.');
         abort_if($post->privacy !== 'public', 422, 'Seule une publication publique peut être boostée.');
+        // Un contenu réservé aux adultes n'est jamais diffusé publiquement : le booster serait contradictoire.
+        abort_if((bool) $post->is_sensitive, 422, "Une publication réservée aux adultes ne peut pas être boostée : elle n'est jamais diffusée publiquement.");
         abort_if($post->published_at && $post->published_at->isFuture(), 422, 'Cette publication n\'est pas encore parue.');
         abort_if(PostBoost::where('post_id', $post->id)->whereIn('status', ['active', 'paused', 'pending_review'])->exists(), 409, 'Cette publication est déjà boostée : arrêtez le boost en cours pour en créer un autre.');
         $minutes = max((int) config('monetization.ads.boost_min_minutes', 30), min($minutes, (int) config('monetization.ads.boost_max_days', 30) * 1440));

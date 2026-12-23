@@ -25,6 +25,9 @@ $bgColor   = data_get($post, 'background_color');
 $mediaArr  = is_array($media) ? $media : (is_object($media) ? $media->toArray() : []);
 $mCount    = count($mediaArr);
 $isSponsored = (bool) data_get($post, 'is_sponsored');
+// Contenu réservé aux adultes : seuls l'auteur et ceux qui l'ont activé arrivent jusqu'ici ; l'aperçu reste
+// masqué tant que la personne n'a pas touché la publication.
+$estAdulte = (bool) data_get($post, 'is_sensitive');
 $privacy   = data_get($post, 'privacy') ?? 'friends';
 $editedAt  = data_get($post, 'edited_at');
 $authorId  = data_get($user, 'id') ?? data_get($post, 'user_id');
@@ -178,7 +181,16 @@ $isSaved = $me && $isModel
 
     {{-- Médias --}}
     @if($mCount > 0 && ! $hideMedia)
-    <div class="post-media {{ $mCount === 1 ? 'photo-grid-1' : ($mCount === 2 ? 'photo-grid-2' : ($mCount === 3 ? 'photo-grid-3' : 'photo-grid-n')) }}"
+    <div @if($estAdulte) x-data="{ voile: true }" @endif>
+    @if($estAdulte)
+    <div x-show="voile" class="adulte-voile" x-on:click="voile = false" role="button" tabindex="0"
+         x-on:keydown.enter="voile = false">
+        <x-icon name="eye-off" class="w-8 h-8" />
+        <b class="mt-2">Contenu réservé aux adultes</b>
+        <span class="text-xs mt-1 opacity-80">Touchez pour afficher</span>
+    </div>
+    @endif
+    <div @if($estAdulte) x-show="! voile" x-cloak @endif class="post-media {{ $mCount === 1 ? 'photo-grid-1' : ($mCount === 2 ? 'photo-grid-2' : ($mCount === 3 ? 'photo-grid-3' : 'photo-grid-n')) }}"
          data-count="+{{ max(0,$mCount-4) }}">
         @foreach(array_slice($mediaArr, 0, $mCount > 4 ? 4 : $mCount) as $i => $media)
         @php
@@ -203,10 +215,30 @@ $isSaved = $me && $isModel
                        @unless($allowDl) controlsList="nodownload noremoteplayback" disablepictureinpicture oncontextmenu="return false" @endunless
                        x-on:play="played = true" x-on:ended="played = false"
                        x-on:play.once="fetch('/posts/{{ $postId }}/view',{method:'POST',headers:{'X-CSRF-TOKEN':window.csrfToken,'Accept':'application/json'}}).catch(()=>{})"></video>
+                {{-- Toucher la vidéo ouvre l'environnement vidéo ; la barre du lecteur en bas reste accessible --}}
+                <a href="{{ route('videos.fil', $postId) }}" data-video-ouvrir class="absolute inset-x-0 top-0 bottom-12 z-10"
+                   aria-label="Ouvrir cette vidéo en plein écran"></a>
+
                 {{-- Grande icône lecture au centre de la miniature ; disparaît dès que la vidéo démarre --}}
-                <button type="button" x-show="!played" @click="$refs.vid.play()" class="absolute inset-0 m-auto w-16 h-16 rounded-full bg-black/55 text-white flex items-center justify-center backdrop-blur-sm hover:bg-black/70 transition" style="bottom:3rem" aria-label="Lire la vidéo">
+                <button type="button" x-show="!played" @click="$refs.vid.play()" class="absolute inset-0 m-auto z-20 w-16 h-16 rounded-full bg-black/55 text-white flex items-center justify-center backdrop-blur-sm hover:bg-black/70 transition" style="bottom:3rem" aria-label="Lire la vidéo">
                     <x-icon name="play" class="w-8 h-8 ml-1" />
                 </button>
+
+                {{-- Son : coupé au départ, comme sur Facebook ; le choix est retenu d'une vidéo à l'autre --}}
+                <button type="button" data-video-son x-data="{ son: false }"
+                        x-init="son = !!window.attasaVideoSon?.actif()"
+                        x-on:video-son.window="son = $event.detail.actif"
+                        x-on:click.stop.prevent="window.attasaVideoSon?.basculer()"
+                        class="absolute bottom-3 right-3 z-20 w-9 h-9 rounded-full bg-black/55 text-white flex items-center justify-center backdrop-blur-sm hover:bg-black/75 transition"
+                        x-bind:aria-label="son ? 'Couper le son' : 'Activer le son'">
+                    <x-icon name="volume-off" class="w-5 h-5" x-show="!son" />
+                    <x-icon name="volume" class="w-5 h-5" x-show="son" x-cloak />
+                </button>
+
+                <a href="{{ route('videos.fil', $postId) }}" data-video-ouvrir
+                   class="absolute top-3 right-3 z-20 px-2.5 py-1.5 rounded-full bg-black/55 text-white text-xs font-semibold backdrop-blur-sm hover:bg-black/75 transition flex items-center gap-1">
+                    <x-icon name="clapper" class="w-4 h-4" /> Plein écran
+                </a>
             </div>
             @else
             @if($allowDl)
@@ -221,6 +253,7 @@ $isSaved = $me && $isModel
             @endif
         </div>
         @endforeach
+    </div>
     </div>
     @endif
 

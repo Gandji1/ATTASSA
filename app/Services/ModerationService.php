@@ -202,6 +202,13 @@ class ModerationService
                     $owner?->notify(new ContentRemoved($report, $label));
                     Audit::log('remove_content', $target, ['report_id' => $report->id, 'type' => $report->reportable_type], $actor);
                     break;
+                case 'restrict':
+                    // Réponse mesurée : le contenu reste en ligne mais sort de toute diffusion publique.
+                    abort_unless($target instanceof \App\Models\Post, 422, 'Seule une publication peut être réservée aux adultes.');
+                    $target->forceFill(['is_sensitive' => true, 'sensitive_source' => 'moderation'])->save();
+                    $target->reel()->update(['is_sensitive' => true]);
+                    Audit::log('restrict_adult', $target, ['report_id' => $report->id], $actor);
+                    break;
                 case 'suspend':
                     $days = $days === null ? (int) config('moderation.default_suspension_days') : $days;
                     $this->ban($actor, $owner, "Signalement : {$reason}".($note ? " — {$note}" : ''), $days === 0 ? null : $days, $report);

@@ -65,6 +65,10 @@ class PostService
         $this->syncHashtags($post);
         $this->syncAudience($post, $user, $data['privacy_custom'] ?? null);
 
+        // Contenu réservé aux adultes : déclaré par l'auteur, ou reconnu aux mots employés. Une publication
+        // ainsi marquée ne sortira jamais publiquement (voir App\Services\ContenuAdulte).
+        app(\App\Services\ContenuAdulte::class)->marquer($post, (bool) ($data['is_sensitive'] ?? false));
+
         // Mentions, « X a publié » (amis, abonnés, hashtags suivis) : tout de suite, ou à l'heure d'une publication programmée
         $programme = $post->published_at && $post->published_at->gt(now());
         \App\Jobs\NotifyNewPostAudience::dispatch($post->id, true)->delay($programme ? $post->published_at : null);

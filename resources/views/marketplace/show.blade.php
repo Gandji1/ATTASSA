@@ -118,7 +118,21 @@
             <div class="card card-body text-center text-muted">Cette annonce est archivée (visible par vous seul).</div>
             @else
             <div class="card card-body space-y-3">
-                <button class="btn btn-primary w-full" x-on:click="contact()"><x-icon name="message" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Écrire au vendeur</button>
+                <button class="btn btn-primary w-full" x-on:click="ask = !ask"><x-icon name="message" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Écrire au vendeur</button>
+
+                {{-- Questions toutes prêtes : on touche, le message part. Pas de clavier à sortir. --}}
+                <div x-show="ask" x-cloak x-collapse class="space-y-2">
+                    <p class="text-xs text-muted">Touchez une question : elle part tout de suite au vendeur.</p>
+                    <div class="flex flex-wrap gap-2">
+                        @foreach($listing->questionsRapides() as $question)
+                        <button type="button" class="quick-ask" x-bind:disabled="busy"
+                                x-on:click="contact(@js($question))">{{ $question }}</button>
+                        @endforeach
+                    </div>
+                    <button type="button" class="btn btn-ghost w-full text-sm" x-bind:disabled="busy"
+                            x-on:click="contact(null, true)">Écrire mon propre message</button>
+                </div>
+
                 <button type="button" class="btn btn-ghost w-full" x-on:click="toggleSave()" x-text="saved ? 'Favori ✓' : 'Favori'"></button>
             </div>
 
@@ -205,12 +219,17 @@
 @push('scripts')
 <script>
 function listingPage(id, saved, price){
-    return {saved, amount:'', message:'',
+    return {saved, amount:'', message:'', ask:false, busy:false,
         async offer(){ await window.act(`/marketplace/${id}/offer`,'POST',{amount:this.amount,message:this.message||null}); window.toast?.('Offre envoyée au vendeur.','success'); location.reload(); },
         async toggleSave(){ await window.act(`/marketplace/${id}/save`, this.saved?'DELETE':'POST'); this.saved=!this.saved; },
         async setStatus(st){ await window.act(`/marketplace/${id}/status`,'POST',{status:st}); location.reload(); },
         async remove(){ if(!window.confirm('Supprimer cette annonce ?')) return; await window.act(`/marketplace/${id}`,'DELETE'); location.href='/marketplace/selling'; },
-        async contact(){ const d = await window.act(`/marketplace/${id}/contact`,'POST',{}); location.href = d.url; },
+        async contact(question, ouvrirSeulement){
+            if(this.busy) return; this.busy = true;
+            const corps = ouvrirSeulement ? {ouvrir_seulement:true} : (question ? {message:question} : {});
+            try{ const d = await window.act(`/marketplace/${id}/contact`,'POST', corps); location.href = d.url; }
+            finally{ this.busy = false; }
+        },
         async respond(offerId, action){
             if(action==='decline' && !window.confirm('Refuser cette offre ?')) return;
             await window.act(`/marketplace-offers/${offerId}`,'POST',{action}); location.reload();

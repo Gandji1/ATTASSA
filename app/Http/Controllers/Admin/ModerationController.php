@@ -28,7 +28,7 @@ class ModerationController extends Controller
     public function resolve(Request $request, Report $report, ModerationService $moderation)
     {
         $data = $request->validate([
-            'action' => 'required|in:dismiss,warn,remove,suspend',
+            'action' => 'required|in:dismiss,warn,restrict,remove,suspend',
             'note'   => 'nullable|string|max:1000',
             'days'   => 'nullable|integer|min:0|max:3650',
         ]);

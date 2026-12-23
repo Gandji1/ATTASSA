@@ -174,6 +174,33 @@
                 @endif
             </div>
 
+            {{-- Contenu réservé aux adultes : jamais montré sans ce choix explicite --}}
+            <div x-show="tab==='privacy'" x-cloak class="card card-body space-y-3">
+                <h2 class="text-lg font-bold border-b pb-3" style="border-color:var(--c-border)">Contenu réservé aux adultes</h2>
+                <p class="text-sm text-muted">
+                    Certaines publications sont signalées comme réservées aux adultes. Elles n'apparaissent jamais
+                    publiquement : ni dans le fil, ni dans la découverte, ni dans la recherche, ni dans les hashtags.
+                    Vous ne les verrez que si vous le demandez ici.
+                </p>
+                @if($u->adult_opt_in && $u->adult_confirmed_at)
+                <p class="text-sm"><b>Activé.</b> Ces contenus apparaissent dans votre fil, l'aperçu masqué jusqu'à ce que vous touchiez la publication.</p>
+                <form method="POST" action="{{ route('contenu-adulte.desactiver') }}">
+                    @csrf @method('DELETE')
+                    <button type="submit" class="btn btn-ghost">Ne plus me montrer ces contenus</button>
+                </form>
+                @else
+                <p class="text-sm text-muted">Réservé aux membres de 18 ans ou plus.</p>
+                <form method="POST" action="{{ route('contenu-adulte.activer') }}">
+                    @csrf
+                    <button type="submit" class="btn btn-primary">J'ai 18 ans ou plus, me montrer ces contenus</button>
+                </form>
+                @endif
+                <p class="text-[11px] text-muted pt-2 border-t" style="border-color:var(--c-border)">
+                    Un contenu mettant en scène une personne mineure ou n'ayant pas consenti est interdit et puni par la loi :
+                    signalez-le, il sera retiré et le compte sanctionné.
+                </p>
+            </div>
+
             {{-- Blocages & masquages --}}
             <div x-show="tab==='blocking'" x-cloak class="card card-body space-y-4">
                 <h2 class="text-lg font-bold border-b pb-3" style="border-color:var(--c-border)">Blocages & masquages</h2>

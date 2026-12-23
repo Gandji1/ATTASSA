@@ -128,6 +128,8 @@ Route::middleware('throttle:global')->group(function () {
     Route::get('/pages/{page}', [PageController::class, 'show'])->where('page', '^(?!create$)[^/]+$')->name('pages.show');
     // Liens partagés : lisibles sans compte (un visiteur voit, la connexion est demandée à l'action). Les membres gardent leurs pages habituelles.
     Route::get('/posts/{post}', [PostController::class, 'show'])->whereNumber('post')->name('posts.show');
+    // Environnement vidéo : plein écran, rien que des vidéos à dérouler
+    Route::get('/videos/fil/{post?}', [WatchController::class, 'fil'])->whereNumber('post')->name('videos.fil');
     Route::get('/reels', [ReelController::class, 'index'])->name('reels.index');
     Route::get('/reels/{reel}', [ReelController::class, 'show'])->whereNumber('reel')->name('reels.show');
     Route::get('/watch', [WatchController::class, 'index'])->name('watch.index');
@@ -189,6 +191,9 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::get('/profile/edit', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::put('/profile/interests', [ProfileController::class, 'updateInterests'])->name('profile.interests');
+    // Contenu réservé aux adultes : activation (confirmation de majorité) et désactivation
+    Route::post('/parametres/contenu-adulte', [ProfileController::class, 'activerContenuAdulte'])->name('contenu-adulte.activer');
+    Route::delete('/parametres/contenu-adulte', [ProfileController::class, 'desactiverContenuAdulte'])->name('contenu-adulte.desactiver');
     Route::post('/profile/avatar', [ProfileController::class, 'updateAvatar'])->middleware('throttle:uploads')->name('profile.avatar');
     Route::post('/profile/cover', [ProfileController::class, 'updateCover'])->middleware('throttle:uploads')->name('profile.cover');
     Route::get('/profile/activity', [ProfileController::class, 'activityLog'])->name('profile.activity');

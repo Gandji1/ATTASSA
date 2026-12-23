@@ -320,6 +320,37 @@ class MarketplaceTest extends TestCase
         $this->assertSame($conv->id, $r2->json('conversation_id'));
     }
 
+    public function test_des_questions_toutes_pretes_evitent_de_taper_au_vendeur(): void
+    {
+        $v = $this->membre(); $a = $this->membre();
+        $negociable = $this->annonce($v, ['price_negotiable' => true, 'location_name' => 'Cotonou']);
+        $ferme      = $this->annonce($v, ['price_negotiable' => false]);
+
+        // L'acheteur voit des questions à toucher, adaptées à l'annonce
+        $page = $this->actingAs($a)->get('/marketplace/'.$negociable->id)->assertOk();
+        $page->assertSee('ce produit est-il toujours disponible', false)
+             ->assertSee('Le prix est-il n', false)
+             ->assertSee('Cotonou', false)
+             ->assertSee('Touchez une question', false);
+        $this->assertStringNotContainsString('Le prix est-il négociable ?', implode(' ', $ferme->questionsRapides()));
+
+        // Toucher une question l'envoie telle quelle
+        $r = $this->actingAs($a)->postJson('/marketplace/'.$negociable->id.'/contact',
+            ['message' => 'Faites-vous la livraison ?'])->assertCreated();
+        $conv = Conversation::findOrFail($r->json('conversation_id'));
+        $this->assertSame('Faites-vous la livraison ?', (string) $conv->messages()->first()->content);
+
+        // « Écrire mon propre message » ouvre la discussion sans rien envoyer
+        $autre = $this->membre();
+        $r2 = $this->actingAs($autre)->postJson('/marketplace/'.$negociable->id.'/contact',
+            ['ouvrir_seulement' => true])->assertCreated();
+        $this->assertSame(0, Conversation::findOrFail($r2->json('conversation_id'))->messages()->count());
+
+        // Les mêmes questions dans la conversation, pour l'acheteur seulement
+        $this->actingAs($a)->get('/messages/'.$conv->id)->assertOk()->assertSee('Faites-vous la livraison', false);
+        $this->actingAs($v)->get('/messages/'.$conv->id)->assertOk()->assertDontSee('Touchez une question', false);
+    }
+
     public function test_page_annonce_et_espace_vendeur(): void
     {
         $v = $this->membre(); $a = $this->membre();

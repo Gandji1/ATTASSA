@@ -7,6 +7,32 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 class MarketplaceListing extends Model {
     use SoftDeletes;
 
+    /**
+     * Questions toutes prêtes à proposer à l'acheteur : il touche, le message part. Personne n'a envie de
+     * taper un texte sur un téléphone avant même de savoir si le produit est encore là.
+     */
+    public function questionsRapides(): array
+    {
+        $q = ['Bonjour, ce produit est-il toujours disponible ?'];
+
+        if ($this->price_negotiable) {
+            $q[] = 'Le prix est-il négociable ?';
+            $q[] = 'Quel est votre dernier prix ?';
+        } else {
+            $q[] = 'Pouvez-vous me faire un geste sur le prix ?';
+        }
+
+        $q[] = 'Dans quel état est le produit ?';
+        $q[] = 'Puis-je avoir plus de photos ?';
+        $q[] = $this->location_name
+            ? 'Où peut-on le voir à '.$this->location_name.' ?'
+            : 'Où peut-on venir le voir ?';
+        $q[] = 'Faites-vous la livraison ?';
+        $q[] = 'Je suis intéressé(e), comment procède-t-on ?';
+
+        return $q;
+    }
+
     public const STATUSES = ['active' => 'En ligne', 'reserved' => 'Réservé', 'sold' => 'Vendu', 'archived' => 'Archivé'];
 
     protected $fillable = ['user_id','title','description','category','price','currency','price_negotiable','condition','location_name','location_lat','location_lng','status','is_sponsored','views_count','saves_count','group_id','sold_at','sold_to_id'];

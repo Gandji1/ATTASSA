@@ -46,8 +46,18 @@ class PostController extends Controller
     public function show(Post $post)
     {
         if (! Auth::check()) return app(\App\Http\Controllers\VisiteurController::class)->post($post);   // lien partagé ouvert sans compte
-        $this->authorize('view', $post);
         $viewer = Auth::user();
+
+        // Contenu réservé aux adultes ouvert par un lien : avertissement d'abord, le contenu ensuite,
+        // et seulement si la personne confirme sa majorité. Rien n'est montré avant.
+        $adulte = app(\App\Services\ContenuAdulte::class);
+        if ($post->is_sensitive && $post->user_id !== $viewer->id && ! $adulte->accepte($viewer)
+            && Post::query()->whereKey($post->id)->visibleTo($viewer, true)->exists()) {
+            return response()->view('feed.contenu-adulte', ['post' => $post])
+                ->header('X-Robots-Tag', 'noindex, nofollow');
+        }
+
+        $this->authorize('view', $post);
         $full = Post::forViewer($viewer)->with(['user', 'media', 'poll.options', 'postable', 'sharedPost.user', 'sharedPost.media'])->findOrFail($post->id);
         app(\App\Services\FeedService::class)->decorateCollection(collect([$full]), $viewer);
         return view('feed.post', ['post' => $full]);

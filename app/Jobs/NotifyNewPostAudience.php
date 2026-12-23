@@ -48,6 +48,10 @@ class NotifyNewPostAudience implements ShouldQueue
 
         // Publications de page (déjà gérées par NotifyPageFollowers) et de groupe, privées ou réservées aux abonnés payants :
         // pas d'alerte « X a publié ».
+        // Contenu réservé aux adultes : aucune alerte « X a publié » ne part. Ceux qui l'ont activé le
+        // trouveront dans leur fil, les autres n'en entendent pas parler.
+        if ($post->is_sensitive) return;
+
         $profil = $post->postable_type === User::class && ! $post->subscribers_only;
         if ($profil && in_array($post->privacy, ['public', 'friends', 'custom'], true)) {
             $deja = $this->notifyFriendsAndFollowers($post, $author, $deja, $cfg);

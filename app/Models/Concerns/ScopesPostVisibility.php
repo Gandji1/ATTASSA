@@ -30,9 +30,15 @@ trait ScopesPostVisibility
      * - blocages dans les deux sens ;
      * - profil : public / amis / moi seul / personnalisé (listes d'amis) ;
      * - groupe : groupe public ou membre approuvé ;
-     * - page : page publiée et non bannie, « abonnés » = abonnés de la page.
+     * - page : page publiée et non bannie, « abonnés » = abonnés de la page ;
+     * - contenu réservé aux adultes : seulement l'auteur et les membres majeurs qui l'ont activé
+     *   (voir App\Services\ContenuAdulte) ; jamais un visiteur sans compte.
      */
-    public function scopeVisibleTo(Builder $query, User $viewer): Builder
+    /**
+     * @param bool $adulteInclus true : on ignore la restriction « réservé aux adultes ». Réservé à la page d'une
+     *                           publication ouverte par un lien direct, qui montre d'abord un avertissement.
+     */
+    public function scopeVisibleTo(Builder $query, User $viewer, bool $adulteInclus = false): Builder
     {
         $id = $viewer->id;
         $friends = self::friendIdsQuery($id);
@@ -42,6 +48,9 @@ trait ScopesPostVisibility
         }
 
         return $query
+            // Contenu réservé aux adultes : jamais pour qui ne l'a pas demandé, l'auteur excepté
+            ->when(! $adulteInclus && ! app(\App\Services\ContenuAdulte::class)->accepte($viewer),
+                fn ($q) => $q->where(fn ($w) => $w->where('posts.is_sensitive', false)->orWhere('posts.user_id', $id)))
             ->where(fn ($q) => $q->where('posts.user_id', $id)
                 ->orWhere(fn ($p) => $p->whereNull('posts.published_at')->orWhere('posts.published_at', '<=', now())))
             ->whereNotIn('posts.user_id', fn ($q) => $q->select('blocked_id')->from('user_blocks')->where('blocker_id', $id))
@@ -90,6 +99,7 @@ trait ScopesPostVisibility
     {
         return $query
             ->where('posts.privacy', 'public')
+            ->where('posts.is_sensitive', false)   // un visiteur sans compte ne voit jamais de contenu adulte
             ->where(fn ($q) => $q->whereNull('posts.published_at')->orWhere('posts.published_at', '<=', now()))
             ->whereIn('posts.user_id', User::query()->where('is_banned', false)->select('id'))
             ->where(fn ($q) => $q

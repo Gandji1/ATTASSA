@@ -36,6 +36,48 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2027-01-30 — Marketplace sans saisie, contenu réservé aux adultes, vidéos qui se tiennent
+
+**Fait et déployé** (commit `SHA_ICI`) :
+
+1. **Marketplace — on ne tape plus rien pour écrire au vendeur.** Sur la fiche d'une annonce, « Écrire au vendeur »
+   déplie une liste de questions toutes prêtes (`MarketplaceListing::questionsRapides()`) : disponibilité, état,
+   dernier prix (la question change selon `price_negotiable`), lieu (le nom de la ville est repris), livraison…
+   Toucher une question l'envoie telle quelle et ouvre la conversation ; « Écrire mon propre message » ouvre la
+   conversation vide (`ouvrir_seulement`). Les mêmes pastilles défilent au-dessus du clavier dans la conversation,
+   côté acheteur seulement. Style `.quick-ask` dans `resources/css/app.css`.
+
+2. **Contenu réservé aux adultes** (`app/Services/ContenuAdulte.php`, migration `2027_01_29_090000`) : n'importe qui
+   publie, mais dès que le texte est repéré comme intime/sexuel (liste de mots, détection au mot entier), ou que
+   l'auteur coche la case, ou qu'un modérateur choisit « Réserver aux adultes », la publication passe
+   `posts.is_sensitive`. Conséquences, toutes centralisées dans `ScopesPostVisibility` :
+   jamais dans `publicToAll()` (donc invisible aux visiteurs sans compte, jamais indexée), jamais dans le fil,
+   les hashtags, la recherche, les profils, les pages, les groupes ni les reels de quelqu'un qui n'a pas activé
+   ce centre d'intérêt (Paramètres → Confidentialité, `users.adult_opt_in` + `adult_confirmed_at`) ; l'auteur la voit
+   toujours ; par lien direct, un avertissement (`feed/contenu-adulte.blade.php`, `noindex`) précède l'affichage.
+   Aucune notification « X a publié », aucun boost possible (422), voile sur le média dans la carte.
+   **Ce que cela ne remplace pas** : une vraie vérification d'âge, et une modération humaine pour tout ce qui
+   impliquerait un mineur ou une personne non consentante. À surveiller aussi : les règles de Google Play (TWA)
+   et celles des passerelles de paiement.
+
+3. **Vidéos** (`resources/js/video-feed.js`, nouveau) : une seule vidéo joue à la fois, celle qui est à l'écran ;
+   elle s'arrête dès qu'on la dépasse et reprend **où on l'avait laissée** quand on revient dessus ; un bouton
+   haut-parleur coupe/rend le son et ce choix est retenu d'une vidéo à l'autre et d'une page à l'autre
+   (`localStorage attasaVideoSon`) ; rien ne joue quand l'onglet est caché. Une pause demandée à la main est
+   respectée (la vidéo ne repart pas toute seule).
+   **Environnement vidéo** : toucher une vidéo ouvre `/videos/fil/{post}` (`watch.fil`, `WatchController@fil`) —
+   plein écran, une vidéo par écran, défilement calé, rien que des vidéos, en commençant par celle qu'on a touchée ;
+   toucher met en pause, retoucher relance ; bouton son et bouton de retour. Le contenu réservé aux adultes
+   n'y entre pas.
+
+**Vérifié** : PHPUnit complet au vert ; `npm run build` ; au navigateur (mobile 420×820) — les 8 questions adaptées
+puis l'envoi en un toucher et la conversation ouverte ; le voile adulte et l'avertissement ; une seule vidéo qui joue,
+l'arrêt au défilement, la reprise au retour, le son qui suit d'une page à l'autre, l'ouverture de l'environnement
+vidéo au toucher et le défilement vidéo par vidéo.
+
+**Reste** : la release GitHub `v1.0.0` (applications Android et bureau) ne peut être créée que par le propriétaire
+du dépôt ; une modération humaine du contenu adulte (file dédiée) reste à organiser.
+
 ### 2027-01-29 — Boost : le paiement EST la recette, en entier et tout de suite
 
 **Décision du propriétaire** : « à partir du moment où il paye, le paiement déclenche la publication de la

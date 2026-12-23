@@ -58,6 +58,38 @@ class WatchController extends Controller
         return view('watch.index', compact('videos', 'suggested', 'history', 'resume', 'saved', 'playlists'));
     }
 
+    /**
+     * Environnement vidéo : plein écran, une vidéo par écran, on déroule et il n'y a que des vidéos.
+     * On commence par celle que la personne vient de toucher, puis viennent les autres, les plus vues d'abord.
+     */
+    public function fil(Request $request, ?Post $post = null)
+    {
+        if (! Auth::check()) return redirect()->route('visiteur.videos');
+        $me = Auth::user();
+
+        if ($post) {
+            abort_unless($post->type === 'video' || $post->media()->where('type', 'video')->exists(), 404);
+            $this->authorize('view', $post);
+            // Contenu réservé aux adultes : on passe par l'avertissement de la page de la publication
+            if ($post->is_sensitive && $post->user_id !== $me->id
+                && ! app(\App\Services\ContenuAdulte::class)->accepte($me)) {
+                return redirect()->route('posts.show', $post);
+            }
+        }
+
+        $depart = $post ? Post::forViewer($me)->with(['user', 'media', 'postable'])->find($post->id) : null;
+
+        $suite = $this->videos($me)
+            ->when($depart, fn ($q) => $q->where('posts.id', '!=', $depart->id))
+            ->orderByRaw('COALESCE(posts.published_at, posts.created_at) DESC')
+            ->limit(20)->get();
+
+        $videos = $depart ? collect([$depart])->concat($suite) : $suite;
+        app(FeedService::class)->decorateCollection($videos, $me);
+
+        return view('watch.fil', ['videos' => $videos]);
+    }
+
     public function show(Request $request, Post $post, FeedService $feed)
     {
         $me = Auth::user();

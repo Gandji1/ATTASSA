@@ -388,9 +388,10 @@ class MarketplaceController extends Controller
     /** Écrire au vendeur : ouvre (ou reprend) la conversation privée avec un premier message. */
     public function contact(Request $request, MarketplaceListing $listing)
     {
-        $data = $request->validate(['message' => 'nullable|string|max:1000']);
+        $data = $request->validate(['message' => 'nullable|string|max:1000', 'ouvrir_seulement' => 'nullable|boolean']);
         abort_unless(MarketplaceListing::visibleTo(Auth::user())->whereKey($listing->id)->exists(), 404);
-        $conv = $this->offers->contact($listing->load('seller'), Auth::user(), $data['message'] ?? null);
+        $conv = $this->offers->contact($listing->load('seller'), Auth::user(), $data['message'] ?? null,
+            ! ($data['ouvrir_seulement'] ?? false));
         return response()->json(['conversation_id' => $conv->id, 'url' => route('messages.show', $conv)], 201);
     }
 

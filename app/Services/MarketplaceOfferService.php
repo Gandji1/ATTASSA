@@ -34,10 +34,18 @@ class MarketplaceOfferService
     private function money($v): string { return number_format((float) $v, 0, ',', ' ').' XOF'; }
 
     /** Premier contact acheteur → vendeur ; renvoie la conversation. */
-    public function contact(MarketplaceListing $listing, User $buyer, ?string $text): Conversation
+    /**
+     * @param bool $envoyer false : on ouvre seulement la discussion, l'acheteur écrira lui-même.
+     */
+    public function contact(MarketplaceListing $listing, User $buyer, ?string $text, bool $envoyer = true): Conversation
     {
         abort_if($listing->user_id === $buyer->id, 422, 'Ceci est votre propre annonce.');
         abort_if($buyer->isBlockedWith($listing->seller), 403, 'Contact impossible.');
+
+        if (! $envoyer) {
+            return Conversation::forListing($listing, $buyer);
+        }
+
         $text = trim((string) $text) !== '' ? trim($text) : "Bonjour, votre annonce « {$listing->title} » est-elle toujours disponible ?";
         return $this->say($buyer, $listing->seller, $text, $listing);
     }

@@ -19,6 +19,7 @@ class CreatePostRequest extends FormRequest
             'comments_disabled'  => 'nullable|boolean',
             'allow_download'     => 'nullable|boolean',   // l'auteur autorise (1) ou non (0) le téléchargement de ses fichiers
             'reactions_disabled' => 'nullable|boolean',
+            'is_sensitive'       => 'nullable|boolean',   // « contenu réservé aux adultes » coché par l'auteur
             'background_color' => 'nullable|string|max:20',
             'feeling'          => 'nullable|string|max:50',
             'feeling_emoji'    => 'nullable|string|max:10',

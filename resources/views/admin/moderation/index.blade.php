@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('title','Modération')
 @section('content')
-@php $actions = ['dismiss'=>'Rejeté','warn'=>'Avertissement','remove'=>'Contenu retiré','suspend'=>'Compte suspendu']; @endphp
+@php $actions = ['dismiss'=>'Rejeté','warn'=>'Avertissement','restrict'=>'Réservé aux adultes','remove'=>'Contenu retiré','suspend'=>'Compte suspendu']; @endphp
 <div class="max-w-5xl mx-auto px-4 py-6" x-data="moderation()">
     <h1 class="text-2xl font-bold mb-6"><x-icon name="flag" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Modération</h1>
     <form method="GET" class="card card-body mb-4 flex flex-wrap gap-3">
@@ -35,6 +35,9 @@
                     <div class="flex flex-wrap gap-2 justify-end">
                         <button x-on:click="act({{ $report->id }}, 'dismiss')" class="text-xs btn-ghost" data-action="dismiss">Rejeter</button>
                         <button x-on:click="act({{ $report->id }}, 'warn')" class="text-xs btn-ghost text-yellow-600" data-action="warn">Avertir</button>
+                        @if($report->reportable_type === \App\Models\Post::class)
+                        <button x-on:click="act({{ $report->id }}, 'restrict')" class="text-xs btn-ghost" data-action="restrict">Réserver aux adultes</button>
+                        @endif
                         <button x-on:click="act({{ $report->id }}, 'remove')" class="text-xs btn-ghost text-red-600" data-action="remove">Retirer</button>
                         <button x-on:click="act({{ $report->id }}, 'suspend')" class="text-xs btn-ghost text-red-600" data-action="suspend">Suspendre l'auteur</button>
                     </div>
@@ -58,6 +61,7 @@ function moderation(){
     return {
         async act(id, action){
             const body = {action};
+            if (action === 'restrict' && !confirm("Réserver cette publication aux adultes ? Elle reste en ligne mais disparaît du fil public, de la recherche et des hashtags.")) return;
             if (action === 'remove' && !confirm('Retirer le contenu signalé ? L\'auteur pourra contester.')) return;
             if (action !== 'dismiss') { const n = prompt('Note interne / motif communiqué (optionnel) :', ''); if (n === null) return; body.note = n || null; }
             if (action === 'suspend') { const d = prompt('Durée de la suspension en jours (0 = définitive, administrateurs seulement) :', '7'); if (d === null) return; body.days = Number(d); }

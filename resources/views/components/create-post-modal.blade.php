@@ -358,6 +358,14 @@
                     <span class="text-sm"><b>Autoriser le téléchargement</b><br><span class="text-muted text-xs" x-text="allowDownload ? 'Les membres pourront télécharger ce fichier depuis la publication.' : 'Le bouton Télécharger sera retiré et le fichier ne pourra pas être enregistré depuis la plateforme.'"></span></span>
                 </label>
 
+                {{-- Contenu réservé aux adultes : l'auteur le déclare ; la publication ne sortira jamais publiquement --}}
+                <label class="flex items-start gap-3 mt-3 p-3 rounded-xl cursor-pointer" style="background:var(--c-hover)" data-adulte>
+                    <input type="checkbox" x-model="isSensitive" class="mt-1">
+                    <span class="text-sm"><b>Contenu réservé aux adultes</b><br>
+                        <span class="text-muted text-xs">Cette publication n'apparaîtra ni dans le fil public, ni dans la recherche, ni dans les hashtags. Seuls les membres majeurs qui ont activé ce centre d'intérêt la verront, ainsi que les personnes à qui vous enverrez son lien.</span>
+                    </span>
+                </label>
+
                 {{-- Taguer des amis, localisation rapide --}}
                 <div class="flex items-center gap-3 mt-4 pt-3 border-t flex-wrap" style="border-color:var(--c-border)">
                     <button class="flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-primary transition">
