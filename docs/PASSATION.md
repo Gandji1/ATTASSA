@@ -36,6 +36,45 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2027-01-25 — Vues des visiteurs comptées, boosts marqués « Sponsorisé » et frais traçables (S1 + S2)
+
+**Signalé** : « 13 personnes ont vu la vidéo, mais les statistiques affichent 0 » ; un boost payé n'apparaissait
+nulle part — ni mention « Sponsorisé » sur la publication, ni trace du paiement en administration.
+
+**Vues fiables (S1)**
+- `post_impressions` accepte désormais les visiteurs sans compte : colonne `visitor` (empreinte d'appareil),
+  `user_id` devient facultatif, index unique `(post_id, visitor, day)`
+  (`2027_01_25_100000_impressions_visiteurs.php`, `match` sur le pilote pour rester compatible MariaDB).
+- L'empreinte est un HMAC de (IP + navigateur + jour) avec `app.key`, tronqué à 40 caractères : non réversible,
+  change chaque jour, aucune adresse conservée (`PostStatsController::empreinte()`).
+- `POST /posts/impressions` sort du groupe `auth` (ajouté à `PUBLIQUES` dans `RoutesProtegeesTest`) et le
+  navigateur envoie les impressions même sans compte (garde `!window.isGuest` retirée dans `resources/js/app.js`).
+- Le panneau de statistiques distingue « Membres connectés » et « Sans compte », et les « Vues » affichent le total
+  (membres + visiteurs), ce que montrait déjà l'œil sous la publication. Seules les vues des membres comptent dans
+  les gains de créateur : `video_views_members` / `video_views_guests` le disent explicitement.
+
+**Boosts et publicités comptabilisés (S2)**
+- `posts.is_sponsored` (et l'annonce Marketplace liée) est mis à vrai au démarrage et à la reprise d'un boost,
+  à faux à la pause, à l'arrêt et à la fin : la mention « Sponsorisé » de `post-card` s'affiche enfin.
+  La migration `2027_01_25_110000_recettes_boosts.php` remet aussi à l'heure les boosts déjà en cours.
+- Nouvelles sources de recettes : `boost_publication` et `publicite` dans `PlatformRevenue::SOURCES`.
+- `AdService::inscrireRecette()` inscrit en recette la part réellement consommée (colonne `revenue_booked` sur
+  `post_boosts` et `ad_campaigns` pour ne jamais compter deux fois), gross = commission, part bénéficiaire = 0,
+  références `BOOST-B{id}` / `ADS-C{id}`. Appelée à la clôture et par `ads:settle` (toutes les 5 min, seuil 1 XOF
+  pour ne pas créer une ligne par passage).
+- Administration → Finances : bloc « Boosts et publicités » (encaissé aujourd'hui / ce mois / depuis le début,
+  consommé pas encore inscrit, retenu sur les boosts en cours, remboursé ce mois) avec l'explication des références.
+- Administration → Pubs et boosts : par boost, retenu au départ, recette inscrite, montant à rendre ou rendu,
+  et les références `ADHOLD-B{id}` / `ADREFUND-B{id}` à rechercher dans les transactions.
+
+**Vérifié** : suite PHPUnit complète, `npm run build`, CI GitHub (4 travaux), déploiement Coolify des 4 applications
+en `running:healthy`, migrations passées dans les journaux de production.
+
+**Commit** : `COMMIT_ICI`.
+
+**Reste** : la publication de la version `v1.0.0` (applications Android et bureau) attend toujours le propriétaire
+du dépôt — cette session ne peut ni pousser de tag, ni écrire sur l'API GitHub des releases.
+
 ### 2027-01-24 — Les abonnés : mécanisme unique, l'amitié devient un abonnement réciproque (A1)
 
 **Fait et déployé** (commit `063b488`)

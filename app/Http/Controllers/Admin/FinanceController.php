@@ -45,6 +45,26 @@ class FinanceController extends Controller
         $stats['withdrawn_total'] = (float) WithdrawalRequest::where('status', 'paid')->sum('net_amount');
         $stats['pending_withdrawals_total'] = (float) WithdrawalRequest::whereIn('status', ['pending', 'processing'])->sum('net_amount');
         $stats['marketplace_escrow'] = (float) \App\Models\MarketplaceOrder::whereIn('status', \App\Models\MarketplaceOrder::HELD)->sum('amount');
+
+        // Boosts et publicités : ce que la plateforme a encaissé, ce qui est encore retenu, ce qui a été rendu
+        $boostsVivants = \App\Models\PostBoost::whereIn('status', \App\Models\PostBoost::LIVE);
+        $campsVivantes = \App\Models\AdCampaign::whereIn('status', ['active', 'paused', 'pending_review']);
+        $pub = fn ($from = null) => (float) PlatformRevenue::whereIn('source', ['boost_publication', 'publicite'])
+            ->when($from, fn ($q) => $q->where('created_at', '>=', $from))->sum('commission');
+        $stats['ads_today']   = $pub($today);
+        $stats['ads_month']   = $pub($month);
+        $stats['ads_total']   = $pub();
+        // Dépensé mais pas encore inscrit (la tâche planifiée l'inscrit au fil de l'eau)
+        $stats['ads_running'] = round(
+            (float) (clone $boostsVivants)->sum('spent') - (float) (clone $boostsVivants)->sum('revenue_booked')
+            + (float) (clone $campsVivantes)->sum('total_spent') - (float) (clone $campsVivantes)->sum('revenue_booked'), 2);
+        // Budgets retenus sur les portefeuilles, pas encore consommés : rendus si le boost s'arrête
+        $stats['ads_held'] = round(
+            max(0, (float) (clone $boostsVivants)->sum('budget_held') - (float) (clone $boostsVivants)->sum('spent'))
+            + max(0, (float) (clone $campsVivantes)->sum('budget_held') - (float) (clone $campsVivantes)->sum('total_spent')), 2);
+        $stats['ads_refunded_month'] = (float) \App\Models\WalletTransaction::where('reference', 'like', 'ADREFUND-%')
+            ->where('created_at', '>=', $month)->sum('amount');
+        $stats['boosts_actifs'] = (int) \App\Models\PostBoost::where('status', 'active')->count();
         $rates = \App\Services\FinanceRates::current();
 
         return view('admin.finance.index', compact('integrity', 'payout_auto', 'rates', 'stats','commissions_by_source','recent_transactions','pending_withdrawals','processed_withdrawals','recent_payments'));

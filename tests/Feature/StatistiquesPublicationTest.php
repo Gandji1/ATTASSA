@@ -49,6 +49,46 @@ class StatistiquesPublicationTest extends TestCase
         $this->assertSame(3, (int) DB::table('post_impressions')->where('post_id', $p->id)->sum('hits'));
     }
 
+    public function test_les_visiteurs_sans_compte_comptent_dans_la_portee(): void
+    {
+        $auteur = $this->membre();
+        $p = $this->publication($auteur);
+
+        // Deux appareils différents, sans compte : deux personnes atteintes
+        $this->withServerVariables(['REMOTE_ADDR' => '41.85.1.1', 'HTTP_USER_AGENT' => 'Nokia'])
+            ->postJson('/posts/impressions', ['ids' => [$p->id]])->assertOk()->assertJson(['counted' => 1]);
+        $this->withServerVariables(['REMOTE_ADDR' => '41.85.1.1', 'HTTP_USER_AGENT' => 'Nokia'])
+            ->postJson('/posts/impressions', ['ids' => [$p->id]])->assertOk();          // même appareil : hits +1, pas de 2e ligne
+        $this->withServerVariables(['REMOTE_ADDR' => '41.85.2.2', 'HTTP_USER_AGENT' => 'Tecno'])
+            ->postJson('/posts/impressions', ['ids' => [$p->id]])->assertOk();
+
+        $this->assertSame(2, DB::table('post_impressions')->where('post_id', $p->id)->whereNull('user_id')->count());
+        $this->assertSame(3, (int) DB::table('post_impressions')->where('post_id', $p->id)->sum('hits'));
+        $this->assertNull(DB::table('post_impressions')->whereNull('user_id')->value('user_id'));
+
+        // Un membre s'ajoute : la portée affichée compte les deux visiteurs ET le membre
+        $this->actingAs($this->membre())->postJson('/posts/impressions', ['ids' => [$p->id]])->assertOk();
+        $d = $this->actingAs($auteur)->getJson("/posts/{$p->id}/stats")->assertOk()->json();
+        $this->assertSame(3, $d['reach']['organic']);
+        $this->assertSame(2, $d['reach']['guests']);
+        $this->assertSame(1, $d['reach']['members']);
+        $this->assertSame(3, $d['audience']['reach']['others']);   // visiteurs + membre non abonné : aucun n'est abonné
+        $this->assertSame(3, $d['reach']['network']['inside'] + $d['reach']['network']['outside']);
+    }
+
+    public function test_les_vues_affichees_additionnent_membres_et_visiteurs(): void
+    {
+        $auteur = $this->membre();
+        $p = $this->publication($auteur, ['type' => 'video']);
+        $this->postJson('/posts/views', ['ids' => [$p->id]])->assertOk();               // visiteur sans compte, d'abord
+        $this->actingAs($this->membre())->postJson('/posts/views', ['ids' => [$p->id]])->assertOk();
+
+        $d = $this->actingAs($auteur)->getJson("/posts/{$p->id}/stats")->assertOk()->json();
+        $this->assertSame(2, $d['reach']['video_views']);
+        $this->assertSame(1, $d['reach']['video_views_members']);
+        $this->assertSame(1, $d['reach']['video_views_guests']);
+    }
+
     public function test_publication_invisible_n_est_pas_comptee(): void
     {
         $auteur = $this->membre(); $autre = $this->membre();

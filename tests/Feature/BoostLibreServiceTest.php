@@ -146,6 +146,61 @@ class BoostLibreServiceTest extends TestCase
         $this->assertStringContainsString('1 personne', $n->data['message']);
     }
 
+    public function test_la_publication_boostee_est_marquee_sponsorisee_et_les_frais_sont_une_recette(): void
+    {
+        $a = $this->membre(5000); $p = $this->publi($a);
+        $id = $this->booster($a, $p, ['budget' => 500])->json('id');
+        $this->assertTrue((bool) $p->fresh()->is_sponsored, 'la publication doit porter la mention Sponsorisé');
+        $this->actingAs($a)->get("/posts/{$p->id}")->assertOk()->assertSee('Sponsorisé', false);
+
+        // Pause : la mention disparaît, elle revient à la reprise
+        $this->actingAs($a)->postJson("/ads/boosts/{$id}/pause")->assertOk();
+        $this->assertFalse((bool) $p->fresh()->is_sponsored);
+        $this->actingAs($a)->postJson("/ads/boosts/{$id}/resume")->assertOk();
+        $this->assertTrue((bool) $p->fresh()->is_sponsored);
+
+        // Un affichage facturé devient une recette de la plateforme, traçable
+        $v = $this->membre(); $this->actingAs($v);
+        app(AdService::class)->pickForFeed($v);
+        $this->postJson("/ads/boost/{$id}/impression")->assertJsonPath('counted', true);
+        PostBoost::whereKey($id)->update(['spent' => 120]);
+        app(AdService::class)->inscrireRecette('boost', PostBoost::find($id), 1.0);
+
+        $r = \App\Models\PlatformRevenue::where('reference', 'BOOST-B'.$id)->firstOrFail();
+        $this->assertSame('boost_publication', $r->source);
+        $this->assertSame($a->id, $r->payer_id);
+        $this->assertEqualsWithDelta(120.0, (float) $r->commission, 0.01);
+        $this->assertEqualsWithDelta(0.0, (float) $r->payee_amount, 0.01);
+        $this->assertEqualsWithDelta(120.0, (float) PostBoost::find($id)->revenue_booked, 0.01);
+
+        // Deuxième passage sans nouvelle dépense : aucune ligne en double
+        app(AdService::class)->inscrireRecette('boost', PostBoost::find($id), 1.0);
+        $this->assertSame(1, \App\Models\PlatformRevenue::where('reference', 'BOOST-B'.$id)->count());
+
+        // Arrêt : la mention tombe, le reliquat est rendu et la recette reste
+        $this->actingAs($a)->postJson("/ads/boosts/{$id}/cancel")->assertOk();
+        $this->assertFalse((bool) $p->fresh()->is_sponsored);
+        $this->assertEqualsWithDelta(4880.0, $this->solde($a), 0.01);
+        $this->assertEqualsWithDelta(120.0, (float) \App\Models\PlatformRevenue::where('reference', 'BOOST-B'.$id)->sum('commission'), 0.01);
+    }
+
+    public function test_l_administration_montre_les_recettes_de_boost_et_les_references(): void
+    {
+        $a = $this->membre(5000); $p = $this->publi($a);
+        $id = $this->booster($a, $p, ['budget' => 500])->json('id');
+        PostBoost::whereKey($id)->update(['spent' => 300]);
+        app(AdService::class)->inscrireRecette('boost', PostBoost::find($id), 1.0);
+
+        $admin = $this->membre(0, 'super-admin');
+        $this->actingAs($admin)->get('/admin/finance')->assertOk()
+            ->assertSee('Boosts et publicités')
+            ->assertSee('ADHOLD-B')
+            ->assertSee('300');                                   // recette inscrite ce mois
+        $this->actingAs($admin)->get('/admin/ads')->assertOk()
+            ->assertSee('Recette inscrite', false)
+            ->assertSee('ADHOLD-B'.$id);
+    }
+
     public function test_le_budget_epuise_termine_le_boost_avec_bilan_et_sans_reliquat(): void
     {
         $a = $this->membre(5000); $p = $this->publi($a);

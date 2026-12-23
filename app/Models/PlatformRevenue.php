@@ -18,6 +18,8 @@ class PlatformRevenue extends Model
         'billet_evenement' => 'Billets d\'événements',
         'vente_marketplace' => 'Ventes sécurisées Marketplace',
         'transfert'        => 'Transferts',
+        'boost_publication' => 'Boosts de publications',
+        'publicite'        => 'Campagnes publicitaires',
         'credit_offert'    => 'Crédits offerts (dépense)',
     ];
 

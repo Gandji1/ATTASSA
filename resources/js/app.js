@@ -3166,8 +3166,9 @@ Alpine.data('postStats', () => ({
     },
 }));
 
-// ─── Impressions : une publication « vue » = visible à moitié pendant ≥ 1 s (une fois par chargement de page) ───
-if (!window.isGuest && 'IntersectionObserver' in window) {
+// ─── Impressions : une publication « vue » = visible à moitié pendant ≥ 1 s (une fois par chargement de page).
+//     Les visiteurs sans compte comptent aussi : le serveur les repère par une empreinte d'appareil. ───
+if ('IntersectionObserver' in window) {
     const seen = new Set(), queue = new Set(), timers = new Map();
     const flush = () => {
         if (!queue.size) return;

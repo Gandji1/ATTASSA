@@ -109,7 +109,20 @@ class AdService
     {
         abort_unless($boost->status === 'pending_review', 409, 'Ce boost n\'est plus en attente.');
         $boost->update(['status' => 'active', 'starts_at' => now(), 'ends_at' => now()->addMinutes($boost->durationMinutes()), 'auto_approved' => $auto]);
+        $this->marquerSponsorise($boost, true);
         return $boost;
+    }
+
+    /**
+     * Une publication (et l'annonce liée) porte la mention « Sponsorisé » tant que son boost tourne.
+     * Elle la perd dès que le boost s'arrête, est mis en pause, refusé ou terminé.
+     */
+    private function marquerSponsorise(PostBoost $boost, bool $actif): void
+    {
+        Post::withTrashed()->whereKey($boost->post_id)->update(['is_sponsored' => $actif]);
+        if ($boost->listing_id) {
+            \App\Models\MarketplaceListing::withTrashed()->whereKey($boost->listing_id)->update(['is_sponsored' => $actif]);
+        }
     }
 
     /** Pause / reprise par l'annonceur. La durée passée en pause est rendue (la fin est repoussée d'autant). */
@@ -120,9 +133,11 @@ class AdService
             if ($action === 'pause') {
                 abort_unless($b->status === 'active', 409, 'Seul un boost actif peut être mis en pause.');
                 $b->update(['status' => 'paused', 'paused_at' => now()]);
+                $this->marquerSponsorise($b, false);
             } elseif ($action === 'resume') {
                 abort_unless($b->status === 'paused', 409, 'Seul un boost en pause peut reprendre.');
                 $b->update(['status' => 'active', 'ends_at' => $b->ends_at->copy()->addSeconds(max(0, (int) $b->paused_at->diffInSeconds(now()))), 'paused_at' => null]);
+                $this->marquerSponsorise($b, true);
             } else {
                 abort(422, 'Action inconnue.');
             }
@@ -192,6 +207,7 @@ class AdService
                 $c->status = $status;
             }
             $c->save();
+            $this->inscrireRecette('ad', $c);
             return $c;
         });
     }
@@ -210,11 +226,46 @@ class AdService
             }
             $b->status = $status;
             $b->save();
+            $this->marquerSponsorise($b, false);
+            $this->inscrireRecette('boost', $b);          // ce qui a été réellement dépensé est une recette
             DB::afterCommit(function () use ($b, $status, $reste) {
                 try { $b->user?->notify(new \App\Notifications\BoostStatus($b, $status === 'completed' ? 'finished' : $status, $reste)); } catch (\Throwable $e) { report($e); }
             });
             return $b;
         });
+    }
+
+    /**
+     * Inscrit en recette de la plateforme ce qui a été dépensé depuis la dernière inscription.
+     * L'argent d'un boost est retenu au départ puis consommé petit à petit : on n'enregistre donc
+     * que la part réellement consommée, jamais le budget retenu ni le reliquat remboursé.
+     * Appelée à la clôture et par la tâche planifiée, pour que l'administration voie les recettes
+     * d'un boost en cours sans attendre sa fin.
+     */
+    public function inscrireRecette(string $kind, $parent, float $seuil = 0.0001): float
+    {
+        $depense = (float) ($kind === 'ad' ? $parent->total_spent : $parent->spent);
+        $deja    = (float) $parent->revenue_booked;
+        $delta   = round($depense - $deja, 4);
+        // En cours de diffusion on n'écrit une ligne qu'à partir de 1 XOF, pour ne pas en créer
+        // une toutes les cinq minutes ; à la clôture, le solde restant est inscrit quel qu'il soit.
+        if ($delta < max($seuil, 0.0001)) {
+            return 0.0;
+        }
+
+        \App\Models\PlatformRevenue::create([
+            'source'       => $kind === 'ad' ? 'publicite' : 'boost_publication',
+            'reference'    => ($kind === 'ad' ? 'ADS-C' : 'BOOST-B').$parent->id,
+            'payer_id'     => $parent->user_id,
+            'payee_id'     => null,                 // personne n'est payé : la plateforme garde tout
+            'gross'        => round($delta, 2),
+            'payee_amount' => 0,
+            'commission'   => round($delta, 2),
+            'currency'     => $parent->currency ?? config('monetization.currency'),
+        ]);
+
+        $parent->forceFill(['revenue_booked' => $depense])->save();
+        return $delta;
     }
 
     /** Tâche planifiée : ferme les campagnes échues ou épuisées et rend le reliquat. */
@@ -228,6 +279,12 @@ class AdService
         PostBoost::whereIn('status', ['active', 'paused'])
             ->where(fn ($q) => $q->where('ends_at', '<=', now())->orWhereColumn('spent', '>=', 'budget_held'))
             ->each(function ($b) use (&$n) { $this->closeBoost($b); $n++; });
+
+        // Recettes des boosts et campagnes encore en cours : l'administration les voit au fil de l'eau
+        PostBoost::whereIn('status', ['active', 'paused'])->whereColumn('spent', '>', 'revenue_booked')
+            ->each(fn ($b) => $this->inscrireRecette('boost', $b, 1.0));
+        AdCampaign::whereIn('status', ['active', 'paused'])->whereColumn('total_spent', '>', 'revenue_booked')
+            ->each(fn ($c) => $this->inscrireRecette('ad', $c, 1.0));
 
         return $n;
     }

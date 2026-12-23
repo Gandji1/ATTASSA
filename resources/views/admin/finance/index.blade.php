@@ -65,7 +65,7 @@
     </div>
     <div class="card card-body mb-6">
         <h3 class="font-bold mb-1">Commissions d'Attasa</h3>
-        <p class="text-xs text-muted mb-3">Part gardée par la plateforme sur chaque cadeau, pourboire, étoile, abonnement de page et billet (le reste est crédité au bénéficiaire).</p>
+        <p class="text-xs text-muted mb-3">Part gardée par la plateforme sur chaque cadeau, pourboire, étoile, abonnement de page et billet (le reste est crédité au bénéficiaire), <b>ainsi que les frais de boostage et de publicité</b>, qui lui reviennent en entier.</p>
         <div class="grid grid-cols-3 gap-3 mb-4 text-center">
             <div><p class="text-xl font-bold text-green-600">{{ number_format($stats['commission_today'],0,',',' ') }}</p><p class="text-xs text-muted">XOF aujourd'hui</p></div>
             <div><p class="text-xl font-bold text-primary">{{ number_format($stats['commission_month'],0,',',' ') }}</p><p class="text-xs text-muted">XOF ce mois</p></div>
@@ -82,6 +82,25 @@
             </tbody>
         </table>
     </div>
+    {{-- Boosts et publicités : le détail de l'argent, du budget retenu jusqu'à la recette --}}
+    <div class="card card-body mb-6">
+        <h3 class="font-bold mb-1">Boosts et publicités</h3>
+        <p class="text-xs text-muted mb-3">
+            Le budget d'un boost est retenu sur le portefeuille de l'annonceur au moment du lancement (référence <code>ADHOLD-B…</code>),
+            puis consommé au fil des affichages. Ce qui est consommé devient une recette de la plateforme ; ce qui ne l'est pas
+            est rendu à la fin (référence <code>ADREFUND-B…</code>). Recherchez ces références dans les transactions ci-dessous
+            pour retrouver chaque paiement.
+        </p>
+        <div class="grid grid-cols-2 md:grid-cols-5 gap-3 text-center">
+            <div><p class="text-xl font-bold text-green-600">{{ number_format($stats['ads_today'],0,',',' ') }}</p><p class="text-xs text-muted">XOF encaissés aujourd'hui</p></div>
+            <div><p class="text-xl font-bold text-primary">{{ number_format($stats['ads_month'],0,',',' ') }}</p><p class="text-xs text-muted">XOF ce mois</p></div>
+            <div><p class="text-xl font-bold">{{ number_format($stats['ads_total'],0,',',' ') }}</p><p class="text-xs text-muted">XOF depuis le début</p></div>
+            <div><p class="text-xl font-bold">{{ number_format($stats['ads_running'],0,',',' ') }}</p><p class="text-xs text-muted">XOF consommés, pas encore inscrits</p></div>
+            <div><p class="text-xl font-bold">{{ number_format($stats['ads_held'],0,',',' ') }}</p><p class="text-xs text-muted">XOF retenus sur {{ $stats['boosts_actifs'] }} boost{{ $stats['boosts_actifs'] > 1 ? 's' : '' }} en cours</p></div>
+        </div>
+        <p class="text-xs text-muted mt-3">Remboursés aux annonceurs ce mois : <b>{{ number_format($stats['ads_refunded_month'],0,',',' ') }} XOF</b>. <a href="{{ route('admin.ads.index') }}" class="text-primary hover:underline">Voir les boosts et campagnes</a></p>
+    </div>
+
     <div class="card card-body mb-6">
         <h3 class="font-bold mb-1">Offrir des crédits à un membre</h3>
         <p class="text-xs text-muted mb-3">Pour une promotion, un geste commercial ou pour tester les cadeaux de live. Le montant est ajouté au portefeuille du membre, compté comme dépense de la plateforme et tracé dans le journal d'audit.</p>

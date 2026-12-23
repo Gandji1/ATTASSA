@@ -28,9 +28,18 @@
                             </div>
                             <div class="grid grid-cols-2 gap-2 mt-2 text-sm">
                                 <div class="flex justify-between border rounded-lg px-3 py-1.5" style="border-color:var(--c-border)"><span class="text-muted">Impressions</span><b x-text="n(d.reach.impressions_total)"></b></div>
-                                <div class="flex justify-between border rounded-lg px-3 py-1.5" style="border-color:var(--c-border)"><span class="text-muted">Vues vidéo</span><b x-text="n(d.reach.video_views)"></b></div>
+                                <div class="flex justify-between border rounded-lg px-3 py-1.5" style="border-color:var(--c-border)"><span class="text-muted">Vues</span><b x-text="n(d.reach.video_views)"></b></div>
                                 <div class="flex justify-between border rounded-lg px-3 py-1.5" style="border-color:var(--c-border)"><span class="text-muted">Dans votre réseau</span><b x-text="n(d.reach.network.inside)"></b></div>
                                 <div class="flex justify-between border rounded-lg px-3 py-1.5" style="border-color:var(--c-border)"><span class="text-muted">Hors réseau</span><b x-text="n(d.reach.network.outside)"></b></div>
+                            </div>
+                            {{-- Membres et visiteurs sans compte : les deux comptent dans la portée --}}
+                            <div class="grid grid-cols-2 gap-2 mt-2 text-sm">
+                                <div class="flex justify-between border rounded-lg px-3 py-1.5" style="border-color:var(--c-border)"><span class="text-muted">Membres connectés</span><b x-text="n(d.reach.members)"></b></div>
+                                <div class="flex justify-between border rounded-lg px-3 py-1.5" style="border-color:var(--c-border)"><span class="text-muted">Sans compte</span><b x-text="n(d.reach.guests)"></b></div>
+                            </div>
+                            <div class="text-[11px] text-muted mt-1" x-show="d.reach.video_views_guests > 0">
+                                Sur <span x-text="n(d.reach.video_views)"></span> vues, <b x-text="n(d.reach.video_views_guests)"></b> viennent de personnes sans compte.
+                                Seules les vues des membres entrent dans les gains de créateur.
                             </div>
                         </section>
 
@@ -128,7 +137,7 @@
                             </div>
                             <p class="text-[11px] text-muted mt-1" x-show="view==='hours'">Chaque point = nouveaux spectateurs de la publication pendant l'heure (première vue du jour). Idéal pour voir le pic juste après la publication.</p>
                         </section>
-                        <p class="text-[11px] text-muted">La portée organique compte chaque membre une fois par jour. Les statistiques d'affichage démarrent à la mise en service de cette fonction.</p>
+                        <p class="text-[11px] text-muted">La portée organique compte chaque personne une fois par jour : les membres connectés et les visiteurs sans compte (repérés par leur appareil, sans conserver d'adresse). Les statistiques d'affichage démarrent à la mise en service de cette fonction.</p>
                     </div>
                 </template>
             </div>

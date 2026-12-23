@@ -20,25 +20,44 @@ use Illuminate\Support\Facades\DB;
  */
 class PostStatsController extends Controller
 {
-    /** Le fil signale les publications réellement affichées (≥ 50 % visibles quelques instants). Jamais celles de l'auteur. */
+    /**
+     * Le fil signale les publications réellement affichées (≥ 50 % visibles quelques instants). Jamais celles de l'auteur.
+     * Les visiteurs sans compte comptent aussi : ils sont repérés par une empreinte d'appareil (adresse + navigateur),
+     * jamais par l'adresse elle-même, et seules les publications ouvertes à tout le monde sont prises.
+     */
     public function impressions(Request $request)
     {
         $ids = collect($request->input('ids', []))->filter(fn ($i) => is_numeric($i))->map(fn ($i) => (int) $i)->unique()->take(40)->values();
         if ($ids->isEmpty()) return response()->json(['counted' => 0]);
 
-        $me = Auth::user();
-        $visibles = Post::visibleTo($me)->whereIn('posts.id', $ids)->where('posts.user_id', '!=', $me->id)->pluck('posts.id');
+        $me  = Auth::user();
+        $day = now()->toDateString();
+
+        if ($me) {
+            $visibles = Post::visibleTo($me)->whereIn('posts.id', $ids)->where('posts.user_id', '!=', $me->id)->pluck('posts.id');
+            $cle = ['user_id' => $me->id, 'visitor' => null];
+        } else {
+            $visibles = Post::publicToAll()->whereIn('posts.id', $ids)->pluck('posts.id');
+            $cle = ['user_id' => null, 'visitor' => self::empreinte($request, $day)];
+        }
         if ($visibles->isEmpty()) return response()->json(['counted' => 0]);
 
-        $day = now()->toDateString();
         foreach ($visibles as $id) {
-            $row = ['post_id' => $id, 'user_id' => $me->id, 'day' => $day];
+            $row = ['post_id' => $id, 'day' => $day] + $cle;
             // Première impression du jour : nouvelle ligne ; sinon on ajoute un affichage (compatible PostgreSQL et MySQL)
             if (DB::table('post_impressions')->insertOrIgnore($row + ['hits' => 1, 'first_seen_at' => now()]) === 0) {
-                DB::table('post_impressions')->where($row)->where('hits', '<', 30000)->increment('hits');
+                $q = DB::table('post_impressions')->where('post_id', $id)->where('day', $day);
+                $me ? $q->where('user_id', $me->id) : $q->whereNull('user_id')->where('visitor', $cle['visitor']);
+                $q->where('hits', '<', 30000)->increment('hits');
             }
         }
         return response()->json(['counted' => $visibles->count()]);
+    }
+
+    /** Empreinte d'un appareil sans compte : non réversible, change chaque jour, ne conserve aucune adresse. */
+    public static function empreinte(Request $request, string $day): string
+    {
+        return substr(hash_hmac('sha256', $request->ip().'|'.$request->userAgent().'|'.$day, (string) config('app.key')), 0, 40);
     }
 
     public function show(Request $request, Post $post)
@@ -47,9 +66,11 @@ class PostStatsController extends Controller
         $days = in_array((int) $request->query('days'), [7, 14, 30], true) ? (int) $request->query('days') : 7;
         $from = now()->subDays($days - 1)->startOfDay();
 
-        // Portée organique
+        // Portée organique : membres connectés ET visiteurs sans compte
         $imp = DB::table('post_impressions')->where('post_id', $post->id);
-        $organicReach = (int) (clone $imp)->distinct()->count('user_id');
+        $reachMembres  = (int) (clone $imp)->whereNotNull('user_id')->distinct()->count('user_id');
+        $reachVisiteurs = (int) (clone $imp)->whereNull('user_id')->distinct()->count('visitor');
+        $organicReach = $reachMembres + $reachVisiteurs;
         $organicImpressions = (int) (clone $imp)->sum('hits');
         $network = $this->networkReach($post);
 
@@ -105,6 +126,8 @@ class PostStatsController extends Controller
         $audience = [
             'label' => $post->postable_type === Page::class ? 'abonnés de la page' : ($post->postable_type === Group::class ? 'membres du groupe' : 'abonnés et amis'),
             'base' => $folCount,
+            'guests' => $reachVisiteurs,          // comptés dans « autres » : personne sans compte
+            'members' => $reachMembres,
             'reach' => $split($organicReach, $reachF),
             'impressions' => $split($organicImpressions, $hitsF),
             'interactions' => ['followers' => $interF, 'others' => max(0, $interactions - $interF)],
@@ -135,7 +158,10 @@ class PostStatsController extends Controller
         $hourly = [];
         for ($i = 0; $i < 48; $i++) $hourly[$h0->copy()->addHours($i)->format('Y-m-d H')] = ['f' => 0, 'o' => 0];
         $base48 = fn () => DB::table('post_impressions')->where('post_id', $post->id)->where('first_seen_at', '>=', $h0);
-        foreach ([['f', $base48()->whereIn('user_id', $fol)], ['o', $base48()->whereNotIn('user_id', $fol)]] as [$k, $q]) {
+        foreach ([
+            ['f', $base48()->whereIn('user_id', $fol)],
+            ['o', $base48()->where(fn ($w) => $w->whereNull('user_id')->orWhereNotIn('user_id', $fol))],
+        ] as [$k, $q]) {
             foreach ($q->limit(50000)->pluck('first_seen_at') as $ts) {
                 $key = Carbon::parse($ts)->format('Y-m-d H');
                 if (isset($hourly[$key])) $hourly[$key][$k]++;
@@ -153,7 +179,11 @@ class PostStatsController extends Controller
                 'total' => $totalReach, 'organic' => $organicReach, 'boosted' => $boost['reach'],
                 'organic_share' => $totalReach > 0 ? (int) round($organicReach / $totalReach * 100) : null,
                 'impressions_organic' => $organicImpressions, 'impressions_total' => $organicImpressions + $boost['impressions'],
-                'network' => $network, 'video_views' => (int) $post->views_count,
+                'network' => $network,
+                'video_views' => (int) $post->total_views,
+                'video_views_members' => (int) $post->views_count,
+                'video_views_guests' => (int) $post->guest_views_count,
+                'guests' => $reachVisiteurs, 'members' => $reachMembres,
             ],
             'boost' => $boost,
             'interactions' => [
@@ -188,7 +218,8 @@ class PostStatsController extends Controller
             Group::class => DB::table('group_members')->where('group_id', $post->postable_id)->where('status', 'approved')->whereIn('user_id', $viewers)->distinct()->count('user_id'),
             default      => User::query()->whereIn('users.id', $viewers)->whereIn('users.id', Post::friendIdsQuery($post->user_id))->count(),
         };
-        $all = (int) DB::table('post_impressions')->where('post_id', $post->id)->distinct()->count('user_id');
+        $all = (int) DB::table('post_impressions')->where('post_id', $post->id)->whereNotNull('user_id')->distinct()->count('user_id')
+             + (int) DB::table('post_impressions')->where('post_id', $post->id)->whereNull('user_id')->distinct()->count('visitor');
         return ['inside' => (int) $inside, 'outside' => max(0, $all - (int) $inside)];
     }
 

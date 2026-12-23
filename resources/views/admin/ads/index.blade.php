@@ -110,6 +110,13 @@
                         <div><span class="text-muted">Clics</span> <b>{{ number_format($b->clicks,0,',',' ') }}</b> ({{ $ctr($b->clicks, $b->impressions) }})</div>
                         @endif
                     </div>
+                    {{-- Suivi de l'argent : où est passé chaque franc de ce boost --}}
+                    <div class="mt-2 pt-2 border-t text-xs grid grid-cols-2 md:grid-cols-4 gap-x-4 gap-y-1" style="border-color:var(--c-border)">
+                        <div><span class="text-muted">Retenu au départ</span> <b>{{ $xof($b->budget_held) }}</b></div>
+                        <div><span class="text-muted">Recette inscrite</span> <b>{{ $xof($b->revenue_booked) }}</b></div>
+                        <div><span class="text-muted">{{ $b->refunded_at ? 'Rendu' : 'À rendre si arrêt' }}</span> <b>{{ $xof(max(0, (float) $b->budget_held - (float) $b->spent)) }}</b>@if($b->refunded_at) <span class="text-muted">le {{ $b->refunded_at->format('d/m/Y') }}</span>@endif</div>
+                        <div class="md:col-span-1 col-span-2"><span class="text-muted">Références</span> <code>ADHOLD-B{{ $b->id }}</code>@if($b->refunded_at) · <code>ADREFUND-B{{ $b->id }}</code>@endif</div>
+                    </div>
                     @if($b->rejection_reason)<p class="text-xs mt-2" style="color:#b91c1c">Motif : {{ $b->rejection_reason }}</p>@endif
                 </div>
                 <div class="flex sm:flex-col gap-2 sm:items-stretch">

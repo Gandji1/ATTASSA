@@ -116,6 +116,8 @@ Route::middleware('throttle:global')->group(function () {
     Route::get('/live', [LiveController::class, 'index'])->name('lives.index');
     Route::get('/live/{live}', [LiveController::class, 'show'])->whereNumber('live')->name('lives.show');
     Route::post('/posts/views', [PostViewController::class, 'batch'])->middleware('throttle:60,1')->name('posts.views');
+    // Affichages réels d'une publication : les visiteurs sans compte comptent aussi dans les statistiques
+    Route::post('/posts/impressions', [PostStatsController::class, 'impressions'])->middleware('throttle:60,1')->name('posts.impressions');
     Route::post('/posts/{post}/view', [PostViewController::class, 'store'])->whereNumber('post')->middleware('throttle:120,1')->name('posts.view');
     Route::get('/live/{live}/rediffusion', [\App\Http\Controllers\LiveReplayController::class, 'show'])->whereNumber('live')->name('lives.replay');
     Route::post('/live/{live}/visiteur', [LiveController::class, 'visitorToken'])->whereNumber('live')->middleware('throttle:calls')->name('lives.visitor.token');
@@ -154,7 +156,6 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     // ─── Publications ─────────────────────────────────────────────────────
     Route::post('/posts', [PostController::class, 'store'])->middleware('throttle:posts')->name('posts.store');
     Route::get('/posts/saved', [PostController::class, 'saved'])->name('posts.saved');
-    Route::post('/posts/impressions', [PostStatsController::class, 'impressions'])->middleware('throttle:60,1')->name('posts.impressions');
     Route::get('/posts/{post}/stats', [PostStatsController::class, 'show'])->name('posts.stats');
     Route::put('/posts/{post}', [PostController::class, 'update'])->name('posts.update');
     Route::get('/posts/{post}/download/{media?}', [PostController::class, 'download'])->middleware('throttle:60,1')->whereNumber('media')->name('posts.download');
