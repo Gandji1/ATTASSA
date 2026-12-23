@@ -280,10 +280,11 @@ class AdService
             ->where(fn ($q) => $q->where('ends_at', '<=', now())->orWhereColumn('spent', '>=', 'budget_held'))
             ->each(function ($b) use (&$n) { $this->closeBoost($b); $n++; });
 
-        // Recettes des boosts et campagnes encore en cours : l'administration les voit au fil de l'eau
-        PostBoost::whereIn('status', ['active', 'paused'])->whereColumn('spent', '>', 'revenue_booked')
+        // Recettes non encore inscrites, quel que soit l'état : les boosts en cours sont vus au fil de l'eau,
+        // et ceux déjà terminés avant la mise en service de ce registre sont rattrapés au premier passage.
+        PostBoost::whereColumn('spent', '>', 'revenue_booked')
             ->each(fn ($b) => $this->inscrireRecette('boost', $b, 1.0));
-        AdCampaign::whereIn('status', ['active', 'paused'])->whereColumn('total_spent', '>', 'revenue_booked')
+        AdCampaign::whereColumn('total_spent', '>', 'revenue_booked')
             ->each(fn ($c) => $this->inscrireRecette('ad', $c, 1.0));
 
         return $n;

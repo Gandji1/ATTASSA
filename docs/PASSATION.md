@@ -61,7 +61,8 @@ nulle part — ni mention « Sponsorisé » sur la publication, ni trace du paie
 - `AdService::inscrireRecette()` inscrit en recette la part réellement consommée (colonne `revenue_booked` sur
   `post_boosts` et `ad_campaigns` pour ne jamais compter deux fois), gross = commission, part bénéficiaire = 0,
   références `BOOST-B{id}` / `ADS-C{id}`. Appelée à la clôture et par `ads:settle` (toutes les 5 min, seuil 1 XOF
-  pour ne pas créer une ligne par passage).
+  pour ne pas créer une ligne par passage). Le passage périodique ne filtre pas sur l'état : les boosts déjà
+  terminés avant la mise en service du registre sont rattrapés au premier passage, sans doublon possible.
 - Administration → Finances : bloc « Boosts et publicités » (encaissé aujourd'hui / ce mois / depuis le début,
   consommé pas encore inscrit, retenu sur les boosts en cours, remboursé ce mois) avec l'explication des références.
 - Administration → Pubs et boosts : par boost, retenu au départ, recette inscrite, montant à rendre ou rendu,

@@ -184,6 +184,22 @@ class BoostLibreServiceTest extends TestCase
         $this->assertEqualsWithDelta(120.0, (float) \App\Models\PlatformRevenue::where('reference', 'BOOST-B'.$id)->sum('commission'), 0.01);
     }
 
+    public function test_un_boost_deja_termine_voit_sa_depense_rattrapee_en_recette(): void
+    {
+        $a = $this->membre(5000); $p = $this->publi($a);
+        $id = $this->booster($a, $p, ['budget' => 500])->json('id');
+        // Un boost clos avant la mise en service du registre : dépense réelle, aucune recette inscrite
+        PostBoost::whereKey($id)->update(['status' => 'completed', 'spent' => 275, 'revenue_booked' => 0]);
+        $this->assertSame(0, \App\Models\PlatformRevenue::where('reference', 'BOOST-B'.$id)->count());
+
+        app(AdService::class)->settleFinished();
+
+        $this->assertEqualsWithDelta(275.0, (float) \App\Models\PlatformRevenue::where('reference', 'BOOST-B'.$id)->sum('commission'), 0.01);
+        $this->assertEqualsWithDelta(275.0, (float) PostBoost::find($id)->revenue_booked, 0.01);
+        app(AdService::class)->settleFinished();                                   // deuxième passage : pas de doublon
+        $this->assertSame(1, \App\Models\PlatformRevenue::where('reference', 'BOOST-B'.$id)->count());
+    }
+
     public function test_l_administration_montre_les_recettes_de_boost_et_les_references(): void
     {
         $a = $this->membre(5000); $p = $this->publi($a);
