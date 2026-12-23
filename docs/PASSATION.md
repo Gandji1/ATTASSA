@@ -36,6 +36,34 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2027-01-23 — Hors ligne actif (file d'attente), médias hors ligne, « Lire plus », statuts 30–90 s, boutique en direct (H3)
+
+**Fait et déployé** (commit `98a62fb`)
+
+1. **Hors ligne actif** — `resources/js/outbox.js` (nouveau) : file d'attente IndexedDB des actions faites sans réseau.
+   - j'aime / réaction (une seule par publication, la dernière remplace la précédente), commentaire, **publication complète avec photos, vidéo ou audio** (les fichiers sont gardés dans IndexedDB) ;
+   - envoi automatique au retour du réseau, au retour sur l'application, et toutes les 2 min ; jeton CSRF rafraîchi avant chaque envoi via `GET /session/jeton` (une page ouverte hors ligne a un jeton périmé) ;
+   - une action refusée pour de bon (4xx) est retirée avec un message ; les erreurs réseau sont réessayées (5 essais max) ;
+   - `offline.js` ne bloque plus ces actions : seules celles qui ne passent pas par la file affichent « cette action nécessite une connexion » (un formulaire géré par la file porte `data-offline-ok`) ;
+   - l'écran montre tout de suite le résultat (réaction, commentaire marqué « en attente d'envoi ») et le retrouve au rechargement hors ligne.
+2. **Pastille « En ligne / Hors ligne »** en haut à droite (`resources/views/partials/net-status.blade.php`) : état du réseau, nombre d'actions en attente, liste de ces actions, « Envoyer maintenant », volume gardé hors ligne.
+3. **Médias hors ligne** (`public/sw.js`, version `attasa-v7`) :
+   - une vidéo ou un audio **réellement lancé** est téléchargé en entier et reste jouable 7 jours ;
+   - les **audios** sont désormais gardés comme les images et vidéos (`<audio>` repéré dans la page et dans le HTML préchargé) ;
+   - une **nouvelle vidéo du fil jamais lancée** est gardée avec une requête de plage : 72 % des octets, ce qui donne **au moins 60 % de la vidéo réellement lisible** hors ligne (vérifié : 2,30 s lus sur 3,70 s). Si l'hébergeur refuse les plages, on retombe sur le téléchargement complet (aucune régression).
+4. **Textes longs** : repli à 4 lignes avec **« Lire plus » / « Lire moins »** qui déploie sur place (`.post-clamp`), partout où la carte de publication est utilisée ; l'ancien lien « Voir plus » qui quittait la page est remplacé.
+5. **Statuts (stories) 30 à 90 s** : photo et texte 30 s (au lieu de 5 s) ; vidéo = sa vraie durée ramenée entre 30 et 90 s, avec `loop` pour les vidéos plus courtes que 30 s.
+6. **Boutique en direct (live)** — le seul vrai manque face à TikTok Live : l'hôte épingle un de ses articles du Marketplace pendant son live (menu « Plus » → « Vendre un article pendant le live »), la carte apparaît chez tous les spectateurs **et chez les visiteurs sans compte**, avec le prix et un bouton « Acheter ». Migration additive `lives.pinned_listing_id`, routes `GET /live/{live}/articles` et `POST /live/{live}/article`, signal temps réel `LiveSignal type=product`.
+7. **Correction d'un bug trouvé au passage** : `createPost.reset()` écrasait l'objet `rec` et laissait `rec.zoom` indéfini — le curseur de zoom de la caméra du composeur plantait à la réouverture. Corrigé avec `Object.assign`.
+
+**Audit du live face à TikTok** : cadeaux animés + niveaux de fan, cœurs en rafale, classement des donateurs **pendant** le live, invités multiples (20 caméras, carrés, places réservées), duels, modération (épingle, mode lent, muet, exclusion, modérateurs, coupure micro/caméra verrouillée), objectif, rediffusion, live suivant par glissement, live programmé, partage, aperçu visiteur. Tout y est ; la boutique en direct met Attasa **devant** TikTok Live sur le commerce, puisque le Marketplace est intégré.
+
+**Vérifié** : PHPUnit complet, `npm run build`, et en navigateur réel (Playwright) : file d'attente (réaction + commentaire + publication hors ligne → tout arrive en base au retour du réseau), vidéo gardée à 60 % puis en entier, « Lire plus » (4 lignes repliées → déployé), statut à 30 s, boutique en direct vue par l'hôte et par un spectateur.
+
+**Reste / prochaine étape**
+- **Chantier « Abonnés » demandé par le propriétaire** : compter les abonnés par utilisateur façon TikTok, et faire fonctionner la demande d'amitié comme un abonnement (voir le plan en fin de session). La table `follows` et les routes `POST /users/{user}/follow|unfollow` existent déjà ; il manque les compteurs (`followers_count`, `following_count`), l'affichage sur le profil, les listes Abonnés / Abonnements, le lien amitié ⇄ abonnement réciproque et la reprise des amitiés existantes.
+- Tâche #35 (publication de la release GitHub `v1.0.0` signée) toujours bloquée : seule la propriétaire ou le propriétaire du dépôt peut créer la release.
+
 ### 2027-01-22 — Profil : onglets Vidéos / Photos / Audios + live testé à 10 (H2)
 - **Profil** : nouvelle barre d'onglets partagée `resources/views/profile/_tabs.blade.php` (Publications · **Vidéos** · **Photos** · **Audios** · À propos · Amis), utilisée par `profile/show` et, via l'en-tête réduit `_mini.blade.php`, par TOUTES les sous-pages (avant, Photos/Amis/À propos n'avaient aucun onglet pour revenir). Routes `profile.videos` (`/{identifier}/videos`) et `profile.audios` (`/{identifier}/audios`) dans le groupe authentifié, avant `profile.show`.
 - **Vidéos** = publications du membre (`ProfileService::getPostsWithMedia`) de type `reel` ou contenant un média vidéo (vidéo directe, reel, duo, collage) + section « Lives enregistrés » (`getReplays`, rediffusions prêtes filtrées par `Live::replayVisibleTo`, page 1 seulement). **Audios** = publications contenant un audio (grille de pochettes). **Photos** : les stories en sont maintenant exclues. Confidentialité identique au reste du profil (`Post::visibleTo`, blocages → 404).

@@ -310,6 +310,36 @@ class LiveDemandesDispositionsTest extends TestCase
         $this->actingAs($ami)->getJson('/live/invitations')->assertJsonCount(0, 'invitations');
     }
 
+    /** Boutique en direct : l'hôte met un de ses articles du Marketplace en avant, les spectateurs le voient. */
+    public function test_l_hote_vend_un_article_pendant_le_live(): void
+    {
+        $hote = User::factory()->create();
+        $autre = User::factory()->create();
+        $live = $this->live($hote);
+        $mien = \App\Models\MarketplaceListing::create(['user_id' => $hote->id, 'title' => 'Pagne tissé', 'description' => 'Neuf', 'category' => 'other', 'price' => 12000, 'status' => 'active']);
+        $sien = \App\Models\MarketplaceListing::create(['user_id' => $autre->id, 'title' => 'Vélo', 'description' => 'Bon état', 'category' => 'other', 'price' => 5000, 'status' => 'active']);
+        $vendu = \App\Models\MarketplaceListing::create(['user_id' => $hote->id, 'title' => 'Chaise', 'description' => 'Vendue', 'category' => 'other', 'price' => 3000, 'status' => 'sold']);
+
+        // Seul l'hôte choisit, et seulement parmi SES articles encore en vente
+        $this->actingAs($autre)->postJson("/live/{$live->id}/article", ['listing_id' => $mien->id])->assertForbidden();
+        $this->actingAs($hote)->postJson("/live/{$live->id}/article", ['listing_id' => $sien->id])->assertForbidden();
+        $this->actingAs($hote)->postJson("/live/{$live->id}/article", ['listing_id' => $vendu->id])->assertStatus(422);
+        $this->actingAs($hote)->getJson("/live/{$live->id}/articles")->assertOk()->assertJsonCount(1)->assertJsonPath('0.title', 'Pagne tissé');
+        $this->actingAs($autre)->getJson("/live/{$live->id}/articles")->assertForbidden();
+
+        $this->actingAs($hote)->postJson("/live/{$live->id}/article", ['listing_id' => $mien->id])
+            ->assertOk()->assertJsonPath('product.title', 'Pagne tissé')->assertJsonPath('product.price', 12000);
+        $this->assertSame($mien->id, $live->fresh()->pinned_listing_id);
+
+        // Les spectateurs le reçoivent dans l'état du live
+        $this->regarde($live, $autre);
+        $this->actingAs($autre)->getJson("/live/{$live->id}/snapshot")->assertOk()->assertJsonPath('product.title', 'Pagne tissé');
+
+        // Retrait
+        $this->actingAs($hote)->postJson("/live/{$live->id}/article", ['listing_id' => null])->assertOk()->assertJsonPath('product', null);
+        $this->assertNull($live->fresh()->pinned_listing_id);
+    }
+
     public function test_la_page_du_live_montre_les_boutons(): void
     {
         [$host, $fan] = User::factory()->count(2)->create();

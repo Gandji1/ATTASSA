@@ -1186,7 +1186,9 @@ Alpine.data('createPost', () => withTrim({
         this.content=''; this.type='text'; this.privacy=window.__defaultPrivacy || 'public';
         this.feeling=''; this.feelingEmoji=''; this.bgColor='';
         this.files=[]; this.previews=[]; this.location=''; this.cover=null; this.coverUrl='';
-        this.rec = { mode: '', state: 'idle', max: 60, secs: 0, facing: 'user', error: '' };
+        // On ne remet à zéro que l'enregistrement en cours : zoom, torche, grille, format… gardent leur forme
+        // (les écraser laissait « rec.zoom » indéfini et cassait le curseur de zoom à la réouverture du composeur)
+        Object.assign(this.rec, { mode: '', state: 'idle', max: 60, secs: 0, facing: 'user', error: '', aspect: 0, torch: false, count: 0 });
         this.trimReset(); this.allowDownload = true;
         this.pollOptions=['','']; this.pollEndsAt=''; this.pollMultiple=false; this.tab='text'; this.loading=false;
     },
@@ -1440,6 +1442,16 @@ Alpine.data('createPost', () => withTrim({
                 if (this.pollEndsAt) fd.append('poll_ends_at', this.pollEndsAt);
                 if (this.pollMultiple) fd.append('poll_multiple', '1');
             }
+            if (!navigator.onLine && window.outbox) {
+                // Hors ligne : la publication (texte, photos, vidéo, audio) est gardée et envoyée au retour du réseau
+                const parts = [];
+                for (const [name, value] of fd.entries()) parts.push({ name, value, filename: value instanceof File ? value.name : undefined });
+                await window.outbox.enqueue({ url: '/posts', method: 'POST', form: parts, kind: 'post',
+                    label: 'Publication', meta: { preview: (this.content || '').slice(0, 60), files: this.files.length } });
+                window.toast('Hors ligne : votre publication partira dès le retour de la connexion.', 'info');
+                this.close();
+                return;
+            }
             const r = await fetch('/posts', {
                 method: 'POST',
                 headers: { 'X-CSRF-TOKEN': window.csrfToken, 'Accept': 'application/json' },
@@ -1565,10 +1577,29 @@ Alpine.data('reactions', (postId, initialType, initialCount) => ({
         this.react(this.myReaction || 'like');
     },
 
+    // Une réaction mise en file hors ligne : l'écran la montre tout de suite (et la garde au rechargement)
+    init() {
+        window.outbox?.pendingReaction(this.postId).then((p) => { if (p !== undefined) { this.myReaction = p; this.pending = true; } }).catch(() => {});
+    },
+    pending: false,
+
     async react(type) {
         this.showBar = false;
         const prev = this.myReaction;
-        this.myReaction = prev === type ? null : type;
+        const next = prev === type ? null : type;
+        this.myReaction = next;
+        if (!navigator.onLine && window.outbox) {
+            // Hors ligne : la réaction est gardée et partira au retour du réseau (une seule par publication)
+            this.counts = { ...this.counts, total: Math.max(0, (this.counts.total || 0) + (next ? (prev ? 0 : 1) : -1)) };
+            this.pending = true;
+            this.$dispatch('reactions-changed', { postId: this.postId, total: this.counts.total });
+            try {
+                await window.outbox.enqueue({ url: `/posts/${this.postId}/react`, method: 'POST', json: { type },
+                    kind: 'reaction', label: 'Réaction', meta: { postId: this.postId, type: next }, replaceKey: `reaction:${this.postId}` });
+                window.toast?.('Hors ligne : votre réaction partira dès le retour de la connexion.', 'info');
+            } catch { this.myReaction = prev; window.toast?.('Réaction impossible', 'error'); }
+            return;
+        }
         try {
             const r = await fetch(`/posts/${this.postId}/react`, {
                 method: 'POST',
@@ -1577,6 +1608,7 @@ Alpine.data('reactions', (postId, initialType, initialCount) => ({
             });
             if (!r.ok) throw new Error('react');
             const d = await r.json();
+            this.pending = false;
             this.counts = { total: d.total ?? 0, ...(d.counts || {}) };
             this.$dispatch('reactions-changed', { postId: this.postId, total: d.total ?? 0 });
         } catch { this.myReaction = prev; window.toast?.('Réaction impossible', 'error'); }
@@ -1668,6 +1700,11 @@ Alpine.data('commentThread', (postId, meId, total, canComment) => ({
             this.items = more ? this.items.concat(rows) : rows;
             this.page = d.current_page; this.last = d.last_page; this.total = d.total ?? this.total;
             this.canComment = d.can_comment;
+            // Commentaires écrits hors ligne et pas encore partis : ils restent visibles en tête
+            if (!more && window.outbox) {
+                const waiting = await window.outbox.pendingComments(this.postId).catch(() => []);
+                for (const w of waiting.reverse()) this.items.unshift(this.pendingRow(w.content, w.id));
+            }
             this.loaded = true;
             if (!more) this.$dispatch('comments-changed', { postId: this.postId, total: this.total });
         } finally { this.loading = false; }
@@ -1687,11 +1724,29 @@ Alpine.data('commentThread', (postId, meId, total, canComment) => ({
         if (!content || this.sending) return;
         this.sending = true;
         try {
+            if (!navigator.onLine && window.outbox) {
+                // Hors ligne : le commentaire s'affiche tout de suite, marqué « en attente », et part au retour du réseau
+                await window.outbox.enqueue({ url: `/posts/${this.postId}/comments`, method: 'POST', json: { content },
+                    kind: 'comment', label: 'Commentaire', meta: { postId: this.postId } });
+                this.items.unshift(this.pendingRow(content, 'pending-' + Date.now()));
+                this.text = ''; this.total++;
+                this.$dispatch('comments-changed', { postId: this.postId, total: this.total });
+                window.toast?.('Hors ligne : votre commentaire partira dès le retour de la connexion.', 'info');
+                return;
+            }
             const c = await window.act(`/posts/${this.postId}/comments`, 'POST', { content });
             this.items.unshift({ ...c, replies: [], showReplies: false, repliesLoaded: true });
             this.text = ''; this.total++;
             this.$dispatch('comments-changed', { postId: this.postId, total: this.total });
         } finally { this.sending = false; }
+    },
+
+    /** Commentaire écrit hors ligne, affiché en attendant son envoi. */
+    pendingRow(content, id) {
+        const me = document.querySelector('meta[name="auth-user-name"]')?.content || 'Vous';
+        return { id, content, pending: true, replies: [], showReplies: false, repliesLoaded: true, reactions_total: 0, my_reaction: null,
+            user: { id: this.meId, name: me, avatar_url: document.querySelector('[data-me-avatar]')?.getAttribute('src') || '/images/default-avatar.svg' },
+            created_human: 'à l\'instant', can_edit: false, can_delete: false, can_pin: false, can_video_reply: false };
     },
 
     startReply(c, mention = null) {
@@ -2157,8 +2212,9 @@ Alpine.data('storyViewer', (stories) => ({
     storyIdx:  0,
     progress:  0,
     playing:   true,
-    duration:  5000,
-    curDur:    5000,
+    // Durée d'affichage d'un statut : 30 s (photo, texte) ; une vidéo tient sa vraie durée, ramenée entre 30 et 90 s
+    duration:  30000,
+    curDur:    30000,
     _timer:    null,
 
     replyText: '',
@@ -2220,8 +2276,8 @@ Alpine.data('storyViewer', (stories) => ({
     startTimer() {
         clearInterval(this._timer);
         this.progress = 0;
-        // Vidéo : la durée réelle remplace les 15 s par défaut dès qu'elle est connue (@loadedmetadata)
-        this.curDur = this.story?.type === 'video' ? 15000 : this.duration;
+        // Vidéo : la durée réelle (bornée à 30–90 s) remplace les 30 s par défaut dès qu'elle est connue (@loadedmetadata)
+        this.curDur = this.duration;
         const step = 50;
         let elapsed = 0;
         this._timer = setInterval(() => {
@@ -2754,6 +2810,12 @@ Alpine.data('pollVote', (pollId, options, myVotes, multiple) => ({
 ───────────────────────────────────────────────────────────── */
 /* Appel JSON générique (CSRF inclus) : renvoie les données ou lève une erreur affichée en toast. */
 window.act = async function(url, method = 'POST', body = null, opts = {}) {
+    // Hors ligne : les actions marquées « file d'attente » sont gardées et envoyées au retour du réseau
+    if (opts.queue && !navigator.onLine && window.outbox) {
+        await window.outbox.enqueue({ url, method, json: body, kind: opts.queue.kind, label: opts.queue.label, meta: opts.queue.meta, replaceKey: opts.queue.replaceKey });
+        window.toast?.(opts.queue.toast || 'Hors ligne : ce sera envoyé dès le retour de la connexion.', 'info');
+        return opts.queue.optimistic ?? { queued: true };
+    }
     const r = await fetch(url, {
         method,
         headers: { 'X-CSRF-TOKEN': window.csrfToken, 'Accept': 'application/json', ...(body ? { 'Content-Type': 'application/json' } : {}) },

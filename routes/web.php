@@ -191,6 +191,8 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::post('/profile/avatar', [ProfileController::class, 'updateAvatar'])->middleware('throttle:uploads')->name('profile.avatar');
     Route::post('/profile/cover', [ProfileController::class, 'updateCover'])->middleware('throttle:uploads')->name('profile.cover');
     Route::get('/profile/activity', [ProfileController::class, 'activityLog'])->name('profile.activity');
+    // Jeton CSRF frais : une page ouverte hors ligne garde l'ancien ; la file d'attente le renouvelle avant d'envoyer
+    Route::get('/session/jeton', fn () => response()->json(['token' => csrf_token()]))->name('session.token');
     Route::post('/profile/work-education', [WorkEducationController::class, 'store'])->name('work-education.store');
     Route::put('/profile/work-education/{entry}', [WorkEducationController::class, 'update'])->name('work-education.update');
     Route::delete('/profile/work-education/{entry}', [WorkEducationController::class, 'destroy'])->name('work-education.destroy');
@@ -348,6 +350,9 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::post('/live/{live}/thumbnail', [LiveController::class, 'thumbnail'])->middleware('throttle:uploads')->name('lives.thumbnail');
     Route::patch('/live/{live}/settings', [LiveModerationController::class, 'settings'])->name('lives.settings');
     Route::put('/live/{live}/slots', [LiveModerationController::class, 'slots'])->name('lives.slots');
+    // Boutique en direct : l'hôte met un de ses articles du Marketplace en avant pendant le live
+    Route::get('/live/{live}/articles', [LiveModerationController::class, 'sellable'])->name('lives.sellable');
+    Route::post('/live/{live}/article', [LiveModerationController::class, 'product'])->name('lives.product');
     Route::post('/live/{live}/pin/{message}', [LiveModerationController::class, 'pin'])->name('lives.pin');
     Route::delete('/live/{live}/pin', [LiveModerationController::class, 'unpin'])->name('lives.unpin');
     Route::delete('/live/{live}/messages/{message}', [LiveModerationController::class, 'deleteMessage'])->name('lives.messages.delete');

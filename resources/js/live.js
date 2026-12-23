@@ -144,6 +144,8 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
         layout: 'auto', layoutFocus: null, railOpen: false, stage: [], slotN: 0, hiddenN: 0, showAll: false, viewersList: [], myLocks: { mic: false, cam: false }, pickSlot: null, slotBusy: false, folded: false, tileMenu: null, modIds: [], camBusy: false, micBusy: false, allowJoinRequests: true, invitables: [], invQuery: '', invLoading: false, _invT: null, reqBusy: false, invPicked: [], invSending: false,
         // ── chat ─────────────────────────────────────────────────────
         messages: [], chatInput: '', modTarget: null, uiHidden: false,
+        // ── boutique en direct (article du Marketplace mis en avant par l'hôte) ──
+        product: null, sellable: [], sellableLoaded: false, productBusy: false, productHidden: false,
         // ── cadeaux ──────────────────────────────────────────────────
         gifts: cfg.gifts || {}, balance: cfg.balance || 0, panel: null, selGift: null, qty: 1, giftTo: 'host', sending: false, audience: [], giftToUser: null,
         cards: [], big: null, bigQueue: [], lastGift: null, comboLeft: 0, fanLevel: cfg.fanLevel || 0,
@@ -194,6 +196,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             if (s.favorites !== undefined) this.favorites = s.favorites;
             if (s.comments !== undefined) this.commentsCount = Math.max(this.commentsCount, s.comments);
             this.pinned = s.pinned; this.topGifters = s.top_gifters || [];
+            if (s.product !== undefined) this.product = s.product;
             if (s.me_guest !== undefined && !this.isHost) {
                 if (s.me_guest === 'requested' || s.me_guest === 'invited') { if (this.invite?.status !== s.me_guest) { if (s.me_guest === 'invited' && this.role === 'viewer') window.toast?.(`${this.hostName} vous invite sur scène`, 'success'); this.invite = { status: s.me_guest }; } }
                 else if (!s.me_guest && this.invite && ['requested', 'invited'].includes(this.invite.status)) this.invite = null;
@@ -350,8 +353,30 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
                 case 'settings':
                     this.slowMode = d.slow_mode; this.allowComments = d.allow_comments; this.allowReactions = d.allow_reactions; this.goal = d.goal; this.setLayout_(d); break;
                 case 'battle': this.setBattle(d); break;
+                case 'product': this.product = d.product || null; this.productHidden = false; break;
             }
         },
+
+        // ── Boutique en direct ──────────────────────────────────
+        /** Hôte : charge ses annonces encore en vente pour en choisir une. */
+        async loadSellable() {
+            if (this.sellableLoaded) return;
+            try { this.sellable = await window.act(`/live/${this.id}/articles`, 'GET'); this.sellableLoaded = true; }
+            catch { window.toast?.('Impossible de charger vos articles.', 'error'); }
+        },
+        /** Hôte : met un article en avant (ou le retire avec id = null). */
+        async setProduct(id) {
+            if (this.productBusy) return;
+            this.productBusy = true;
+            try {
+                const d = await window.act(`/live/${this.id}/article`, 'POST', { listing_id: id || null });
+                this.product = d.product || null;
+                this.panel = null;
+                window.toast?.(this.product ? 'Article mis en avant dans le live.' : 'Article retiré du live.', 'success');
+            } catch (e) { window.toast?.(e.message || 'Action impossible', 'error'); }
+            finally { this.productBusy = false; }
+        },
+        money(v, cur) { return new Intl.NumberFormat('fr-FR').format(Math.round(v || 0)) + ' ' + (cur || 'XOF'); },
 
         onEnded() {
             if (this.status === 'ended' && this.ended) return;
@@ -1007,6 +1032,9 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
         id: cfg.id, hostId: cfg.hostId, status: cfg.status, ready: cfg.ready,
         room: null, connection: 'idle', tiles: 0, slotN: 0, stage: cfg.snapshot?.stage || [], layout: cfg.snapshot?.layout || 'auto', audioBlocked: false, error: '',
         viewers: cfg.snapshot?.viewers || 0, likes: cfg.snapshot?.likes || 0,
+        // Boutique en direct : l'article mis en avant est visible aussi par les visiteurs sans compte
+        product: cfg.snapshot?.product || null, productHidden: false,
+        money(v, cur) { return new Intl.NumberFormat('fr-FR').format(Math.round(v || 0)) + ' ' + (cur || 'XOF'); },
         messages: (cfg.recent || []).map(m => ({ ...m, key: 'm' + m.id })),
 
         async init() {
@@ -1050,6 +1078,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             if (Array.isArray(s.stage)) this.stage = s.stage; if (s.layout) this.layout = s.layout;
             this.$nextTick(() => this.arrange());
             this.viewers = s.viewers ?? this.viewers; this.likes = Math.max(this.likes, s.likes || 0);
+            if (s.product !== undefined) this.product = s.product;
             this.messages = (data.recent || []).map(m => ({ ...m, key: 'm' + m.id }));
             this.$nextTick(() => this.scrollChat());
             if (s.status === 'ended' && this.status !== 'ended') { this.status = 'ended'; await this.disconnect(); }

@@ -484,3 +484,12 @@
 .lk-viewer .lk-label { bottom:.2rem; }
 /* Bouton « Voir plus / Voir moins » */
 .lv-more { position:absolute; left:50%; transform:translateX(-50%); bottom:calc(env(safe-area-inset-bottom) + 4.4rem + 17dvh - 1.9rem); z-index:6; display:inline-flex; align-items:center; gap:.3rem; padding:.34rem .85rem; border-radius:999px; background:rgba(0,0,0,.62); color:#fff; font-size:.72rem; font-weight:700; backdrop-filter:blur(6px); border:1px solid rgba(255,255,255,.3); }
+
+/* ═══ Boutique en direct : l'article mis en avant par l'hôte ═══ */
+.lv-shop { align-self:flex-start; margin-bottom:1.5rem; display:flex; align-items:center; gap:.5rem; max-width:min(21rem, 78%); padding:.35rem .4rem; border-radius:.8rem; background:rgba(0,0,0,.62); backdrop-filter:blur(8px); color:#fff; }
+.lv-shop-img { width:2.6rem; height:2.6rem; border-radius:.5rem; object-fit:cover; flex:none; background:#222; }
+.lv-shop-txt { display:flex; flex-direction:column; min-width:0; line-height:1.15; }
+.lv-shop-title { font-size:.76rem; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.lv-shop-price { font-size:.8rem; font-weight:800; color:#ffd166; }
+.lv-shop-buy { flex:none; background:#ff2d55; color:#fff; font-size:.74rem; font-weight:800; border-radius:999px; padding:.3rem .7rem; text-decoration:none; }
+.lv-shop-x { background:none; border:0; color:#fff; opacity:.7; padding:0 .1rem; }

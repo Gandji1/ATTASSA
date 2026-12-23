@@ -56,6 +56,16 @@
                 <div class="lv-msg"><span><b class="lv-name" x-text="m.user.name"></b> <span x-text="m.content"></span></span></div>
             </template>
         </div>
+        {{-- Boutique en direct : l'article mis en avant par l'hôte, visible aussi sans compte --}}
+        <div class="lv-shop" x-show="product && !productHidden" x-cloak data-no-swipe @click.stop>
+            <img :src="product?.image || '/images/default-page.svg'" alt="" class="lv-shop-img">
+            <div class="lv-shop-txt">
+                <span class="lv-shop-title" x-text="product?.title"></span>
+                <span class="lv-shop-price" x-text="money(product?.price, product?.currency)"></span>
+            </div>
+            <a :href="product?.url" class="lv-shop-buy">Voir</a>
+            <button class="lv-shop-x" @click.stop="productHidden = true" aria-label="Masquer l'article"><svg class="lv-i lv-i-sm"><use href="#i-x"/></svg></button>
+        </div>
     </div>
 
     {{-- Actions : tout demande de se connecter --}}

@@ -3,9 +3,11 @@
  * et expose le magasin Alpine « pwa » utilisé par le bandeau et la page /installer.
  */
 import { registerOffline } from './offline.js';
+import { registerOutbox } from './outbox.js';
 
 export function registerPwa(Alpine) {
     registerOffline(Alpine);
+    registerOutbox(Alpine);
     const ua = navigator.userAgent || '';
     const inDesktopApp = /AttasaDesktop\//.test(ua);
     const inAndroidApp = (document.referrer || '').startsWith('android-app://');

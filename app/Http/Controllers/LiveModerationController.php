@@ -128,6 +128,39 @@ class LiveModerationController extends Controller
 
     // ─── Réglages ────────────────────────────────────────────────────────────
 
+    /** Boutique en direct : les articles que l'hôte peut mettre en avant (ses annonces encore en vente). */
+    public function sellable(Live $live)
+    {
+        $this->host($live);
+        return response()->json(\App\Models\MarketplaceListing::where('user_id', $live->user_id)
+            ->whereIn('status', ['active', 'reserved'])->with('images')->latest('id')->limit(30)->get()
+            ->map(fn ($l) => [
+                'id' => $l->id, 'title' => $l->title, 'price' => (float) $l->price,
+                'currency' => $l->currency ?: 'XOF', 'image' => $l->first_image_url,
+            ])->values());
+    }
+
+    /** Épingle (ou retire) l'article mis en avant pendant le live. Seul l'hôte vend : les modérateurs n'y touchent pas. */
+    public function product(Request $request, Live $live)
+    {
+        $this->host($live);
+        abort_if(in_array($live->status, ['ended', 'cancelled'], true), 409, 'Ce live est terminé.');
+        $data = $request->validate(['listing_id' => 'nullable|integer']);
+        $id = null;
+        if (! empty($data['listing_id'])) {
+            $listing = \App\Models\MarketplaceListing::find($data['listing_id']);
+            abort_unless($listing, 404);
+            abort_unless($listing->user_id === $live->user_id, 403, 'Cet article ne vous appartient pas.');
+            abort_unless(in_array($listing->status, ['active', 'reserved'], true), 422, "Cet article n'est plus en vente.");
+            $id = $listing->id;
+        }
+        $live->update(['pinned_listing_id' => $id]);
+        $live->refresh()->load('pinnedListing.images');
+        $product = $this->state->product($live);
+        broadcast(new LiveSignal($live, 'product', ['product' => $product]));
+        return response()->json(['product' => $product]);
+    }
+
     public function settings(Request $request, Live $live)
     {
         $this->host($live);

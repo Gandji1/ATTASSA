@@ -52,11 +52,11 @@
             <div class="flex-1 relative overflow-hidden rounded-2xl" style="background:#000">
                 {{-- La vidéo n'existe dans la page que lorsque le lecteur est OUVERT par un clic : jamais de son au chargement du fil --}}
                 <template x-if="isOpen && story?.type==='video' && story?.media_url">
+                    {{-- « loop » : une vidéo plus courte que 30 s se répète jusqu'à la durée d'affichage du statut (30 à 90 s) --}}
                     <video :src="story.media_url" class="w-full h-full object-contain"
-                           autoplay playsinline preload="auto"
-                           @ended="next()"
+                           autoplay playsinline preload="auto" loop
                            @loadeddata="playing=true"
-                           @loadedmetadata="if (isFinite($el.duration) && $el.duration > 0) curDur = Math.min($el.duration * 1000, 90000)"
+                           @loadedmetadata="if (isFinite($el.duration) && $el.duration > 0) curDur = Math.min(Math.max($el.duration * 1000, 30000), 90000)"
                            x-ref="videoEl"
                            x-effect="$el.isConnected && (playing ? $el.play().catch(()=>{ $el.muted = true; $el.play().catch(()=>{}) }) : $el.pause())"></video>
                 </template>

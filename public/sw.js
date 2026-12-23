@@ -6,7 +6,7 @@
       si le réseau est coupé. Les pages ne sont stockées que si le serveur les marque « membre connecté » (X-Attasa-Auth)
       et jamais celles de paiement, de réglages, de messagerie privée ou d'administration. Tout est effacé à la déconnexion.
    Jamais mis en cache : envois (POST…), WebSocket, données financières et privées, pages de visiteur. */
-const VERSION = 'attasa-v6';
+const VERSION = 'attasa-v7';
 const STATIC = VERSION + '-static';
 // Ces trois caches survivent aux mises à jour du service worker (le contenu hors ligne ne disparaît pas à chaque version)
 const PAGES = 'attasa-offline-pages';
@@ -15,7 +15,12 @@ const META = 'attasa-offline-meta';
 const TTL = 60 * 60 * 1000;                 // contenu seulement préchargé (jamais vu) : 1 h après la dernière visite en ligne
 const TTL_SEEN = 7 * 24 * 60 * 60 * 1000;   // contenu réellement consulté (page ouverte, image affichée, vidéo lancée) : 7 jours, renouvelés à chaque vue
 const MEDIA_BUDGET = 600 * 1024 * 1024;     // plafond du stockage médias hors ligne (le préchargé part d'abord, puis le plus ancien déjà vu)
-const MAX_VIDEO = 150 * 1024 * 1024;        // une vidéo plus lourde n'est pas conservée
+const MAX_VIDEO = 150 * 1024 * 1024;        // une vidéo plus lourde n'est pas conservée en entier
+const MAX_AUDIO = 40 * 1024 * 1024;         // un audio plus lourd n'est pas conservé
+// Nouvelle vidéo jamais lancée : on garde le début du fichier. 72 % des octets pour garantir AU MOINS 60 % de la vidéo
+// réellement lisible hors ligne (la coupe tombe au milieu d'une image, qui n'est pas décodable). Lisible tel quel : « faststart ».
+const PORTION = 0.72;
+const MAX_PARTIAL = 48 * 1024 * 1024;       // plafond de ce début de vidéo conservé
 const PRECACHE = ['/offline', '/favicon.svg', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/badge-96.png'];
 
 // Pages qui ne sont JAMAIS conservées hors ligne (argent, réglages, messages privés, administration, authentification)
@@ -203,25 +208,38 @@ async function precacheMedia(items) {
   const todo = [];
   const touch = [];
   const seenNow = new Set(items.filter((i) => i.seen).map((i) => i.url));
-  for (const { url, kind } of items) {
+  for (const { url, kind, portion } of items) {
     const m = idx[url];
-    if (m && isFresh(m.ts, m.seen)) touch.push(url); else todo.push({ url, kind });   // déjà là : on prolonge simplement sa durée de validité
+    // Déjà là : on prolonge simplement sa durée de validité — sauf un début de vidéo que l'on veut maintenant en entier (elle a été lancée)
+    if (m && isFresh(m.ts, m.seen) && !(m.partial && !(portion && portion < 1))) touch.push(url);
+    else todo.push({ url, kind, portion });
   }
   if (touch.length) await updateIndex((i) => { for (const u of touch) if (i[u]) { i[u].ts = now; if (seenNow.has(u)) i[u].seen = true; } });
 
   let next = 0;
   const worker = async () => {
     while (next < todo.length) {
-      const { url, kind } = todo[next++];
+      const { url, kind, portion } = todo[next++];
       try {
+        // Nouvelle vidéo jamais lancée : on ne garde que le début (60 %), assez pour la regarder hors ligne sans vider le forfait
+        if (kind === 'video' && portion && portion < 1) {
+          const partial = await fetchPortion(url, portion);
+          if (partial) {
+            await media.put(url, partial.response);
+            await updateIndex((i) => { i[url] = { ts: Date.now(), size: partial.size, kind, seen: false, partial: true }; });
+            continue;
+          }
+          // Plages refusées par l'hébergeur : on retombe sur le téléchargement complet
+        }
         let res;
         try { res = await fetch(url, { mode: 'cors', credentials: 'omit' }); }
-        catch (e) { if (kind !== 'video') res = await fetch(url, { mode: 'no-cors', credentials: 'omit' }); else throw e; }
+        catch (e) { if (kind !== 'video' && kind !== 'audio') res = await fetch(url, { mode: 'no-cors', credentials: 'omit' }); else throw e; }
         if (res.type !== 'opaque' && (!res.ok || res.status === 206)) continue;
         const len = Number(res.headers.get('content-length')) || 0;
-        if (kind === 'video' && (len > MAX_VIDEO || res.type === 'opaque')) { try { res.body && res.body.cancel(); } catch (e) {} continue; }
+        const cap = kind === 'video' ? MAX_VIDEO : kind === 'audio' ? MAX_AUDIO : Infinity;
+        if ((kind === 'video' || kind === 'audio') && (len > cap || res.type === 'opaque')) { try { res.body && res.body.cancel(); } catch (e) {} continue; }
         await media.put(url, res);
-        await updateIndex((i) => { i[url] = { ts: Date.now(), size: len || (kind === 'video' ? 5e6 : 2e5), kind, seen: seenNow.has(url) }; });
+        await updateIndex((i) => { i[url] = { ts: Date.now(), size: len || (kind === 'video' ? 5e6 : kind === 'audio' ? 3e6 : 2e5), kind, seen: seenNow.has(url) }; });
       } catch (e) { /* injoignable, refusé (CORS) ou trop lourd : on passe au suivant */ }
     }
   };
@@ -229,9 +247,32 @@ async function precacheMedia(items) {
   await enforceBudget();
 }
 
+/** Début d'un média (les N premiers %) : une requête de plage, stockée telle quelle comme un fichier complet
+    (les vidéos sont encodées « faststart », leur en-tête est au début : le lecteur joue donc ce début sans rien d'autre). */
+async function fetchPortion(url, portion) {
+  // 1. Taille totale (une plage minuscule suffit : l'en-tête Content-Range la donne)
+  const probe = await fetch(url, { mode: 'cors', credentials: 'omit', headers: { Range: 'bytes=0-1' } });
+  if (probe.status !== 206) { try { probe.body && probe.body.cancel(); } catch (e) {} return null; }
+  const total = Number((/\/(\d+)\s*$/.exec(probe.headers.get('content-range') || '') || [])[1]) || 0;
+  try { probe.body && probe.body.cancel(); } catch (e) {}
+  if (!total) return null;
+  const want = Math.min(Math.ceil(total * portion), MAX_PARTIAL);
+  // 2. Le début du fichier
+  const res = await fetch(url, { mode: 'cors', credentials: 'omit', headers: { Range: `bytes=0-${want - 1}` } });
+  if (res.status !== 206) { try { res.body && res.body.cancel(); } catch (e) {} return null; }
+  const blob = await res.blob();
+  if (!blob.size) return null;
+  return {
+    size: blob.size,
+    response: new Response(blob, { status: 200, statusText: 'OK', headers: {
+      'Content-Type': res.headers.get('content-type') || 'video/mp4', 'Content-Length': String(blob.size), 'Accept-Ranges': 'bytes',
+    } }),
+  };
+}
+
 /* Préchargement des grandes sections (fil, vidéos, annonces…) pour qu'elles s'ouvrent hors ligne même si elles n'ont pas
    encore été visitées : la page est mémorisée, puis ses images et vidéos sont repérées dans son HTML et conservées. */
-const MEDIA_IN_HTML = /<(img|video|source)\b[^>]*?\b(?:src|poster)=["']([^"']+)["'][^>]*>|<video\b[^>]*?\bposter=["']([^"']+)["']/gi;
+const MEDIA_IN_HTML = /<(img|video|audio|source)\b[^>]*?\b(?:src|poster)=["']([^"']+)["'][^>]*>|<video\b[^>]*?\bposter=["']([^"']+)["']/gi;
 function mediaFromHtml(html, base, withVideos) {
   const out = new Map();
   let m;
@@ -243,12 +284,14 @@ function mediaFromHtml(html, base, withVideos) {
     let u; try { u = new URL(raw, base); } catch (e) { continue; }
     if (!/^https?:$/.test(u.protocol)) continue;
     if (u.origin === self.location.origin && /^\/(build|icons|images)\//.test(u.pathname)) continue;
-    const isVideo = tag === 'video' || tag === 'source' || /\.(mp4|webm|mov|m4v)(\?|$)/i.test(u.pathname);
+    const isAudio = tag === 'audio' || /\.(mp3|m4a|aac|ogg|oga|opus|wav|flac|weba)(\?|$)/i.test(u.pathname);
+    const isVideo = !isAudio && (tag === 'video' || tag === 'source' || /\.(mp4|webm|mov|m4v)(\?|$)/i.test(u.pathname));
     if (isVideo && !withVideos) continue;
     u.hash = '';
-    out.set(u.href, isVideo ? 'video' : 'image');
+    out.set(u.href, isAudio ? 'audio' : isVideo ? 'video' : 'image');
   }
-  return [...out].map(([url, kind]) => ({ url, kind }));
+  // Les vidéos préchargées (jamais lancées) ne sont gardées qu'à 60 % ; images et audios en entier
+  return [...out].map(([url, kind]) => (kind === 'video' ? { url, kind, portion: PORTION } : { url, kind }));
 }
 
 async function prefetchPages(paths, withVideos) {
@@ -313,7 +356,8 @@ self.addEventListener('message', (event) => {
   const d = event.data || {};
   const done = (p) => event.waitUntil(p.catch(() => {}));
   if (d.type === 'precache' && Array.isArray(d.items)) {
-    const items = d.items.filter((i) => i && /^https?:\/\//.test(i.url) && ['image', 'video'].includes(i.kind)).map((i) => ({ url: i.url, kind: i.kind, seen: !!i.seen })).slice(0, 120);
+    const items = d.items.filter((i) => i && /^https?:\/\//.test(i.url) && ['image', 'video', 'audio'].includes(i.kind))
+      .map((i) => ({ url: i.url, kind: i.kind, seen: !!i.seen, portion: Number(i.portion) > 0 && Number(i.portion) < 1 ? Number(i.portion) : undefined })).slice(0, 120);
     done(precacheMedia(items));
   } else if (d.type === 'prefetch' && Array.isArray(d.paths)) {
     done(prefetchPages(d.paths.filter((p) => typeof p === 'string' && p.startsWith('/') && !p.startsWith('//')), !!d.videos));

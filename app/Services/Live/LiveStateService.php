@@ -24,6 +24,23 @@ class LiveStateService
         ])->all();
     }
 
+    /** Boutique en direct : l'article épinglé par l'hôte, tel qu'il s'affiche aux spectateurs (null si aucun). */
+    public function product(Live $live): ?array
+    {
+        if (! $live->pinned_listing_id) return null;
+        $l = $live->relationLoaded('pinnedListing') ? $live->pinnedListing : $live->pinnedListing()->with('images')->first();
+        if (! $l || ! in_array($l->status, ['active', 'reserved'], true)) return null;
+        return [
+            'id' => $l->id,
+            'title' => $l->title,
+            'price' => (float) $l->price,
+            'currency' => $l->currency ?: 'XOF',
+            'image' => $l->first_image_url,
+            'url' => route('marketplace.show', $l),
+            'sold' => $l->status !== 'active',
+        ];
+    }
+
     public function goal(Live $live): ?array
     {
         if (! $live->goal_amount) return null;
@@ -74,6 +91,7 @@ class LiveStateService
             'goal' => $this->goal($live),
             'pinned' => $this->pinned($live),
             'top_gifters' => $this->topGifters($live),
+            'product' => $this->product($live),
             'battle' => $battle?->payload(),
             'slow_mode' => (int) $live->slow_mode_seconds,
             'allow_comments' => (bool) $live->allow_comments,

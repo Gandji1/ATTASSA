@@ -2,9 +2,11 @@
  * Mode hors ligne (membre connecté) : prépare, pendant que la connexion fonctionne, ce qui sera consultable sans réseau
  * (pages, images, vidéos) — l'essentiel du travail est fait par le service worker (public/sw.js).
  *  - ce que la personne a VRAIMENT vu (vidéo lancée, image affichée, page ouverte) reste 7 jours ; le simple préchargé, 1 h ;
- *  - repère les images et vidéos affichées et demande au service worker de les garder ;
+ *  - repère les images, vidéos et audios affichés et demande au service worker de les garder ;
+ *  - une vidéo ou un audio réellement lancé est gardé en entier ; une nouvelle vidéo du fil est gardée de façon à en lire au moins 60 % hors ligne ;
  *  - vide tout à la déconnexion, au changement de compte ou si la session a expiré ;
- *  - empêche les actions d'écriture (publier, aimer, commenter…) sans réseau, avec un message clair ;
+ *  - les actions d'écriture possibles hors ligne (aimer, réagir, commenter, publier) passent par la file d'attente (outbox.js) ;
+ *    les autres sont refusées avec un message clair ;
  *  - expose le magasin Alpine « offline » (réglages, état, durée restante).
  */
 const TTL_MIN = 60;
@@ -113,6 +115,8 @@ export function registerOffline(Alpine) {
     document.addEventListener('submit', (e) => {
         if (navigator.onLine) return;
         const f = e.target;
+        // data-offline-ok : formulaire géré par la file d'attente (publication, commentaire) — il s'occupe lui-même du hors ligne
+        if (f.closest?.('[data-offline-ok]')) return;
         const method = String(f.getAttribute?.('method') || 'GET').toUpperCase();
         if (method !== 'GET') { e.preventDefault(); window.toast?.('Vous êtes hors ligne : cette action nécessite une connexion.', 'error'); }
     }, true);
@@ -170,14 +174,20 @@ export function registerOffline(Alpine) {
         if (!active || !st.enabled || !navigator.onLine) return;
         const items = [];
         // Une image affichée a été vue ; une vidéo n'est « vue » que si elle a été lancée (écouteur « play » plus bas)
-        const add = (u, kind) => { const c = clean(u); if (c && !seen.has(c)) { seen.add(c); items.push({ url: c, kind, seen: kind === 'image' }); } };
+        const add = (u, kind, portion) => { const c = clean(u); if (c && !seen.has(c)) { seen.add(c); items.push({ url: c, kind, seen: kind === 'image', ...(portion ? { portion } : {}) }); } };
         const touch = (u, kind) => { const c = clean(u); if (c) items.push({ url: c, kind, seen: kind === 'image' }); };   // déjà envoyé : le worker prolonge juste sa validité
         const vids = videosAllowed(st.videos);
         root.querySelectorAll('img[src]').forEach((el, i) => { if (i < 120) add(el.getAttribute('src'), 'image'); });
         root.querySelectorAll('video').forEach((v, i) => {
             if (v.poster) add(v.poster, 'image');
             const src = v.getAttribute('src') || v.querySelector('source[src]')?.getAttribute('src');
-            if (src && vids && i < 8) add(src, 'video');
+            // Nouvelle vidéo jamais lancée : on garde 60 % de son début (assez pour la regarder hors ligne)
+            if (src && vids && i < 12) add(src, 'video', 0.72);
+        });
+        // Audios de l'écran : petits fichiers, gardés en entier
+        root.querySelectorAll('audio').forEach((a, i) => {
+            const src = a.getAttribute('src') || a.querySelector('source[src]')?.getAttribute('src');
+            if (src && i < 12) add(src, 'audio');
         });
         // Rafraîchit la durée de validité de ce qui est déjà conservé (cet écran est toujours consulté)
         if (!items.length) {
@@ -185,19 +195,22 @@ export function registerOffline(Alpine) {
         }
         if (items.length) send({ type: 'precache', items });
     }
-    // Vidéo réellement lancée : on la garde 7 jours (téléchargée en entier une fois), même au-delà de la limite de 8 vidéos préchargées
+    // Vidéo ou audio réellement lancé : gardé 7 jours et téléchargé EN ENTIER (il doit rester jouable hors ligne),
+    // même au-delà de la limite des médias simplement préchargés.
     const played = new Set();
     document.addEventListener('play', (e) => {
         const v = e.target;
-        if (!(v instanceof HTMLVideoElement) || !active || !navigator.onLine) return;
+        const isVideo = v instanceof HTMLVideoElement;
+        const isAudio = !isVideo && v instanceof HTMLAudioElement;
+        if ((!isVideo && !isAudio) || !active || !navigator.onLine) return;
         const st = store();
-        if (!st.enabled || !videosAllowed(st.videos)) return;
+        if (!st.enabled || (isVideo && !videosAllowed(st.videos))) return;
         const src = v.currentSrc || v.getAttribute('src') || '';
         const c = src && !src.startsWith('blob:') ? clean(src) : null;
         if (!c || played.has(c)) return;
         played.add(c);
-        const items = [{ url: c, kind: 'video', seen: true }];
-        if (v.poster) { const p = clean(v.poster); if (p) items.push({ url: p, kind: 'image', seen: true }); }
+        const items = [{ url: c, kind: isVideo ? 'video' : 'audio', seen: true }];
+        if (isVideo && v.poster) { const p = clean(v.poster); if (p) items.push({ url: p, kind: 'image', seen: true }); }
         send({ type: 'precache', items });
         setTimeout(() => store().refresh(), 4000);
     }, true);

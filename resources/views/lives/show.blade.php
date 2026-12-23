@@ -131,6 +131,16 @@
                 </div>
             </template>
         </div>
+        {{-- Boutique en direct : l'article mis en avant par l'hôte --}}
+        <div class="lv-shop" x-show="product && !productHidden" x-cloak data-no-tap @click.stop>
+            <img :src="product?.image || '/images/default-page.svg'" alt="" class="lv-shop-img">
+            <div class="lv-shop-txt">
+                <span class="lv-shop-title" x-text="product?.title"></span>
+                <span class="lv-shop-price" x-text="money(product?.price, product?.currency)"></span>
+            </div>
+            <a :href="product?.url" class="lv-shop-buy" target="_blank" rel="noopener">Acheter</a>
+            <button class="lv-shop-x" @click.stop="productHidden = true" aria-label="Masquer l'article"><svg class="lv-i lv-i-sm"><use href="#i-x"/></svg></button>
+        </div>
     </div>
 
     {{-- Combo : renvoyer le même cadeau --}}
@@ -282,6 +292,27 @@
         </div>
     </div>
 
+    {{-- Boutique en direct (hôte) : choisir l'article mis en avant --}}
+    @if($isHost)
+    <div class="lv-sheet" x-show="panel==='shop'" x-cloak data-no-tap @click.stop>
+        <div class="lv-sheet-head"><b><svg class="lv-i lv-i-sm"><use href="#i-bag"/></svg> Vendre pendant le live</b></div>
+        <div class="p-3 space-y-2" style="max-height:60vh;overflow:auto">
+            <p class="text-sm opacity-80">Mettez un de vos articles du Marketplace en avant : il s'affiche à tous les spectateurs avec un bouton « Acheter ».</p>
+            <button class="btn btn-ghost btn-sm w-full" x-show="product" @click="setProduct(null)" :disabled="productBusy" data-shop-clear>Retirer l'article en avant</button>
+            <template x-for="a in sellable" :key="a.id">
+                <button class="lv-row w-full text-left" @click="setProduct(a.id)" :disabled="productBusy" data-shop-pick>
+                    <img :src="a.image || '/images/default-page.svg'" class="lv-row-avatar" style="border-radius:.4rem" alt="">
+                    <span class="flex-1 truncate" x-text="a.title"></span>
+                    <b x-text="money(a.price, a.currency)"></b>
+                </button>
+            </template>
+            <p class="text-sm opacity-70" x-show="sellableLoaded && !sellable.length">
+                Vous n'avez aucun article en vente. <a href="{{ route('marketplace.create') }}" class="underline">Publier une annonce</a>
+            </p>
+        </div>
+    </div>
+    @endif
+
     {{-- Plus --}}
     <div class="lv-sheet" x-show="panel==='more'" x-cloak data-no-tap @click.stop>
         <div class="lv-sheet-head"><b>Options</b></div>
@@ -290,6 +321,7 @@
             <button @click="openGuests()"><svg class="lv-i"><use href="#i-users"/></svg> Inviter sur scène et disposition</button>
             <button x-show="guests.some(g=>g.status==='joined')" @click="panel='battle'"><svg class="lv-i"><use href="#i-swords"/></svg> Lancer un duel de cadeaux</button>
             <button @click="panel='settings'"><svg class="lv-i"><use href="#i-sliders"/></svg> Réglages du live</button>
+            <button @click="panel='shop'; loadSellable()"><svg class="lv-i"><use href="#i-bag"/></svg> Vendre un article pendant le live</button>
             @endif
             <button @click="share(); panel=null"><svg class="lv-i"><use href="#i-share"/></svg> Partager le live</button>
             <button @click="uiHidden=!uiHidden; panel=null"><svg class="lv-i"><use :href="uiHidden ? '#i-eye' : '#i-eye-off'"/></svg> <span x-text="uiHidden ? 'Afficher l\'interface' : 'Masquer l\'interface'"></span></button>

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="csrf-token"    content="{{ csrf_token() }}">
     <meta name="color-scheme"  content="light dark">
-    @auth<meta name="auth-user-id" content="{{ auth()->id() }}">@endauth
+    @auth<meta name="auth-user-id" content="{{ auth()->id() }}"><meta name="auth-user-name" content="{{ auth()->user()->full_name }}">@endauth
     @guest<meta name="attasa-guest" content="1">@endguest
     <meta name="apple-mobile-web-app-capable"          content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -204,6 +204,7 @@ $navLinks = [
 
     {{-- Droite --}}
     <div class="flex items-center gap-1 ml-auto">
+        @include('partials.net-status')
         {{-- Recherche (téléphone) --}}
         @auth
         <a href="{{ route('search.index') }}" class="navbar-icon sm:hidden" style="min-width:2.5rem;padding:.4rem" aria-label="{{ __('app.search') }}">

@@ -162,15 +162,17 @@ $isSaved = $me && $isModel
         @endauth
     </div>
 
-    {{-- Contenu texte --}}
-    <div class="post-body mt-2" itemprop="text" x-show="content" @if($content === '') x-cloak @endif>
+    {{-- Contenu texte : au-delà de 4 lignes, le texte est replié et « Lire plus » le déploie sur place --}}
+    <div class="post-body mt-2" itemprop="text" x-show="content" @if($content === '') x-cloak @endif
+         x-data="{ full: false, long: false }"
+         x-init="$nextTick(() => { const p = $refs.txt; if (p) long = p.scrollHeight > p.clientHeight + 4; })">
         @if($bgColor)
         <div class="rounded-xl p-6 text-center font-bold text-lg" style="background:{{ $bgColor }};color:white;min-height:8rem;display:flex;align-items:center;justify-content:center" x-text="content">{{ $content }}</div>
         @else
-        <p class="text-sm leading-relaxed {{ $compact && strlen($content) > 280 ? 'truncate-3' : '' }}" x-html="richText(content)">{!! \App\Support\RichText::html($content) !!}</p>
-        @if($compact && strlen($content) > 280)
-        <a href="/posts/{{ $postId }}" class="text-sm font-semibold text-primary hover:underline">Voir plus</a>
-        @endif
+        <p x-ref="txt" class="text-sm leading-relaxed post-clamp" :class="full ? 'post-open' : ''" x-html="richText(content)">{!! \App\Support\RichText::html($content) !!}</p>
+        <button type="button" x-show="long" x-cloak class="text-sm font-semibold text-primary hover:underline mt-0.5"
+                @click="full = !full; if (!full) $refs.txt.scrollIntoView({ block: 'nearest' })" data-read-more
+                x-text="full ? 'Lire moins' : 'Lire plus'">Lire plus</button>
         @endif
     </div>
 
@@ -481,8 +483,9 @@ $isSaved = $me && $isModel
                                     </template>
                                     <img x-show="c.gif_url" :src="c.gif_url" class="rounded-lg mt-1 max-h-40" alt="" loading="lazy">
                                 </div>
-                                <div class="flex items-center gap-3 text-xs text-muted mt-0.5 px-1 relative">
+                                <div class="flex items-center gap-3 text-xs text-muted mt-0.5 px-1 relative" :class="c.pending ? 'pending-send' : ''">
                                     <span x-text="c.created_human"></span>
+                                    <span x-show="c.pending" x-cloak class="pending-chip" title="Sera envoyé dès le retour de la connexion">en attente d'envoi</span>
                                     <span x-show="c.edited">· modifié</span>
                                     <button class="font-semibold hover:underline" :class="c.my_reaction ? 'text-primary' : ''" @click="react(c, c.my_reaction || 'like')" @contextmenu.prevent="pickerFor = pickerFor===c.id ? null : c.id" @dblclick="pickerFor = pickerFor===c.id ? null : c.id"
                                             x-text="c.my_reaction ? 'J\'aime ✓' : 'J\'aime'"></button>

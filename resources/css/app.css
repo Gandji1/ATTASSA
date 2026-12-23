@@ -1521,3 +1521,21 @@ input[type=file]:not(.sr-only)::file-selector-button { margin-right:.75rem; padd
 @keyframes reel-shake    { 0% { translate: 0 0; } 25% { translate: 1.1% .6%; } 50% { translate: -.8% -1%; } 75% { translate: .6% 1%; } 100% { translate: 0 0; } }
 @keyframes reel-swing    { 0%,100% { rotate: -2deg; scale: 1.12; } 50% { rotate: 2deg; scale: 1.12; } }
 @media (prefers-reduced-motion: reduce) { [data-cam-stage] video, [x-ref=stage] video { animation: none !important; } }
+
+
+/* ═══ Pastille « En ligne / Hors ligne » de la barre du haut (+ actions en attente) ═══ */
+.net-pill { display:inline-flex; align-items:center; gap:.3rem; padding:.22rem .5rem; border-radius:999px; border:1px solid var(--c-border); background:var(--c-surface); color:var(--c-text); font-size:.68rem; font-weight:700; line-height:1; white-space:nowrap; cursor:pointer; }
+.net-pill:hover { background:var(--c-hover); }
+.net-dot { width:.5rem; height:.5rem; border-radius:50%; background:#16a34a; flex:none; box-shadow:0 0 0 2px rgba(22,163,74,.22); }
+.net-pill.is-offline { border-color:#f59e0b; color:#b45309; background:rgba(245,158,11,.12); }
+.net-pill.is-offline .net-dot, .net-dot.is-offline { background:#f59e0b; box-shadow:0 0 0 2px rgba(245,158,11,.25); animation:net-blink 1.8s ease-in-out infinite; }
+@keyframes net-blink { 50% { opacity:.35; } }
+.net-count { min-width:1.05rem; height:1.05rem; padding:0 .2rem; border-radius:999px; background:var(--c-primary,#F97316); color:#fff; font-size:.6rem; display:inline-flex; align-items:center; justify-content:center; }
+@media (max-width:359px) { .net-pill .net-text { display:none; } .net-pill.is-offline .net-text { display:inline; } }
+/* Ce qui attend d'être envoyé reste reconnaissable dans le fil */
+.pending-send { opacity:.72; }
+.pending-chip { display:inline-flex; align-items:center; gap:.25rem; font-size:.66rem; font-weight:700; color:#b45309; background:rgba(245,158,11,.14); border-radius:999px; padding:.05rem .4rem; }
+
+/* Textes longs : repli à 4 lignes avec « Lire plus » (déploiement sur place) */
+.post-clamp { display:-webkit-box; -webkit-line-clamp:4; -webkit-box-orient:vertical; overflow:hidden; white-space:pre-wrap; }
+.post-clamp.post-open { display:block; -webkit-line-clamp:unset; overflow:visible; }
