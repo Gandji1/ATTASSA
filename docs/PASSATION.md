@@ -71,7 +71,8 @@ nulle part — ni mention « Sponsorisé » sur la publication, ni trace du paie
 **Vérifié** : suite PHPUnit complète, `npm run build`, CI GitHub (4 travaux), déploiement Coolify des 4 applications
 en `running:healthy`, migrations passées dans les journaux de production.
 
-**Commits** : `b4a287d` (fonctionnalités) et `1ba5aa5` (cohérence du compteur de boosts en administration).
+**Commits** : `b4a287d` (fonctionnalités), `1ba5aa5` (cohérence du compteur de boosts en administration)
+et `f5ffa23` (rattrapage des boosts déjà terminés).
 
 **Reste** : la publication de la version `v1.0.0` (applications Android et bureau) attend toujours le propriétaire
 du dépôt — cette session ne peut ni pousser de tag, ni écrire sur l'API GitHub des releases.
