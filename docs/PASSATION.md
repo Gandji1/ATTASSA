@@ -62,7 +62,7 @@ gardé 250 » et la référence `WDR…` apparaît au journal.
 **À savoir** : les frais restent à **0 %** en production tant que le propriétaire n'a pas saisi son pourcentage
 (maximum autorisé : 20 %). Le montant est arrondi au multiple de 5 XOF le plus proche.
 
-**Commit** : `COMMIT_S5`.
+**Commit** : `8504a26`.
 
 ### 2027-01-26 — Comptabilité : toute dépense d'un membre est encaissée et visible (S3 + S4)
 
