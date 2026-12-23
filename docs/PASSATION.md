@@ -38,7 +38,7 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ### 2027-01-30 — Marketplace sans saisie, contenu réservé aux adultes, vidéos qui se tiennent
 
-**Fait et déployé** (commit `SHA_ICI`) :
+**Fait et déployé** (commit `166a8cb`) :
 
 1. **Marketplace — on ne tape plus rien pour écrire au vendeur.** Sur la fiche d'une annonce, « Écrire au vendeur »
    déplie une liste de questions toutes prêtes (`MarketplaceListing::questionsRapides()`) : disponibilité, état,
