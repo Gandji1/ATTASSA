@@ -188,10 +188,13 @@ class BoostLibreServiceTest extends TestCase
     {
         $a = $this->membre(5000); $p = $this->publi($a);
         $id = $this->booster($a, $p, ['budget' => 500])->json('id');
-        // Un boost clos avant la mise en service du registre : dépense réelle, aucune recette inscrite
-        PostBoost::whereKey($id)->update(['status' => 'completed', 'spent' => 275, 'revenue_booked' => 0]);
-        $this->assertSame(0, \App\Models\PlatformRevenue::where('reference', 'BOOST-B'.$id)->count());
+        // L'écriture existe dès le lancement : le budget a quitté le portefeuille, rien n'est encore consommé
+        $ligne = \App\Models\PlatformRevenue::where('reference', 'BOOST-B'.$id)->firstOrFail();
+        $this->assertEqualsWithDelta(500.0, (float) $ligne->gross, 0.01);
+        $this->assertEqualsWithDelta(0.0, (float) $ligne->commission, 0.01);
 
+        // Un boost clos dont la consommation n'a pas encore été portée au registre
+        PostBoost::whereKey($id)->update(['status' => 'completed', 'spent' => 275, 'revenue_booked' => 0]);
         app(AdService::class)->settleFinished();
 
         $this->assertEqualsWithDelta(275.0, (float) \App\Models\PlatformRevenue::where('reference', 'BOOST-B'.$id)->sum('commission'), 0.01);

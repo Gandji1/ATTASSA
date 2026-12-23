@@ -1,0 +1,146 @@
+@extends('layouts.app')
+@section('title','Comptabilité')
+@section('content')
+@php $xof = fn ($v) => number_format((float) $v, 0, ',', ' '); @endphp
+<div class="max-w-6xl mx-auto px-4 py-6">
+    <div class="flex items-start justify-between gap-3 mb-1 flex-wrap">
+        <h1 class="text-2xl font-bold"><x-icon name="receipt" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Comptabilité</h1>
+        <div class="flex items-center gap-2">
+            <a href="{{ route('admin.comptabilite.export', ['periode' => $periode]) }}" class="btn-ghost text-sm"><x-icon name="download" class="w-4 h-4" /> Exporter en CSV</a>
+            <a href="{{ route('admin.finance.index') }}" class="btn-ghost text-sm"><x-icon name="wallet" class="w-4 h-4" /> Finances</a>
+        </div>
+    </div>
+    <p class="text-sm text-muted mb-4">
+        Tout ce qu'un membre dépense sur Attasa est inscrit ici : cadeaux de live, pourboires, étoiles, abonnements de pages,
+        billets, ventes du Marketplace, transferts, <b>boosts et campagnes publicitaires</b> et frais de retrait.
+        Chaque ligne dit ce que le membre a payé, ce qui a été reversé à un bénéficiaire et ce que la plateforme garde.
+    </p>
+
+    {{-- Période --}}
+    <div class="flex flex-wrap gap-2 mb-5">
+        @foreach($periodes as $cle => $p)
+        <a href="{{ route('admin.comptabilite.index', ['periode' => $cle]) }}"
+           class="px-3 py-1.5 rounded-full text-sm border {{ $periode === $cle ? 'bg-primary text-white border-transparent' : '' }}"
+           @if($periode !== $cle) style="border-color:var(--c-border)" @endif>{{ $p['libelle'] }}</a>
+        @endforeach
+    </div>
+
+    {{-- Résultat de la période --}}
+    <div class="grid grid-cols-2 md:grid-cols-5 gap-3 mb-6">
+        <div class="card card-body text-center"><p class="text-xl font-bold">{{ $xof($totaux['paye_par_les_membres']) }}</p><p class="text-xs text-muted">XOF payés par les membres</p></div>
+        <div class="card card-body text-center"><p class="text-xl font-bold">{{ $xof($totaux['reverse_aux_membres']) }}</p><p class="text-xs text-muted">XOF reversés aux membres</p></div>
+        <div class="card card-body text-center"><p class="text-xl font-bold text-green-600">{{ $xof($totaux['recettes']) }}</p><p class="text-xs text-muted">XOF de recettes</p></div>
+        <div class="card card-body text-center"><p class="text-xl font-bold" style="color:#b91c1c">{{ $xof($totaux['charges']) }}</p><p class="text-xs text-muted">XOF de charges</p></div>
+        <div class="card card-body text-center"><p class="text-xl font-bold text-primary">{{ $xof($totaux['resultat']) }}</p><p class="text-xs text-muted">XOF de résultat {{ $libellePeriode }}</p></div>
+    </div>
+
+    {{-- Produits par catégorie --}}
+    <div class="card card-body mb-6">
+        <h3 class="font-bold mb-1">Recettes par catégorie</h3>
+        <p class="text-xs text-muted mb-3">{{ $totaux['ecritures'] }} écriture{{ $totaux['ecritures'] > 1 ? 's' : '' }} {{ $libellePeriode }}. Pour un boost, « payé » est le budget retenu au lancement, « gardé » ce qui a été consommé en affichages et « reversé » le reliquat rendu à l'annonceur.</p>
+        <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+            <thead><tr class="border-b text-muted" style="border-color:var(--c-border)">
+                <th class="text-left p-2">Catégorie</th><th class="text-right p-2">Opérations</th>
+                <th class="text-right p-2">Payé par les membres</th><th class="text-right p-2">Reversé</th><th class="text-right p-2">Gardé par Attasa</th>
+            </tr></thead>
+            <tbody>
+            @forelse($produits as $l)
+                <tr class="border-b" style="border-color:var(--c-border)">
+                    <td class="p-2">{{ $l->libelle }}@if($l->depense)<span class="badge badge-muted ml-1">charge</span>@endif</td>
+                    <td class="p-2 text-right">{{ $xof($l->operations) }}</td>
+                    <td class="p-2 text-right">{{ $xof($l->paye) }}</td>
+                    <td class="p-2 text-right">{{ $xof($l->reverse) }}</td>
+                    <td class="p-2 text-right font-bold {{ $l->depense ? '' : 'text-green-600' }}" @if($l->depense) style="color:#b91c1c" @endif>{{ $l->depense ? '−' : '' }}{{ $xof($l->garde) }}</td>
+                </tr>
+            @empty
+                <tr><td colspan="5" class="p-4 text-center text-muted">Aucune opération sur cette période.</td></tr>
+            @endforelse
+            </tbody>
+        </table>
+        </div>
+    </div>
+
+    {{-- Trésorerie --}}
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+        <div class="card card-body">
+            <h3 class="font-bold mb-1">Trésorerie {{ $libellePeriode }}</h3>
+            <p class="text-xs text-muted mb-3">Argent réellement entré par les passerelles de paiement et sorti vers les comptes Mobile Money.</p>
+            <div class="space-y-1.5 text-sm">
+                <div class="flex justify-between"><span class="text-muted">Recharges encaissées ({{ $tresorerie['recharges_n'] }})</span><b class="text-green-600">+{{ $xof($tresorerie['recharges']) }}</b></div>
+                <div class="flex justify-between"><span class="text-muted">Retraits payés ({{ $tresorerie['retraits_n'] }})</span><b style="color:#b91c1c">−{{ $xof($tresorerie['retraits']) }}</b></div>
+                <div class="flex justify-between"><span class="text-muted">dont frais gardés sur les retraits</span><b>{{ $xof($tresorerie['retraits_frais']) }}</b></div>
+                <div class="flex justify-between border-t pt-1.5 mt-1.5" style="border-color:var(--c-border)"><span class="font-semibold">Solde des mouvements</span><b>{{ $xof($tresorerie['recharges'] - $tresorerie['retraits']) }}</b></div>
+            </div>
+            @if($tresorerie['par_passerelle']->isNotEmpty())
+            <div class="mt-3 pt-3 border-t text-xs" style="border-color:var(--c-border)">
+                @foreach($tresorerie['par_passerelle'] as $p)
+                <div class="flex justify-between py-0.5"><span class="text-muted">{{ ucfirst($p->provider ?: 'inconnue') }} ({{ $p->n }})</span><b>{{ $xof($p->total) }} XOF</b></div>
+                @endforeach
+            </div>
+            @endif
+        </div>
+
+        <div class="card card-body">
+            <h3 class="font-bold mb-1">Argent détenu pour les membres</h3>
+            <p class="text-xs text-muted mb-3">Ces sommes ne sont pas des recettes : la plateforme les garde en dépôt et devra les rendre ou les verser.</p>
+            <div class="space-y-1.5 text-sm">
+                <div class="flex justify-between"><span class="text-muted">Soldes des portefeuilles</span><b>{{ $xof($engagements['portefeuilles']) }}</b></div>
+                <div class="flex justify-between"><span class="text-muted">Séquestre des ventes Marketplace</span><b>{{ $xof($engagements['sequestre']) }}</b></div>
+                <div class="flex justify-between"><span class="text-muted">Budgets de boost non consommés</span><b>{{ $xof($engagements['budgets_pub']) }}</b></div>
+                <div class="flex justify-between"><span class="text-muted">Retraits demandés, pas encore payés</span><b>{{ $xof($engagements['retraits_en_attente']) }}</b></div>
+                <div class="flex justify-between border-t pt-1.5 mt-1.5" style="border-color:var(--c-border)"><span class="font-semibold">Total dû aux membres</span><b>{{ $xof($engagements['portefeuilles'] + $engagements['sequestre'] + $engagements['budgets_pub'] + $engagements['retraits_en_attente']) }}</b></div>
+            </div>
+        </div>
+    </div>
+
+    {{-- Contrôle de cohérence --}}
+    <div class="card card-body mb-6">
+        <h3 class="font-bold mb-1">Contrôle des écritures</h3>
+        @if($controle['ecarts'] === 0)
+        <p class="text-sm text-green-700">Aucun écart : aucune écriture ne reverse ni ne garde plus que ce que le membre a payé.</p>
+        @else
+        <p class="text-sm" style="color:#b91c1c">{{ $controle['ecarts'] }} écriture{{ $controle['ecarts'] > 1 ? 's' : '' }} reverse{{ $controle['ecarts'] > 1 ? 'nt' : '' }} ou garde{{ $controle['ecarts'] > 1 ? 'nt' : '' }} plus que ce qui a été payé. À signaler : c'est un bogue, pas une erreur de saisie.</p>
+        <ul class="text-xs text-muted mt-2 space-y-0.5">
+            @foreach($controle['exemples'] as $e)
+            <li><code>{{ $e->reference }}</code> — payé {{ $xof($e->gross) }}, reversé {{ $xof($e->payee_amount) }}, gardé {{ $xof($e->commission) }}</li>
+            @endforeach
+        </ul>
+        @endif
+        <p class="text-xs text-muted mt-2">
+            Encore détenu, ni reversé ni consommé : <b>{{ $xof($controle['en_attente']) }} XOF</b>
+            (budgets de boost en cours de diffusion et ventes en séquestre). Cette somme deviendra une recette
+            à mesure qu'elle est consommée, ou sera rendue au membre.
+        </p>
+    </div>
+
+    {{-- Journal --}}
+    <div class="card card-body">
+        <h3 class="font-bold mb-3">Journal des écritures</h3>
+        <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+            <thead><tr class="border-b text-muted" style="border-color:var(--c-border)">
+                <th class="text-left p-2">Date</th><th class="text-left p-2">Catégorie</th><th class="text-left p-2">Référence</th>
+                <th class="text-left p-2">Payé par</th><th class="text-right p-2">Payé</th><th class="text-right p-2">Reversé</th><th class="text-right p-2">Gardé</th>
+            </tr></thead>
+            <tbody>
+            @forelse($journal as $l)
+                <tr class="border-b" style="border-color:var(--c-border)">
+                    <td class="p-2 whitespace-nowrap">{{ $l->created_at?->format('d/m/Y H:i') }}</td>
+                    <td class="p-2">{{ $l->libelle }}</td>
+                    <td class="p-2"><code class="text-xs">{{ $l->reference }}</code></td>
+                    <td class="p-2">{{ $l->payer?->full_name ?? '—' }}</td>
+                    <td class="p-2 text-right">{{ $xof($l->gross) }}</td>
+                    <td class="p-2 text-right">{{ $xof($l->payee_amount) }}</td>
+                    <td class="p-2 text-right font-bold">{{ $xof($l->commission) }}</td>
+                </tr>
+            @empty
+                <tr><td colspan="7" class="p-4 text-center text-muted">Aucune écriture sur cette période.</td></tr>
+            @endforelse
+            </tbody>
+        </table>
+        </div>
+        <div class="mt-3">{{ $journal->links() }}</div>
+    </div>
+</div>
+@endsection

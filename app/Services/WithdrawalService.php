@@ -125,6 +125,7 @@ class WithdrawalService
             if ($status === 'paid') {
                 $r->update(['status' => 'paid', 'reviewed_at' => now(), 'payout_reference' => $payoutReference ?: $r->payout_reference, 'payout_error' => null]);
                 Wallet::where('user_id', $r->user_id)->increment('total_withdrawn', (float) $r->amount);
+                $this->inscrireFrais($r);
                 $r->user->notify(new \App\Notifications\WithdrawalProcessed($r));
             } elseif ($status === 'failed') {
                 Wallet::forUser($r->user)->credit((float) $r->amount, 'Retrait refusé par l\'opérateur, remboursement '.$r->reference, 'REFUND-'.$r->reference);
@@ -150,9 +151,25 @@ class WithdrawalService
                 'payout_reference' => $payoutReference,
             ]);
             Wallet::where('user_id', $request->user_id)->increment('total_withdrawn', (float) $request->amount);
+            $this->inscrireFrais($request);
 
             return $request;
         });
+    }
+
+    /**
+     * Les frais prélevés sur un retrait sont une recette de la plateforme : ils ne sont inscrits qu'une fois
+     * le retrait réellement payé, jamais à la demande (une demande refusée est intégralement remboursée).
+     */
+    private function inscrireFrais(WithdrawalRequest $r): void
+    {
+        $frais = round((float) $r->fee, 2);
+        if ($frais <= 0) {
+            return;
+        }
+        \App\Models\PlatformRevenue::inscrire('frais_retrait', (string) $r->reference, [
+            'gross' => (float) $r->amount, 'payee_amount' => (float) $r->net_amount, 'commission' => $frais,
+        ], $r->user_id, null);
     }
 
     public function reject(WithdrawalRequest $request, User $admin, string $reason): WithdrawalRequest

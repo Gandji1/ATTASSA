@@ -78,12 +78,6 @@ $isSaved = $me && $isModel
         <x-icon name="pin" class="w-3.5 h-3.5" /> Publication épinglée
     </div>
     @endif
-    @if($isSponsored)
-    <div class="flex items-center gap-1.5 px-4 pt-3 pb-0 text-xs text-muted font-semibold">
-        <span class="ad-label">Sponsorisé</span>
-    </div>
-    @endif
-
     {{-- Header --}}
     <div class="post-header flex items-start gap-3">
         @if($user)
@@ -102,6 +96,7 @@ $isSaved = $me && $isModel
                 @if($location)<span class="text-sm text-muted inline-flex items-center gap-1"><x-icon name="map-pin" class="w-3.5 h-3.5" /> {{ $location }}</span>@endif
             </div>
             <div class="flex items-center gap-1.5 text-xs text-muted">
+                @if($isSponsored)<span class="ad-label">Sponsorisé</span><span>·</span>@endif
                 <a href="/posts/{{ $postId }}" class="hover:underline"><time itemprop="datePublished">{{ $whenText }}</time></a>
                 <span x-show="editedAt" x-cloak title="Cette publication a été modifiée">· modifiée</span>
                 <span>·</span>

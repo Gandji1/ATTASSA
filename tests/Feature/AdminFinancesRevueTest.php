@@ -66,4 +66,60 @@ class AdminFinancesRevueTest extends TestCase
         $this->actingAs($admin)->post('/admin/finance/rates', $post)->assertRedirect();
         $this->actingAs($admin)->get('/admin/audit')->assertOk()->assertSee('Taux et tarifs modifiés')->assertSee('Pourboires (part d\'Attasa %)')->assertSee('→ 12', false);
     }
+
+    public function test_la_comptabilite_montre_chaque_depense_des_membres(): void
+    {
+        $admin = $this->compte('admin');
+        $annonceur = User::factory()->create();
+        $annonceur->assignRole('user');
+        Wallet::forUser($annonceur)->credit(5000, 'Recharge de test');
+        $p = \App\Models\Post::factory()->create(['user_id' => $annonceur->id, 'privacy' => 'public']);
+
+        // Un boost : l'argent quitte le portefeuille, donc la plateforme l'a encaissé
+        $boost = app(\App\Services\Ads\AdService::class)->createBoost($annonceur, $p, 500, 4320, null);
+        $ligne = \App\Models\PlatformRevenue::where('reference', 'BOOST-B'.$boost->id)->firstOrFail();
+        $this->assertSame('boost_publication', $ligne->source);
+        $this->assertEqualsWithDelta(500.0, (float) $ligne->gross, 0.01);      // payé par le membre dès le lancement
+        $this->assertEqualsWithDelta(0.0, (float) $ligne->commission, 0.01);   // rien encore consommé
+
+        // La consommation devient la part gardée, sans créer de doublon
+        \App\Models\PostBoost::whereKey($boost->id)->update(['spent' => 180]);
+        app(\App\Services\Ads\AdService::class)->inscrireRecette('boost', \App\Models\PostBoost::find($boost->id));
+        $this->assertSame(1, \App\Models\PlatformRevenue::where('reference', 'BOOST-B'.$boost->id)->count());
+        $ligne->refresh();
+        $this->assertEqualsWithDelta(180.0, (float) $ligne->commission, 0.01);
+
+        $r = $this->actingAs($admin)->get('/admin/comptabilite')->assertOk();
+        $r->assertSee('Comptabilité');
+        $r->assertSee('Boosts de publications');
+        $r->assertSee('Argent détenu pour les membres', false);
+        $r->assertSee('Aucun écart', false);                                   // payé = reversé + gardé, partout
+        $r->assertSee('BOOST-B'.$boost->id);
+
+        $this->actingAs($admin)->get('/admin/comptabilite?periode=tout')->assertOk();
+        $csv = $this->actingAs($admin)->get('/admin/comptabilite/export?periode=tout');
+        $csv->assertOk()->assertHeader('content-type', 'text/csv; charset=UTF-8');
+        $this->assertStringContainsString('BOOST-B'.$boost->id, $csv->streamedContent());
+    }
+
+    public function test_les_frais_de_retrait_sont_une_recette_de_la_plateforme(): void
+    {
+        config(['monetization.withdrawal.fee_percent' => 2]);
+        $admin = $this->compte('admin');
+        $u = User::factory()->create(['is_active' => true, 'created_at' => now()->subMonth()]);
+        $u->assignRole('user');
+        Wallet::forUser($u)->credit(50000, 'Recharge de test', 'TEST-ANCIEN');
+        // La retenue sur les recharges récentes ne doit pas bloquer ce test
+        \App\Models\WalletTransaction::where('reference', 'TEST-ANCIEN')->update(['created_at' => now()->subMonth()]);
+        $methode = \App\Models\PaymentMethod::create(['user_id' => $u->id, 'type' => 'mobile_money', 'provider' => 'Wave', 'phone' => '+2250700000000', 'name' => 'Mon MoMo']);
+        $retrait = app(\App\Services\WithdrawalService::class)->request($u, 10000, $methode);
+        $this->assertSame(0, \App\Models\PlatformRevenue::where('source', 'frais_retrait')->count());
+
+        app(\App\Services\WithdrawalService::class)->markPaid($retrait, $admin, 'PAYOUT-TEST');
+
+        $ligne = \App\Models\PlatformRevenue::where('source', 'frais_retrait')->firstOrFail();
+        $this->assertEqualsWithDelta((float) $retrait->fee, (float) $ligne->commission, 0.01);
+        $this->assertEqualsWithDelta(10000.0, (float) $ligne->gross, 0.01);
+        $this->assertEqualsWithDelta((float) $retrait->net_amount, (float) $ligne->payee_amount, 0.01);
+    }
 }

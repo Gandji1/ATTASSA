@@ -36,6 +36,57 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2027-01-26 — Comptabilité : toute dépense d'un membre est encaissée et visible (S3 + S4)
+
+**Signalé** : la mention « Sponsorisé » doit être dans l'en-tête de la publication, comme sur Facebook ;
+et l'administration ne montrait pas l'encaissement des frais de boostage — « toutes les dépenses des
+utilisateurs doivent être encaissées par la plateforme […] sous une section recette. Mets en place une comptabilité. »
+
+**Mention « Sponsorisé » (S3)**
+- Déplacée du bandeau au-dessus de l'en-tête vers la ligne sous le nom de l'auteur, avant la date,
+  exactement comme Facebook (`components/post-card.blade.php`). Style `.ad-label` en casse normale.
+
+**Audit des mouvements d'argent**
+Trois trous trouvés, chacun comblé :
+1. `Wallet::transfer` n'écrivait au registre **que si la commission était supérieure à zéro** : un paiement
+   intégralement reversé au créateur n'apparaissait nulle part. L'écriture est désormais systématique.
+2. Les **frais de retrait** (`withdrawal.fee_percent`) étaient gardés par la plateforme sans aucune écriture.
+   Nouvelle source `frais_retrait`, inscrite quand le retrait est **réellement payé** (jamais à la demande,
+   qu'un refus rembourse intégralement) — dans `markPaid()` et dans `settleFromGateway()`.
+3. Les **boosts et campagnes** n'étaient comptabilisés qu'à la consommation : le budget débité du portefeuille
+   au lancement n'était visible nulle part. L'écriture est maintenant créée **au lancement**.
+
+**Registre comptable**
+- `PlatformRevenue::inscrire()` : une seule écriture par référence, complétée au fil du temps plutôt que dupliquée.
+  Pour un boost : `gross` = budget retenu, `commission` = consommé, `payee_amount` = reliquat rendu.
+- `AdService::inscrireRecette()` réécrit l'écriture seulement si un montant a changé : `ads:settle` peut passer
+  toutes les cinq minutes sans créer de lignes.
+- Migration `2027_01_25_120000_comptabilite_boosts_existants.php` : crée l'écriture manquante de chaque boost et
+  campagne antérieurs (budget retenu, consommé, remboursé), sans doublon ; `down()` ne supprime rien — un registre
+  ne se réécrit pas.
+
+**Administration → Comptabilité** (`/admin/comptabilite`, `ComptabiliteController`)
+- Périodes : aujourd'hui, 7 jours, ce mois, 90 jours, depuis le début.
+- Résultat : payé par les membres, reversé aux membres, recettes, charges, résultat.
+- Recettes par catégorie : opérations, payé, reversé, gardé par Attasa (les crédits offerts sont marqués « charge »).
+- Trésorerie : recharges encaissées par passerelle, retraits payés, frais gardés, solde des mouvements.
+- Argent détenu pour les membres : soldes des portefeuilles, séquestre Marketplace, budgets de boost non consommés,
+  retraits en attente — avec le total dû.
+- Contrôle des écritures : signale toute écriture qui reverse ou garde PLUS que ce qui a été payé (un bogue), et
+  rappelle la somme encore détenue, ni reversée ni consommée.
+- Journal paginé et export CSV (point-virgule, BOM UTF-8) de la période.
+- Liens depuis le tableau de bord d'administration et la page Finances.
+
+**Vérifié** : suite PHPUnit complète, `npm run build`, CI GitHub, déploiement Coolify des 4 applications en
+`running:healthy`, migration passée en production. Vérification au navigateur : en-tête
+« Hôte Test · Sponsorisé · il y a 3 heures », page Comptabilité avec ses quatre blocs et « Aucun écart ».
+
+**Commit** : `COMMIT_S4`.
+
+**Reste** : la publication de la version `v1.0.0` (applications Android et bureau) attend toujours le propriétaire
+du dépôt. Les frais de retrait sont réglés à 0 % par défaut (`WITHDRAWAL_FEE_PERCENT`) : tant qu'ils y restent,
+la catégorie « Frais de retrait » reste vide, ce qui est normal.
+
 ### 2027-01-25 — Vues des visiteurs comptées, boosts marqués « Sponsorisé » et frais traçables (S1 + S2)
 
 **Signalé** : « 13 personnes ont vu la vidéo, mais les statistiques affichent 0 » ; un boost payé n'apparaissait

@@ -2,7 +2,10 @@
 @section('title','Finances')
 @section('content')
 <div class="max-w-6xl mx-auto px-4 py-6">
-    <h1 class="text-2xl font-bold mb-6"><x-icon name="wallet" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Finances & Transactions</h1>
+    <div class="flex items-center justify-between gap-3 mb-6 flex-wrap">
+        <h1 class="text-2xl font-bold"><x-icon name="wallet" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Finances & Transactions</h1>
+        <a href="{{ route('admin.comptabilite.index') }}" class="btn-ghost text-sm"><x-icon name="receipt" class="w-4 h-4" /> Comptabilité complète</a>
+    </div>
     @if(session('success'))<div class="mb-4 p-3 rounded-xl bg-green-50 text-green-800 text-sm">{{ session('success') }}</div>@endif
     @if(session('error'))<div class="mb-4 p-3 rounded-xl bg-red-50 text-red-800 text-sm">{{ session('error') }}</div>@endif
     <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">

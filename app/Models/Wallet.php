@@ -81,22 +81,20 @@ class Wallet extends Model
 
     /**
      * Débit + crédit tout-ou-rien (si le crédit échoue, le débit est annulé).
-     * Quand le débit dépasse le crédit, la différence est la commission de la plateforme : elle est inscrite dans
-     * `platform_revenues` dans la MÊME transaction, de sorte que chaque franc débité est toujours retrouvable
-     * (acheteur → bénéficiaire + plateforme), sans écart possible.
+     * Chaque opération est inscrite au registre comptable dans la MÊME transaction, de sorte que chaque franc
+     * débité reste retrouvable (acheteur → bénéficiaire + plateforme), sans écart possible. La différence entre
+     * le débit et le crédit est la part gardée par la plateforme ; elle peut être nulle.
      */
     public static function transfer(self $from, self $to, float $debit, float $credit, string $descOut, string $descIn, string $ref, string $source = 'transfert'): void
     {
         DB::transaction(function () use ($from, $to, $debit, $credit, $descOut, $descIn, $ref, $source) {
             $from->debit($debit, $descOut, $ref);
             if ($credit > 0) $to->credit($credit, $descIn, $ref.'-CR');
-            $commission = round($debit - $credit, 2);
-            if ($commission > 0) {
-                PlatformRevenue::create([
-                    'source' => $source, 'reference' => $ref, 'payer_id' => $from->user_id, 'payee_id' => $to->user_id,
-                    'gross' => $debit, 'payee_amount' => $credit, 'commission' => $commission,
-                ]);
-            }
+            // Écriture comptable systématique, même quand la plateforme ne garde rien : le registre doit
+            // contenir TOUT ce qu'un membre a payé, pas seulement ce qui a produit une commission.
+            PlatformRevenue::inscrire($source, $ref, [
+                'gross' => $debit, 'payee_amount' => $credit, 'commission' => round($debit - $credit, 2),
+            ], $from->user_id, $to->user_id);
         });
     }
 

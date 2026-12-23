@@ -612,6 +612,9 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
             Route::post('/finance/rates', [Admin\FinanceController::class, 'updateRates'])->name('finance.rates');
             Route::post('/finance/grant', [Admin\FinanceController::class, 'grantCredit'])->middleware('throttle:wallet')->name('finance.grant');
             Route::get('/finance/transactions', [Admin\FinanceController::class, 'transactions'])->name('finance.transactions');
+            // Comptabilité : registre de tout ce qu'un membre a payé et de ce que la plateforme garde
+            Route::get('/comptabilite', [Admin\ComptabiliteController::class, 'index'])->name('comptabilite.index');
+            Route::get('/comptabilite/export', [Admin\ComptabiliteController::class, 'export'])->name('comptabilite.export');
             Route::post('/finance/withdrawals/{withdrawal}/pay', [Admin\FinanceController::class, 'payWithdrawal'])->name('finance.withdrawals.pay');
             Route::get('/verification', [Admin\VerificationManagerController::class, 'index'])->name('verification.index');
             Route::get('/verification/{verification}/document/{key}/{i?}', [Admin\VerificationManagerController::class, 'document'])->whereIn('key', ['id', 'proof'])->whereNumber('i')->name('verification.document');

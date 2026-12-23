@@ -39,6 +39,7 @@ class AdService
             ]);
             // Débit atomique : refus net si le solde est insuffisant.
             Wallet::forUser($user)->debit($budget, 'Budget publicitaire « '.$campaign->name.' »', 'ADHOLD-C'.$campaign->id);
+            $this->inscrireRecette('ad', $campaign->refresh());       // encaissé tout de suite : l'argent a quitté le portefeuille
 
             $adSet = $campaign->adSets()->create($adSetData);
             $adSet->ads()->create($adData);
@@ -70,6 +71,7 @@ class AdService
                 'duration_days' => $days, 'duration_minutes' => $minutes, 'audience' => $audience, 'whatsapp_number' => $whatsappNumber, 'whatsapp_message' => $whatsappMessage, 'currency' => config('monetization.currency'), 'status' => 'pending_review',
             ]);
             Wallet::forUser($user)->debit($budget, 'Boost de publication #'.$post->id, 'ADHOLD-B'.$boost->id);
+            $this->inscrireRecette('boost', $boost);                  // encaissé tout de suite : l'argent a quitté le portefeuille
             return $boost;
         });
 
@@ -236,36 +238,41 @@ class AdService
     }
 
     /**
-     * Inscrit en recette de la plateforme ce qui a été dépensé depuis la dernière inscription.
-     * L'argent d'un boost est retenu au départ puis consommé petit à petit : on n'enregistre donc
-     * que la part réellement consommée, jamais le budget retenu ni le reliquat remboursé.
-     * Appelée à la clôture et par la tâche planifiée, pour que l'administration voie les recettes
-     * d'un boost en cours sans attendre sa fin.
+     * Tient l'écriture comptable d'un boost ou d'une campagne : UNE seule ligne par boost, repérée par sa
+     * référence et complétée au fil du temps, jamais dupliquée.
+     *   payé par le membre         = budget retenu sur son portefeuille, encaissé dès le lancement
+     *   gardé par la plateforme    = ce qui a été réellement consommé en affichages
+     *   rendu au membre            = le reliquat, une fois le boost terminé et remboursé
+     * Appelée au lancement, à chaque passage de `ads:settle` et à la clôture. Renvoie ce que la consommation
+     * a gagné depuis le dernier passage.
      */
-    public function inscrireRecette(string $kind, $parent, float $seuil = 0.0001): float
+    public function inscrireRecette(string $kind, $parent): float
     {
-        $depense = (float) ($kind === 'ad' ? $parent->total_spent : $parent->spent);
-        $deja    = (float) $parent->revenue_booked;
-        $delta   = round($depense - $deja, 4);
-        // En cours de diffusion on n'écrit une ligne qu'à partir de 1 XOF, pour ne pas en créer
-        // une toutes les cinq minutes ; à la clôture, le solde restant est inscrit quel qu'il soit.
-        if ($delta < max($seuil, 0.0001)) {
+        $pub      = $kind === 'ad';
+        $depense  = (float) ($pub ? $parent->total_spent : $parent->spent);
+        $encaisse = (float) $parent->budget_held;
+        $delta    = round($depense - (float) $parent->revenue_booked, 4);
+
+        $montants = [
+            'gross'        => round($encaisse, 2),
+            'commission'   => round(min($depense, $encaisse), 2),
+            'payee_amount' => $parent->refunded_at ? round(max(0, $encaisse - $depense), 2) : 0.0,
+        ];
+        $source    = $pub ? 'publicite' : 'boost_publication';
+        $reference = ($pub ? 'ADS-C' : 'BOOST-B').$parent->id;
+
+        // Ne rien réécrire si la ligne dit déjà exactement cela (passage toutes les cinq minutes d'`ads:settle`).
+        $ligne = \App\Models\PlatformRevenue::where('source', $source)->where('reference', $reference)->first();
+        if ($ligne && abs((float) $ligne->gross - $montants['gross']) < 0.005
+                   && abs((float) $ligne->commission - $montants['commission']) < 0.005
+                   && abs((float) $ligne->payee_amount - $montants['payee_amount']) < 0.005) {
+            if ($delta > 0) { $parent->forceFill(['revenue_booked' => $depense])->save(); }
             return 0.0;
         }
 
-        \App\Models\PlatformRevenue::create([
-            'source'       => $kind === 'ad' ? 'publicite' : 'boost_publication',
-            'reference'    => ($kind === 'ad' ? 'ADS-C' : 'BOOST-B').$parent->id,
-            'payer_id'     => $parent->user_id,
-            'payee_id'     => null,                 // personne n'est payé : la plateforme garde tout
-            'gross'        => round($delta, 2),
-            'payee_amount' => 0,
-            'commission'   => round($delta, 2),
-            'currency'     => $parent->currency ?? config('monetization.currency'),
-        ]);
-
+        \App\Models\PlatformRevenue::inscrire($source, $reference, $montants, $parent->user_id, null);
         $parent->forceFill(['revenue_booked' => $depense])->save();
-        return $delta;
+        return max(0.0, $delta);
     }
 
     /** Tâche planifiée : ferme les campagnes échues ou épuisées et rend le reliquat. */
@@ -283,9 +290,9 @@ class AdService
         // Recettes non encore inscrites, quel que soit l'état : les boosts en cours sont vus au fil de l'eau,
         // et ceux déjà terminés avant la mise en service de ce registre sont rattrapés au premier passage.
         PostBoost::whereColumn('spent', '>', 'revenue_booked')
-            ->each(fn ($b) => $this->inscrireRecette('boost', $b, 1.0));
+            ->each(fn ($b) => $this->inscrireRecette('boost', $b));
         AdCampaign::whereColumn('total_spent', '>', 'revenue_booked')
-            ->each(fn ($c) => $this->inscrireRecette('ad', $c, 1.0));
+            ->each(fn ($c) => $this->inscrireRecette('ad', $c));
 
         return $n;
     }

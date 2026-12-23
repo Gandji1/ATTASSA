@@ -1290,9 +1290,9 @@
   overflow: hidden;
   box-shadow: var(--shadow-card);
 }
+/* Mention « Sponsorisé » : sous le nom de l'auteur, discrète, comme sur Facebook */
 .ad-label {
-  font-size: 0.625rem; font-weight: 600;
-  text-transform: uppercase; letter-spacing: 0.06em;
+  font-size: 0.75rem; font-weight: 600;
   color: var(--c-muted-2);
 }
 
