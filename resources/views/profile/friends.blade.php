@@ -2,6 +2,7 @@
 @section('title', $profile->full_name.' - Amis')
 @section('content')
 <div class="max-w-4xl mx-auto px-4 py-6">
+    @include('profile._mini')
     <h2 class="text-xl font-bold mb-4">Amis de {{ $profile->first_name }} ({{ $friends->count() }})</h2>
     <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
         @forelse($friends as $friend)

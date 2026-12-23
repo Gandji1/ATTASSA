@@ -2,6 +2,7 @@
 @section('title', $profile->full_name.' — Photos')
 @section('content')
 <div class="max-w-5xl mx-auto px-4 py-6">
+    @include('profile._mini')
     <div class="flex items-center justify-between mb-4">
         <h2 class="text-xl font-bold"><x-icon name="camera" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Photos de {{ $profile->first_name }}</h2>
         @if(isset($is_owner) && $is_owner)

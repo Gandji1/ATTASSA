@@ -93,13 +93,7 @@
             </div>
         </div>
 
-        {{-- Onglets profil --}}
-        <div class="tab-nav mt-4">
-            <a href="{{ route('profile.show', $profile->username ?? $profile->id) }}" class="tab-item {{ request()->routeIs('profile.show') && !request()->segment(3) ? 'active' : '' }}">Publications</a>
-            <a href="{{ route('profile.about',  $profile->username ?? $profile->id) }}" class="tab-item {{ request()->routeIs('profile.about')   ? 'active' : '' }}">À propos</a>
-            <a href="{{ route('profile.friends',$profile->username ?? $profile->id) }}" class="tab-item {{ request()->routeIs('profile.friends') ? 'active' : '' }}">Amis</a>
-            <a href="{{ route('profile.photos', $profile->username ?? $profile->id) }}" class="tab-item {{ request()->routeIs('profile.photos')  ? 'active' : '' }}">Photos</a>
-        </div>
+        @include('profile._tabs')
     </div>
 
     {{-- Contenu --}}

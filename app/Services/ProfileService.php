@@ -77,10 +77,39 @@ class ProfileService
             return new \Illuminate\Pagination\LengthAwarePaginator([], 0, 20);
         }
         return \App\Models\PostMedia::whereHas('post', fn ($q) => $q->visibleTo($viewer)
-                ->where('posts.user_id', $profile->id)->where('posts.postable_type', User::class))
+                ->where('posts.user_id', $profile->id)->where('posts.postable_type', User::class)->where('posts.type', '!=', 'story'))
             ->where('type', 'image')
             ->with('post')
             ->latest()
             ->paginate(20);
+    }
+
+    /**
+     * Publications d'un membre qui contiennent une vidéo (vidéo publiée directement, reel, duo, collage…) ou un audio, selon `$kind`
+     * (« videos » | « audios »). Mêmes règles de visibilité que le reste du profil ; les stories n'y figurent pas.
+     */
+    public function getPostsWithMedia(User $profile, User $viewer, string $kind): LengthAwarePaginator
+    {
+        if (! $profile->visibleTo($viewer)['profile']) {
+            return new \Illuminate\Pagination\LengthAwarePaginator([], 0, 18);
+        }
+        $q = Post::visibleTo($viewer)->where('posts.user_id', $profile->id)->where('posts.postable_type', User::class)->where('posts.type', '!=', 'story');
+        if ($kind === 'audios') {
+            $q->whereHas('media', fn ($m) => $m->where('type', 'audio'));
+        } else {
+            $q->where(fn ($w) => $w->where('posts.type', 'reel')->orWhereHas('media', fn ($m) => $m->where('type', 'video')));
+        }
+
+        return $q->with(['media', 'reel'])->orderByRaw('COALESCE(posts.published_at, posts.created_at) DESC')->paginate(18);
+    }
+
+    /** Lives enregistrés (rediffusions prêtes) de ce membre que le spectateur a le droit de regarder. */
+    public function getReplays(User $profile, User $viewer): \Illuminate\Support\Collection
+    {
+        if (! $profile->visibleTo($viewer)['profile']) {
+            return collect();
+        }
+        return \App\Models\Live::where('user_id', $profile->id)->where('replay_status', 'ready')->whereNotNull('recording_path')
+            ->latest('ended_at')->limit(60)->get()->filter(fn ($l) => $l->replayVisibleTo($viewer))->take(24)->values();
     }
 }

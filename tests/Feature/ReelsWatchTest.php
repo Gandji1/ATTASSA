@@ -324,4 +324,35 @@ class ReelsWatchTest extends TestCase
         $this->actingAs($a)->get('/posts/'.$v->id)->assertOk()->assertSee('https://media.attasabook.test/posts/videos/x.mp4', false)->assertDontSee('placeholder.svg', false);
         $this->actingAs($a)->get('/posts/'.$img->id)->assertOk()->assertSee('https://media.attasabook.test/posts/images/photo.jpg', false);
     }
+
+    public function test_onglets_du_profil_videos_photos_audios_rassemblent_tout_ce_que_le_membre_a_publie(): void
+    {
+        $me = $this->membre(); $autre = $this->membre();
+        $video = $this->video($me, 'public', ['content' => 'Ma vidéo directe']);
+        [$reel] = $this->reel($me, ['content' => 'Mon reel visible']);
+        $prive = $this->video($me, 'only_me', ['content' => 'Vidéo secrète']);
+        $audio = Post::factory()->create(['user_id' => $me->id, 'type' => 'audio', 'privacy' => 'public', 'postable_type' => User::class, 'postable_id' => $me->id, 'content' => 'Mon morceau']);
+        PostMedia::create(['post_id' => $audio->id, 'type' => 'audio', 'path' => 'posts/audios/a.mp3', 'duration' => 90]);
+        $photo = Post::factory()->create(['user_id' => $me->id, 'type' => 'photo', 'privacy' => 'public', 'postable_type' => User::class, 'postable_id' => $me->id]);
+        PostMedia::create(['post_id' => $photo->id, 'type' => 'image', 'path' => 'posts/images/p.jpg']);
+        // Live enregistré prêt (public) et un autre privé
+        $live = $me->lives()->create(['title' => 'Mon live enregistré', 'privacy' => 'public', 'status' => 'ended', 'stream_key' => bin2hex(random_bytes(8)), 'liveable_type' => User::class, 'liveable_id' => $me->id,
+            'started_at' => now()->subHour(), 'ended_at' => now()->subMinutes(10), 'replay_status' => 'ready', 'recording_path' => 'lives/rec.mp4']);
+        $me->lives()->create(['title' => 'Live ami seulement', 'privacy' => 'friends', 'status' => 'ended', 'stream_key' => bin2hex(random_bytes(8)), 'liveable_type' => User::class, 'liveable_id' => $me->id,
+            'started_at' => now()->subHour(), 'ended_at' => now()->subMinutes(10), 'replay_status' => 'ready', 'recording_path' => 'lives/rec2.mp4']);
+
+        // Le visiteur connecté voit les vidéos (directes, reels) et le live public, pas ce qui est privé ; les onglets sont dans cet ordre
+        $r = $this->actingAs($autre)->get("/{$me->username}/videos")->assertOk()
+            ->assertSee('Ma vidéo directe')->assertSee('Mon reel visible')->assertSee('Mon live enregistré')
+            ->assertDontSee('Vidéo secrète')->assertDontSee('Live ami seulement')->assertDontSee('Mon morceau');
+        $r->assertSeeInOrder(['Publications', 'Vidéos', 'Photos', 'Audios', 'À propos', 'Amis']);
+        $this->actingAs($autre)->get("/{$me->username}/audios")->assertOk()->assertSee('Mon morceau')->assertDontSee('Ma vidéo directe');
+        $this->actingAs($autre)->get("/{$me->username}/photos")->assertOk()->assertSee('data-tab-audios', false);
+        // Le propriétaire voit tout, y compris le privé
+        $this->actingAs($me)->get("/{$me->username}/videos")->assertOk()->assertSee('Vidéo secrète')->assertSee('Live ami seulement');
+        // Un compte bloqué ne voit rien
+        UserBlock::create(['blocker_id' => $me->id, 'blocked_id' => $autre->id]);
+        $this->actingAs($autre)->get("/{$me->username}/videos")->assertNotFound();
+        $this->actingAs($autre)->get("/{$me->username}/audios")->assertNotFound();
+    }
 }

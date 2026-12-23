@@ -110,6 +110,25 @@ class ProfileController extends Controller
         return view('profile.photos', compact('profile', 'photos'));
     }
 
+    /** Toutes les vidéos du membre : publiées directement, reels, et ses lives enregistrés. */
+    public function videos(string $identifier)
+    {
+        $profile = $this->findProfile($identifier);
+        $this->guard($profile, Auth::user());
+        $videos  = $this->profileService->getPostsWithMedia($profile, Auth::user(), 'videos');
+        $replays = $videos->currentPage() === 1 ? $this->profileService->getReplays($profile, Auth::user()) : collect();
+        return view('profile.videos', compact('profile', 'videos', 'replays'));
+    }
+
+    /** Tous les audios publiés par le membre. */
+    public function audios(string $identifier)
+    {
+        $profile = $this->findProfile($identifier);
+        $this->guard($profile, Auth::user());
+        $audios  = $this->profileService->getPostsWithMedia($profile, Auth::user(), 'audios');
+        return view('profile.audios', compact('profile', 'audios'));
+    }
+
     public function about(string $identifier)
     {
         $profile    = $this->findProfile($identifier);

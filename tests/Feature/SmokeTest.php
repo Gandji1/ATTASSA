@@ -80,6 +80,8 @@ class SmokeTest extends TestCase
             'profil (à propos)' => ['/admin.test/about'],
             'profil (amis)'    => ['/admin.test/friends'],
             'profil (photos)'  => ['/admin.test/photos'],
+            'profil (vidéos)'  => ['/admin.test/videos'],
+            'profil (audios)'  => ['/admin.test/audios'],
             'profil (modifier)' => ['/profile/edit'],
         ];
     }

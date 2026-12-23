@@ -2,6 +2,7 @@
 @section('title', $profile->full_name.' — À propos')
 @section('content')
 <div class="max-w-3xl mx-auto px-4 py-6">
+    @include('profile._mini')
     <div class="card card-body space-y-5">
         <h2 class="text-xl font-bold border-b pb-3" style="border-color:var(--c-border)">À propos de {{ $profile->first_name }}</h2>
 
