@@ -36,6 +36,35 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2027-01-29 — Boost : le paiement EST la recette, en entier et tout de suite
+
+**Décision du propriétaire** : « à partir du moment où il paye, le paiement déclenche la publication de la
+campagne directement, et donc ce qui est prélevé chez lui devient en même temps une recette ». Le boost est
+automatique : personne ne valide les boosts un par un.
+
+**Démarrage automatique : déjà en place, vérifié.** `AdService::createBoost` appelle `passesAutomaticChecks`
+puis `approveBoost(auto: true)` dans la foulée du débit. Le réglage `ADS_BOOST_AUTO` vaut `true` par défaut et
+la case « démarrage automatique » est cochable dans Administration → Finances. Vérifié au navigateur :
+le paiement répond `201` et le boost est `active` immédiatement, sans aucune intervention.
+
+**Règle comptable changée** dans `AdService::inscrireRecette` : la recette d'un boost ou d'une campagne est
+désormais le **budget entier dès le paiement**. Si le boost est arrêté avant d'avoir tout diffusé, la part
+rendue à l'annonceur (références `ADREFUND-`) vient **en déduction** de cette recette. Avant, seule la part
+diffusée comptait et le reste figurait comme « détenu ».
+
+**Conséquence sur la séparation** : les budgets de boost ne figurent plus dans « Total dû aux membres » —
+les y laisser aurait compté la même somme deux fois, en recette et en dette. Le montant non encore diffusé
+reste affiché juste en dessous, pour information, car il serait rendu en cas d'arrêt anticipé.
+
+**Migration `2027_01_28_100000_recette_boost_integrale.php`** : remet les écritures déjà inscrites à cette
+règle (budget entier en recette, moins le remboursement effectué). Elle ne crée ni ne supprime aucune ligne.
+
+**Vérifié au navigateur** : un boost de 800 XOF payé apparaît aussitôt au journal — « payé 800, reversé 0,
+gardé 800 » — et la catégorie Boosts est passée de 340 à 2 025 XOF de recettes après recalcul des anciens.
+Suite PHPUnit complète, `npm run build`, CI GitHub, 4 applications Coolify en `running:healthy`.
+
+**Commit** : `COMMIT_S7`.
+
 ### 2027-01-28 — Recensement de toutes les entrées d'argent et séparation recettes / argent des membres
 
 **Demandé** : recenser toutes les sources d'entrée d'argent, de reversement et de commission, vérifier que tout

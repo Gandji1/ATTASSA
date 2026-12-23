@@ -159,46 +159,54 @@ class BoostLibreServiceTest extends TestCase
         $this->actingAs($a)->postJson("/ads/boosts/{$id}/resume")->assertOk();
         $this->assertTrue((bool) $p->fresh()->is_sponsored);
 
-        // Un affichage facturé devient une recette de la plateforme, traçable
+        // Le paiement EST la recette : la totalité du budget, dès le lancement, sans attendre la diffusion
+        $r = \App\Models\PlatformRevenue::where('reference', 'BOOST-B'.$id)->firstOrFail();
+        $this->assertSame('boost_publication', $r->source);
+        $this->assertSame($a->id, $r->payer_id);
+        $this->assertEqualsWithDelta(500.0, (float) $r->gross, 0.01);
+        $this->assertEqualsWithDelta(500.0, (float) $r->commission, 0.01);
+        $this->assertEqualsWithDelta(0.0, (float) $r->payee_amount, 0.01);
+
         $v = $this->membre(); $this->actingAs($v);
         app(AdService::class)->pickForFeed($v);
         $this->postJson("/ads/boost/{$id}/impression")->assertJsonPath('counted', true);
         PostBoost::whereKey($id)->update(['spent' => 120]);
-        app(AdService::class)->inscrireRecette('boost', PostBoost::find($id), 1.0);
+        app(AdService::class)->inscrireRecette('boost', PostBoost::find($id));
 
-        $r = \App\Models\PlatformRevenue::where('reference', 'BOOST-B'.$id)->firstOrFail();
-        $this->assertSame('boost_publication', $r->source);
-        $this->assertSame($a->id, $r->payer_id);
-        $this->assertEqualsWithDelta(120.0, (float) $r->commission, 0.01);
-        $this->assertEqualsWithDelta(0.0, (float) $r->payee_amount, 0.01);
-        $this->assertEqualsWithDelta(120.0, (float) PostBoost::find($id)->revenue_booked, 0.01);
-
-        // Deuxième passage sans nouvelle dépense : aucune ligne en double
-        app(AdService::class)->inscrireRecette('boost', PostBoost::find($id), 1.0);
+        // La diffusion ne change pas la recette : elle était déjà acquise en entier
+        $r->refresh();
+        $this->assertEqualsWithDelta(500.0, (float) $r->commission, 0.01);
+        app(AdService::class)->inscrireRecette('boost', PostBoost::find($id));
         $this->assertSame(1, \App\Models\PlatformRevenue::where('reference', 'BOOST-B'.$id)->count());
 
-        // Arrêt : la mention tombe, le reliquat est rendu et la recette reste
+        // Arrêt : la mention tombe, le reliquat est rendu et vient EN DÉDUCTION de la recette
         $this->actingAs($a)->postJson("/ads/boosts/{$id}/cancel")->assertOk();
         $this->assertFalse((bool) $p->fresh()->is_sponsored);
         $this->assertEqualsWithDelta(4880.0, $this->solde($a), 0.01);
-        $this->assertEqualsWithDelta(120.0, (float) \App\Models\PlatformRevenue::where('reference', 'BOOST-B'.$id)->sum('commission'), 0.01);
+        $r->refresh();
+        $this->assertEqualsWithDelta(380.0, (float) $r->payee_amount, 0.01);     // rendu à l'annonceur
+        $this->assertEqualsWithDelta(120.0, (float) $r->commission, 0.01);       // réellement gardé
     }
 
-    public function test_un_boost_deja_termine_voit_sa_depense_rattrapee_en_recette(): void
+    public function test_un_boost_arrive_a_terme_garde_la_recette_et_rend_le_reliquat(): void
     {
         $a = $this->membre(5000); $p = $this->publi($a);
         $id = $this->booster($a, $p, ['budget' => 500])->json('id');
-        // L'écriture existe dès le lancement : le budget a quitté le portefeuille, rien n'est encore consommé
+        // L'écriture existe dès le lancement, recette intégrale : l'argent a quitté le portefeuille
         $ligne = \App\Models\PlatformRevenue::where('reference', 'BOOST-B'.$id)->firstOrFail();
         $this->assertEqualsWithDelta(500.0, (float) $ligne->gross, 0.01);
-        $this->assertEqualsWithDelta(0.0, (float) $ligne->commission, 0.01);
+        $this->assertEqualsWithDelta(500.0, (float) $ligne->commission, 0.01);
 
-        // Un boost clos dont la consommation n'a pas encore été portée au registre
-        PostBoost::whereKey($id)->update(['status' => 'completed', 'spent' => 275, 'revenue_booked' => 0]);
+        // Le boost atteint sa fin après avoir diffusé 275 : le passage périodique le clôt
+        PostBoost::whereKey($id)->update(['spent' => 275, 'ends_at' => now()->subMinute()]);
         app(AdService::class)->settleFinished();
 
-        $this->assertEqualsWithDelta(275.0, (float) \App\Models\PlatformRevenue::where('reference', 'BOOST-B'.$id)->sum('commission'), 0.01);
-        $this->assertEqualsWithDelta(275.0, (float) PostBoost::find($id)->revenue_booked, 0.01);
+        $ligne->refresh();
+        $this->assertSame('completed', PostBoost::find($id)->status);
+        $this->assertEqualsWithDelta(225.0, (float) $ligne->payee_amount, 0.01);   // reliquat rendu
+        $this->assertEqualsWithDelta(275.0, (float) $ligne->commission, 0.01);     // recette réellement gardée
+        $this->assertEqualsWithDelta(4725.0, $this->solde($a), 0.01);              // 5000 − 500 + 225
+
         app(AdService::class)->settleFinished();                                   // deuxième passage : pas de doublon
         $this->assertSame(1, \App\Models\PlatformRevenue::where('reference', 'BOOST-B'.$id)->count());
     }
@@ -208,7 +216,7 @@ class BoostLibreServiceTest extends TestCase
         $a = $this->membre(5000); $p = $this->publi($a);
         $id = $this->booster($a, $p, ['budget' => 500])->json('id');
         PostBoost::whereKey($id)->update(['spent' => 300]);
-        app(AdService::class)->inscrireRecette('boost', PostBoost::find($id), 1.0);
+        app(AdService::class)->inscrireRecette('boost', PostBoost::find($id));
 
         $admin = $this->membre(0, 'super-admin');
         $this->actingAs($admin)->get('/admin/finance')->assertOk()

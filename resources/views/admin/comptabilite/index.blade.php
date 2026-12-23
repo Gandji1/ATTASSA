@@ -126,10 +126,15 @@
             <div class="space-y-1.5 text-sm">
                 <div class="flex justify-between"><span class="text-muted">Soldes des portefeuilles</span><b>{{ $xof($engagements['portefeuilles']) }}</b></div>
                 <div class="flex justify-between"><span class="text-muted">Séquestre des ventes Marketplace</span><b>{{ $xof($engagements['sequestre']) }}</b></div>
-                <div class="flex justify-between"><span class="text-muted">Budgets de boost non consommés</span><b>{{ $xof($engagements['budgets_pub']) }}</b></div>
+
                 <div class="flex justify-between"><span class="text-muted">Retraits demandés, pas encore payés</span><b>{{ $xof($engagements['retraits_en_attente']) }}</b></div>
-                <div class="flex justify-between border-t pt-1.5 mt-1.5" style="border-color:var(--c-border)"><span class="font-semibold">Total dû aux membres</span><b>{{ $xof($engagements['portefeuilles'] + $engagements['sequestre'] + $engagements['budgets_pub'] + $engagements['retraits_en_attente']) }}</b></div>
+                <div class="flex justify-between border-t pt-1.5 mt-1.5" style="border-color:var(--c-border)"><span class="font-semibold">Total dû aux membres</span><b>{{ $xof($disponible['du']) }}</b></div>
             </div>
+            <p class="text-[11px] text-muted mt-3 pt-3 border-t" style="border-color:var(--c-border)">
+                Les budgets de boost n'entrent pas dans ce total : ils sont encaissés dès le paiement, puisque le
+                boost démarre aussitôt sans validation. Il reste <b>{{ $xof($engagements['budgets_pub']) }} XOF</b>
+                non encore diffusés, qui seraient rendus à l'annonceur si son boost était arrêté avant la fin.
+            </p>
         </div>
     </div>
 
@@ -148,7 +153,7 @@
         @endif
         <p class="text-xs text-muted mt-2">
             Encore détenu, ni reversé ni consommé : <b>{{ $xof($controle['en_attente']) }} XOF</b>
-            (budgets de boost en cours de diffusion et ventes en séquestre). Cette somme deviendra une recette
+            (ventes Marketplace encore en séquestre). Cette somme deviendra une recette
             à mesure qu'elle est consommée, ou sera rendue au membre.
         </p>
     </div>

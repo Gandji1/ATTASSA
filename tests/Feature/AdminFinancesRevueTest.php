@@ -79,15 +79,15 @@ class AdminFinancesRevueTest extends TestCase
         $boost = app(\App\Services\Ads\AdService::class)->createBoost($annonceur, $p, 500, 4320, null);
         $ligne = \App\Models\PlatformRevenue::where('reference', 'BOOST-B'.$boost->id)->firstOrFail();
         $this->assertSame('boost_publication', $ligne->source);
-        $this->assertEqualsWithDelta(500.0, (float) $ligne->gross, 0.01);      // payé par le membre dès le lancement
-        $this->assertEqualsWithDelta(0.0, (float) $ligne->commission, 0.01);   // rien encore consommé
+        $this->assertEqualsWithDelta(500.0, (float) $ligne->gross, 0.01);        // payé par le membre
+        $this->assertEqualsWithDelta(500.0, (float) $ligne->commission, 0.01);   // recette entière dès le paiement
 
-        // La consommation devient la part gardée, sans créer de doublon
+        // La diffusion ne crée pas de seconde écriture : la recette était déjà acquise
         \App\Models\PostBoost::whereKey($boost->id)->update(['spent' => 180]);
         app(\App\Services\Ads\AdService::class)->inscrireRecette('boost', \App\Models\PostBoost::find($boost->id));
         $this->assertSame(1, \App\Models\PlatformRevenue::where('reference', 'BOOST-B'.$boost->id)->count());
         $ligne->refresh();
-        $this->assertEqualsWithDelta(180.0, (float) $ligne->commission, 0.01);
+        $this->assertEqualsWithDelta(500.0, (float) $ligne->commission, 0.01);
 
         $r = $this->actingAs($admin)->get('/admin/comptabilite')->assertOk();
         $r->assertSee('Comptabilité');

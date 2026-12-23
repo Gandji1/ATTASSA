@@ -253,10 +253,15 @@ class AdService
         $encaisse = (float) $parent->budget_held;
         $delta    = round($depense - (float) $parent->revenue_booked, 4);
 
+        // Décision du propriétaire : le boost démarre dès le paiement, sans validation, donc ce que l'annonceur
+        // paie est une recette TOUT DE SUITE et en entier. Si le boost est arrêté avant d'avoir tout diffusé,
+        // la part rendue (référence ADREFUND-) vient en déduction de cette recette, pas l'inverse.
+        $rendu = $parent->refunded_at ? round(max(0, $encaisse - $depense), 2) : 0.0;
+
         $montants = [
             'gross'        => round($encaisse, 2),
-            'commission'   => round(min($depense, $encaisse), 2),
-            'payee_amount' => $parent->refunded_at ? round(max(0, $encaisse - $depense), 2) : 0.0,
+            'payee_amount' => $rendu,
+            'commission'   => round($encaisse - $rendu, 2),
         ];
         $source    = $pub ? 'publicite' : 'boost_publication';
         $reference = ($pub ? 'ADS-C' : 'BOOST-B').$parent->id;

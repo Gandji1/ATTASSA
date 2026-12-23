@@ -147,7 +147,12 @@ class ComptabiliteController extends Controller
         ];
     }
 
-    /** Ce que la plateforme détient pour le compte des membres : ce n'est pas à elle. */
+    /**
+     * Ce que la plateforme détient pour le compte des membres : ce n'est pas à elle.
+     * Les budgets de boost n'en font PAS partie : ils sont encaissés dès le paiement (le boost démarre
+     * aussitôt, sans validation). Le chiffre reste affiché à part, car un boost arrêté avant la fin rend
+     * la part non diffusée, ce qui viendra alors en déduction des recettes.
+     */
     private function engagements(): array
     {
         $boostsVivants = PostBoost::whereIn('status', PostBoost::LIVE);
@@ -163,6 +168,12 @@ class ComptabiliteController extends Controller
         ];
     }
 
+    /** Somme réellement due aux membres : les budgets de boost encaissés n'en font pas partie. */
+    private function dette(array $e): float
+    {
+        return round($e['portefeuilles'] + $e['sequestre'] + $e['retraits_en_attente'], 2);
+    }
+
     /**
      * La séparation demandée : d'un côté la caisse réelle (tout ce qui est entré par les passerelles depuis
      * le début, moins tout ce qui est sorti vers les comptes Mobile Money), de l'autre ce que la plateforme
@@ -173,8 +184,7 @@ class ComptabiliteController extends Controller
         $entre = (float) PaymentTransaction::where('status', 'succeeded')->sum('amount');
         $sorti = (float) WithdrawalRequest::where('status', 'paid')->sum('net_amount');
         $caisse = round($entre - $sorti, 2);
-        $du     = round(array_sum([$engagements['portefeuilles'], $engagements['sequestre'],
-                                   $engagements['budgets_pub'], $engagements['retraits_en_attente']]), 2);
+        $du     = $this->dette($engagements);
 
         return [
             'entre'   => $entre,
