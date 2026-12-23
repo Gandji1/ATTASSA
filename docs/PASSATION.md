@@ -63,7 +63,7 @@ règle (budget entier en recette, moins le remboursement effectué). Elle ne cr�
 gardé 800 » — et la catégorie Boosts est passée de 340 à 2 025 XOF de recettes après recalcul des anciens.
 Suite PHPUnit complète, `npm run build`, CI GitHub, 4 applications Coolify en `running:healthy`.
 
-**Commit** : `COMMIT_S7`.
+**Commit** : `7974335`.
 
 ### 2027-01-28 — Recensement de toutes les entrées d'argent et séparation recettes / argent des membres
 
