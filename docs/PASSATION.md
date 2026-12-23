@@ -81,7 +81,7 @@ Trois trous trouvés, chacun comblé :
 `running:healthy`, migration passée en production. Vérification au navigateur : en-tête
 « Hôte Test · Sponsorisé · il y a 3 heures », page Comptabilité avec ses quatre blocs et « Aucun écart ».
 
-**Commit** : `COMMIT_S4`.
+**Commit** : `c5dd097`.
 
 **Reste** : la publication de la version `v1.0.0` (applications Android et bureau) attend toujours le propriétaire
 du dépôt. Les frais de retrait sont réglés à 0 % par défaut (`WITHDRAWAL_FEE_PERCENT`) : tant qu'ils y restent,
