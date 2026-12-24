@@ -64,9 +64,6 @@ class AuthController extends Controller
                 'interests'  => array_values(array_unique((array) $request->input('interests', []))) ?: null,
                 'language'   => app()->getLocale(),
                 'theme'      => 'orange',
-                // Dans la zone, le mégaoctet coûte cher : un nouveau compte démarre en mode économie
-                // de données (pas de lecture automatique, images allégées). Réglages → Économie de données.
-                'data_saver' => true,
             ]);
             Wallet::create(['user_id' => $user->id]);
             $user->assignRole('user');
@@ -329,7 +326,6 @@ class AuthController extends Controller
                     'username'          => $this->generateUsername($firstName ?: 'utilisateur', $lastName),
                     'avatar'            => $socialUser->getAvatar(),
                     'is_active'         => true,
-                    'data_saver'        => true,   // forfait Internet coûteux dans la zone : économie par défaut
                     'language'          => app()->getLocale(),
                     'theme'             => 'orange',
                 ]);

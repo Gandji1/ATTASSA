@@ -1,10 +1,13 @@
 /* ── Lecture des vidéos dans un fil ───────────────────────────────────────────────────────────────
  *
- * Trois règles, comme sur Facebook et TikTok :
- *   1. Une vidéo qui sort de l'écran s'arrête. On ne paie pas des données pour une vidéo qu'on ne regarde plus.
- *   2. Elle repart là où on l'avait laissée dès qu'elle revient à l'écran.
- *   3. Une seule vidéo joue à la fois, sans le son au départ ; un bouton haut-parleur l'active, et ce choix
- *      est retenu d'une vidéo à l'autre et d'une page à l'autre.
+ * Trois règles, comme sur TikTok :
+ *   1. La vidéo qu'on amène à l'écran démarre toute seule, AVEC le son. Celle qu'on dépasse s'arrête et se tait.
+ *   2. Elle repart là où on l'avait laissée dès qu'elle revient à l'écran, jamais à zéro.
+ *   3. Une seule vidéo joue à la fois. Le bouton haut-parleur coupe ou rend le son, et ce choix est retenu
+ *      d'une vidéo à l'autre et d'une page à l'autre.
+ *
+ * Le son au premier lancement : les navigateurs refusent le son tant que la personne n'a pas touché l'écran.
+ * On démarre alors sans le son et on le rend dès le premier contact (toucher, clic ou défilement tactile).
  *
  * Le fil (`data-video-frame`) démarre sans le son. L'environnement vidéo (`data-video-stage`) suit le même
  * réglage mais passe en plein écran, une vidéo par écran.
@@ -13,20 +16,46 @@
 const CLE_SON = 'attasaVideoSon';
 
 /**
- * Pas de lecture automatique : soit le membre a demandé d'économiser son forfait (réglage du compte,
- * posé sur <body>), soit le navigateur annonce une connexion lente ou un mode économie du téléphone.
- * Une vidéo lancée toute seule sur un forfait mobile, c'est de l'argent dépensé sans l'avoir voulu.
+ * Pas de lecture automatique dans le fil quand la personne l'a demandé elle-même : mode économie de
+ * données de son compte (posé sur <body>), ou économiseur de données activé dans son téléphone.
+ * Une connexion simplement lente ne suffit pas : la lecture automatique fait partie de l'application.
  */
 const economie = () => {
     if (document.body?.dataset.econo === '1') return true;
-    const c = navigator.connection || {};
-    if (c.saveData) return true;
-    return ['slow-2g', '2g', '3g'].includes(c.effectiveType);
+    return !!(navigator.connection || {}).saveData;
 };
 
+// Le son est actif par défaut : on ne l'éteint que si la personne a appuyé sur le haut-parleur.
 const sonActif = () => {
-    try { return localStorage.getItem(CLE_SON) === '1'; } catch { return false; }
+    try { return localStorage.getItem(CLE_SON) !== '0'; } catch { return true; }
 };
+
+/* ── Reprise exacte ────────────────────────────────────────────────────────────────────────────
+ * Où en était chaque vidéo, retenu par adresse : si la carte est reconstruite (fil qui s'allonge,
+ * retour en arrière), la vidéo ne repart pas du début.
+ */
+const positions = new Map();
+const cle = (v) => v.currentSrc || v.src || v.dataset.src || '';
+const noter = (v) => { const k = cle(v); if (k && v.currentTime > 0.5 && !v.ended) positions.set(k, v.currentTime); };
+const reprendrePosition = (v) => {
+    const k = cle(v), t = k ? positions.get(k) : null;
+    if (!t || v.currentTime > 0.5) return;
+    try { v.currentTime = t; } catch { /* flux pas encore prêt : on réessaiera au chargement */ }
+};
+
+/* ── Premier contact ───────────────────────────────────────────────────────────────────────────
+ * Tant que la personne n'a rien touché, le navigateur refuse le son. On note le premier contact
+ * et on rend le son à la vidéo en cours.
+ */
+let aTouche = false;
+const premierContact = () => {
+    if (aTouche) return;
+    aTouche = true;
+    if (!sonActif()) return;
+    videos().forEach((v) => { if (!v.paused && v.muted) v.muted = false; });
+};
+['pointerdown', 'touchend', 'keydown', 'click'].forEach((e) =>
+    document.addEventListener(e, premierContact, { passive: true, capture: true }));
 const retenirSon = (actif) => {
     try { localStorage.setItem(CLE_SON, actif ? '1' : '0'); } catch { /* navigation privée */ }
 };
@@ -87,16 +116,18 @@ function piloter() {
 
         videos().forEach((v) => {
             if (v === gagnante) return;
-            if (!v.paused) { v.pause(); v.dataset.reprendre = '1'; }
+            if (!v.paused) { noter(v); v.pause(); v.dataset.reprendre = '1'; }
         });
         document.querySelectorAll('audio').forEach((a) => { if (!a.paused) a.pause(); });
 
         if (!gagnante || !gagnante.paused) return;
+        reprendrePosition(gagnante);
         gagnante.muted = !sonActif();
         gagnante.play().then(() => { delete gagnante.dataset.reprendre; }).catch(() => {
-            // Le navigateur refuse le son sans geste de la personne : on joue sans le son
+            // Le navigateur refuse le son avant tout contact : on joue sans le son, et le son revient
+            // dès que la personne touche l'écran.
             gagnante.muted = true;
-            gagnante.play().catch(() => {});
+            gagnante.play().then(() => { delete gagnante.dataset.reprendre; }).catch(() => {});
         });
     }
 
@@ -130,7 +161,11 @@ function piloter() {
                 else if (!v.muted) { v.dataset.refus = String(maintenant); }
                 setTimeout(elire, 0);
             });
-            v.addEventListener('play', () => { v.dataset.auto = '1'; });
+            v.addEventListener('play', () => { v.dataset.auto = '1'; if (aTouche && sonActif()) v.muted = false; });
+            v.addEventListener('timeupdate', () => noter(v));
+            v.addEventListener('pause', () => noter(v));
+            v.addEventListener('loadedmetadata', () => reprendrePosition(v));
+            v.addEventListener('ended', () => { const k = cle(v); if (k) positions.delete(k); });
             io.observe(v);
         });
     };

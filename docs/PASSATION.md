@@ -36,6 +36,24 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2027-02-03 (suite) — Les vidéos du fil jouent toutes seules, avec le son, et reprennent où elles s'étaient arrêtées
+
+Demande du propriétaire après la baisse de consommation : la lecture automatique façon TikTok doit rester
+la règle. Dans `resources/js/video-feed.js` :
+- le son est **actif par défaut** (le haut-parleur ne sert plus qu'à le couper, et ce choix est retenu) ;
+  comme les navigateurs refusent le son avant tout contact, la vidéo démarre muette puis retrouve le son
+  au premier toucher, clic ou touche ;
+- la vidéo qu'on dépasse s'arrête et se tait, celle qui arrive démarre : une seule à la fois ;
+- la position de chaque vidéo est retenue par adresse (`positions`), car avec `preload="none"` le navigateur
+  remet `currentTime` à zéro : une vidéo revue repart là où elle s'était arrêtée, jamais du début ;
+- la lecture automatique n'est coupée que si la personne l'a demandé (mode économie du compte ou
+  économiseur de données du téléphone) ; une connexion simplement lente ne la coupe plus ;
+- un nouveau compte ne démarre plus en mode économie (`AuthController`) : il verrait sinon un fil muet et figé.
+  Le bandeau qui propose le mode reste en place pour qui veut économiser.
+
+Vérifié au navigateur (fil et reels) : vidéo A joue avec le son → on descend, A s'arrête, B joue avec le son →
+on remonte, A reprend à 3,3 s au lieu de 0. Suite complète : 1101 tests verts.
+
 ### 2027-02-03 — Consommation de données divisée par six (retour des utilisateurs : « les MO coûtent trop cher »)
 
 **Fait et déployé** (commit `8d40bf9`) — mesures faites au navigateur, écran mobile, membre connecté :
