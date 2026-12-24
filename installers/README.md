@@ -35,6 +35,11 @@ Un membre connecté peut, **sans réseau**, revoir pendant **1 heure** (le déla
    ```bash
    installers/android/make-keystore.sh attasa-release.jks
    ```
+1bis. **L'APK publié aujourd'hui est déjà dans le dépôt** : `public/apps/Attasa.apk` (126 ko, signé, `versionCode` 27).
+   Le site le propose directement sur `/installer` (`config/installers.php` prend le fichier local avant la release
+   GitHub). Pour en publier un nouveau : reconstruire, remplacer le fichier avec un `versionCode` **plus grand**,
+   commiter, déployer. L'empreinte du certificat correspondant est la valeur par défaut de
+   `ANDROID_SHA256_FINGERPRINTS` dans `config/installers.php`, donc `/.well-known/assetlinks.json` est déjà bon.
 2. Enregistrez les 4 secrets affichés dans GitHub (Settings → Secrets and variables → Actions) : `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
 3. Dans Coolify (variables du site) : `ANDROID_SHA256_FINGERPRINTS=<empreinte affichée>` et `ANDROID_PACKAGE=com.attasabook.app`. Le site publie alors `/.well-known/assetlinks.json` : **sans lui, Android affiche une barre d'adresse** au lieu du plein écran.
 4. Google Play (facultatif, recommandé pour inspirer confiance) : créez un compte développeur (25 $, une fois), envoyez `Attasa.aab`, puis renseignez `INSTALLER_PLAY_URL`. Si vous activez la signature par Google Play, ajoutez aussi l'empreinte « Signature de l'application » de la console Play à `ANDROID_SHA256_FINGERPRINTS`.

@@ -46,11 +46,12 @@
             <p class="text-sm text-muted mb-4">{{ __('Application plein écran, avec caméra, micro, lives et notifications.') }}</p>
             <div class="flex flex-wrap gap-2">
                 @if($liens['play'])<a class="{{ $btn }}" href="{{ $liens['play'] }}" rel="noopener">{{ __('Google Play') }}</a>@endif
-                @if($liens['android'])<a class="{{ $liens['play'] ? 'btn-ghost' : $btn }}" href="{{ $liens['android'] }}" download>{{ __('Télécharger l\'APK') }}</a>@endif
+                @if($liens['android'])<a class="{{ $liens['play'] ? 'btn-ghost' : $btn }}" href="{{ $liens['android'] }}" download>{{ __('Télécharger l\'APK') }}@if(! empty($poidsApk)) <span class="opacity-80">({{ $poidsApk }})</span>@endif</a>@endif
                 <button type="button" class="btn-ghost" x-show="$store.pwa.canPrompt && os === 'android'" @click="$store.pwa.install()">{{ __('Installer depuis le navigateur') }}</button>
                 @if(! $liens['play'] && ! $liens['android'])<span class="text-sm text-muted">{{ __('Application Android : bientôt disponible. En attendant, installez depuis Chrome : menu ⋮ → « Installer l\'application ».') }}</span>@endif
             </div>
-            @if($liens['android'])<details class="mt-3 text-xs text-muted"><summary class="cursor-pointer font-semibold">{{ __('Comment installer l\'APK ?') }}</summary>
+            @if($liens['android'])<p class="text-xs text-muted mt-2">{{ __('Déjà installée ? Ouvrez le fichier : Android vous proposera la mise à jour et vos données resteront en place.') }}</p>
+            <details class="mt-3 text-xs text-muted"><summary class="cursor-pointer font-semibold">{{ __('Comment installer l\'APK ?') }}</summary>
                 <ol class="list-decimal ml-5 mt-2 space-y-1"><li>{{ __('Ouvrez le fichier téléchargé.') }}</li><li>{{ __('Si Android le demande, autorisez l\'installation depuis votre navigateur (« Sources inconnues » : réglage propre à Android pour tout fichier hors Google Play).') }}</li><li>{{ __('Touchez « Installer », puis ouvrez') }} {{ $nom }}.</li></ol></details>@endif
         </article>
 

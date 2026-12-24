@@ -36,6 +36,24 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2027-02-03 (suite 2) — APK Android construit, signé et servi par le site
+
+- Clé de signature créée (RSA 4096, alias `attasa`) et remise au propriétaire ; **elle n'est pas dans le dépôt**.
+  Empreinte SHA-256 : `9D:E8:AA:…:48:1B`, valeur par défaut de `ANDROID_SHA256_FINGERPRINTS` dans
+  `config/installers.php` (information publique, publiée dans `/.well-known/assetlinks.json`).
+- APK construit ici (SDK Android 35 installé dans le conteneur, `gradle assembleRelease bundleRelease`) :
+  **126 ko**, `com.attasabook.app`, versionCode 27, versionName 1.0.0, signatures v1+v2 vérifiées.
+- Il n'a pas pu être attaché à la release GitHub (le mandataire de la session refuse l'envoi de fichiers binaires
+  et l'écriture des secrets Actions). Il est donc **posé dans le dépôt** : `public/apps/Attasa.apk`, servi par
+  le site (`location /apps/` dans `docker/nginx.conf`, type `application/vnd.android.package-archive`).
+  `config/installers.php` prend le fichier local avant la release GitHub ; la page `/installer` affiche son poids
+  et prévient qu'une installation par-dessus l'ancienne version est une mise à jour.
+- Rien n'est désactivé : l'installation depuis le navigateur (PWA) reste proposée à côté de l'APK.
+
+**Pour publier une nouvelle version de l'APK** : reconstruire avec un `versionCode` plus grand, remplacer
+`public/apps/Attasa.apk`, commiter, déployer. Ou, une fois les 4 secrets Android enregistrés sur GitHub,
+laisser le workflow « Applications » le faire.
+
 ### 2027-02-03 (suite) — Les vidéos du fil jouent toutes seules, avec le son, et reprennent où elles s'étaient arrêtées
 
 Demande du propriétaire après la baisse de consommation : la lecture automatique façon TikTok doit rester

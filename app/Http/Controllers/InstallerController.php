@@ -19,7 +19,8 @@ class InstallerController extends Controller
      */
     public static function available(): array
     {
-        $configured = array_filter(array_map(fn ($p) => config("installers.downloads.$p"), array_combine(self::PLATFORMS, self::PLATFORMS)), fn ($u) => is_string($u) && preg_match('#^https://#i', $u));
+        // Une adresse complète (https://…) ou un fichier posé sur le site lui-même (/apps/Attasa.apk).
+        $configured = array_filter(array_map(fn ($p) => config("installers.downloads.$p"), array_combine(self::PLATFORMS, self::PLATFORMS)), fn ($u) => is_string($u) && (preg_match('#^https://#i', $u) || str_starts_with($u, '/')));
         if (! $configured) return [];
         $key = 'installer:available:'.md5(json_encode($configured));
         try {
@@ -28,6 +29,11 @@ class InstallerController extends Controller
         } catch (\Throwable) { /* cache indisponible : on vérifie directement */ }
         $ok = [];
         foreach ($configured as $platform => $url) {
+            // Fichier du site : on vérifie qu'il est bien là, et on renvoie son adresse complète
+            if (str_starts_with($url, '/')) {
+                if (is_file(public_path(ltrim($url, '/')))) $ok[$platform] = url($url);
+                continue;
+            }
             // Seuls les fichiers d'une release GitHub peuvent manquer (release pas encore publiée) : les autres liens (boutique, site) sont repris tels quels
             if (! preg_match('#^https://(www\.)?github\.com/#i', $url)) { $ok[$platform] = $url; continue; }
             try {
@@ -45,9 +51,12 @@ class InstallerController extends Controller
         foreach (self::PLATFORMS as $p) {
             $liens[$p] = isset($dispo[$p]) ? route('installer.download', $p) : null;
         }
+        // Poids de l'APK quand il est posé sur le site : la page l'annonce, pour rassurer sur un forfait mobile.
+        $apk = public_path('apps/'.config('installers.files.android'));
+        $poidsApk = is_file($apk) ? max(1, (int) round(filesize($apk) / 1024)).' ko' : null;
         $renderer = new \BaconQrCode\Renderer\ImageRenderer(new \BaconQrCode\Renderer\RendererStyle\RendererStyle(180, 1), new \BaconQrCode\Renderer\Image\SvgImageBackEnd());
         $qr = (new \BaconQrCode\Writer($renderer))->writeString(route('installer'));
-        return view('installer', ['liens' => $liens, 'nom' => config('app.name'), 'qr' => $qr]);
+        return view('installer', ['liens' => $liens, 'nom' => config('app.name'), 'qr' => $qr, 'poidsApk' => $poidsApk]);
     }
 
     /** Redirige vers le fichier : les membres restent sur le domaine du site tant qu'ils n'ont pas cliqué sur « Télécharger ». */

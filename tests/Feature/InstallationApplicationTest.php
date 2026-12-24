@@ -148,7 +148,10 @@ class InstallationApplicationTest extends TestCase
         try {
             $cfg = require config_path('installers.php');
             $this->assertSame('https://github.com/acme/app/releases/latest/download/Attasa-Setup.exe', $cfg['downloads']['windows']);
-            $this->assertSame('https://github.com/acme/app/releases/latest/download/Attasa.apk', $cfg['downloads']['android']);
+            // L'APK est posé sur le site lui-même : il passe avant la release GitHub, pour que le
+            // téléchargement marche sans dépendre d'une publication.
+            $this->assertSame('/apps/Attasa.apk', $cfg['downloads']['android']);
+            $this->assertFileExists(public_path('apps/Attasa.apk'));
             $this->assertNull($cfg['downloads']['play']);
         } finally {
             putenv('INSTALLERS_GITHUB_REPO'); unset($_ENV['INSTALLERS_GITHUB_REPO']);
@@ -157,6 +160,12 @@ class InstallationApplicationTest extends TestCase
 
     public function test_assetlinks_lie_l_application_android_au_site(): void
     {
+        // Par défaut, l'empreinte du certificat qui signe l'APK publié est servie : sans elle, Android
+        // ouvrirait l'application avec une barre d'adresse.
+        $this->get('/.well-known/assetlinks.json')->assertOk()
+            ->assertJsonPath('0.target.package_name', 'com.attasabook.app')
+            ->assertJsonPath('0.target.sha256_cert_fingerprints.0', config('installers.android.fingerprints.0'));
+        config(['installers.android.fingerprints' => []]);
         $this->get('/.well-known/assetlinks.json')->assertOk()->assertExactJson([]);
         config(['installers.android.package' => 'com.exemple.app', 'installers.android.fingerprints' => ['AA:BB']]);
         $this->get('/.well-known/assetlinks.json')->assertOk()->assertJsonPath('0.target.package_name', 'com.exemple.app')

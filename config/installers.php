@@ -13,6 +13,10 @@
 $repo = env('INSTALLERS_GITHUB_REPO');
 $github = fn (string $file) => $repo ? "https://github.com/{$repo}/releases/latest/download/{$file}" : null;
 
+// Fichier déposé sur le site lui-même (public/apps/…) : prioritaire sur la release GitHub. L'APK Android y est,
+// pour que le téléchargement marche depuis le site, sans dépendre d'une publication GitHub.
+$local = fn (string $file) => is_file(public_path('apps/'.$file)) ? '/apps/'.$file : null;
+
 $files = [
     'android'  => 'Attasa.apk',
     'windows'  => 'Attasa-Setup.exe',
@@ -25,19 +29,25 @@ return [
     'files' => $files,
 
     'downloads' => [
-        'android'   => env('INSTALLER_ANDROID_URL')   ?: $github($files['android']),    // APK signé (installation directe)
+        'android'   => env('INSTALLER_ANDROID_URL')   ?: ($local($files['android']) ?: $github($files['android'])),  // APK signé (installation directe)
         'play'      => env('INSTALLER_PLAY_URL'),                                       // fiche Google Play (si publiée)
-        'windows'   => env('INSTALLER_WINDOWS_URL')   ?: $github($files['windows']),
-        'macos'     => env('INSTALLER_MACOS_URL')     ?: $github($files['macos']),
-        'linux'     => env('INSTALLER_LINUX_URL')     ?: $github($files['linux']),
-        'linux_deb' => env('INSTALLER_LINUX_DEB_URL') ?: $github($files['linux_deb']),
+        'windows'   => env('INSTALLER_WINDOWS_URL')   ?: ($local($files['windows']) ?: $github($files['windows'])),
+        'macos'     => env('INSTALLER_MACOS_URL')     ?: ($local($files['macos']) ?: $github($files['macos'])),
+        'linux'     => env('INSTALLER_LINUX_URL')     ?: ($local($files['linux']) ?: $github($files['linux'])),
+        'linux_deb' => env('INSTALLER_LINUX_DEB_URL') ?: ($local($files['linux_deb']) ?: $github($files['linux_deb'])),
     ],
 
     // Application Android (activité web de confiance) : l'identifiant et les empreintes servent à /.well-known/assetlinks.json
     // qui prouve à Android que l'application et le site appartiennent au même propriétaire (plein écran sans barre d'adresse).
     'android' => [
         'package'      => env('ANDROID_PACKAGE', 'com.attasabook.app'),
-        'fingerprints' => array_values(array_filter(array_map('trim', explode(',', (string) env('ANDROID_SHA256_FINGERPRINTS', ''))))),
+        // Empreinte du certificat qui signe l'APK publié (information publique : elle est faite pour être
+        // affichée dans /.well-known/assetlinks.json). Une variable d'environnement peut en ajouter d'autres,
+        // par exemple celle de la signature par Google Play.
+        'fingerprints' => array_values(array_filter(array_map('trim', explode(',', (string) env(
+            'ANDROID_SHA256_FINGERPRINTS',
+            '9D:E8:AA:5C:38:5E:71:62:5A:52:EC:81:5B:20:96:F5:4D:AD:29:27:C5:02:E7:D8:40:B7:70:3B:E5:9C:48:1B'
+        ))))),
     ],
 
     // Mettre à true une fois les installateurs signés (certificat Windows, compte Apple Developer) : retire les avertissements de la page.
