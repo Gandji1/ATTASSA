@@ -69,6 +69,21 @@
                            class="relative z-10 text-white font-bold text-xl text-center px-6 leading-snug"
                            x-text="story?.text_content"
                            :style="story?.text_color ? `color:${story.text_color}` : ''"></p>
+                        {{-- Publication partagée dans la story : carte cliquable --}}
+                        <template x-if="story?.shared">
+                            <a :href="story.shared.url" data-story-partage
+                               class="relative z-10 block w-[86%] max-w-sm rounded-2xl overflow-hidden bg-white/95 text-left shadow-xl">
+                                <img x-show="story.shared.image" :src="story.shared.image" alt="" class="w-full max-h-56 object-cover">
+                                <span class="block p-3">
+                                    <span class="flex items-center gap-2 mb-1">
+                                        <img :src="story.shared.avatar" alt="" class="w-6 h-6 rounded-full object-cover">
+                                        <b class="text-sm text-gray-900" x-text="story.shared.auteur"></b>
+                                    </span>
+                                    <span class="block text-sm text-gray-700 leading-snug" x-text="story.shared.texte"></span>
+                                    <span class="block text-xs font-semibold mt-2" style="color:var(--c-primary)">Voir la publication</span>
+                                </span>
+                            </a>
+                        </template>
                     </div>
                 </template>
             </div>

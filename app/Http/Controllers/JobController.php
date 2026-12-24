@@ -171,7 +171,11 @@ class JobController extends Controller
     public function create(Request $request)
     {
         $pages = $this->recruiterPages();
-        abort_if($pages->isEmpty(), 403, 'Créez d\'abord une page pour recruter.');
+        // Recruter passe par une page : on explique et on y conduit, au lieu d'une page d'erreur
+        if ($pages->isEmpty()) {
+            return redirect()->route('pages.create')
+                ->with('error', "Pour publier une offre d'emploi, créez d'abord la page de votre entreprise ou de votre activité.");
+        }
         return view('jobs.form', ['job' => null, 'pages' => $pages, 'types' => self::TYPES, 'periods' => self::PERIODS, 'pageId' => (int) $request->input('page')]);
     }
 

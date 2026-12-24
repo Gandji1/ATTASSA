@@ -78,7 +78,8 @@ class EmploisTest extends TestCase
         $draft = $this->page($owner, ['is_published' => false]);
         $this->actingAs($owner)->postJson('/jobs', $this->payload($draft))->assertStatus(422);
         $this->actingAs($owner)->get('/jobs/create')->assertOk();
-        $this->actingAs($tiers)->get('/jobs/create')->assertForbidden();
+        // Sans page, on est conduit vers la création d'une page plutôt que sur une erreur
+        $this->actingAs($tiers)->get('/jobs/create')->assertRedirect(route('pages.create'));
     }
 
     public function test_modification_fermeture_reouverture_suppression(): void

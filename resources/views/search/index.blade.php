@@ -26,6 +26,31 @@
     </div>
     @endif
 
+    {{-- Mot-clé à caractère sexuel : on indique ce que l'on montre, ou comment l'activer --}}
+    @if($q && ($motAdulte ?? false))
+        @if($adulteActif ?? false)
+        <div class="card card-body mb-4 flex items-start gap-3" data-adulte-actif>
+            <x-icon name="eye" class="w-5 h-5 shrink-0 text-muted" />
+            <p class="text-sm text-muted">Les contenus réservés aux adultes sont <b>inclus</b> dans ces résultats, parce que vous les avez activés. Vous pouvez les retirer dans <a href="{{ route('settings.index') }}" class="underline">Paramètres</a>.</p>
+        </div>
+        @else
+        <div class="card card-body mb-4" data-adulte-bloque>
+            <div class="flex items-start gap-3">
+                <x-icon name="eye-off" class="w-5 h-5 shrink-0 text-muted" />
+                <div class="min-w-0">
+                    <p class="font-semibold text-sm">Des contenus réservés aux adultes correspondent à cette recherche</p>
+                    <p class="text-sm text-muted mt-1">Ils ne s'affichent jamais publiquement. Pour les voir dans vos résultats, confirmez que vous avez 18 ans ou plus ; vous pourrez les désactiver à tout moment.</p>
+                    <form method="POST" action="{{ route('contenu-adulte.activer') }}" class="mt-3">
+                        @csrf
+                        <input type="hidden" name="retour" value="{{ url()->full() }}">
+                        <button type="submit" class="btn btn-primary btn-sm">J'ai 18 ans ou plus, afficher ces contenus</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+        @endif
+    @endif
+
     @if(!$q)
     {{-- Historique de recherche --}}
     @if($history->count())

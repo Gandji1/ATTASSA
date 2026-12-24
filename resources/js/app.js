@@ -1132,6 +1132,16 @@ Alpine.data('createPost', () => withTrim({
         this.$watch('open', o => { if (!o) this.stopMedia(); });
     },
 
+    /* Onglet choisi dans le composeur : pour Photo et Vidéo, la galerie de l'appareil s'ouvre
+       tout de suite — le clic sur l'onglet est le geste que le navigateur attend pour cela.
+       L'audio garde le gestionnaire de fichiers, comme demandé. */
+    choisirOnglet(t) {
+        this.tab = t;
+        // Toucher Photo ou Vidéo ouvre la galerie, même si l'on est déjà sur l'onglet (on ajoute alors des fichiers)
+        if (t === 'photo') this.$refs.photoInput?.click();
+        else if (t === 'video' && this.rec.state === 'idle') this.$refs.videoInput?.click();
+    },
+
     /* Autocomplétion des @mentions : mots de groupe (@amis, @abonnes, @public) + membres */
     mention: { open: false, items: [], start: 0, idx: 0, q: '' },
     _mentionTimer: null,
@@ -1913,6 +1923,29 @@ Alpine.data('postManager', (init) => ({
             await window.act(`/posts/${this.postId}/share`, 'POST', { message: this.shareText || null, privacy: this.sharePrivacy });
             this.shareOpen = false; this.shareText = '';
             window.toast('Publication partagée sur votre profil', 'success');
+        } finally { this.saving = false; }
+    },
+
+    /* Partager la publication dans ma story : elle y paraît en carte cliquable, 24 h durant */
+    async partagerDansStory() {
+        if (this.saving) return;
+        this.saving = true;
+        try {
+            const fd = new FormData();
+            fd.set('type', 'text');
+            fd.set('shared_post_id', this.postId);
+            fd.set('background_color', '#111318');
+            fd.set('privacy', 'friends');
+            const r = await fetch('/stories', {
+                method: 'POST', body: fd, credentials: 'same-origin',
+                headers: { Accept: 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]')?.content || '' },
+            });
+            const d = await r.json().catch(() => ({}));
+            if (!r.ok) throw new Error(d.message || "Le partage n'a pas abouti");
+            this.showShareMenu = false;
+            window.toast('Partagée dans votre story', 'success');
+        } catch (e) {
+            window.toast(e.message || 'Réseau indisponible', 'error');
         } finally { this.saving = false; }
     },
 

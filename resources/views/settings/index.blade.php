@@ -248,11 +248,12 @@
                 <form method="POST" action="{{ route('settings.language') }}" class="space-y-3">
                     @csrf @method('PUT')
                     <select name="language" class="input-field">
-                        @foreach(['fr'=>'Français','en'=>'English','ar'=>'العربية'] as $code=>$label)
+                        @foreach(['fr'=>'Français','en'=>'English (traduction partielle)'] as $code=>$label)
                         <option value="{{ $code }}" @selected(($u->language ?? app()->getLocale()) === $code)>{{ $label }}</option>
                         @endforeach
                     </select>
                     <button class="btn-primary">Enregistrer</button>
+                    <p class="text-xs text-muted">Attasa est écrit en français. L'anglais ne traduit pour l'instant que les écrans de connexion, les messages d'erreur et le fil.</p>
                 </form>
             </div>
 

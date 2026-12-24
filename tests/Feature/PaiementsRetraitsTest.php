@@ -183,7 +183,12 @@ class PaiementsRetraitsTest extends TestCase
         $b  = $this->membre(0);
         $tx = $this->recharge($a);
 
-        $this->actingAs($b)->get('/wallet/topup/return?reference='.$tx->reference)->assertNotFound();
+        // Le paiement d'autrui n'est jamais réglé : on est renvoyé au portefeuille, rien n'est crédité
+        $this->actingAs($b)->get('/wallet/topup/return?reference='.$tx->reference)
+            ->assertRedirect(route('wallet.index'))->assertSessionHas('error');
+        $this->assertEquals(0, (float) Wallet::forUser($b)->balance);
+        $this->assertEquals(0, (float) Wallet::forUser($a)->balance);
+        $this->assertSame('pending', $tx->fresh()->status);
     }
 
     // ───── Retraits ─────

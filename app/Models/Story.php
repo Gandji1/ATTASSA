@@ -9,7 +9,7 @@ class Story extends Model
     use SoftDeletes;
 
     protected $fillable = [
-        'user_id','storiable_type','storiable_id',
+        'user_id','storiable_type','storiable_id','shared_post_id',
         'type','media_path','text_content','background_color','text_color',
         'privacy','views_count','expires_at','privacy_custom',
     ];
@@ -18,7 +18,7 @@ class Story extends Model
         'expires_at' => 'datetime',
     ];
 
-    protected $appends = ['media_url', 'created_at_human'];
+    protected $appends = ['media_url', 'created_at_human', 'shared'];
 
     public function user()         { return $this->belongsTo(User::class); }
     protected static function booted(): void
@@ -33,6 +33,24 @@ class Story extends Model
     }
 
     public function storiable()    { return $this->morphTo(); }
+    public function sharedPost()   { return $this->belongsTo(Post::class, 'shared_post_id'); }
+
+    /** Publication partagée dans la story : juste ce qu'il faut pour l'afficher en carte. */
+    public function getSharedAttribute(): ?array
+    {
+        if (! $this->shared_post_id) return null;
+        $p = $this->relationLoaded('sharedPost') ? $this->sharedPost : $this->sharedPost()->with('user', 'media')->first();
+        if (! $p) return null;
+
+        return [
+            'id'     => $p->id,
+            'url'    => url('/posts/'.$p->id),
+            'auteur' => $p->user?->full_name ?? $p->user?->first_name,
+            'avatar' => $p->user?->avatar_url,
+            'texte'  => \Illuminate\Support\Str::limit((string) $p->content, 180),
+            'image'  => $p->media?->first()?->url,
+        ];
+    }
     public function views()        { return $this->hasMany(StoryView::class); }
     public function replies()      { return $this->hasMany(StoryReply::class); }
 

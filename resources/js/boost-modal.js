@@ -195,16 +195,17 @@ export function registerBoostModal() {
             })
             .catch(() => { q('#boost-target-body').textContent = 'Options indisponibles pour le moment.'; });
 
-        // ── Boost déjà en cours : le temps et l'argent s'ajoutent ──
-        if (!url) {
-            fetch(`/posts/${postId}/boost/en-cours`, { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
+        // ── Boost déjà en cours : le temps et l'argent s'ajoutent (publication ou annonce) ──
+        {
+            const etatUrl = url ? url.replace(/\/boost$/, '/boost/en-cours') : `/posts/${postId}/boost/en-cours`;
+            fetch(etatUrl, { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
                 .then((r) => (r.ok ? r.json() : null))
                 .then((d) => {
                     if (!d?.en_cours) return;
                     enCours = d;
                     const box = q('#boost-encours');
                     box.hidden = false;
-                    box.innerHTML = `<b>Un boost tourne déjà sur cette publication.</b><br>
+                    box.innerHTML = `<b>Un boost tourne déjà ${url ? 'sur cette annonce' : 'sur cette publication'}.</b><br>
                         Budget retenu : <b>${xof(d.budget)} XOF</b> · il reste <b>${dureeLisible(d.minutes_restantes)}</b> de diffusion.<br>
                         Ce que vous ajoutez ici <b>s'additionne</b> : le temps s'ajoute au temps qui reste et le budget au budget en cours. Rien n'est interrompu.`;
                     q('#boost-go').textContent = 'Recharger ce boost';

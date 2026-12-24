@@ -284,8 +284,18 @@ class AdController extends Controller
      */
     public function boostEnCours(Post $post) {
         abort_unless($post->user_id === Auth::id(), 403);
-        $b = \App\Models\PostBoost::where('post_id', $post->id)
-            ->whereIn('status', ['active', 'paused', 'pending_review'])->orderByDesc('id')->first();
+        return $this->etatBoost(\App\Models\PostBoost::where('post_id', $post->id)
+            ->whereIn('status', ['active', 'paused', 'pending_review'])->orderByDesc('id')->first());
+    }
+
+    /** Même réponse pour une annonce Marketplace : son boost porte sur la carte publiée dans le fil. */
+    public function boostListingEnCours(\App\Models\MarketplaceListing $listing) {
+        abort_unless($listing->user_id === Auth::id(), 403);
+        return $this->etatBoost($listing->boosts()
+            ->whereIn('status', ['active', 'paused', 'pending_review'])->orderByDesc('id')->first());
+    }
+
+    private function etatBoost(?\App\Models\PostBoost $b) {
         if (! $b) return response()->json(['en_cours' => false]);
 
         $restant = $b->ends_at ? max(0, (int) now()->diffInMinutes($b->ends_at, false)) : 0;

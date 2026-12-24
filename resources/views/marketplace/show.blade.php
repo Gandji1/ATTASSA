@@ -90,10 +90,10 @@
                 @php($boostEnCours = $listing->runningBoost())
                 @if($boostEnCours)
                 <p class="text-sm" style="color:var(--c-primary)"><x-icon name="rocket" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Annonce boostée jusqu'à {{ $boostEnCours->ends_at->translatedFormat('d/m H:i') }} : elle remonte sur Marketplace et paraît dans le fil d'actualité. <a href="{{ route('ads.boosts') }}" class="underline">Voir mes boosts</a></p>
-                @else
-                <button type="button" class="btn btn-primary w-full boost-open" data-min="{{ config('monetization.ads.boost_min_budget') }}" data-cpm="{{ config('monetization.ads.cpm') }}" data-phone="{{ auth()->user()->phone }}" onclick="openBoost({{ $listing->id }}, '{{ route('marketplace.boost', $listing) }}')"><x-icon name="rocket" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Booster cette annonce</button>
-                <p class="text-xs text-muted">Une annonce reste sur Marketplace. Boostée, elle remonte en tête de Marketplace et s'affiche aussi dans le fil d'actualité, à partir de {{ number_format(config('monetization.ads.boost_min_budget'),0,',',' ') }} XOF.</p>
                 @endif
+                {{-- Booster, et recharger pendant la diffusion : le temps et le budget s'ajoutent à ce qui reste --}}
+                <button type="button" class="btn btn-primary w-full boost-open" data-min="{{ config('monetization.ads.boost_min_budget') }}" data-cpm="{{ config('monetization.ads.cpm') }}" data-phone="{{ auth()->user()->phone }}" onclick="openBoost({{ $listing->id }}, '{{ route('marketplace.boost', $listing) }}')"><x-icon name="rocket" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ $boostEnCours ? 'Recharger le boost de cette annonce' : 'Booster cette annonce' }}</button>
+                <p class="text-xs text-muted">@if($boostEnCours)Le temps et le budget ajoutés s'additionnent à ce qui reste.@else Une annonce reste sur Marketplace. Boostée, elle remonte en tête de Marketplace et s'affiche aussi dans le fil d'actualité, à partir de {{ number_format(config('monetization.ads.boost_min_budget'),0,',',' ') }} XOF.@endif</p>
                 @endif
                 <p class="text-sm text-muted">{{ $offers->count() }} offre(s) reçue(s)</p>
                 @foreach($offers as $o)

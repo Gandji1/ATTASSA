@@ -8,7 +8,8 @@ use Illuminate\Support\Facades\Auth;
 
 class SetLocale
 {
-    private array $supported = ['fr', 'en', 'ar'];
+    /** Langues réellement traduites (lang/fr, lang/en). On n'en propose pas d'autres tant que les fichiers n'existent pas. */
+    private array $supported = ['fr', 'en'];
 
     public function handle(Request $request, Closure $next)
     {

@@ -13,12 +13,29 @@
     </div>
     <div class="card card-flush divide-y" style="--tw-divide-opacity:1">
         @forelse($listings as $l)
+        <div class="p-0">
         <a href="{{ route('marketplace.show', $l) }}" class="flex items-center gap-3 p-3 hover:bg-hover">
             <img src="{{ $l->first_image_url ?? '/images/placeholder.svg' }}" class="w-16 h-16 rounded object-cover">
             <div class="flex-1 min-w-0"><div class="font-semibold truncate-1">{{ $l->title }}</div>
                 <div class="text-sm text-muted">{{ $fmt($l->price) }} XOF · {{ $l->views_count }} vues · {{ $l->saves_count }} ★ · {{ $l->offers_count }} offre(s)@if($l->open_offers_count) · <b class="text-primary">{{ $l->open_offers_count }} à traiter</b>@endif</div></div>
             <span class="badge {{ $l->status==='active' ? 'badge-success' : 'badge-muted' }}">{{ $statusLabels[$l->status] ?? $l->status }}</span>
         </a>
+            {{-- Booster depuis « Mes annonces » : plus besoin d'ouvrir l'annonce pour trouver le bouton --}}
+            @if($l->status === 'active')
+            @php($bEnCours = $l->runningBoost())
+            <div class="flex items-center gap-2 px-3 pb-3 -mt-1">
+                <button type="button" class="btn btn-primary btn-sm boost-open" data-min="{{ config('monetization.ads.boost_min_budget') }}" data-cpm="{{ config('monetization.ads.cpm') }}" data-phone="{{ auth()->user()->phone }}"
+                        onclick="openBoost({{ $l->id }}, '{{ route('marketplace.boost', $l) }}')">
+                    <x-icon name="rocket" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ $bEnCours ? 'Recharger le boost' : 'Booster' }}
+                </button>
+                @if($bEnCours)
+                <span class="text-xs" style="color:var(--c-primary)">en diffusion jusqu'au {{ $bEnCours->ends_at->translatedFormat('d/m à H:i') }}</span>
+                @else
+                <span class="text-xs text-muted">dès {{ number_format(config('monetization.ads.boost_min_budget'),0,',',' ') }} XOF, remonte en tête et paraît dans le fil</span>
+                @endif
+            </div>
+            @endif
+        </div>
         @empty
         <div class="p-10 text-center text-muted">Vous n'avez encore rien mis en vente.</div>
         @endforelse

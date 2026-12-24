@@ -60,8 +60,14 @@ class WalletController extends Controller
 
     /** Retour du client après la page de paiement : on vérifie auprès du prestataire sans attendre la notification. */
     public function topupReturn(Request $request, \App\Services\Payments\TopupService $topup) {
+        // Retour du prestataire : une référence absente ou inconnue ne doit jamais montrer une page d'erreur
+        // à quelqu'un qui vient de payer. On renvoie au portefeuille avec un message clair.
         $tx = \App\Models\PaymentTransaction::where('reference', (string) $request->query('reference'))
-            ->where('user_id', Auth::id())->firstOrFail();
+            ->where('user_id', Auth::id())->first();
+        if (! $tx) {
+            return redirect()->route('wallet.index')
+                ->with('error', 'Nous vérifions votre paiement. Si le montant a été prélevé, votre solde sera mis à jour dès confirmation.');
+        }
 
         try {
             // KKiaPay : le navigateur revient avec l'identifiant de transaction (recontrôlé chez KKiaPay, lié à notre référence)

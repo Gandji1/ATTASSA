@@ -113,6 +113,23 @@ class ContenuAdulteTest extends TestCase
         $this->assertNotContains($chaud->id, $ids);
     }
 
+    public function test_la_recherche_par_mot_cle_ouvre_le_contenu_adulte_aux_majeurs_qui_l_ont_active(): void
+    {
+        $auteur = $this->membre();
+        $p = $this->publi($auteur, ['content' => 'Vidéo intime Kpassa en entier']);
+        app(ContenuAdulte::class)->marquer($p, true);
+
+        // Qui ne l'a pas activé : aucun résultat, mais on lui dit que cela existe et comment l'activer
+        $sans = $this->membre();
+        $r = $this->actingAs($sans)->get('/search?q='.urlencode('vidéo intime Kpassa'));
+        $r->assertOk()->assertDontSee('Kpassa en entier')->assertSee('data-adulte-bloque', false);
+
+        // Qui l'a activé : le contenu sort sur le mot-clé
+        $avec = $this->membre(true);
+        $r2 = $this->actingAs($avec)->get('/search?q='.urlencode('vidéo intime Kpassa'));
+        $r2->assertOk()->assertSee('Kpassa en entier')->assertSee('data-adulte-actif', false);
+    }
+
     public function test_un_contenu_reserve_aux_adultes_ne_peut_pas_etre_booste(): void
     {
         $auteur = $this->membre();

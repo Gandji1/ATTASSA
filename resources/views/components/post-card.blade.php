@@ -468,6 +468,7 @@ $isSaved = $me && $isModel
                 </button>
                 <div x-show="showShareMenu" x-cloak class="dropdown-menu" style="bottom:calc(100% + 6px);top:auto;left:50%;transform:translateX(-50%)" @click="showShareMenu=false">
                     <button @click="shareOpen=true" class="dropdown-item"><x-icon name="user" class="w-4 h-4" /> Partager sur mon profil…</button>
+                    <button @click="partagerDansStory()" class="dropdown-item" data-partage-story><x-icon name="camera" class="w-4 h-4" /> Partager dans ma story</button>
                     @if($isModel && $privacy === 'public')
                         {{-- Vers l'extérieur : le lien pointe sur l'aperçu public, que les
                              réseaux sociaux savent lire pour afficher l'image et le texte. --}}

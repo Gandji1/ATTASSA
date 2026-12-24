@@ -80,7 +80,13 @@ class SearchController extends Controller
 
         $history = SearchHistory::where('user_id', Auth::id())->latest()->limit(8)->get();
 
-        return view('search.index', compact('results','q','type','history'));
+        // Mot-clé à caractère sexuel : les résultats réservés aux adultes ne sortent que pour les membres
+        // majeurs qui les ont activés. Pour les autres, on dit que cela existe et comment l'activer.
+        $adulte        = app(\App\Services\ContenuAdulte::class);
+        $motAdulte     = $q !== '' && $adulte->detecte($q);
+        $adulteActif   = $adulte->accepte(Auth::user());
+
+        return view('search.index', compact('results','q','type','history','motAdulte','adulteActif'));
     }
 
     /** Annonces visibles par le membre dont le titre, la description ou la catégorie contiennent TOUS les mots cherchés ; boostées d'abord. */

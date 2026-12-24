@@ -25,14 +25,27 @@ class StoryController extends Controller
     {
         $data = $request->validate([
             'type'             => 'required|in:photo,image,video,text',
+            'shared_post_id'   => 'nullable|integer|exists:posts,id',
             'media'            => 'required_unless:type,text|nullable|file|mimes:jpg,jpeg,png,gif,webp,mp4,mov,webm|max:51200',
-            'text_content'     => 'required_if:type,text|nullable|string|max:500',
+            // Un texte est exigé pour une story texte, sauf si elle porte une publication partagée
+            'text_content'     => ['nullable', 'string', 'max:500', \Illuminate\Validation\Rule::requiredIf(
+                fn () => $request->input('type') === 'text' && ! $request->filled('shared_post_id'))],
             'background_color' => ['nullable', 'string', 'max:20', 'regex:/^#[0-9a-fA-F]{3,8}$/'],
             'text_color'       => ['nullable', 'string', 'max:20', 'regex:/^#[0-9a-fA-F]{3,8}$/'],
             'privacy'          => 'nullable|in:public,friends,only_me',
         ]);
 
+        // Partage d'une publication dans la story : seulement une publication que l'on a le droit de voir,
+        // et jamais un contenu réservé aux adultes (il ne sort pas de son cadre).
+        $partage = null;
+        if (! empty($data['shared_post_id'])) {
+            $partage = \App\Models\Post::visibleTo(Auth::user())->where('posts.id', $data['shared_post_id'])->first();
+            abort_unless($partage, 404, 'Cette publication ne peut pas être partagée.');
+            abort_if((bool) $partage->is_sensitive, 422, "Un contenu réservé aux adultes ne se partage pas dans une story.");
+        }
+
         $story = Auth::user()->stories()->create([
+            'shared_post_id'   => $partage?->id,
             'type'             => $data['type'] === 'image' ? 'photo' : $data['type'],
             'media_path'       => $request->hasFile('media') ? app(\App\Services\ImageProcessor::class)->storePath($request->file('media'), 'stories', 'story') : null,
             'text_content'     => $data['text_content'] ?? null,

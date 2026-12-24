@@ -194,7 +194,7 @@ class FeedService
             ->whereNotIn('user_id', $blockedIds)
             ->where(fn ($q) => $q->where('user_id', $user->id)
                 ->orWhere(fn ($q2) => $q2->whereIn('user_id', $friendIds)->whereIn('privacy', ['public', 'friends'])))
-            ->with('user')
+            ->with('user', 'sharedPost.user', 'sharedPost.media')
             ->oldest()
             ->get()
             ->groupBy('user_id')

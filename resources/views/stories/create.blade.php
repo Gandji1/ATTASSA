@@ -1,37 +1,133 @@
 @extends('layouts.app')
 @section('title','Créer une story')
 @section('content')
-<div class="max-w-md mx-auto px-4 py-6" x-data="{type:'photo', bg:'#e8590c', fg:'#ffffff', text:'', preview:null, busy:false, err:''}">
+{{-- Créer une story : toucher Photo ou Vidéo ouvre directement la galerie de l'appareil,
+     et plusieurs fichiers peuvent être choisis d'un coup (une story par fichier). --}}
+<div class="max-w-md mx-auto px-4 py-6" x-data="storyCreate()">
     <h1 class="text-2xl font-bold mb-1">Créer une story</h1>
     <p class="text-muted text-sm mb-5">Visible 24 h, puis conservée dans votre archive.</p>
 
     <div class="flex gap-2 mb-4">
-        <button type="button" class="btn-ghost flex-1" :class="type==='photo'&&'ring-2 ring-primary'" @click="type='photo'"><x-icon name="camera" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Photo</button>
-        <button type="button" class="btn-ghost flex-1" :class="type==='video'&&'ring-2 ring-primary'" @click="type='video'"><x-icon name="clapper" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Vidéo</button>
-        <button type="button" class="btn-ghost flex-1" :class="type==='text'&&'ring-2 ring-primary'" @click="type='text'"><x-icon name="pencil" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Texte</button>
+        <button type="button" class="btn-ghost flex-1" :class="type==='photo'&&'ring-2 ring-primary'" data-story-tab="photo" @click="choisir('photo')"><x-icon name="camera" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Photo</button>
+        <button type="button" class="btn-ghost flex-1" :class="type==='video'&&'ring-2 ring-primary'" data-story-tab="video" @click="choisir('video')"><x-icon name="clapper" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Vidéo</button>
+        <button type="button" class="btn-ghost flex-1" :class="type==='text'&&'ring-2 ring-primary'" data-story-tab="text" @click="choisir('text')"><x-icon name="pencil" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Texte</button>
     </div>
 
-    <form class="space-y-3" enctype="multipart/form-data"
-          @submit.prevent="busy=true;err='';const fd=new FormData($event.target);fd.set('type',type);fetch('{{ route('stories.store') }}',{method:'POST',headers:{'Accept':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'},body:fd}).then(async r=>{const d=await r.json();if(r.ok){location='{{ route('feed.index') }}'}else{err=d.message||(d.errors?Object.values(d.errors)[0][0]:'Erreur');busy=false}}).catch(()=>{err='Réseau indisponible';busy=false})">
+    {{-- Les deux sélecteurs : ouverts par le bouton, jamais affichés tels quels --}}
+    <input x-ref="photoInput" type="file" accept="image/*" multiple class="hidden" @change="ajouter($event)" aria-label="Choisir des photos dans la galerie">
+    <input x-ref="videoInput" type="file" accept="video/mp4,video/webm,video/quicktime" multiple class="hidden" @change="ajouter($event)" aria-label="Choisir des vidéos dans la galerie">
+
+    <form class="space-y-3" @submit.prevent="publier()">
         <div x-show="type!=='text'">
-            <input type="file" name="media" :disabled="type==='text'" :accept="type==='video'?'video/mp4,video/webm,video/quicktime':'image/*'" class="input-field"
-                   @change="const f=$event.target.files[0];preview=f?URL.createObjectURL(f):null">
-            <template x-if="preview&&type==='photo'"><img :src="preview" class="mt-3 rounded-xl max-h-80 mx-auto"></template>
-            <template x-if="preview&&type==='video'"><video :src="preview" class="mt-3 rounded-xl max-h-80 mx-auto" controls></video></template>
+            {{-- Rien de choisi : grande zone qui ouvre la galerie --}}
+            <button type="button" x-show="!items.length" @click="ouvrirGalerie()"
+                    class="w-full border-2 border-dashed rounded-xl p-8 text-center hover:border-primary transition" style="border-color:var(--c-border)">
+                <x-icon name="image" class="w-10 h-10 mx-auto mb-2 text-green-600" :stroke="1.5" />
+                <span class="block font-semibold text-sm">Ouvrir la galerie</span>
+                <span class="block text-xs text-muted mt-1" x-text="type==='video' ? 'Choisissez une ou plusieurs vidéos' : 'Choisissez une ou plusieurs photos'"></span>
+            </button>
+
+            {{-- Aperçus : une story sera publiée par fichier --}}
+            <div x-show="items.length" class="grid grid-cols-3 gap-2" x-cloak>
+                <template x-for="(it,i) in items" :key="it.cle">
+                    <div class="relative rounded-xl overflow-hidden aspect-1-1 bg-hover">
+                        <template x-if="it.kind==='photo'"><img :src="it.url" class="w-full h-full object-cover" alt=""></template>
+                        <template x-if="it.kind==='video'"><video :src="it.url" class="w-full h-full object-cover" muted playsinline preload="metadata"></video></template>
+                        <button type="button" @click="retirer(i)" class="absolute top-1 right-1 w-7 h-7 rounded-full bg-black/60 text-white flex items-center justify-center" :aria-label="`Retirer le fichier ${i+1}`">
+                            <x-icon name="x" class="w-4 h-4" />
+                        </button>
+                    </div>
+                </template>
+                <button type="button" @click="ouvrirGalerie()" class="aspect-1-1 border-2 border-dashed rounded-xl flex items-center justify-center text-3xl text-muted hover:border-primary hover:text-primary transition" style="border-color:var(--c-border)" aria-label="Ajouter depuis la galerie">+</button>
+            </div>
+            <p class="text-xs text-muted mt-2" x-show="items.length>1" x-text="items.length+' stories seront publiées, une par fichier.'"></p>
         </div>
+
         <div x-show="type==='text'" class="rounded-2xl p-6 min-h-[16rem] flex items-center justify-center" :style="`background:${bg}`">
-            <textarea name="text_content" x-model="text" :disabled="type!=='text'" maxlength="500" rows="4" placeholder="Écrivez quelque chose…" class="w-full bg-transparent text-center text-xl font-bold outline-none resize-none" :style="`color:${fg}`"></textarea>
+            <textarea x-model="text" maxlength="500" rows="4" placeholder="Écrivez quelque chose…" class="w-full bg-transparent text-center text-xl font-semibold border-0 focus:ring-0 resize-none" :style="`color:${fg}`"></textarea>
         </div>
         <div x-show="type==='text'" class="flex items-center gap-3 text-sm">
-            <label>Fond <input type="color" name="background_color" x-model="bg"></label>
-            <label>Texte <input type="color" name="text_color" x-model="fg"></label>
+            <label>Fond <input type="color" x-model="bg"></label>
+            <label>Texte <input type="color" x-model="fg"></label>
         </div>
-        <textarea x-show="type!=='text'" :disabled="type==='text'" name="text_content" maxlength="500" rows="2" placeholder="Légende (optionnelle)" class="input-field"></textarea>
-        <select name="privacy" class="input-field">
+
+        <textarea x-show="type!=='text'" x-model="legende" maxlength="500" rows="2" placeholder="Légende (optionnelle)" class="input-field"></textarea>
+        <select x-model="privacy" class="input-field" aria-label="Qui peut voir cette story">
             <option value="friends">Mes amis</option><option value="public">Public</option><option value="only_me">Moi uniquement</option>
         </select>
         <p class="text-sm text-red-600" x-show="err" x-text="err"></p>
-        <button class="btn-primary w-full py-3" :disabled="busy" x-text="busy?'Publication…':'Publier ma story'"></button>
+        <button class="btn-primary w-full py-3" :disabled="busy" x-text="busy ? (items.length>1 ? `Publication… ${faits}/${items.length}` : 'Publication…') : (items.length>1 ? `Publier mes ${items.length} stories` : 'Publier ma story')"></button>
     </form>
 </div>
+
+<script>
+function storyCreate() {
+    return {
+        type: 'photo', bg: '#e8590c', fg: '#ffffff', text: '', legende: '', privacy: 'friends',
+        items: [], busy: false, faits: 0, err: '', _n: 0,
+
+        /* Le clic sur Photo ou Vidéo ouvre la galerie tout de suite : c'est le geste que
+           le navigateur attend, donc l'appel doit rester dans le gestionnaire de clic. */
+        choisir(t) {
+            if (this.type !== t && t !== 'text') this.items = [];   // on ne mélange pas photos et vidéos
+            this.type = t;
+            if (t !== 'text') this.ouvrirGalerie();
+        },
+        ouvrirGalerie() {
+            (this.type === 'video' ? this.$refs.videoInput : this.$refs.photoInput)?.click();
+        },
+        ajouter(e) {
+            const max = 10;
+            for (const f of Array.from(e.target.files || [])) {
+                if (this.items.length >= max) { this.err = `10 fichiers au maximum à la fois.`; break; }
+                const kind = f.type.startsWith('video') ? 'video' : 'photo';
+                this.items.push({ cle: ++this._n, file: f, kind, url: URL.createObjectURL(f) });
+            }
+            e.target.value = '';
+        },
+        retirer(i) { URL.revokeObjectURL(this.items[i]?.url); this.items.splice(i, 1); },
+
+        async publier() {
+            if (this.busy) return;
+            this.err = ''; this.faits = 0;
+            if (this.type === 'text') {
+                if (!this.text.trim()) { this.err = 'Écrivez un texte.'; return; }
+            } else if (!this.items.length) { this.err = 'Choisissez au moins une photo ou une vidéo.'; return; }
+            this.busy = true;
+
+            const envoyer = async (fd) => {
+                const r = await fetch('{{ route('stories.store') }}', {
+                    method: 'POST',
+                    headers: { Accept: 'application/json', 'X-CSRF-TOKEN': '{{ csrf_token() }}' },
+                    body: fd, credentials: 'same-origin',
+                });
+                const d = await r.json().catch(() => ({}));
+                if (!r.ok) throw new Error(d.message || (d.errors ? Object.values(d.errors)[0][0] : 'Erreur'));
+            };
+
+            try {
+                if (this.type === 'text') {
+                    const fd = new FormData();
+                    fd.set('type', 'text'); fd.set('text_content', this.text);
+                    fd.set('background_color', this.bg); fd.set('text_color', this.fg); fd.set('privacy', this.privacy);
+                    await envoyer(fd);
+                } else {
+                    // Une story par fichier : la légende est portée par la première
+                    for (const [i, it] of this.items.entries()) {
+                        const fd = new FormData();
+                        fd.set('type', it.kind); fd.set('media', it.file); fd.set('privacy', this.privacy);
+                        if (i === 0 && this.legende.trim()) fd.set('text_content', this.legende);
+                        await envoyer(fd);
+                        this.faits = i + 1;
+                    }
+                }
+                location = '{{ route('feed.index') }}';
+            } catch (e) {
+                this.err = (this.faits ? `${this.faits} story(s) publiée(s), puis : ` : '') + (e.message || 'Réseau indisponible');
+                this.busy = false;
+            }
+        },
+    };
+}
+</script>
 @endsection

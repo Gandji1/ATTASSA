@@ -36,6 +36,43 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2027-02-01 — Boost des annonces, galerie directe, recherche du contenu adulte, bilan
+
+**Fait** (à déployer avec le commit de cette entrée) :
+
+- **Booster une annonce Marketplace** : le bouton est maintenant sur chaque annonce en ligne dans
+  « Mes annonces » (`/marketplace/selling`) et plus seulement au fond de la page de l'annonce ; pendant la
+  diffusion il devient « Recharger le boost » et le bandeau du formulaire indique ce qui reste
+  (nouvelle route `GET /marketplace/{listing}/boost/en-cours`, `AdController::boostListingEnCours`).
+  Vérifié au navigateur : 300 XOF puis 500 XOF → un seul boost, 800 XOF, 2 880 min, `topups_count` 1.
+- **Galerie ouverte directement** : toucher Photo ou Vidéo (raccourcis du fil, onglets du composeur,
+  boutons de `/stories/create`) ouvre la galerie de l'appareil sans étape intermédiaire
+  (`composer.choisirOnglet()` dans `resources/js/app.js`, `storyCreate()` dans la vue des stories).
+  **Sélection multiple** partout : plusieurs photos, plusieurs vidéos, et pour les stories une story
+  par fichier (envoyées l'une après l'autre, la légende sur la première). L'audio garde le
+  gestionnaire de fichiers, comme demandé.
+- **Contenu réservé aux adultes et recherche** : la règle ne change pas (jamais public, jamais pour un
+  visiteur), mais un mot-clé explicite affiche désormais une carte « Des contenus réservés aux adultes
+  correspondent à cette recherche » avec l'activation 18+ en un clic ; une fois activé, ces contenus
+  sortent dans les résultats et une ligne le rappelle (`SearchController`, `search/index.blade.php`).
+- **Partager une publication dans ma story** (nouveau, façon Facebook) : `stories.shared_post_id`
+  (migration additive), carte cliquable dans le lecteur de stories, refus si le contenu est réservé
+  aux adultes.
+- **Corrections trouvées en parcourant toutes les pages** (121 pages ouvertes une à une) :
+  retour de paiement sans référence → le portefeuille avec un message, au lieu d'une page 404 ;
+  `/jobs/create` sans page d'entreprise → conduit vers la création de page, au lieu d'un 403 ;
+  langue : l'arabe était proposé sans aucun fichier de traduction, il est retiré, et l'anglais est
+  annoncé comme partiel.
+
+**Ce qui reste (bilan complet dans la réponse du 2027-02-01)** :
+
+- Traduction : l'interface est écrite en français ; `lang/en` ne couvre que connexion, erreurs et fil.
+  Traduire réellement l'application est un chantier à part (≈ 90 vues).
+- Mode économie de données : coupe la lecture automatique et le préchargement, mais ne sert pas encore
+  d'images allégées (il faut des variantes d'images à la volée).
+- Release GitHub `v1.0.0` des applications Android et bureau : à créer par le propriétaire.
+- Sous-titres automatiques et traduction d'une publication : non implémentés (service externe payant).
+
 ### 2027-01-31 — Boost cumulatif, formulaire de boost complet, sujets, vocaux, économie de données
 
 **Fait et déployé** (commit `3d66ae3`, CI verte, 4 applications `running:healthy`) :

@@ -499,6 +499,7 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::post('/ads/campaigns/{campaign}/action', [AdController::class, 'campaignAction'])->name('ads.campaigns.action');
     Route::get('/ads/targeting-options', [AdController::class, 'targetingOptions'])->name('ads.targeting');
     Route::get('/posts/{post}/boost/en-cours', [AdController::class, 'boostEnCours'])->whereNumber('post')->name('posts.boost.encours');
+    Route::get('/marketplace/{listing}/boost/en-cours', [AdController::class, 'boostListingEnCours'])->whereNumber('listing')->name('marketplace.boost.encours');
     Route::post('/ads/audience-estimate', [AdController::class, 'audienceEstimate'])->middleware('throttle:60,1')->name('ads.audience.estimate');
     Route::post('/ads/boosts/{boost}/whatsapp', [AdController::class, 'boostWhatsapp'])->whereNumber('boost')->name('ads.boosts.whatsapp');
     Route::post('/ads/boosts/{boost}/cancel', [AdController::class, 'boostAction'])->name('ads.boosts.cancel');

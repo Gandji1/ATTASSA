@@ -101,6 +101,13 @@ class FilAnnoncesTest extends TestCase
         $this->assertEquals(120, \App\Models\PostBoost::findOrFail($r1->json('id'))->durationMinutes());
         $this->assertSame(1, Post::where('attachable_type', MarketplaceListing::class)->count());
 
+        // Le vendeur voit l'état de son boost (bouton « Recharger » dans Mes annonces et sur l'annonce)
+        $etat = $this->actingAs($vendeur)->getJson('/marketplace/'.$id.'/boost/en-cours')->assertOk();
+        $this->assertTrue($etat->json('en_cours'));
+        $this->assertEquals(200, $etat->json('budget'));
+        $this->actingAs($autre)->getJson('/marketplace/'.$id.'/boost/en-cours')->assertForbidden();
+        $this->actingAs($vendeur)->get('/marketplace/selling')->assertOk()->assertSee('Recharger le boost');
+
         $id2 = $this->publierAnnonce($vendeur, 'Table');
         MarketplaceListing::findOrFail($id2)->update(['status' => 'sold']);
         $this->actingAs($vendeur)->postJson('/marketplace/'.$id2.'/boost', ['budget' => 100, 'duration_minutes' => 60])->assertStatus(422);

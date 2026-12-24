@@ -13,7 +13,7 @@
         </div>
         <div class="flex gap-1 mt-3 pt-3 border-t" style="border-color:var(--c-border)">
             @foreach([['tab'=>'photo','icon'=>'image','label'=>'Photo','color'=>'text-green-600'],['tab'=>'video','icon'=>'video','label'=>'Vidéo','color'=>'text-red-500'],['tab'=>'audio','icon'=>'music','label'=>'Audio','color'=>'text-purple-500'],['tab'=>'feeling','icon'=>'smile','label'=>'Humeur','color'=>'text-yellow-500'],['tab'=>'checkin','icon'=>'map-pin','label'=>'Lieu','color'=>'text-blue-500']] as $a)
-            <button @click="open_modal();tab='{{ $a['tab'] }}'" class="flex items-center gap-1.5 flex-1 justify-center py-2 rounded-lg hover:bg-hover transition text-sm font-semibold {{ $a['color'] }}">
+            <button @click="open_modal();choisirOnglet('{{ $a['tab'] }}')" class="flex items-center gap-1.5 flex-1 justify-center py-2 rounded-lg hover:bg-hover transition text-sm font-semibold {{ $a['color'] }}">
                 <x-icon :name="$a['icon']" class="w-5 h-5" />
                 <span class="hidden sm:inline text-muted font-medium">{{ $a['label'] }}</span>
             </button>
@@ -48,7 +48,7 @@
             {{-- Onglets de type --}}
             <div class="flex gap-1 px-4 pt-3 border-b pb-3 overflow-x-auto no-scroll" style="border-color:var(--c-border)">
                 @foreach([['t'=>'text','icon'=>'text','label'=>'Texte'],['t'=>'photo','icon'=>'image','label'=>'Photo'],['t'=>'video','icon'=>'video','label'=>'Vidéo'],['t'=>'audio','icon'=>'music','label'=>'Audio'],['t'=>'feeling','icon'=>'smile','label'=>'Humeur'],['t'=>'poll','icon'=>'chart','label'=>'Sondage'],['t'=>'checkin','icon'=>'map-pin','label'=>'Lieu'],['t'=>'gif','icon'=>'gif','label'=>'GIF']] as $t)
-                <button @click="tab='{{ $t['t'] }}'"
+                <button @click="choisirOnglet('{{ $t['t'] }}')"
                         :class="tab==='{{ $t['t'] }}' ? 'bg-primary text-white' : 'bg-hover text-muted hover:bg-border'"
                         class="flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition flex-shrink-0">
                     <x-icon :name="$t['icon']" class="w-4 h-4" /> {{ $t['label'] }}
@@ -125,7 +125,7 @@
                          class="border-2 border-dashed rounded-xl p-8 text-center cursor-pointer hover:border-primary hover:bg-primary/5 transition-all mt-2"
                          style="border-color:var(--c-border)">
                         <x-icon name="image" class="w-10 h-10 mx-auto mb-2 text-green-600" :stroke="1.5" />
-                        <p class="font-semibold text-sm">Glissez ou cliquez pour ajouter</p>
+                        <p class="font-semibold text-sm">Ouvrir la galerie</p>
                         <p class="text-xs text-muted mt-1">JPG · PNG · GIF · WebP · jusqu'à {{ \App\Services\MediaService::limits()['files'] }} fichiers</p>
                     </div>
                     <input x-ref="photoInput" type="file" accept="image/*" multiple class="hidden" @change="onFileChange($event)">
@@ -144,7 +144,7 @@
 
                 {{-- Vidéo : enregistrer avec la caméra, ou choisir un fichier --}}
                 <div x-show="tab==='video'" x-cloak class="mt-2">
-                    <input x-ref="videoInput" type="file" accept="video/*" class="hidden" @change="onFileChange($event)">
+                    <input x-ref="videoInput" type="file" accept="video/*" multiple class="hidden" @change="onFileChange($event)">
 
                     {{-- Choix : enregistrer / fichier --}}
                     <div x-show="rec.state==='idle' && !files.length" class="grid grid-cols-2 gap-2">
@@ -155,8 +155,8 @@
                         </button>
                         <button type="button" @click="$refs.videoInput.click()" class="rounded-xl border-2 border-dashed p-5 text-center hover:border-primary hover:bg-primary/5 transition" style="border-color:var(--c-border)">
                             <x-icon name="upload" class="w-9 h-9 mx-auto mb-2 text-muted" :stroke="1.5" />
-                            <p class="font-semibold text-sm">Choisir un fichier</p>
-                            <p class="text-xs text-muted mt-1">MP4 · MOV · WebM</p>
+                            <p class="font-semibold text-sm">Galerie</p>
+                            <p class="text-xs text-muted mt-1">Plusieurs vidéos possibles</p>
                         </button>
                         <a href="{{ route('reels.create') }}" class="col-span-2 flex items-center gap-3 rounded-xl p-3 bg-hover hover:bg-primary/5 transition text-sm" data-open-studio>
                             <span class="w-10 h-10 rounded-full bg-primary/10 text-primary flex items-center justify-center shrink-0"><x-icon name="sliders" class="w-5 h-5" /></span>

@@ -95,7 +95,7 @@ class SettingsController extends Controller
 
     public function updateLanguage(Request $request)
     {
-        $request->validate(['language' => 'required|in:fr,en,ar']);
+        $request->validate(['language' => 'required|in:fr,en']);
         Auth::user()->update(['language' => $request->language]);
         cookie()->queue('locale', $request->language, 60 * 24 * 365);
         return redirect()->back()->with('success', 'Langue mise à jour.');

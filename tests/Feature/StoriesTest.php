@@ -53,6 +53,30 @@ class StoriesTest extends TestCase
         $this->actingAs($u)->get('/stories/create')->assertOk()->assertSee('Créer une story');
     }
 
+    public function test_partager_une_publication_dans_sa_story(): void
+    {
+        [$a, $b] = $this->amis();
+        $post = $b->posts()->create([
+            'content' => 'Mon beau vélo à vendre', 'type' => 'text', 'privacy' => 'public', 'published_at' => now(),
+            'postable_type' => User::class, 'postable_id' => $b->id,
+        ]);
+
+        $this->actingAs($a)->postJson('/stories', ['type' => 'text', 'shared_post_id' => $post->id, 'privacy' => 'friends'])
+            ->assertSuccessful();
+        $story = Story::where('user_id', $a->id)->latest('id')->firstOrFail();
+        $this->assertSame($post->id, $story->shared_post_id);
+        $this->assertSame('Mon beau vélo à vendre', $story->shared['texte']);
+
+        // Un contenu réservé aux adultes ne se partage pas dans une story
+        $chaud = $b->posts()->create([
+            'content' => 'Vidéo intime', 'type' => 'text', 'privacy' => 'public', 'published_at' => now(),
+            'postable_type' => User::class, 'postable_id' => $b->id,
+        ]);
+        app(\App\Services\ContenuAdulte::class)->marquer($chaud, true);
+        $a->forceFill(['adult_opt_in' => true, 'adult_confirmed_at' => now()])->save();
+        $this->actingAs($a)->postJson('/stories', ['type' => 'text', 'shared_post_id' => $chaud->id])->assertStatus(422);
+    }
+
     public function test_une_vue_n_est_comptee_qu_une_fois_et_pas_pour_l_auteur(): void
     {
         [$a, $b] = $this->amis();
