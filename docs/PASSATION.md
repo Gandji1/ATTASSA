@@ -61,6 +61,12 @@ vérifier la première sauvegarde nocturne `db:backup`.
 (fil, Marketplace, Paramètres, Reels, portefeuille) : plus aucun texte d'interface en français.
 Ce qui reste en français est du contenu de la base (noms, anciens libellés de transactions).
 
+**Installateurs v1.0.0** : le workflow « Applications » a été lancé à la main
+(`gh workflow run apps.yml --ref master`, exécution 51619695948) ; les trois installateurs de bureau sont
+construits et téléchargeables depuis la page de l'exécution (Windows 116 Mo, macOS 214 Mo, Linux 219 Mo,
+version 1.0.0 déjà inscrite dans `installers/desktop/package.json`). Pas d'artefact Android : sans les secrets
+de signature, le travail ne produit qu'une compilation de débogage.
+
 **Reste** : la release GitHub **v1.0.0** n'est toujours pas créée — la session ne peut pas pousser de tag
 (`git push origin refs/tags/v1.0.0` → HTTP 403) ni créer la référence par l'API. L'AppImage et le .deb Linux se
 construisent bien (`cd installers/desktop && npm run dist:linux`). Pour l'APK/AAB signé, il manque les 4 secrets
