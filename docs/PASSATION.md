@@ -36,6 +36,44 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2027-01-31 — Boost cumulatif, formulaire de boost complet, sujets, vocaux, économie de données
+
+**Fait et déployé** (commit `3d66ae3`, CI verte, 4 applications `running:healthy`) :
+
+- **Boost cumulatif** : rebooster une publication déjà boostée n'est plus refusé. L'argent est prélevé, la
+  durée s'ajoute au temps restant et le budget au budget en cours (48 h lancées, 24 h restantes, + 48 h
+  → 72 h). C'est le même boost qui continue (`post_boosts.topups_count`), la recette enregistrée suit le
+  total encaissé. Vaut aussi pour le boost d'une annonce Marketplace : pas de seconde carte dans le fil.
+- **Formulaire de boost en cinq étapes** (`resources/js/boost-modal.js`, qui remplace l'ancien `openBoost`
+  de `app.js`) : objectif (`AdService::OBJECTIFS`), public (pays, régions, ville, catégories de personnes,
+  centres d'intérêt, sexe, âge) avec estimation vivante, nombre de personnes à toucher qui calcule le budget,
+  budget et durée, récapitulatif. Si un boost tourne, un bandeau l'annonce (`/posts/{id}/boost/en-cours`) et
+  le bouton devient « Recharger ce boost ». `config/targeting.php` : 38 régions dans 16 pays.
+- **Sujet de publication** (`posts.category`) : choisi en écrivant, affiché sur la carte, filtre le fil
+  (`/?sujet=football`). Marketplace gagne Sport et fitness, Agriculture et élevage, Alimentation, Beauté et santé.
+- **Revue des fonctionnalités** — ce qui manquait, maintenant livré :
+  - **Messages vocaux** dans la messagerie (un appui enregistre, un second envoie, durée affichée). Le
+    conteneur `webm` d'un vocal est reconnu comme du son et non comme une vidéo (`MessageController::detectType`).
+  - **Mode économie de données** (`users.data_saver`) : aucune vidéo ne démarre seule, rien n'est préchargé,
+    `preload="none"` dans le fil. Réglage dans Paramètres → Mode hors ligne et bascule depuis la pastille réseau.
+  - **Publications programmées** : le socle existait (`posts.published_at`, notification retardée), l'écran
+    manquait. Date et heure au moment d'écrire ; avant l'heure, seul l'auteur voit sa publication.
+  - **Recherche** : onglets Vidéos, Événements et Emplois ajoutés.
+- Migrations additives : `2027_01_30_090000_boost_cumulatif_et_objectif`, `2027_01_31_090000_mode_economie_donnees`.
+- Vérifié : suite complète **1097 tests / 7635 assertions**, et au navigateur (mobile 420×880) le formulaire
+  de boost, le rechargement (un seul boost, 1 300 XOF, 4 jours), le sujet Sport, le badge « Paraîtra le… »,
+  le vocal reçu avec sa durée, l'économie de données (1 vidéo qui joue → 0) et les quatre onglets de recherche.
+
+**Ce qui reste**
+
+- Release GitHub `v1.0.0` (applications Android et bureau) : à créer par le propriétaire, ce bac à sable ne
+  peut pas pousser de tag ni écrire sur l'API des releases.
+- Le mode économie de données ne réduit pas encore la taille des images servies (il évite le préchargement
+  et la lecture automatique) : une version allégée des photos serait le prochain gain.
+
+**Où reprendre** : poursuivre la revue par module (lives, Attasa Pay, groupes) avec le même tri « fait /
+partiel / manquant », en complétant d'abord ce qui est partiel.
+
 ### 2027-01-30 — Marketplace sans saisie, contenu réservé aux adultes, vidéos qui se tiennent
 
 **Fait et déployé** (commit `166a8cb`) :
