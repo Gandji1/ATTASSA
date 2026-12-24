@@ -48,6 +48,7 @@ class MessageController extends Controller
             'attachments.*'   => ['file', 'max:102400', 'mimetypes:'.implode(',', self::ATTACHMENT_MIMES)],
             'gif_url'         => 'nullable|url:https|max:500',
             'type'            => 'in:text,image,video,audio,file,gif',
+            'duration'        => 'nullable|integer|min:1|max:600',   // message vocal : durée en secondes
         ]);
 
         $conv = Conversation::findOrFail($request->conversation_id);
@@ -61,23 +62,34 @@ class MessageController extends Controller
         $attachment = null;
         $attachmentName = null;
         $attachmentSize = null;
+        $attachmentMime = null;
         if ($request->hasFile('attachments')) {
             $file = $request->file('attachments')[0];
+            $attachmentMime = $file->getMimeType();
             $saved = app(\App\Services\ImageProcessor::class)->store($file, 'messages/'.date('Y/m'), 'message');
             $attachment = $saved['path'];
             $attachmentName = $file->getClientOriginalName();
             $attachmentSize = $saved['size'];
         }
 
+        $type = $attachment ? $this->detectType($attachmentName, $attachmentMime) : ($request->gif_url ? 'gif' : 'text');
+        // Message vocal : le navigateur l'enregistre dans un conteneur webm ou mp4, qui est aussi celui des
+        // vidéos. C'est l'application qui sait qu'il n'y a que du son dedans, et elle le déclare ici.
+        if ($attachment && $request->input('type') === 'audio' && $request->integer('duration') > 0
+            && in_array($attachmentMime, ['audio/webm', 'audio/ogg', 'audio/mp4', 'audio/mpeg', 'video/webm', 'video/mp4'], true)) {
+            $type = 'audio';
+        }
+
         $message = $conv->messages()->create([
             'sender_id'       => Auth::id(),
             'reply_to_id'     => $request->reply_to_id,
-            'type'            => $attachment ? $this->detectType($attachmentName) : ($request->gif_url ? 'gif' : 'text'),
+            'type'            => $type,
             'content'         => app(\App\Services\WordFilterService::class)->apply($request->content),
             'attachment'      => $attachment,
             'attachment_name' => $attachmentName,
             'attachment_size' => $attachmentSize,
             'gif_url'         => $request->gif_url,
+            'duration'        => $request->integer('duration') ?: null,
             'sent_at'         => now(),
         ]);
 
@@ -188,8 +200,14 @@ class MessageController extends Controller
         return response()->json(['pinned' => false]);
     }
 
-    private function detectType(string $name): string
+    private function detectType(string $name, ?string $mime = null): string
     {
+        // Le type MIME fait foi : un message vocal arrive en .webm, qui est aussi une extension vidéo.
+        if ($mime) {
+            if (str_starts_with($mime, 'audio/')) return 'audio';
+            if (str_starts_with($mime, 'video/')) return 'video';
+            if (str_starts_with($mime, 'image/')) return 'image';
+        }
         $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
         return match(true) {
             in_array($ext, ['jpg','jpeg','png','gif','webp']) => 'image',

@@ -96,12 +96,43 @@ class BoostLibreServiceTest extends TestCase
         $this->assertSame('pending_review', $this->booster($b, $q)->assertCreated()->json('status'));
     }
 
-    public function test_une_publication_ne_peut_avoir_deux_boosts_en_meme_temps(): void
+    public function test_rebooster_une_publication_ajoute_le_budget_et_la_duree_au_boost_en_cours(): void
     {
         $a = $this->membre(5000); $p = $this->publi($a);
-        $this->booster($a, $p)->assertCreated();
-        $this->booster($a, $p)->assertStatus(409);
-        $this->assertEquals(4800, $this->solde($a), 'rien n\'est débité au second essai');
+        // 48 h lancées…
+        $this->booster($a, $p, ['budget' => 500, 'duration_minutes' => 2880])->assertCreated();
+        $b = PostBoost::where('post_id', $p->id)->firstOrFail();
+        $this->assertEquals('active', $b->status);
+
+        // … il en reste 24 quand l'annonceur rajoute 48 h et 800 XOF
+        $b->forceFill(['ends_at' => now()->addDay()])->save();
+        $fin = $b->ends_at->copy();
+        $r = $this->booster($a, $p, ['budget' => 800, 'duration_minutes' => 2880])->assertCreated();
+
+        $this->assertEquals($b->id, $r->json('id'), 'c\'est le même boost qui continue, pas un second');
+        $this->assertEquals(1, $r->json('topups_count'));
+        $this->assertEquals(1, PostBoost::where('post_id', $p->id)->count(), 'un seul boost sur la publication');
+
+        $b->refresh();
+        $this->assertEquals(1300, (float) $b->budget_held, 'le budget s\'additionne');
+        $this->assertEquals(5760, $b->durationMinutes(), 'la durée s\'additionne');
+        $this->assertEquals($fin->addMinutes(2880)->timestamp, $b->ends_at->timestamp, 'la fin est repoussée de 48 h');
+        $this->assertEquals(3700, $this->solde($a), 'les deux paiements sont prélevés');
+        $this->assertEquals('active', $b->status, 'la diffusion n\'a pas été interrompue');
+
+        // La recette suit le total encaissé
+        $this->assertEqualsWithDelta(1300, (float) \App\Models\PlatformRevenue::where('reference', 'BOOST-B'.$b->id)->value('gross'), 0.01);
+    }
+
+    public function test_un_boost_termine_ne_se_recharge_pas_mais_un_nouveau_demarre(): void
+    {
+        $a = $this->membre(5000); $p = $this->publi($a);
+        $this->booster($a, $p, ['budget' => 300, 'duration_minutes' => 60])->assertCreated();
+        $premier = PostBoost::where('post_id', $p->id)->firstOrFail();
+        $premier->forceFill(['status' => 'completed'])->save();
+
+        $this->booster($a, $p, ['budget' => 300, 'duration_minutes' => 60])->assertCreated();
+        $this->assertEquals(2, PostBoost::where('post_id', $p->id)->count(), 'un boost terminé laisse place à un nouveau');
     }
 
     public function test_le_ciblage_est_nettoye(): void

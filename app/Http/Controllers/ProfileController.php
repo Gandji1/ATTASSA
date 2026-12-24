@@ -90,6 +90,22 @@ class ProfileController extends Controller
             : back()->with('status', 'Les contenus réservés aux adultes ne vous seront plus montrés.');
     }
 
+    /**
+     * Mode économie de données : Internet coûte cher. Une fois activé, les vidéos ne partent plus
+     * toutes seules, rien n'est préchargé et les images arrivent en miniature.
+     */
+    public function economieDonnees(Request $request)
+    {
+        $actif = $request->boolean('actif');
+        Auth::user()->forceFill(['data_saver' => $actif])->save();
+
+        return $request->expectsJson()
+            ? response()->json(['data_saver' => $actif])
+            : back()->with('status', $actif
+                ? "Mode économie de données activé : les vidéos ne se lancent plus toutes seules et rien n'est préchargé."
+                : 'Mode économie de données désactivé.');
+    }
+
     public function updateAvatar(Request $request)
     {
         $request->validate(['avatar' => 'required|image|max:5120']);

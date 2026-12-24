@@ -111,7 +111,12 @@ $other = $conversation->type === 'private' ? $conversation->participants->firstW
                         <div :class="msg.sender_id==={{ auth()->id() }}?'bubble-sent':'bubble-recv'">
                             <template x-if="msg.type==='image'"><img :src="msg.attachment_url" class="rounded-lg max-h-72 mb-1"></template>
                             <template x-if="msg.type==='video'"><video :src="msg.attachment_url" class="rounded-lg max-h-72 mb-1" controls preload="metadata"></video></template>
-                            <template x-if="msg.type==='audio'"><audio :src="msg.attachment_url" controls class="max-w-full"></audio></template>
+                            <template x-if="msg.type==='audio'">
+                                <div class="flex items-center gap-2">
+                                    <audio :src="msg.attachment_url" controls preload="metadata" class="max-w-full"></audio>
+                                    <span x-show="msg.duration" class="text-[11px] text-muted" x-text="Math.floor(msg.duration/60)+':'+String(msg.duration%60).padStart(2,'0')"></span>
+                                </div>
+                            </template>
                             <template x-if="msg.type==='file'"><a :href="msg.attachment_url" target="_blank" rel="noopener" class="underline" x-text="(msg.attachment_name||'Fichier')"></a></template>
                             <template x-if="msg.type==='gif'"><img :src="msg.gif_url" class="rounded-lg max-h-56 mb-1"></template>
                             <span x-show="msg.content" x-text="msg.content" style="white-space:pre-wrap"></span>
@@ -173,8 +178,21 @@ $other = $conversation->type === 'private' ? $conversation->participants->firstW
             <div class="flex items-end gap-2">
                 <label class="btn-ghost p-2 cursor-pointer flex-shrink-0">
                     <input type="file" multiple class="hidden" @change="addFiles"><x-icon name="paperclip" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" />                 </label>
-                <textarea x-ref="input" x-model="newMessage" @keydown="onKeydown($event)" placeholder="Aa" rows="1" class="textarea-field flex-1 rounded-2xl resize-none max-h-32" style="min-height:40px"></textarea>
-                <button type="button" @click="send()" :disabled="(!newMessage.trim()&&!attachments.length)||sending" class="btn-primary p-2.5 rounded-full flex-shrink-0">
+                {{-- Message vocal : on appuie, on parle, on renvoie. Beaucoup préfèrent parler qu'écrire. --}}
+                <button type="button" x-show="!voc.on" @click="vocDemarrer()" class="btn-ghost p-2 flex-shrink-0" title="Enregistrer un message vocal" aria-label="Enregistrer un message vocal">
+                    <x-icon name="mic" class="w-5 h-5" />
+                </button>
+                <span x-show="!voc.on" class="flex-1 flex"><textarea x-ref="input" x-model="newMessage" @keydown="onKeydown($event)" placeholder="Aa" rows="1" class="textarea-field w-full rounded-2xl resize-none max-h-32" style="min-height:40px"></textarea></span>
+                {{-- Pendant l'enregistrement : la durée, l'envoi et l'annulation remplacent la zone de texte --}}
+                <div x-show="voc.on" x-cloak class="flex items-center gap-2 flex-1 px-3 py-2 rounded-2xl" style="background:var(--c-hover)">
+                    <span class="w-2.5 h-2.5 rounded-full" style="background:#dc2626;animation:pulse 1s infinite"></span>
+                    <span class="text-sm font-semibold" x-text="'Enregistrement… ' + Math.floor(voc.secondes/60) + ':' + String(voc.secondes%60).padStart(2,'0')"></span>
+                    <button type="button" class="btn-ghost text-sm ml-auto" @click="vocAnnuler()">Annuler</button>
+                </div>
+                <button type="button" x-show="voc.on" x-cloak @click="vocEnvoyer()" class="btn-primary p-2.5 rounded-full flex-shrink-0" title="Envoyer le message vocal" aria-label="Envoyer le message vocal">
+                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+                </button>
+                <button type="button" x-show="!voc.on" @click="send()" :disabled="(!newMessage.trim()&&!attachments.length)||sending" class="btn-primary p-2.5 rounded-full flex-shrink-0">
                     <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
                 </button>
             </div>

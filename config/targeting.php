@@ -55,6 +55,40 @@ return [
         'bj-alibori'   => ['Bénin · Alibori', ['kandi', 'malanville', 'banikoara', 'gogounou', 'karimama', 'segbana']],
         'bj-atacora'   => ['Bénin · Atacora', ['natitingou', 'tanguiéta', 'tanguieta', 'boukoumbé', 'kouandé', 'kouande', 'matéri', 'materi', 'cobly']],
         'bj-donga'     => ['Bénin · Donga', ['djougou', 'bassila', 'copargo', 'ouaké', 'ouake']],
+
+        // Togo
+        'tg-maritime'  => ['Togo · Maritime (Lomé)', ['lome', 'lomé', 'tsévié', 'tsevie', 'aneho', 'aného', 'vogan', 'tabligbo', 'kpalime', 'kpalimé']],
+        'tg-plateaux'  => ['Togo · Plateaux', ['atakpame', 'atakpamé', 'badou', 'notse', 'notsé', 'amlame', 'kpele']],
+        'tg-centrale'  => ['Togo · Centrale', ['sokode', 'sokodé', 'tchamba', 'bassar', 'sotouboua']],
+        'tg-kara'      => ['Togo · Kara', ['kara', 'niamtougou', 'bafilo', 'pagouda', 'kante', 'kanté']],
+        'tg-savanes'   => ['Togo · Savanes', ['dapaong', 'mango', 'tandjoare', 'cinkasse', 'cinkassé']],
+
+        // Côte d'Ivoire
+        'ci-abidjan'   => ['Côte d\'Ivoire · Abidjan', ['abidjan', 'cocody', 'yopougon', 'abobo', 'treichville', 'marcory', 'koumassi', 'adjame', 'adjamé', 'port-bouet', 'bingerville']],
+        'ci-yamoussoukro' => ['Côte d\'Ivoire · Yamoussoukro', ['yamoussoukro', 'toumodi', 'tiebissou']],
+        'ci-bouake'    => ['Côte d\'Ivoire · Bouaké et centre', ['bouake', 'bouaké', 'katiola', 'sakassou', 'beoumi']],
+        'ci-ouest'     => ['Côte d\'Ivoire · Ouest', ['man', 'daloa', 'gagnoa', 'duekoue', 'duékoué', 'soubre', 'soubré', 'guiglo']],
+        'ci-nord'      => ['Côte d\'Ivoire · Nord', ['korhogo', 'ferkessedougou', 'boundiali', 'odienne', 'odienné']],
+        'ci-sud'       => ['Côte d\'Ivoire · Sud et littoral', ['san-pedro', 'san pedro', 'sassandra', 'grand-bassam', 'aboisso', 'dabou', 'jacqueville']],
+
+        // Sénégal
+        'sn-dakar'     => ['Sénégal · Dakar', ['dakar', 'pikine', 'guediawaye', 'guédiawaye', 'rufisque', 'parcelles assainies', 'yoff']],
+        'sn-thies'     => ['Sénégal · Thiès', ['thies', 'thiès', 'mbour', 'tivaouane', 'saly', 'joal']],
+        'sn-nord'      => ['Sénégal · Saint-Louis et nord', ['saint-louis', 'saint louis', 'richard-toll', 'podor', 'matam', 'louga']],
+        'sn-centre'    => ['Sénégal · Centre', ['kaolack', 'fatick', 'diourbel', 'touba', 'mbacke', 'mbacké', 'kaffrine']],
+        'sn-sud'       => ['Sénégal · Sud (Casamance)', ['ziguinchor', 'kolda', 'sedhiou', 'sédhiou', 'bignona', 'tambacounda', 'kedougou', 'kédougou']],
+
+        // Burkina Faso, Mali, Niger, Cameroun : les principales villes
+        'bf-centre'    => ['Burkina Faso · Ouagadougou', ['ouagadougou', 'ouaga', 'ziniare', 'koudougou']],
+        'bf-hauts-bassins' => ['Burkina Faso · Bobo-Dioulasso', ['bobo-dioulasso', 'bobo dioulasso', 'banfora', 'orodara']],
+        'bf-autres'    => ['Burkina Faso · Autres régions', ['ouahigouya', 'kaya', 'fada n\'gourma', 'tenkodogo', 'dedougou', 'dédougou', 'gaoua', 'dori']],
+        'ml-bamako'    => ['Mali · Bamako', ['bamako', 'kati', 'koulikoro']],
+        'ml-autres'    => ['Mali · Autres régions', ['sikasso', 'segou', 'ségou', 'mopti', 'kayes', 'gao', 'tombouctou', 'koutiala', 'san']],
+        'ne-niamey'    => ['Niger · Niamey', ['niamey', 'tillaberi', 'tillabéri', 'dosso']],
+        'ne-autres'    => ['Niger · Autres régions', ['maradi', 'zinder', 'tahoua', 'agadez', 'diffa']],
+        'cm-douala'    => ['Cameroun · Douala', ['douala', 'bonaberi', 'bonabéri']],
+        'cm-yaounde'   => ['Cameroun · Yaoundé', ['yaounde', 'yaoundé', 'mbalmayo', 'obala']],
+        'cm-autres'    => ['Cameroun · Autres régions', ['bafoussam', 'bamenda', 'garoua', 'maroua', 'ngaoundere', 'ngaoundéré', 'buea', 'limbe', 'limbé', 'kribi', 'dschang', 'ebolowa', 'bertoua']],
     ],
 
     // Catégories de personnes : clé => [libellé, explication]

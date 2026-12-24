@@ -124,7 +124,9 @@ export function registerOffline(Alpine) {
     // ── Préchargement des grandes sections (au plus toutes les 20 min, jamais en économie de données) ──
     function prefetch(force = false) {
         const st = store();
+        // Mode économie de données du compte, ou du navigateur : on ne précharge rien.
         if (!active || !st.enabled || !navigator.onLine || (navigator.connection || {}).saveData) return;
+        if (document.body?.dataset.econo === '1') return;
         const last = Number(localStorage.getItem(PREFETCH_KEY) || 0);
         if (!force && Date.now() - last < PREFETCH_EVERY) return;
         localStorage.setItem(PREFETCH_KEY, String(Date.now()));

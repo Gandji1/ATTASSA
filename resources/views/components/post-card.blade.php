@@ -81,6 +81,14 @@ $isSaved = $me && $isModel
         <x-icon name="pin" class="w-3.5 h-3.5" /> Publication épinglée
     </div>
     @endif
+    {{-- Parution programmée : seul l'auteur voit sa publication avant l'heure dite --}}
+    @php $parutionFuture = data_get($post, 'published_at'); @endphp
+    @if($parutionFuture && \Illuminate\Support\Carbon::parse($parutionFuture)->isFuture())
+    <div class="flex items-center gap-1.5 px-4 pt-3 pb-0 text-xs font-semibold" style="color:var(--c-primary)">
+        <x-icon name="clock" class="w-3.5 h-3.5" /> Paraîtra le {{ \Illuminate\Support\Carbon::parse($parutionFuture)->translatedFormat('d/m/Y à H:i') }} — vous seul la voyez pour l'instant
+    </div>
+    @endif
+
     {{-- Header --}}
     <div class="post-header flex items-start gap-3">
         @if($user)
@@ -100,6 +108,11 @@ $isSaved = $me && $isModel
             </div>
             <div class="flex items-center gap-1.5 text-xs text-muted">
                 @if($isSponsored)<span class="ad-label">Sponsorisé</span><span>·</span>@endif
+                @php $sujetCle = data_get($post, 'category'); $sujetNom = $sujetCle ? (config('targeting.interests.'.$sujetCle)[0] ?? null) : null; @endphp
+                @if($sujetNom)
+                {{-- Sujet choisi par l'auteur : un toucher ouvre le fil de ce sujet --}}
+                <a href="{{ route('feed.index', ['sujet' => $sujetCle]) }}" class="badge badge-muted" style="padding:.1rem .45rem">{{ $sujetNom }}</a><span>·</span>
+                @endif
                 <a href="/posts/{{ $postId }}" class="hover:underline"><time itemprop="datePublished">{{ $whenText }}</time></a>
                 <span x-show="editedAt" x-cloak title="Cette publication a été modifiée">· modifiée</span>
                 <span>·</span>
@@ -211,7 +224,7 @@ $isSaved = $me && $isModel
                 $vStyle = 'max-height:34rem;aspect-ratio:'.number_format($vr, 4, '.', '').';object-fit:contain;'.($vr < 1 ? 'width:min(100%,'.number_format(34 * $vr, 2, '.', '').'rem);margin:0 auto;display:block;' : 'min-height:12rem;');
             @endphp
             <div x-data="{ played: false }" class="relative {{ $mCount === 1 && $vr < 1 ? 'bg-black' : '' }}" data-video-frame data-video-ratio="{{ number_format($vr, 3, '.', '') }}">
-                <video x-ref="vid" src="{{ $url }}" poster="{{ $thumb !== $url ? $thumb : '' }}" class="{{ $vr < 1 && $mCount === 1 ? '' : 'w-full' }} {{ $mCount === 1 ? 'bg-black' : 'h-full object-cover' }}" @if($mCount === 1) style="{{ $vStyle }}" @endif controls playsinline preload="metadata"
+                <video x-ref="vid" src="{{ $url }}" poster="{{ $thumb !== $url ? $thumb : '' }}" class="{{ $vr < 1 && $mCount === 1 ? '' : 'w-full' }} {{ $mCount === 1 ? 'bg-black' : 'h-full object-cover' }}" @if($mCount === 1) style="{{ $vStyle }}" @endif controls playsinline preload="{{ auth()->check() && auth()->user()->data_saver ? 'none' : 'metadata' }}"
                        @unless($allowDl) controlsList="nodownload noremoteplayback" disablepictureinpicture oncontextmenu="return false" @endunless
                        x-on:play="played = true" x-on:ended="played = false"
                        x-on:play.once="fetch('/posts/{{ $postId }}/view',{method:'POST',headers:{'X-CSRF-TOKEN':window.csrfToken,'Accept':'application/json'}}).catch(()=>{})"></video>

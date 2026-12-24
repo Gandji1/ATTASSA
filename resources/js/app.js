@@ -17,6 +17,7 @@ import './bootstrap.js';
 import { registerLive } from './live.js';
 import { registerLiveFeed } from './live-feed.js';
 import { registerVideoFeed } from './video-feed.js';
+import { registerBoostModal } from './boost-modal.js';
 import { registerPwa } from './pwa.js';
 import './profile-images.js';
 import Alpine from 'alpinejs';
@@ -1105,6 +1106,9 @@ Alpine.data('createPost', () => withTrim({
     pollMultiple: false,
     allowDownload: true,   // l'auteur autorise (ou non) le téléchargement de ses fichiers
     isSensitive: false,    // « contenu réservé aux adultes » : diffusion restreinte, jamais publique
+    category: '',          // sujet de la publication (Sport, Musique, Business…), facultatif
+    programmer: false,     // parution différée : on écrit maintenant, ça paraît plus tard
+    scheduledAt: '',
     loading:      false,
     charLimit:    63206,
     tab:          'text', // text|photo|video|audio|feeling|checkin|poll|gif
@@ -1439,6 +1443,8 @@ Alpine.data('createPost', () => withTrim({
             if (this.cover && this.type === 'audio') fd.append('audio_cover', this.cover);
             if (this.files.length && ['photo', 'video', 'audio'].includes(this.type)) fd.append('allow_download', this.allowDownload ? '1' : '0');
             if (this.isSensitive) fd.append('is_sensitive', '1');
+            if (this.category) fd.append('category', this.category);
+            if (this.programmer && this.scheduledAt) fd.append('scheduled_at', this.scheduledAt.replace('T', ' ') + ':00');
             if (this.type === 'video' && this.trimmed) { fd.append('trim_start', this.trim.start.toFixed(2)); fd.append('trim_end', this.trim.end.toFixed(2)); }
             if (this.tab === 'poll') {
                 this.pollOptions.filter(o => o.trim()).forEach((o,i) => fd.append(`poll_options[${i}]`, o));
@@ -1990,12 +1996,71 @@ Alpine.data('messenger', (convId, meId, isGroup = false) => ({
     addFiles(e) { this.attachments = [...this.attachments, ...Array.from(e.target.files)].slice(0, 10); e.target.value = ''; },
     removeFile(i) { this.attachments.splice(i, 1); },
 
+    /* ── Message vocal : on appuie, on parle, on envoie (comme sur WhatsApp) ──────────────────────
+     * Beaucoup de gens préfèrent parler qu'écrire : un appui démarre l'enregistrement,
+     * un second l'envoie. Le micro est relâché dès la fin, et un appui sur « Annuler » jette tout.
+     */
+    voc: { on: false, secondes: 0, erreur: '' },
+    _mr: null, _bouts: [], _flux: null, _tic: null,
+
+    async vocDemarrer() {
+        if (this.voc.on) return this.vocEnvoyer();
+        this.voc.erreur = '';
+        try {
+            this._flux = await navigator.mediaDevices.getUserMedia({ audio: true });
+        } catch (e) {
+            this.voc.erreur = "Micro indisponible : autorisez l'accès au micro dans votre navigateur.";
+            window.toast?.(this.voc.erreur, 'error');
+            return;
+        }
+        const types = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'];
+        const type = types.find((t) => window.MediaRecorder?.isTypeSupported?.(t)) || '';
+        this._bouts = [];
+        this._mr = new MediaRecorder(this._flux, type ? { mimeType: type } : undefined);
+        this._mr.ondataavailable = (ev) => { if (ev.data && ev.data.size) this._bouts.push(ev.data); };
+        this._mr.start();
+        this.voc.on = true; this.voc.secondes = 0;
+        this._tic = setInterval(() => {
+            this.voc.secondes++;
+            if (this.voc.secondes >= 300) this.vocEnvoyer();   // 5 minutes au plus
+        }, 1000);
+    },
+
+    _vocFermer() {
+        clearInterval(this._tic); this._tic = null;
+        this._flux?.getTracks().forEach((t) => t.stop());
+        this._flux = null; this.voc.on = false;
+    },
+
+    vocAnnuler() {
+        if (!this.voc.on) return;
+        try { this._mr.onstop = null; this._mr.stop(); } catch { /* déjà arrêté */ }
+        this._bouts = []; this._vocFermer();
+    },
+
+    vocEnvoyer() {
+        if (!this.voc.on) return;
+        const secondes = this.voc.secondes;
+        this._mr.onstop = async () => {
+            const type = this._mr.mimeType || 'audio/webm';
+            const ext = type.includes('mp4') ? 'm4a' : (type.includes('ogg') ? 'ogg' : 'webm');
+            const blob = new Blob(this._bouts, { type });
+            this._bouts = [];
+            this._vocFermer();
+            if (!blob.size || secondes < 1) { window.toast?.('Message vocal trop court.', 'error'); return; }
+            const fichier = new File([blob], `vocal-${Date.now()}.${ext}`, { type });
+            this.attachments = [fichier];
+            await this.send({ duration: secondes, type: 'audio' });
+        };
+        try { this._mr.stop(); } catch { this._vocFermer(); }
+    },
+
     onKeydown(e) {
         if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); this.send(); }
         else this.onType();
     },
 
-    async send() {
+    async send(extras = {}) {
         const text = this.newMessage.trim();
         if ((!text && !this.attachments.length) || this.sending) return;
         this.sending = true;
@@ -2008,6 +2073,7 @@ Alpine.data('messenger', (convId, meId, isGroup = false) => ({
                 if (i === 0 && text) fd.append('content', text);
                 if (i === 0 && this.replyTo) fd.append('reply_to_id', this.replyTo.id);
                 if (files[i]) fd.append('attachments[]', files[i]);
+                if (i === 0) Object.entries(extras).forEach(([k, v]) => fd.append(k, v));
                 const r = await fetch('/messages', { method: 'POST', headers: this.headers(false), body: fd });
                 if (!r.ok) { window.toast?.('Message non envoyé', 'error'); break; }
                 this.push(await r.json());
@@ -2957,112 +3023,6 @@ if (reverbMeta && reverbMeta.dataset.key) {
 /* ─────────────────────────────────────────────────────────────
    VITE CONFIG / PREFETCH
 ───────────────────────────────────────────────────────────── */
-/* Boost d'une publication : fenêtre de saisie (budget, durée, estimation de portée), retenue sur le portefeuille, validation par un administrateur */
-// url : adresse d'envoi du boost (par défaut celle d'une publication ; une annonce Marketplace a la sienne)
-window.openBoost = function (postId, url) {
-    const src = document.querySelector('.boost-open'); const myPhone = src?.dataset.phone || ''; const min = parseInt(src?.dataset.min || '200', 10); const cpm = parseFloat(src?.dataset.cpm || '1000');
-    document.getElementById('boost-modal')?.remove();
-    const presets = [min, 50, 100, 200, 500, 1000, 5000].filter((v, i, a) => v >= min && a.indexOf(v) === i).slice(0, 7);
-    const durations = [[30, '30 minutes'], [60, '1 heure'], [180, '3 heures'], [720, '12 heures'], [1440, '1 jour'], [4320, '3 jours'], [10080, '7 jours'], [20160, '14 jours'], [43200, '30 jours']];
-    const el = document.createElement('div'); el.id = 'boost-modal';
-    el.style.cssText = 'position:fixed;inset:0;z-index:99998;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:1rem;overflow:auto';
-    el.innerHTML = `<div class="card card-body" style="max-width:26rem;width:100%;max-height:92vh;overflow:auto" role="dialog" aria-modal="true">
-        <h3 class="font-bold text-lg mb-1">🚀 Booster ${url ? 'cette annonce' : 'cette publication'}</h3>
-        <p class="text-sm text-muted mb-3">Elle sera montrée à plus de monde, signalée « Sponsorisé », et démarre tout de suite. Le budget est retenu sur votre portefeuille ; ce qui n'est pas dépensé vous est remboursé.</p>
-        <div class="flex gap-2 flex-wrap mb-2" id="boost-presets">${presets.map(v => `<button type="button" class="badge badge-muted" data-v="${v}" style="cursor:pointer;padding:.35rem .7rem">${v.toLocaleString('fr-FR')} XOF</button>`).join('')}</div>
-        <label class="text-xs text-muted">Budget (XOF, minimum ${min.toLocaleString('fr-FR')})<input id="boost-budget" type="number" inputmode="numeric" min="${min}" step="1" value="${Math.max(min, 100)}" class="input-field w-full"></label>
-        <p class="text-[11px] text-muted mt-1">Vous choisissez librement : même quelques dizaines de francs et quelques dizaines de minutes suffisent. Plus le budget est grand, plus la publication est montrée à de monde.</p>
-        <label class="text-xs text-muted mt-2 block">Durée
-            <select id="boost-days" class="input-field w-full">${durations.map(([m, l]) => `<option value="${m}" ${m === 1440 ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-        <details class="mt-3" id="boost-target"><summary class="text-sm font-semibold" style="cursor:pointer">🎯 Choisir le public (facultatif)</summary>
-            <p class="text-[11px] text-muted mt-1">Sans choix, tout le monde peut voir la publication. Plus le public est précis, plus il est pertinent, mais moins il est large. Seuls les membres qui ont accepté la publicité personnalisée sont ciblés.</p>
-            <div id="boost-target-body" class="mt-2 text-sm text-muted">Chargement des options…</div>
-            <div class="mt-2 p-2 rounded-lg text-sm" id="boost-aud" style="background:var(--c-hover)">Public : tout le monde</div>
-        </details>
-        <div class="mt-3 border rounded-lg p-3" style="border-color:var(--c-border)">
-            <label class="flex items-center gap-2 text-sm font-semibold" style="cursor:pointer"><input type="checkbox" id="boost-wa-on"> Recevoir des messages sur WhatsApp</label>
-            <p class="text-[11px] text-muted mt-1">Un bouton vert « Écrire sur WhatsApp » s'affiche sous votre publication sponsorisée : les personnes intéressées vous écrivent directement.</p>
-            <div id="boost-wa-box" hidden class="mt-2">
-                <label class="text-xs text-muted">Votre numéro WhatsApp (avec l'indicatif du pays)<input id="boost-wa-number" type="tel" inputmode="tel" class="input-field w-full" placeholder="+229 97 00 00 00" maxlength="30" value="${myPhone.replace(/"/g, '')}"></label>
-                <label class="text-xs text-muted mt-2 block">Message d'accueil (facultatif)<input id="boost-wa-msg" class="input-field w-full" maxlength="160" placeholder="Bonjour, je suis intéressé(e) par votre publication"></label>
-            </div>
-        </div>
-        <p class="text-sm mt-3" id="boost-est"></p>
-        <p class="text-sm text-red-600 mt-1" id="boost-err" hidden></p>
-        <div class="flex gap-2 mt-4"><button type="button" class="btn-primary flex-1" id="boost-go">Booster maintenant</button><button type="button" class="btn-ghost" id="boost-cancel">Annuler</button></div></div>`;
-    document.body.appendChild(el);
-    const budget = el.querySelector('#boost-budget'), days = el.querySelector('#boost-days'), est = el.querySelector('#boost-est'), err = el.querySelector('#boost-err');
-    const refresh = () => {
-        const b = parseFloat(budget.value) || 0, m = parseInt(days.value, 10);
-        if (b < min) { est.textContent = ''; return; }
-        const per = m >= 1440 ? `${Math.max(1, Math.round(b / (m / 1440))).toLocaleString('fr-FR')} XOF par jour` : (m >= 60 ? `${Math.max(1, Math.round(b / (m / 60))).toLocaleString('fr-FR')} XOF par heure` : `${b.toLocaleString('fr-FR')} XOF pour ${m} minutes`);
-        est.textContent = `≈ ${Math.max(1, Math.round(b / cpm * 1000)).toLocaleString('fr-FR')} affichages estimés · ${per}`;
-    };
-    el.querySelectorAll('#boost-presets button').forEach((btn) => btn.addEventListener('click', () => { budget.value = btn.dataset.v; refresh(); }));
-    budget.addEventListener('input', refresh); days.addEventListener('change', refresh); refresh();
-    const close = () => el.remove();
-    // ── Public ciblé : lieu, catégorie de personnes, centres d'intérêt, genre, âge (estimation en direct) ──
-    const targetBody = el.querySelector('#boost-target-body'), audBox = el.querySelector('#boost-aud');
-    const chips = (g, list) => list.map((o) => `<label class="interest-chip" title="${(o.hint || '').replace(/"/g, '')}"><input type="checkbox" data-g="${g}" value="${o.key}"><span>${o.label}</span></label>`).join('');
-    const buildAudience = () => {
-        const a = {};
-        ['countries', 'regions', 'categories', 'interests'].forEach((g) => { const v = [...el.querySelectorAll(`input[data-g="${g}"]:checked`)].map((i) => i.value); if (v.length) a[g] = v; });
-        const gender = el.querySelector('#boost-gender')?.value; if (gender && gender !== 'all') a.gender = gender;
-        const amin = el.querySelector('#boost-amin')?.value, amax = el.querySelector('#boost-amax')?.value, city = el.querySelector('#boost-city')?.value.trim();
-        if (amin) a.age_min = parseInt(amin, 10); if (amax) a.age_max = parseInt(amax, 10); if (city) a.cities = [city];
-        return a;
-    };
-    let estTimer = null, estSeq = 0;
-    const estimateAudience = () => {
-        clearTimeout(estTimer);
-        estTimer = setTimeout(async () => {
-            const a = buildAudience(), seq = ++estSeq;
-            if (!Object.keys(a).length) { audBox.innerHTML = 'Public : <b>tout le monde</b>'; return; }
-            audBox.textContent = 'Calcul de l\'audience…';
-            try {
-                const r = await fetch('/ads/audience-estimate', { method: 'POST', headers: { 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': window.csrfToken }, credentials: 'same-origin', body: JSON.stringify({ audience: a }) });
-                if (seq !== estSeq) return; const d = await r.json();
-                audBox.innerHTML = `Audience estimée : <b>${d.match_label} personne${(d.match >= 2 || d.match_label === 'moins de 20') ? 's' : ''}</b> <span class="text-[11px] text-muted">sur ${Number(d.targetable).toLocaleString('fr-FR')} membres ciblables (${Number(d.total).toLocaleString('fr-FR')} membres au total)</span><br><span class="text-[11px] text-muted">${d.summary}</span>`;
-            } catch (e) { audBox.textContent = 'Audience : estimation indisponible.'; }
-        }, 400);
-    };
-    fetch('/ads/targeting-options', { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' }).then((r) => r.json()).then((o) => {
-        targetBody.className = 'mt-2 space-y-3';
-        targetBody.innerHTML = `
-            <div><p class="text-xs font-semibold mb-1">📍 Lieu : pays</p><div class="flex flex-wrap gap-1.5">${chips('countries', o.countries)}</div></div>
-            <div><p class="text-xs font-semibold mb-1">Région (Bénin)</p><div class="flex flex-wrap gap-1.5">${chips('regions', o.regions)}</div>
-                <label class="text-xs text-muted mt-2 block">Ou une ville précise<input id="boost-city" class="input-field w-full" placeholder="Ex. Cotonou" maxlength="60"></label></div>
-            <div><p class="text-xs font-semibold mb-1">👥 Catégorie de personnes</p><div class="flex flex-wrap gap-1.5">${chips('categories', o.categories)}</div></div>
-            <div><p class="text-xs font-semibold mb-1">❤️ Centres d'intérêt <span class="font-normal text-muted">(choisis à l'inscription ou déduits de ce que les membres regardent)</span></p><div class="flex flex-wrap gap-1.5">${chips('interests', o.interests)}</div></div>
-            <div class="grid grid-cols-3 gap-2">
-                <label class="text-xs text-muted">Genre<select id="boost-gender" class="input-field w-full"><option value="all">Tous</option><option value="female">Femmes</option><option value="male">Hommes</option></select></label>
-                <label class="text-xs text-muted">Âge min.<input id="boost-amin" type="number" min="13" max="90" class="input-field w-full"></label>
-                <label class="text-xs text-muted">Âge max.<input id="boost-amax" type="number" min="13" max="90" class="input-field w-full"></label>
-            </div>`;
-        targetBody.addEventListener('input', estimateAudience); targetBody.addEventListener('change', estimateAudience);
-    }).catch(() => { targetBody.textContent = 'Options indisponibles pour le moment.'; });
-    const waOn = el.querySelector('#boost-wa-on'), waBox = el.querySelector('#boost-wa-box');
-    waOn.addEventListener('change', () => { waBox.hidden = !waOn.checked; if (waOn.checked) el.querySelector('#boost-wa-number').focus(); });
-    el.addEventListener('click', (e) => { if (e.target === el) close(); });
-    el.querySelector('#boost-cancel').onclick = close;
-    el.querySelector('#boost-go').onclick = async () => {
-        err.hidden = true; const b = parseFloat(budget.value);
-        if (!(b >= min)) { err.textContent = `Le budget minimum est de ${min} XOF.`; err.hidden = false; return; }
-        const audience = buildAudience();
-        let wa, waMsg;
-        if (waOn.checked) {
-            wa = el.querySelector('#boost-wa-number').value.trim(); waMsg = el.querySelector('#boost-wa-msg').value.trim();
-            if (!/^\+?[\d\s().-]{8,20}$/.test(wa)) { err.textContent = 'Écrivez votre numéro WhatsApp avec l\'indicatif du pays (ex. +229 97 00 00 00).'; err.hidden = false; return; }
-        }
-        const btn = el.querySelector('#boost-go'); btn.disabled = true;
-        try {
-            const r = await window.act(url || `/posts/${postId}/boost`, 'POST', { budget: b, duration_minutes: parseInt(days.value, 10), audience: Object.keys(audience).length ? audience : undefined, whatsapp_number: wa || undefined, whatsapp_message: waMsg || undefined }, { silent: true });
-            close();
-            window.toast?.(r?.status === 'active' ? 'Boost en ligne ! Suivez les résultats dans « Mes boosts ».' : 'Boost reçu : il démarre après un court examen.', 'success');
-            setTimeout(() => { location.href = '/ads/boosts'; }, 1200);
-        } catch (e) { err.textContent = e?.message || 'Le boost n\'a pas pu être créé.'; err.hidden = false; btn.disabled = false; }
-    };
-};
 
 // Retour visuel immédiat à chaque navigation : une barre de progression apparaît dès le toucher d'un lien,
 // avant même la réponse du serveur (l'application paraît réagir « tac »). Pas de préchargement de pages en arrière-plan :
@@ -3206,6 +3166,7 @@ window.Alpine = Alpine;
 registerPwa(Alpine);
 registerLiveFeed();
 registerVideoFeed();
+registerBoostModal();
 Alpine.start();
 
 /* ── Compteur de vues des publications ───────────────────────────────────────────────────────────

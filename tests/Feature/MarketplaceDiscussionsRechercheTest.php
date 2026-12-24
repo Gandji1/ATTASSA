@@ -89,6 +89,30 @@ class MarketplaceDiscussionsRechercheTest extends TestCase
         $this->assertSame(1, Conversation::where('listing_id', $autre->id)->firstOrFail()->messages()->count());
     }
 
+    public function test_la_recherche_trouve_aussi_les_videos_les_evenements_et_les_emplois(): void
+    {
+        $createur = $this->membre(); $lecteur = $this->membre();
+
+        $post = \App\Models\Post::factory()->create(['user_id' => $createur->id, 'privacy' => 'public', 'content' => 'Danse à Cotonou']);
+        \App\Models\Reel::create(['user_id' => $createur->id, 'post_id' => $post->id, 'video_path' => 'reels/x.mp4', 'duration' => 12]);
+
+        \App\Models\Event::create(['user_id' => $createur->id, 'eventable_type' => User::class, 'eventable_id' => $createur->id,
+            'title' => 'Concert à Cotonou', 'slug' => 'concert-cotonou', 'privacy' => 'public', 'type' => 'in_person',
+            'location_name' => 'Cotonou', 'starts_at' => now()->addWeek()]);
+
+        $page = \App\Models\Page::create(['user_id' => $createur->id, 'name' => 'Ma société', 'slug' => 'ma-societe',
+            'category' => 'business', 'is_published' => true]);
+        \App\Models\Job::create(['page_id' => $page->id, 'user_id' => $createur->id, 'title' => 'Vendeur à Cotonou',
+            'description' => 'Poste de vendeur', 'category' => 'sales', 'location' => 'Cotonou', 'type' => 'full_time', 'status' => 'open']);
+
+        $r = $this->actingAs($lecteur)->get('/search?q=Cotonou')->assertOk();
+        $r->assertSee('Vidéos')->assertSee('Concert à Cotonou')->assertSee('Vendeur à Cotonou');
+
+        $this->actingAs($lecteur)->get('/search?q=Cotonou&type=videos')->assertOk()->assertSee('Danse à Cotonou');
+        $this->actingAs($lecteur)->get('/search?q=Cotonou&type=events')->assertOk()->assertSee('Concert à Cotonou')->assertDontSee('Vendeur à Cotonou');
+        $this->actingAs($lecteur)->get('/search?q=Cotonou&type=jobs')->assertOk()->assertSee('Vendeur à Cotonou')->assertDontSee('Concert à Cotonou');
+    }
+
     public function test_la_recherche_met_les_produits_marketplace_en_premier(): void
     {
         $vendeur = $this->membre(); $lecteur = $this->membre();

@@ -12,6 +12,9 @@
 
 const CLE_SON = 'attasaVideoSon';
 
+/** Le membre a demandé d'économiser son forfait Internet (réglage du compte, posé sur <body>). */
+const economie = () => document.body?.dataset.econo === '1';
+
 const sonActif = () => {
     try { return localStorage.getItem(CLE_SON) === '1'; } catch { return false; }
 };
@@ -58,6 +61,14 @@ function piloter() {
      * Les autres s'arrêtent et retiennent qu'il faudra reprendre là où elles en étaient.
      */
     function elire() {
+        // Mode économie de données : rien ne démarre tout seul dans le fil. La personne touche la vidéo
+        // qu'elle veut voir, et seule celle-là consomme son forfait. Le plein écran, lui, reste automatique :
+        // on y est allé exprès.
+        if (economie() && !document.querySelector('[data-video-stage]')) {
+            videos().forEach((v) => { if (!v.paused && v.dataset.auto !== '0') { v.pause(); v.dataset.reprendre = '1'; } });
+            return;
+        }
+
         let gagnante = null, meilleure = 0;
         videos().forEach((v) => {
             if (v.dataset.auto === '0') return;          // mise en pause à la main : on la laisse tranquille

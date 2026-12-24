@@ -20,6 +20,8 @@ class CreatePostRequest extends FormRequest
             'allow_download'     => 'nullable|boolean',   // l'auteur autorise (1) ou non (0) le téléchargement de ses fichiers
             'reactions_disabled' => 'nullable|boolean',
             'is_sensitive'       => 'nullable|boolean',   // « contenu réservé aux adultes » coché par l'auteur
+            // Sujet de la publication (Sport, Musique, Business…) : sert à la découverte par sujet et au ciblage
+            'category'           => 'nullable|string|in:'.implode(',', array_keys(config('targeting.interests'))),
             'background_color' => 'nullable|string|max:20',
             'feeling'          => 'nullable|string|max:50',
             'feeling_emoji'    => 'nullable|string|max:10',

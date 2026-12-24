@@ -358,6 +358,33 @@
                     <span class="text-sm"><b>Autoriser le téléchargement</b><br><span class="text-muted text-xs" x-text="allowDownload ? 'Les membres pourront télécharger ce fichier depuis la publication.' : 'Le bouton Télécharger sera retiré et le fichier ne pourra pas être enregistré depuis la plateforme.'"></span></span>
                 </label>
 
+                {{-- Sujet de la publication : sert à la ranger (Sport, Musique, Business…) et à la montrer aux bonnes personnes --}}
+                <div class="mt-4">
+                    <p class="text-sm font-semibold mb-1">Sujet de la publication <span class="text-muted font-normal text-xs">(facultatif)</span></p>
+                    <p class="text-muted text-xs mb-2">Les personnes qui aiment ce sujet verront davantage votre publication, et elle apparaîtra dans le fil « {{ \Illuminate\Support\Arr::first(config('targeting.interests'))[0] }} » et les autres sujets.</p>
+                    <div class="flex flex-wrap gap-1.5">
+                        @foreach(config('targeting.interests') as $cle => $sujet)
+                        <button type="button" class="quick-ask" :class="{ 'is-on': category === '{{ $cle }}' }"
+                                @click="category = (category === '{{ $cle }}' ? '' : '{{ $cle }}')">{{ $sujet[0] }}</button>
+                        @endforeach
+                    </div>
+                </div>
+
+                {{-- Programmer la parution : on écrit maintenant, ça paraît à l'heure choisie --}}
+                <div class="mt-4">
+                    <label class="flex items-start gap-2 cursor-pointer">
+                        <input type="checkbox" x-model="programmer" class="mt-1">
+                        <span class="text-sm"><b>Programmer la parution</b><br>
+                            <span class="text-muted text-xs">Écrivez maintenant, la publication paraîtra à la date et à l'heure que vous choisissez.</span>
+                        </span>
+                    </label>
+                    <div x-show="programmer" x-cloak class="mt-2">
+                        <input type="datetime-local" x-model="scheduledAt" class="input-field" aria-label="Date et heure de parution"
+                               min="{{ now()->addMinutes(5)->format('Y-m-d\TH:i') }}">
+                        <p class="text-muted text-xs mt-1">Jusque-là, vous seul la voyez. Vos abonnés sont prévenus à l'heure dite.</p>
+                    </div>
+                </div>
+
                 {{-- Contenu réservé aux adultes : l'auteur le déclare ; la publication ne sortira jamais publiquement --}}
                 <label class="flex items-start gap-3 mt-3 p-3 rounded-xl cursor-pointer" style="background:var(--c-hover)" data-adulte>
                     <input type="checkbox" x-model="isSensitive" class="mt-1">

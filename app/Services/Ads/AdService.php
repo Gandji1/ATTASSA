@@ -19,6 +19,19 @@ use Illuminate\Support\Facades\DB;
  */
 class AdService
 {
+
+    /**
+     * Objectif de la campagne, comme sur Facebook : il ne change pas le prix, il oriente la diffusion
+     * (qui voit la publication en premier) et le bouton proposé sous la publication sponsorisée.
+     */
+    public const OBJECTIFS = [
+        'reach'     => ['Être vu par le plus de monde', 'La publication est montrée au plus grand nombre de personnes possible.'],
+        'engagement' => ['Faire réagir et commenter', 'Montrée en priorité à ceux qui réagissent et commentent souvent.'],
+        'messages'  => ['Recevoir des messages', 'Montrée à ceux qui écrivent volontiers ; pensez au bouton WhatsApp.'],
+        'traffic'   => ['Faire venir sur mon profil ou ma page', 'Montrée à ceux qui ouvrent les profils et les pages.'],
+        'sales'     => ['Vendre un produit', 'Montrée à ceux qui achètent et discutent sur Marketplace.'],
+        'followers' => ['Gagner des abonnés', 'Montrée à ceux qui s\'abonnent facilement aux créateurs.'],
+    ];
     /* ───────────── Création et cycle de vie ───────────── */
 
     public function createCampaign(User $user, array $data, array $adSetData, array $adData): AdCampaign
@@ -54,7 +67,7 @@ class AdService
      * texte sans mot interdit, auteur non suspendu, pas déjà boostée) — sinon il attend l'examen d'un administrateur.
      * Ce qui n'est pas dépensé est remboursé à la fin, à l'arrêt ou au refus.
      */
-    public function createBoost(User $user, Post $post, float $budget, int $minutes, ?array $audience, ?string $whatsappNumber = null, ?string $whatsappMessage = null, ?int $listingId = null): PostBoost
+    public function createBoost(User $user, Post $post, float $budget, int $minutes, ?array $audience, ?string $whatsappNumber = null, ?string $whatsappMessage = null, ?int $listingId = null, ?string $objective = null, ?int $reachGoal = null): PostBoost
     {
         $min = (float) config('monetization.ads.boost_min_budget');
         abort_if($budget < $min, 422, 'Budget minimum : '.number_format($min, 0, ',', ' ').' XOF.');
@@ -62,15 +75,21 @@ class AdService
         // Un contenu réservé aux adultes n'est jamais diffusé publiquement : le booster serait contradictoire.
         abort_if((bool) $post->is_sensitive, 422, "Une publication réservée aux adultes ne peut pas être boostée : elle n'est jamais diffusée publiquement.");
         abort_if($post->published_at && $post->published_at->isFuture(), 422, 'Cette publication n\'est pas encore parue.');
-        abort_if(PostBoost::where('post_id', $post->id)->whereIn('status', ['active', 'paused', 'pending_review'])->exists(), 409, 'Cette publication est déjà boostée : arrêtez le boost en cours pour en créer un autre.');
+        // Un boost tourne déjà sur cette publication ? On ne refuse pas : c'est du commerce. Le nouveau paiement
+        // s'ajoute au budget retenu et la nouvelle durée s'ajoute au temps qui reste (24 h restantes + 48 h = 72 h).
+        $enCours = PostBoost::where('post_id', $post->id)->whereIn('status', ['active', 'paused', 'pending_review'])
+            ->orderByDesc('id')->first();
+        if ($enCours) {
+            return $this->rechargerBoost($user, $enCours, $budget, $minutes, $audience, $whatsappNumber, $whatsappMessage, $objective, $reachGoal);
+        }
         $minutes = max((int) config('monetization.ads.boost_min_minutes', 30), min($minutes, (int) config('monetization.ads.boost_max_days', 30) * 1440));
         $days = max(1, (int) ceil($minutes / 1440));
         $audience = $this->cleanAudience($audience);
 
-        $boost = DB::transaction(function () use ($user, $post, $budget, $days, $minutes, $audience, $whatsappNumber, $whatsappMessage, $listingId) {
+        $boost = DB::transaction(function () use ($user, $post, $budget, $days, $minutes, $audience, $whatsappNumber, $whatsappMessage, $listingId, $objective, $reachGoal) {
             $boost = PostBoost::create([
                 'post_id' => $post->id, 'listing_id' => $listingId, 'user_id' => $user->id, 'budget' => $budget, 'budget_held' => $budget,
-                'duration_days' => $days, 'duration_minutes' => $minutes, 'audience' => $audience, 'whatsapp_number' => $whatsappNumber, 'whatsapp_message' => $whatsappMessage, 'currency' => config('monetization.currency'), 'status' => 'pending_review',
+                'duration_days' => $days, 'duration_minutes' => $minutes, 'audience' => $audience, 'objective' => $objective, 'reach_goal' => $reachGoal, 'whatsapp_number' => $whatsappNumber, 'whatsapp_message' => $whatsappMessage, 'currency' => config('monetization.currency'), 'status' => 'pending_review',
             ]);
             Wallet::forUser($user)->debit($budget, 'Boost de publication #'.$post->id, 'ADHOLD-B'.$boost->id);
             $this->inscrireRecette('boost', $boost);                  // encaissé tout de suite : l'argent a quitté le portefeuille
@@ -81,6 +100,53 @@ class AdService
             $boost = $this->approveBoost($boost, auto: true);
             try { $user->notify(new \App\Notifications\BoostStatus($boost, 'started')); } catch (\Throwable $e) { report($e); }
         }
+        return $boost;
+    }
+
+    /**
+     * Rechargement d'un boost en cours : l'annonceur paie à nouveau, le budget s'ajoute au budget retenu et la durée
+     * s'ajoute au temps qui reste. Rien ne s'arrête, rien n'est à refaire : la diffusion continue sans interruption.
+     * Exemple : 48 h lancées, il en reste 24 ; l'annonceur ajoute 48 h → la fin est repoussée de 48 h, soit 72 h en tout.
+     */
+    public function rechargerBoost(User $user, PostBoost $boost, float $budget, int $minutes, ?array $audience = null,
+                                   ?string $whatsappNumber = null, ?string $whatsappMessage = null,
+                                   ?string $objective = null, ?int $reachGoal = null): PostBoost
+    {
+        $min = (float) config('monetization.ads.boost_min_budget');
+        abort_if($budget < $min, 422, 'Budget minimum : '.number_format($min, 0, ',', ' ').' XOF.');
+        abort_unless($boost->user_id === $user->id, 403, 'Seul l\'annonceur peut recharger son boost.');
+        $minutes = max((int) config('monetization.ads.boost_min_minutes', 30), min($minutes, (int) config('monetization.ads.boost_max_days', 30) * 1440));
+        $audience = $this->cleanAudience($audience);
+
+        $boost = DB::transaction(function () use ($user, $boost, $budget, $minutes, $audience, $whatsappNumber, $whatsappMessage, $objective, $reachGoal) {
+            $b = PostBoost::whereKey($boost->id)->lockForUpdate()->firstOrFail();
+            abort_unless(in_array($b->status, ['active', 'paused', 'pending_review'], true), 409, 'Ce boost est terminé : lancez-en un nouveau.');
+
+            $n = (int) $b->topups_count + 1;
+            Wallet::forUser($user)->debit($budget, 'Boost de publication #'.$b->post_id.' — rechargement '.$n, 'ADHOLD-B'.$b->id.'-R'.$n);
+
+            $total = (int) $b->durationMinutes() + $minutes;
+            $champs = [
+                'budget'           => round((float) $b->budget + $budget, 2),
+                'budget_held'      => round((float) $b->budget_held + $budget, 2),
+                'duration_minutes' => $total,
+                'duration_days'    => max(1, (int) ceil($total / 1440)),
+                'topups_count'     => $n,
+            ];
+            // La fin est repoussée d'autant : le temps déjà couru n'est pas perdu, le nouveau temps vient s'y ajouter.
+            if ($b->ends_at) $champs['ends_at'] = $b->ends_at->copy()->addMinutes($minutes);
+            // L'annonceur peut corriger son ciblage, son objectif ou son WhatsApp au passage ; sans valeur, rien ne change.
+            if ($audience !== null)       $champs['audience'] = $audience;
+            if ($objective !== null)      $champs['objective'] = $objective;
+            if ($reachGoal !== null)      $champs['reach_goal'] = (int) $b->reach_goal + $reachGoal;
+            if ($whatsappNumber !== null) { $champs['whatsapp_number'] = $whatsappNumber; $champs['whatsapp_message'] = $whatsappMessage; }
+            $b->forceFill($champs)->save();
+
+            $this->inscrireRecette('boost', $b->refresh());   // le rechargement est une recette, tout de suite et en entier
+            return $b;
+        });
+
+        try { $user->notify(new \App\Notifications\BoostStatus($boost, 'topped_up')); } catch (\Throwable $e) { report($e); }
         return $boost;
     }
 

@@ -44,7 +44,7 @@
     @auth<script>window.__defaultPrivacy=@js(auth()->user()->privacy_posts_default ?: 'public');</script>@endauth
     @stack('head')
 </head>
-<body class="h-full @auth @if(! View::hasSection('no_bottom_nav')) has-bottom-nav @endif @endauth" x-data x-init="$store.theme.init(); $store.notifications.init(); $store.messages.init()">
+<body @if(auth()->check() && auth()->user()->data_saver) data-econo="1" @endif class="h-full @auth @if(! View::hasSection('no_bottom_nav')) has-bottom-nav @endif @endauth" x-data x-init="$store.theme.init(); $store.notifications.init(); $store.messages.init()">
 
 @auth
 @php

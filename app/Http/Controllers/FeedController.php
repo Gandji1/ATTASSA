@@ -19,11 +19,15 @@ class FeedController extends Controller
         }
         $user  = Auth::user();
         $view  = $request->input('view') === 'chrono' ? 'chrono' : 'algo';
-        $posts = $this->feedService->getFeedPosts($user, 1, $view);
+        $sujet = (string) $request->input('sujet', '');
+        $sujet = isset(config('targeting.interests')[$sujet]) ? $sujet : null;
+        $posts = $this->feedService->getFeedPosts($user, 1, $view, $sujet);
 
         return view('feed.index', [
             'posts'          => $posts,
             'view'           => $view,
+            'sujet'          => $sujet,
+            'sujets'         => collect(config('targeting.interests'))->map(fn ($v) => $v[0])->all(),
             'sponsored'      => $this->ads->pickForFeed($user),
             'stories'        => $this->feedService->getStories($user)->toArray(),
             'suggestions'    => $this->people($this->feedService->getFriendSuggestions($user, 5)),
@@ -56,7 +60,9 @@ class FeedController extends Controller
     {
         $user  = Auth::user();
         $page  = $request->integer('page', 2);
-        $posts = $this->feedService->getFeedPosts($user, $page, $request->input('view') === 'chrono' ? 'chrono' : 'algo');
+        $sujet = (string) $request->input('sujet', '');
+        $posts = $this->feedService->getFeedPosts($user, $page, $request->input('view') === 'chrono' ? 'chrono' : 'algo',
+            isset(config('targeting.interests')[$sujet]) ? $sujet : null);
         // Le fil infini attend le HTML de chaque carte ; un élément sponsorisé s'intercale en 4e position.
         $items = $posts->getCollection()->map(fn ($post) => ['id' => $post->id, 'html' => view('components.post-card', ['post' => $post])->render()])->values();
         if ($sponsored = $this->ads->pickForFeed($user)) {

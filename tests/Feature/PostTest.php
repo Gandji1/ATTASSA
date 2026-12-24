@@ -45,6 +45,69 @@ class PostTest extends TestCase
         ]);
     }
 
+    public function test_le_sujet_de_la_publication_range_le_fil_et_s_affiche_sur_la_carte(): void
+    {
+        $u = $this->membre();
+
+        $this->actingAs($u)->post('/posts', ['content' => 'Match de ce soir', 'privacy' => 'public', 'category' => 'football'],
+            ['Accept' => 'application/json'])->assertCreated();
+        $this->actingAs($u)->post('/posts', ['content' => 'Mon nouveau clip', 'privacy' => 'public', 'category' => 'musique'],
+            ['Accept' => 'application/json'])->assertCreated();
+        // Un sujet inventé est refusé : la liste fait foi
+        $this->actingAs($u)->post('/posts', ['content' => 'Autre', 'privacy' => 'public', 'category' => 'inconnu'],
+            ['Accept' => 'application/json'])->assertStatus(422);
+
+        $this->assertDatabaseHas('posts', ['content' => 'Match de ce soir', 'category' => 'football']);
+
+        // Le fil filtré par sujet ne montre que ce sujet, et la carte porte le libellé
+        $r = $this->actingAs($u)->get('/?sujet=football')->assertOk();
+        $r->assertSee('Match de ce soir');
+        $r->assertDontSee('Mon nouveau clip');
+        $r->assertSee('Football et sport');
+    }
+
+    public function test_une_publication_programmee_attend_son_heure_et_son_auteur_la_voit_seul(): void
+    {
+        $u = $this->membre();
+        $autre = User::factory()->create(); $autre->assignRole('user');
+
+        $this->actingAs($u)->post('/posts', [
+            'content' => 'Promo de demain', 'privacy' => 'public',
+            'scheduled_at' => now()->addDay()->format('Y-m-d H:i:s'),
+        ], ['Accept' => 'application/json'])->assertCreated();
+
+        $post = Post::where('content', 'Promo de demain')->firstOrFail();
+        $this->assertTrue($post->published_at->isFuture());
+
+        // Avant l'heure : personne d'autre ne la voit, l'auteur si, avec la date annoncée
+        $this->assertFalse(Post::visibleTo($autre)->whereKey($post->id)->exists());
+        $this->actingAs($u)->get('/')->assertOk()->assertSee('Paraîtra le');
+
+        // À l'heure dite, elle est dans le fil de tout le monde
+        $this->travelTo(now()->addDay()->addMinute());
+        $this->assertTrue(Post::visibleTo($autre)->whereKey($post->id)->exists());
+        $this->travelBack();
+
+        // Une date déjà passée est refusée
+        $this->actingAs($u)->post('/posts', ['content' => 'Trop tard', 'privacy' => 'public',
+            'scheduled_at' => now()->subHour()->format('Y-m-d H:i:s')], ['Accept' => 'application/json'])->assertStatus(422);
+    }
+
+    public function test_le_mode_economie_de_donnees_s_active_et_coupe_le_demarrage_automatique(): void
+    {
+        $u = $this->membre();
+        $this->assertFalse((bool) $u->data_saver);
+
+        $this->actingAs($u)->post('/parametres/economie-donnees', ['actif' => 1])->assertRedirect();
+        $this->assertTrue($u->fresh()->data_saver);
+        // La page le dit au navigateur : c'est ce drapeau qui coupe la lecture automatique et le préchargement
+        $this->actingAs($u)->get('/')->assertOk()->assertSee('data-econo="1"', false);
+
+        $this->actingAs($u)->post('/parametres/economie-donnees', ['actif' => 0])->assertRedirect();
+        $this->assertFalse($u->fresh()->data_saver);
+        $this->actingAs($u)->get('/')->assertOk()->assertDontSee('data-econo="1"', false);
+    }
+
     public function test_une_publication_vide_est_refusee(): void
     {
         $u = $this->membre();

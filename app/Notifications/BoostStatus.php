@@ -21,6 +21,7 @@ class BoostStatus extends Notification implements ShouldQueue
         $fmt = fn ($v) => number_format((float) $v, 0, ',', ' ');
         $msg = match ($this->event) {
             'started'   => "🚀 Votre boost est en ligne : jusqu'à ".$fmt((float) $b->budget_held / max((float) config('monetization.ads.cpm'), 1) * 1000)." personnes pendant {$b->durationLabel()}.",
+            'topped_up' => "➕ Boost rechargé : ".$fmt($b->budget_held)." XOF au total et une diffusion jusqu'au ".($b->ends_at ? $b->ends_at->timezone(config('app.timezone'))->format('d/m/Y à H:i') : 'terme prévu').'.',
             'finished'  => "📊 Boost terminé : {$fmt($b->reach)} personne(s) atteinte(s), {$fmt($b->clicks)} clic(s), {$fmt($b->spent)} XOF dépensés".($this->refunded > 0 ? ", {$fmt($this->refunded)} XOF remboursés." : '.'),
             'cancelled' => "Boost arrêté : {$fmt($b->reach)} personne(s) atteinte(s)".($this->refunded > 0 ? ", {$fmt($this->refunded)} XOF remboursés sur votre portefeuille." : '.'),
             'rejected'  => 'Votre boost a été refusé'.($b->rejection_reason ? ' : '.$b->rejection_reason : '.').($this->refunded > 0 ? " Le budget ({$fmt($this->refunded)} XOF) vous est remboursé." : ''),

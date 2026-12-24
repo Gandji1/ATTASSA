@@ -77,10 +77,14 @@ class FeedService
     /**
      * Fil d'actualité. $view = 'algo' (« Pour vous » : classé par engagement) ou 'chrono' (« Récent » : du plus récent au plus ancien).
      */
-    public function getFeedPosts(User $user, int $page = 1, string $view = 'algo'): \Illuminate\Contracts\Pagination\Paginator
+    public function getFeedPosts(User $user, int $page = 1, string $view = 'algo', ?string $sujet = null): \Illuminate\Contracts\Pagination\Paginator
     {
         $q = $this->candidates($user)
             ->with(['user', 'media', 'poll.options', 'postable', 'sharedPost.user', 'sharedPost.media']);
+        // Fil filtré par sujet (Sport, Musique, Business…) : le sujet est choisi par l'auteur au moment de publier
+        if ($sujet && isset(config('targeting.interests')[$sujet])) {
+            $q->where('posts.category', $sujet);
+        }
         if ($view === 'chrono') {
             $q->orderByRaw('COALESCE(posts.published_at, posts.created_at) DESC')->orderByDesc('posts.id');
         } else {

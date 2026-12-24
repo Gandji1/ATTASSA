@@ -85,6 +85,16 @@
         <a href="/?view=chrono" class="btn {{ ($view ?? 'algo') === 'chrono' ? 'btn-primary' : 'btn-ghost' }} btn-sm flex-1"><x-icon name="clock" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Récent</a>
     </div>
 
+    {{-- Sujets : Sport, Musique, Business… On touche un sujet et le fil ne montre plus que celui-là. --}}
+    @if(! empty($sujets))
+    <div class="flex gap-1.5 overflow-x-auto hide-scroll pb-1 mb-4">
+        <a href="/?view={{ $view ?? 'algo' }}" class="quick-ask {{ empty($sujet) ? 'is-on' : '' }}" style="flex:none">Tout</a>
+        @foreach($sujets as $cle => $nom)
+        <a href="/?view={{ $view ?? 'algo' }}&sujet={{ $cle }}" class="quick-ask {{ ($sujet ?? null) === $cle ? 'is-on' : '' }}" style="flex:none">{{ $nom }}</a>
+        @endforeach
+    </div>
+    @endif
+
     {{-- Fil des publications --}}
     <div id="feed-list" class="space-y-4">
         @forelse($posts as $post)
@@ -123,7 +133,7 @@
     {{-- Pagination infinie --}}
     @if(method_exists($posts,'hasMorePages') && $posts->hasMorePages())
     <div id="feed-sentinel" class="text-center mt-6" x-data="{loading:false, page:{{ $posts->currentPage()+1 }}, done:false, seen:@js($posts->pluck('id')->all())}"
-         x-intersect="if(loading||done)return;loading=true;fetch('/feed/more?view={{ $view ?? 'algo' }}&page='+page,{headers:{'Accept':'application/json'}}).then(r=>r.json()).then(d=>{(d.data||[]).forEach(p=>{if(p.id!=='ad'){if(seen.includes(p.id))return;seen.push(p.id)}const el=document.createElement('div');el.innerHTML=p.html||'';if(el.firstElementChild)document.getElementById('feed-list').appendChild(el.firstElementChild)});if(d.current_page>=d.last_page)done=true;else page=d.current_page+1;loading=false}).catch(()=>{loading=false})">
+         x-intersect="if(loading||done)return;loading=true;fetch('/feed/more?view={{ $view ?? 'algo' }}&sujet={{ $sujet ?? '' }}&page='+page,{headers:{'Accept':'application/json'}}).then(r=>r.json()).then(d=>{(d.data||[]).forEach(p=>{if(p.id!=='ad'){if(seen.includes(p.id))return;seen.push(p.id)}const el=document.createElement('div');el.innerHTML=p.html||'';if(el.firstElementChild)document.getElementById('feed-list').appendChild(el.firstElementChild)});if(d.current_page>=d.last_page)done=true;else page=d.current_page+1;loading=false}).catch(()=>{loading=false})">
         <div x-show="loading" class="flex justify-center py-6">
             <div class="spinner" style="width:2rem;height:2rem;border-width:3px"></div>
         </div>

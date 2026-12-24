@@ -16,7 +16,8 @@ class MarketplaceController extends Controller
 {
     public const CATEGORIES = [
         'vehicles'=>'Véhicules','property'=>'Immobilier','electronics'=>'Électronique','fashion'=>'Mode',
-        'home'=>'Maison & jardin','hobbies'=>'Loisirs','family'=>'Famille','services'=>'Services','other'=>'Autres',
+        'home'=>'Maison & jardin','sports'=>'Sport et fitness','hobbies'=>'Loisirs','family'=>'Famille',
+        'agriculture'=>'Agriculture et élevage','food'=>'Alimentation','beauty'=>'Beauté et santé','services'=>'Services','other'=>'Autres',
     ];
     public const CONDITIONS = ['new'=>'Neuf','like_new'=>'Comme neuf','good'=>'Bon état','fair'=>'État correct','poor'=>'À rénover'];
     public const SORTS = ['relevant' => 'Pour vous (populaires et récentes)', 'recent' => 'Plus récentes', 'price_asc' => 'Prix croissant', 'price_desc' => 'Prix décroissant'];

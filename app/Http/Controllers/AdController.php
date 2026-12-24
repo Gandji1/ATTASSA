@@ -199,6 +199,8 @@ class AdController extends Controller
             'audience.regions' => 'nullable|array|max:20', 'audience.regions.*' => 'string|max:30',
             'audience.categories' => 'nullable|array|max:10', 'audience.categories.*' => 'string|max:30',
             'audience.interests' => 'nullable|array|max:12', 'audience.interests.*' => 'string|max:30',
+            'objective'    => 'nullable|in:'.implode(',', array_keys(\App\Services\Ads\AdService::OBJECTIFS)),
+            'reach_goal'   => 'nullable|integer|min:1|max:5000000',
             'whatsapp_number'  => 'nullable|string|max:30',
             'whatsapp_message' => 'nullable|string|max:160',
         ];
@@ -209,8 +211,8 @@ class AdController extends Controller
         abort_if($post->attachable_type === \App\Models\MarketplaceListing::class, 422, 'Pour booster une annonce, ouvrez-la sur Marketplace et appuyez sur « Booster cette annonce ».');
         $validated = $request->validate($this->boostRules());
         $wa = $this->cleanWhatsapp($validated['whatsapp_number'] ?? null);
-        $boost = $ads->createBoost(Auth::user(), $post, (float) $validated['budget'], (int) ($validated['duration_minutes'] ?? ($validated['duration_days'] * 1440)), $validated['audience'] ?? null, $wa, $wa ? $this->cleanMessage($validated['whatsapp_message'] ?? null) : null);
-        return response()->json($boost->only(['id','status','budget','duration_days','duration_minutes','starts_at','ends_at']), 201);
+        $boost = $ads->createBoost(Auth::user(), $post, (float) $validated['budget'], (int) ($validated['duration_minutes'] ?? ($validated['duration_days'] * 1440)), $validated['audience'] ?? null, $wa, $wa ? $this->cleanMessage($validated['whatsapp_message'] ?? null) : null, null, $validated['objective'] ?? null, isset($validated['reach_goal']) ? (int) $validated['reach_goal'] : null);
+        return response()->json($boost->only(['id','status','budget','duration_days','duration_minutes','starts_at','ends_at','topups_count']), 201);
     }
 
     /**
@@ -226,12 +228,12 @@ class AdController extends Controller
         $post = $feed->publish($listing, false, true);
         abort_unless($post, 422, 'Cette annonce ne peut pas être diffusée dans le fil.');
         try {
-            $boost = $ads->createBoost(Auth::user(), $post, (float) $validated['budget'], (int) ($validated['duration_minutes'] ?? ($validated['duration_days'] * 1440)), $validated['audience'] ?? null, $wa, $wa ? $this->cleanMessage($validated['whatsapp_message'] ?? null) : null, $listing->id);
+            $boost = $ads->createBoost(Auth::user(), $post, (float) $validated['budget'], (int) ($validated['duration_minutes'] ?? ($validated['duration_days'] * 1440)), $validated['audience'] ?? null, $wa, $wa ? $this->cleanMessage($validated['whatsapp_message'] ?? null) : null, $listing->id, $validated['objective'] ?? null, isset($validated['reach_goal']) ? (int) $validated['reach_goal'] : null);
         } catch (\Throwable $e) {
             if (! $listing->hasLiveBoost()) $feed->retract($listing);   // le boost n'a pas démarré : la carte ne reste pas dans le fil
             throw $e;
         }
-        return response()->json($boost->only(['id','status','budget','duration_days','duration_minutes','starts_at','ends_at']) + ['listing_id' => $listing->id], 201);
+        return response()->json($boost->only(['id','status','budget','duration_days','duration_minutes','starts_at','ends_at','topups_count']) + ['listing_id' => $listing->id], 201);
     }
 
     /** Numéro WhatsApp saisi → forme « +indicatif… » ; 422 si ce n'est pas un numéro. */
@@ -270,7 +272,34 @@ class AdController extends Controller
 
     /** Choix proposés dans le formulaire de boost (pays, régions, catégories de personnes, centres d'intérêt). */
     public function targetingOptions() {
-        return response()->json(\App\Services\Ads\AudienceTargeting::options());
+        return response()->json(\App\Services\Ads\AudienceTargeting::options() + [
+            'objectives' => collect(AdService::OBJECTIFS)->map(fn ($v, $k) => ['key' => $k, 'label' => $v[0], 'hint' => $v[1]])->values()->all(),
+            'cpm'        => (float) config('monetization.ads.cpm'),
+        ]);
+    }
+
+    /**
+     * Boost déjà en cours sur cette publication : la fenêtre de boost s'en sert pour annoncer que le budget
+     * et la durée vont s'ajouter à ce qui reste, au lieu de laisser croire qu'un second boost démarre de zéro.
+     */
+    public function boostEnCours(Post $post) {
+        abort_unless($post->user_id === Auth::id(), 403);
+        $b = \App\Models\PostBoost::where('post_id', $post->id)
+            ->whereIn('status', ['active', 'paused', 'pending_review'])->orderByDesc('id')->first();
+        if (! $b) return response()->json(['en_cours' => false]);
+
+        $restant = $b->ends_at ? max(0, (int) now()->diffInMinutes($b->ends_at, false)) : 0;
+        return response()->json([
+            'en_cours'     => true,
+            'statut'       => $b->status,
+            'budget'       => (float) $b->budget_held,
+            'depense'      => (float) $b->spent,
+            'minutes_restantes' => $restant,
+            'fin'          => $b->ends_at?->toIso8601String(),
+            'rechargements' => (int) $b->topups_count,
+            'objectif'     => $b->objective,
+            'audience'     => $b->audience,
+        ]);
     }
 
     /** Taille estimée de l'audience pour un ciblage donné (affichée en direct dans le formulaire de boost). */

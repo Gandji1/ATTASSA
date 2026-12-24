@@ -120,6 +120,25 @@ class MessagerieTest extends TestCase
         $this->actingAs($a)->get("/messages/{$c->id}")->assertOk()->assertSee('messenger(');
     }
 
+    public function test_un_message_vocal_part_en_audio_avec_sa_duree(): void
+    {
+        [$a, , $c] = $this->duo();
+        \Illuminate\Support\Facades\Storage::fake(media_disk());
+
+        // Le navigateur envoie un .webm : c'est une extension vidéo, mais le type MIME dit « audio »
+        $r = $this->actingAs($a)->postJson('/messages', [
+            'conversation_id' => $c->id,
+            'attachments'     => [\Illuminate\Http\UploadedFile::fake()->createWithContent('vocal-1.webm', 'son')->mimeType('audio/webm')],
+            'duration'        => 12,
+        ])->assertCreated();
+
+        $this->assertEquals('audio', $r->json('type'), 'un vocal est lu comme un son, pas comme une vidéo');
+        $this->assertEquals(12, $r->json('duration'));
+        $this->assertDatabaseHas('messages', ['conversation_id' => $c->id, 'type' => 'audio', 'duration' => 12]);
+        // Le bouton micro est bien dans la conversation
+        $this->actingAs($a)->get("/messages/{$c->id}")->assertOk()->assertSee('vocDemarrer()', false);
+    }
+
     public function test_reglage_accuses_de_lecture(): void
     {
         [$a] = $this->duo();

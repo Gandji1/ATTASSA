@@ -33,6 +33,23 @@
         </div>
         <p x-show="$store.outbox.count === 0" x-cloak class="text-xs text-muted">Rien n'attend d'être envoyé.</p>
 
+        @auth
+        {{-- Économie de données : on voit tout de suite si le mode est actif, et on le bascule d'ici --}}
+        <form method="POST" action="{{ route('economie-donnees') }}" class="border-t pt-2" style="border-color:var(--c-border)">
+            @csrf
+            <input type="hidden" name="actif" value="{{ auth()->user()->data_saver ? 0 : 1 }}">
+            <div class="flex items-center gap-2">
+                <span class="text-xs flex-1">Économie de données :
+                    <b>{{ auth()->user()->data_saver ? 'activée' : 'désactivée' }}</b>
+                </span>
+                <button type="submit" class="text-xs text-primary hover:underline">{{ auth()->user()->data_saver ? 'Désactiver' : 'Activer' }}</button>
+            </div>
+            @if(auth()->user()->data_saver)
+            <p class="text-[11px] text-muted mt-1">Les vidéos ne démarrent plus toutes seules et rien n'est préchargé.</p>
+            @endif
+        </form>
+        @endauth
+
         {{-- Contenu gardé pour la lecture hors ligne --}}
         <div class="text-xs text-muted border-t pt-2" style="border-color:var(--c-border)" x-show="$store.offline.supported">
             <span x-text="$store.offline.pages"></span> page(s) et <span x-text="$store.offline.media"></span> média(s) gardés

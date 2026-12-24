@@ -19,7 +19,7 @@
     {{-- Filtres de type --}}
     @if($q)
     <div class="flex gap-2 mb-6 overflow-x-auto no-scroll pb-1">
-        @foreach(['all'=>'Tout','products'=>'Produits','people'=>'Personnes','pages'=>'Pages','groups'=>'Groupes','posts'=>'Publications','hashtags'=>'Hashtags'] as $t=>$label)
+        @foreach(['all'=>'Tout','products'=>'Produits','people'=>'Personnes','pages'=>'Pages','groups'=>'Groupes','posts'=>'Publications','videos'=>'Vidéos','events'=>'Événements','jobs'=>'Emplois','hashtags'=>'Hashtags'] as $t=>$label)
         <a href="/search?q={{ urlencode($q) }}&type={{ $t }}"
            class="btn btn-sm flex-shrink-0 {{ $type===$t ? 'btn-primary' : 'btn-ghost' }}">{{ $label }}</a>
         @endforeach
@@ -153,6 +153,57 @@
         <div class="space-y-4">
             @foreach($results['posts'] as $post)
                 @include('components.post-card', ['post' => $post])
+            @endforeach
+        </div>
+    </div>
+    @endif
+
+    {{-- Vidéos --}}
+    @if($results['reels']->count())
+    <div class="card card-body mb-4">
+        <h3 class="font-bold mb-3"><x-icon name="video" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Vidéos</h3>
+        <div class="grid grid-cols-3 gap-2">
+            @foreach($results['reels'] as $reel)
+            <a href="{{ route('reels.index', ['start' => $reel->id]) }}" class="block rounded-lg overflow-hidden" style="background:var(--c-hover)">
+                <img src="{{ $reel->thumbnail_url ?? asset('images/placeholder.svg') }}" alt="" class="w-full object-cover" style="aspect-ratio:9/16" loading="lazy">
+                <span class="block text-[11px] p-1 truncate">{{ \Illuminate\Support\Str::limit(strip_tags($reel->post?->content ?? $reel->audio_name ?? 'Vidéo'), 30) }}</span>
+            </a>
+            @endforeach
+        </div>
+    </div>
+    @endif
+
+    {{-- Événements --}}
+    @if($results['events']->count())
+    <div class="card card-body mb-4">
+        <h3 class="font-bold mb-3"><x-icon name="calendar" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Événements</h3>
+        <div class="space-y-3">
+            @foreach($results['events'] as $ev)
+            <div class="flex items-center gap-3">
+                <div class="min-w-0 flex-1">
+                    <a href="{{ route('events.show', $ev->slug ?? $ev->id) }}" class="font-semibold hover:underline truncate-1">{{ $ev->title }}</a>
+                    <p class="text-xs text-muted">{{ $ev->starts_at?->translatedFormat('d/m/Y à H:i') }}@if($ev->location_name) · {{ $ev->location_name }}@endif</p>
+                </div>
+                <a href="{{ route('events.show', $ev->slug ?? $ev->id) }}" class="btn btn-ghost btn-sm">Voir</a>
+            </div>
+            @endforeach
+        </div>
+    </div>
+    @endif
+
+    {{-- Emplois --}}
+    @if($results['jobs']->count())
+    <div class="card card-body mb-4">
+        <h3 class="font-bold mb-3"><x-icon name="briefcase" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Offres d'emploi</h3>
+        <div class="space-y-3">
+            @foreach($results['jobs'] as $job)
+            <div class="flex items-center gap-3">
+                <div class="min-w-0 flex-1">
+                    <a href="{{ route('jobs.show', $job->id) }}" class="font-semibold hover:underline truncate-1">{{ $job->title }}</a>
+                    <p class="text-xs text-muted">{{ $job->page?->name ?? '' }}@if($job->location) · {{ $job->location }}@endif @if($job->is_remote) · à distance @endif</p>
+                </div>
+                <a href="{{ route('jobs.show', $job->id) }}" class="btn btn-ghost btn-sm">Voir</a>
+            </div>
             @endforeach
         </div>
     </div>

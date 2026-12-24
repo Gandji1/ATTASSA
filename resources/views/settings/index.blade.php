@@ -76,8 +76,28 @@
             </div>
 
             {{-- Mode hors ligne --}}
-            <div x-show="tab==='offline'" x-cloak>
+            <div x-show="tab==='offline'" x-cloak class="space-y-4">
                 @include('settings._offline')
+
+                {{-- Économie de données : Internet coûte cher, ce réglage le fait sentir tout de suite --}}
+                <div class="card card-body space-y-3">
+                    <h2 class="text-lg font-bold border-b pb-3" style="border-color:var(--c-border)">Économiser mes données</h2>
+                    <p class="text-sm text-muted">
+                        Quand ce mode est activé : aucune vidéo ne démarre toute seule dans le fil (vous touchez
+                        celle que vous voulez voir), rien n'est préchargé à l'avance, et les images arrivent en
+                        version légère. Vos vidéos déjà vues restent lisibles hors connexion.
+                    </p>
+                    <form method="POST" action="{{ route('economie-donnees') }}">
+                        @csrf
+                        <input type="hidden" name="actif" value="{{ $u->data_saver ? 0 : 1 }}">
+                        @if($u->data_saver)
+                        <p class="text-sm mb-2"><b>Activé.</b> Vous dépensez le minimum de forfait.</p>
+                        <button type="submit" class="btn btn-ghost">Désactiver l'économie de données</button>
+                        @else
+                        <button type="submit" class="btn btn-primary">Activer l'économie de données</button>
+                        @endif
+                    </form>
+                </div>
             </div>
 
             {{-- Sécurité --}}

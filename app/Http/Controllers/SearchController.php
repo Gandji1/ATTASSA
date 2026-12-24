@@ -17,9 +17,9 @@ class SearchController extends Controller
         $q    = $request->string('q')->trim()->toString();
         $type = $request->string('type', 'all')->toString();
 
-        $results = ['listings'=>collect(),'users'=>collect(),'pages'=>collect(),'groups'=>collect(),'hashtags'=>collect(),'posts'=>collect()];
+        $results = ['listings'=>collect(),'users'=>collect(),'pages'=>collect(),'groups'=>collect(),'hashtags'=>collect(),'posts'=>collect(),'reels'=>collect(),'events'=>collect(),'jobs'=>collect()];
 
-        $type = in_array($type, ['all','products','people','pages','groups','hashtags','posts'], true) ? $type : 'all';
+        $type = in_array($type, ['all','products','people','pages','groups','hashtags','posts','videos','events','jobs'], true) ? $type : 'all';
         $q = mb_substr($q, 0, 100);
 
         if ($q) {
@@ -53,6 +53,28 @@ class SearchController extends Controller
                     ->get();
                 $posts->each->markSeenBy(Auth::user());   // issues de visibleTo
                 $results['posts'] = app(\App\Services\FeedService::class)->decorateCollection($posts, Auth::user());
+            }
+
+            // Vidéos : le texte d'un reel est celui de sa publication, et on ne montre que le visible
+            if (in_array($type, ['all','videos'])) {
+                $motif = '%'.addcslashes($q, '%_\\').'%';
+                $results['reels'] = \App\Models\Reel::visibleTo(Auth::user())
+                    ->where(fn ($w) => $w->whereHas('post', fn ($p) => $p->whereLike('posts.content', $motif))
+                        ->orWhereLike('reels.audio_name', $motif)
+                        ->orWhereLike('reels.audio_artist', $motif))
+                    ->with('user', 'post')->orderByDesc('reels.created_at')
+                    ->limit($type === 'videos' ? 24 : 6)->get();
+            }
+            if (in_array($type, ['all','events'])) {
+                $results['events'] = \App\Models\Event::visibleTo(Auth::user())
+                    ->where(fn ($w) => $w->whereLike('events.title', "%{$q}%")->orWhereLike('events.location_name', "%{$q}%"))
+                    ->where('events.is_cancelled', false)
+                    ->orderBy('events.starts_at')->limit($type === 'events' ? 20 : 5)->get();
+            }
+            if (in_array($type, ['all','jobs'])) {
+                $results['jobs'] = \App\Models\Job::visibleTo(Auth::user())->open()
+                    ->where(fn ($w) => $w->whereLike('jobs_postings.title', "%{$q}%")->orWhereLike('jobs_postings.location', "%{$q}%"))
+                    ->with('page')->orderByDesc('jobs_postings.created_at')->limit($type === 'jobs' ? 20 : 5)->get();
             }
         }
 

@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 class Post extends Model {
     use HasFactory, SoftDeletes, \App\Models\Concerns\ScopesPostVisibility;
     protected $fillable = [
-        'user_id','postable_type','postable_id','content','type','privacy',
+        'user_id','postable_type','postable_id','content','type','category','privacy',
         'privacy_custom','background_color','feeling','feeling_emoji','activity',
         'location_name','location_lat','location_lng','link_url','link_title',
         'link_description','link_image','shared_post_id','shared_message',

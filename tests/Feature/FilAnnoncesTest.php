@@ -88,13 +88,17 @@ class FilAnnoncesTest extends TestCase
         $this->actingAs($vendeur)->get(route('ads.boosts'))->assertOk()->assertSee(route('marketplace.show', $id), false);
     }
 
-    public function test_seul_le_vendeur_booste_son_annonce_en_ligne_et_une_seule_fois(): void
+    public function test_seul_le_vendeur_booste_son_annonce_et_un_second_paiement_recharge_le_meme_boost(): void
     {
         $vendeur = $this->avecSolde($this->membre()); $autre = $this->avecSolde($this->membre());
         $id = $this->publierAnnonce($vendeur);
         $this->actingAs($autre)->postJson('/marketplace/'.$id.'/boost', ['budget' => 100, 'duration_minutes' => 60])->assertForbidden();
-        $this->actingAs($vendeur)->postJson('/marketplace/'.$id.'/boost', ['budget' => 100, 'duration_minutes' => 60])->assertCreated();
-        $this->actingAs($vendeur)->postJson('/marketplace/'.$id.'/boost', ['budget' => 100, 'duration_minutes' => 60])->assertStatus(409);
+        $r1 = $this->actingAs($vendeur)->postJson('/marketplace/'.$id.'/boost', ['budget' => 100, 'duration_minutes' => 60])->assertCreated();
+        // Rebooster pendant la diffusion : accepté, le temps et le budget s'ajoutent, sans seconde carte dans le fil
+        $r2 = $this->actingAs($vendeur)->postJson('/marketplace/'.$id.'/boost', ['budget' => 100, 'duration_minutes' => 60])->assertCreated();
+        $this->assertEquals($r1->json('id'), $r2->json('id'));
+        $this->assertEquals(1, $r2->json('topups_count'));
+        $this->assertEquals(120, \App\Models\PostBoost::findOrFail($r1->json('id'))->durationMinutes());
         $this->assertSame(1, Post::where('attachable_type', MarketplaceListing::class)->count());
 
         $id2 = $this->publierAnnonce($vendeur, 'Table');

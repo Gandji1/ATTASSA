@@ -31,7 +31,12 @@
                 <p class="text-xs text-muted mt-0.5">{{ number_format($b->budget,0,',',' ') }} XOF · {{ $b->durationLabel() }}
                     @if($b->status==='active' && $b->ends_at) · fin {{ $b->ends_at->diffForHumans() }} @endif
                     @if($b->status==='pending_review') · examiné par l'équipe sous peu @endif
-                    @if($b->rejection_reason) · {{ $b->rejection_reason }} @endif</p>
+                    @if($b->rejection_reason) · {{ $b->rejection_reason }} @endif
+                    @if($b->topups_count) · rechargé {{ $b->topups_count }} fois @endif</p>
+                @if($b->objective && isset(\App\Services\Ads\AdService::OBJECTIFS[$b->objective]))
+                <p class="text-xs text-muted mt-0.5">Objectif : {{ \App\Services\Ads\AdService::OBJECTIFS[$b->objective][0] }}
+                    @if($b->reach_goal) · {{ number_format($b->reach_goal, 0, ',', ' ') }} personnes visées @endif</p>
+                @endif
                 <p class="text-xs text-muted mt-0.5"><x-icon name="users" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Public : {{ \App\Services\Ads\AudienceTargeting::summary($b->audience) }}</p>
             </div>
             <span class="badge {{ $classe }}">{{ $libelle }}</span>
