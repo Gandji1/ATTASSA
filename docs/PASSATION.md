@@ -36,6 +36,44 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2027-02-03 — Consommation de données divisée par six (retour des utilisateurs : « les MO coûtent trop cher »)
+
+**Fait et déployé** (commit `8d40bf9`) — mesures faites au navigateur, écran mobile, membre connecté :
+
+| Page | Avant | Après |
+|---|---|---|
+| Fil (1re ouverture) | 6 545 ko / 40 requêtes | 1 078 ko / 19 requêtes |
+| Fil, HTML seul (compressé) | 146 ko | ~70 ko |
+| Reels | 5 280 ko | 1 200 ko |
+| Marketplace, Messagerie, Portefeuille | ~825 ko | ~781 ko |
+
+Ce qui a changé :
+- **Icônes** : les 611 `<svg>` recopiés dans la page sont remplacés par une planche unique
+  (`resources/views/partials/icon-sprite.blade.php`, 105 symboles) + `<use href="#i-…">`, et les attributs
+  de dessin sont passés dans la classe CSS `.ico`. HTML du fil : 854 ko → 727 ko bruts, 146 → 80,6 ko compressés.
+- **Images allégées à la taille affichée** : `media_apercu()` (`app/Support/helpers.php`) + route publique
+  `GET /apercu/{taille}/{chemin}` (`MediaApercuController`) fabriquent une fois une version WebP
+  (avatar 256 px, vignette 480 px, moyen 1080 px, qualité 72) puis redirigent vers le fichier du disque média.
+  Exemple réel : un avatar de 48 ko tombe à 2,9 ko. L'existence du dérivé est mise en cache 6 h.
+  Les modèles (User, Page, Group, Event, Conversation, StoryHighlight, PostMedia, MarketplaceImage) renvoient
+  ces adresses ; `avatar_complet_url` garde l'original.
+- **Vidéos du fil** : `preload="none"` quand il y a une vignette, pas de lecture automatique si le navigateur
+  signale « économiseur de données » ou une connexion 2G/3G, et le préchargement hors ligne est réservé au Wi-Fi.
+- **Fil** : 8 publications par page au lieu de 15 (5 en mode économie).
+- **Mode économie par défaut** pour tout nouveau compte, et bandeau unique (`partials/economie-prompt.blade.php`)
+  qui le propose aux comptes déjà créés (« Plus tard » = sept jours).
+- **Sondages espacés** en mode économie (`window.attasaEconomie()`) : cloche 90 s → 300 s, appels entrants 15 s → 60 s,
+  membres connectés d'un groupe 60 s → 180 s. L'invite d'installation ne charge plus l'icône de 42 ko sur chaque page.
+- **nginx** : `/storage/` en cache 1 an immuable, gzip niveau 6 dès 256 octets, manifeste et wasm compressés.
+- **Applications** : le job « Publication » du workflow Applications publie désormais ce qui a été construit même
+  si une plateforme échoue (le runner macOS a été annulé sur l'exécution 51631916969, ce qui bloquait tout).
+
+**Reste à faire** : relancer `apps.yml` sur l'étiquette v1.0.0 pour attacher les fichiers à la release
+(macOS à surveiller), et fournir les 4 secrets de signature Android (`ANDROID_KEYSTORE_BASE64`,
+`ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`) pour l'APK/AAB signés.
+
+**Par où commencer** : `docs/PASSATION.md`, puis vérifier le poids des pages avec un navigateur sur le fil.
+
 ### 2027-02-02 — Traduction anglaise complète de l'interface
 
 **Fait et poussé** (commit à la fin de l'entrée) :
