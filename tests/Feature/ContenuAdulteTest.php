@@ -140,4 +140,26 @@ class ContenuAdulteTest extends TestCase
         $this->actingAs($auteur)->postJson('/posts/'.$p->id.'/boost', ['budget' => 500, 'duration_days' => 2])
             ->assertStatus(422)->assertJsonPath('message', "Une publication réservée aux adultes ne peut pas être boostée : elle n'est jamais diffusée publiquement.");
     }
+
+    public function test_un_mot_cle_reference_les_contenus_adultes_meme_sans_le_mot_dans_le_texte(): void
+    {
+        $auteur = \App\Models\User::factory()->create();
+        $lecteur = \App\Models\User::factory()->create();
+        $post = $auteur->posts()->create([
+            'content' => 'Soirée privée à la maison', 'type' => 'text', 'privacy' => 'public', 'published_at' => now(),
+            'postable_type' => \App\Models\User::class, 'postable_id' => $auteur->id,
+        ]);
+        app(\App\Services\ContenuAdulte::class)->marquer($post, true);
+
+        // « porno » ne figure pas dans le texte : le contenu est tout de même référencé, mais masqué
+        $this->actingAs($lecteur)->get('/search?q=porno')
+            ->assertSee('data-adulte-masques', false)
+            ->assertDontSee('Soirée privée à la maison');
+
+        // Une fois la majorité confirmée, il sort dans les résultats
+        $lecteur->forceFill(['adult_opt_in' => true, 'adult_confirmed_at' => now()])->save();
+        $this->actingAs($lecteur)->get('/search?q=porno')
+            ->assertSee('Soirée privée à la maison')
+            ->assertDontSee('data-adulte-masques', false);
+    }
 }

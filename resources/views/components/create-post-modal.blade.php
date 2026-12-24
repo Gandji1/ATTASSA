@@ -117,30 +117,27 @@
 
                 {{-- Photos : sélection de fichiers --}}
                 <div x-show="tab==='photo'" x-cloak>
-                    <div x-show="!files.length"
-                         @click="$refs.photoInput.click()"
-                         @dragover.prevent @dragenter.prevent="$el.classList.add('border-primary')"
-                         @dragleave="$el.classList.remove('border-primary')"
-                         @drop.prevent="onFileChange({target:{files:$event.dataTransfer.files}})"
-                         class="border-2 border-dashed rounded-xl p-8 text-center cursor-pointer hover:border-primary hover:bg-primary/5 transition-all mt-2"
-                         style="border-color:var(--c-border)">
-                        <x-icon name="image" class="w-10 h-10 mx-auto mb-2 text-green-600" :stroke="1.5" />
-                        <p class="font-semibold text-sm">Ouvrir la galerie</p>
-                        <p class="text-xs text-muted mt-1">JPG · PNG · GIF · WebP · jusqu'à {{ \App\Services\MediaService::limits()['files'] }} fichiers</p>
-                    </div>
                     <input x-ref="photoInput" type="file" accept="image/*" multiple class="hidden" @change="onFileChange($event)">
                     <input x-ref="photoCapture" type="file" accept="image/*" capture="environment" class="hidden" @change="onFileChange($event)">
-                    {{-- La galerie s'ouvre toute seule depuis le raccourci du fil : l'appareil photo reste visible ici --}}
+
+                    {{-- Premier cadre : enregistrement direct (appareil photo) ; second : parcourir la galerie --}}
                     <div x-show="!files.length" class="grid grid-cols-2 gap-2 mt-2">
                         <button type="button" @click="$refs.photoCapture.click()" data-photo-camera
-                                class="rounded-xl border p-3 text-sm font-semibold flex items-center justify-center gap-2 hover:border-primary hover:bg-primary/5 transition"
+                                class="rounded-xl border-2 border-dashed p-5 text-center hover:border-primary hover:bg-primary/5 transition"
                                 style="border-color:var(--c-border)">
-                            <x-icon name="camera" class="w-5 h-5 text-red-500" :stroke="1.5" /> Prendre une photo
+                            <x-icon name="camera" class="w-9 h-9 mx-auto mb-2 text-red-500" :stroke="1.5" />
+                            <p class="font-semibold text-sm">Enregistrement direct</p>
+                            <p class="text-xs text-muted mt-1">Avec l'appareil photo</p>
                         </button>
-                        <button type="button" @click="$refs.photoInput.click()"
-                                class="rounded-xl border p-3 text-sm font-semibold flex items-center justify-center gap-2 hover:border-primary hover:bg-primary/5 transition"
+                        <button type="button" @click="$refs.photoInput.click()" data-photo-galerie
+                                @dragover.prevent @dragenter.prevent="$el.classList.add('border-primary')"
+                                @dragleave="$el.classList.remove('border-primary')"
+                                @drop.prevent="onFileChange({target:{files:$event.dataTransfer.files}})"
+                                class="rounded-xl border-2 border-dashed p-5 text-center hover:border-primary hover:bg-primary/5 transition"
                                 style="border-color:var(--c-border)">
-                            <x-icon name="image" class="w-5 h-5 text-green-600" :stroke="1.5" /> Galerie
+                            <x-icon name="image" class="w-9 h-9 mx-auto mb-2 text-green-600" :stroke="1.5" />
+                            <p class="font-semibold text-sm">Parcourir</p>
+                            <p class="text-xs text-muted mt-1">Galerie · jusqu'à {{ \App\Services\MediaService::limits()['files'] }} fichiers</p>
                         </button>
                     </div>
                     <div x-show="files.length && type==='photo'" class="mt-3 grid gap-2" :class="previews.length===1?'grid-cols-1':previews.length===2?'grid-cols-2':'grid-cols-3'" x-cloak>
@@ -164,13 +161,13 @@
                     <div x-show="rec.state==='idle' && !files.length" class="grid grid-cols-2 gap-2" data-video-choix>
                         <button type="button" @click="openRecorder('video')" class="rounded-xl border-2 border-dashed p-5 text-center hover:border-primary hover:bg-primary/5 transition" style="border-color:var(--c-border)">
                             <x-icon name="record" class="w-9 h-9 mx-auto mb-2 text-red-500" :stroke="1.5" />
-                            <p class="font-semibold text-sm">Enregistrer</p>
+                            <p class="font-semibold text-sm">Enregistrement direct</p>
                             <p class="text-xs text-muted mt-1">Avec la caméra de cet appareil</p>
                         </button>
                         <button type="button" @click="$refs.videoInput.click()" class="rounded-xl border-2 border-dashed p-5 text-center hover:border-primary hover:bg-primary/5 transition" style="border-color:var(--c-border)">
                             <x-icon name="upload" class="w-9 h-9 mx-auto mb-2 text-muted" :stroke="1.5" />
-                            <p class="font-semibold text-sm">Galerie</p>
-                            <p class="text-xs text-muted mt-1">Plusieurs vidéos possibles</p>
+                            <p class="font-semibold text-sm">Parcourir</p>
+                            <p class="text-xs text-muted mt-1">Galerie · plusieurs vidéos possibles</p>
                         </button>
                         <a href="{{ route('reels.create') }}" class="col-span-2 flex items-center gap-3 rounded-xl p-3 bg-hover hover:bg-primary/5 transition text-sm" data-open-studio>
                             <span class="w-10 h-10 rounded-full bg-primary/10 text-primary flex items-center justify-center shrink-0"><x-icon name="sliders" class="w-5 h-5" /></span>
@@ -265,15 +262,15 @@
                     <input x-ref="coverInput" type="file" accept="image/*" class="hidden" @change="onCoverChange($event)">
 
                     <div x-show="rec.state==='idle' && !files.length" class="grid grid-cols-2 gap-2">
-                        <button type="button" @click="$refs.audioInput.click()" class="rounded-xl border-2 border-dashed p-5 text-center hover:border-primary hover:bg-primary/5 transition" style="border-color:var(--c-border)">
-                            <x-icon name="music" class="w-9 h-9 mx-auto mb-2 text-purple-500" :stroke="1.5" />
-                            <p class="font-semibold text-sm">Choisir un fichier audio</p>
-                            <p class="text-xs text-muted mt-1">MP3 · WAV · M4A · AAC · OGG · FLAC…</p>
-                        </button>
                         <button type="button" @click="openRecorder('audio')" class="rounded-xl border-2 border-dashed p-5 text-center hover:border-primary hover:bg-primary/5 transition" style="border-color:var(--c-border)">
                             <x-icon name="mic" class="w-9 h-9 mx-auto mb-2 text-red-500" :stroke="1.5" />
-                            <p class="font-semibold text-sm">Enregistrer ma voix</p>
-                            <p class="text-xs text-muted mt-1">Avec le micro de cet appareil</p>
+                            <p class="font-semibold text-sm">Enregistrement direct</p>
+                            <p class="text-xs text-muted mt-1">Enregistrer ma voix avec le micro</p>
+                        </button>
+                        <button type="button" @click="$refs.audioInput.click()" class="rounded-xl border-2 border-dashed p-5 text-center hover:border-primary hover:bg-primary/5 transition" style="border-color:var(--c-border)">
+                            <x-icon name="music" class="w-9 h-9 mx-auto mb-2 text-purple-500" :stroke="1.5" />
+                            <p class="font-semibold text-sm">Parcourir</p>
+                            <p class="text-xs text-muted mt-1">MP3 · WAV · M4A · AAC · OGG · FLAC…</p>
                         </button>
                     </div>
 

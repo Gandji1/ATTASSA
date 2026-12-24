@@ -16,16 +16,26 @@
     {{-- Les deux sélecteurs : ouverts par le bouton, jamais affichés tels quels --}}
     <input x-ref="photoInput" type="file" accept="image/*" multiple class="hidden" @change="ajouter($event)" aria-label="Choisir des photos dans la galerie">
     <input x-ref="videoInput" type="file" accept="video/mp4,video/webm,video/quicktime" multiple class="hidden" @change="ajouter($event)" aria-label="Choisir des vidéos dans la galerie">
+    <input x-ref="photoCapture" type="file" accept="image/*" capture="environment" class="hidden" @change="ajouter($event)" aria-label="Prendre une photo">
+    <input x-ref="videoCapture" type="file" accept="video/*" capture="environment" class="hidden" @change="ajouter($event)" aria-label="Filmer une vidéo">
 
     <form class="space-y-3" @submit.prevent="publier()">
         <div x-show="type!=='text'">
-            {{-- Rien de choisi : grande zone qui ouvre la galerie --}}
-            <button type="button" x-show="!items.length" @click="ouvrirGalerie()"
-                    class="w-full border-2 border-dashed rounded-xl p-8 text-center hover:border-primary transition" style="border-color:var(--c-border)">
-                <x-icon name="image" class="w-10 h-10 mx-auto mb-2 text-green-600" :stroke="1.5" />
-                <span class="block font-semibold text-sm">Ouvrir la galerie</span>
-                <span class="block text-xs text-muted mt-1" x-text="type==='video' ? 'Choisissez une ou plusieurs vidéos' : 'Choisissez une ou plusieurs photos'"></span>
-            </button>
+            {{-- Rien de choisi : enregistrement direct d'abord, puis la galerie --}}
+            <div x-show="!items.length" class="grid grid-cols-2 gap-2">
+                <button type="button" @click="enregistrerDirect()" data-story-direct
+                        class="border-2 border-dashed rounded-xl p-5 text-center hover:border-primary transition" style="border-color:var(--c-border)">
+                    <x-icon name="record" class="w-9 h-9 mx-auto mb-2 text-red-500" :stroke="1.5" />
+                    <span class="block font-semibold text-sm">Enregistrement direct</span>
+                    <span class="block text-xs text-muted mt-1" x-text="type==='video' ? 'Filmer avec la caméra' : 'Prendre une photo'"></span>
+                </button>
+                <button type="button" @click="ouvrirGalerie()" data-story-galerie
+                        class="border-2 border-dashed rounded-xl p-5 text-center hover:border-primary transition" style="border-color:var(--c-border)">
+                    <x-icon name="image" class="w-9 h-9 mx-auto mb-2 text-green-600" :stroke="1.5" />
+                    <span class="block font-semibold text-sm">Parcourir</span>
+                    <span class="block text-xs text-muted mt-1" x-text="type==='video' ? 'Une ou plusieurs vidéos' : 'Une ou plusieurs photos'"></span>
+                </button>
+            </div>
 
             {{-- Aperçus : une story sera publiée par fichier --}}
             <div x-show="items.length" class="grid grid-cols-3 gap-2" x-cloak>
@@ -72,6 +82,9 @@ function storyCreate() {
             if (this.type !== t && t !== 'text') this.items = [];   // on ne mélange pas photos et vidéos
             this.type = t;
             if (t !== 'text') this.ouvrirGalerie();
+        },
+        enregistrerDirect() {
+            (this.type === 'video' ? this.$refs.videoCapture : this.$refs.photoCapture)?.click();
         },
         ouvrirGalerie() {
             (this.type === 'video' ? this.$refs.videoInput : this.$refs.photoInput)?.click();

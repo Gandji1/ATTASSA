@@ -40,13 +40,28 @@
                 <div class="min-w-0">
                     <p class="font-semibold text-sm">Des contenus réservés aux adultes correspondent à cette recherche</p>
                     <p class="text-sm text-muted mt-1">Ils ne s'affichent jamais publiquement. Pour les voir dans vos résultats, confirmez que vous avez 18 ans ou plus ; vous pourrez les désactiver à tout moment.</p>
-                    <form method="POST" action="{{ route('contenu-adulte.activer') }}" class="mt-3">
+                    <form method="POST" action="{{ route('contenu-adulte.activer') }}" class="mt-3" id="form-adulte">
                         @csrf
                         <input type="hidden" name="retour" value="{{ url()->full() }}">
                         <button type="submit" class="btn btn-primary btn-sm">J'ai 18 ans ou plus, afficher ces contenus</button>
                     </form>
                 </div>
             </div>
+
+            {{-- Les contenus trouvés par ce mot-clé : masqués, ils s'ouvrent au toucher (après confirmation) --}}
+            @if(($adulteCaches ?? 0) > 0)
+                <p class="text-sm text-muted mt-4 mb-2">{{ $adulteCaches }} {{ \Illuminate\Support\Str::plural('contenu', $adulteCaches) }} {{ \Illuminate\Support\Str::plural('trouvé', $adulteCaches) }} pour « {{ $q }} » — touchez pour afficher :</p>
+                <div class="grid grid-cols-3 gap-2" data-adulte-masques>
+                    @for($i = 0; $i < min($adulteCaches, 6); $i++)
+                        <button type="submit" form="form-adulte"
+                                class="aspect-1-1 rounded-xl flex flex-col items-center justify-center gap-1.5 text-xs font-semibold border transition hover:border-primary"
+                                style="border-color:var(--c-border);background:repeating-linear-gradient(45deg,var(--c-hover),var(--c-hover) 10px,var(--c-card) 10px,var(--c-card) 20px);color:var(--c-muted)">
+                            <x-icon name="eye-off" class="w-6 h-6" />
+                            <span>18+</span>
+                        </button>
+                    @endfor
+                </div>
+            @endif
         </div>
         @endif
     @endif
@@ -75,7 +90,7 @@
     </div>
     @else
     {{-- Résultats --}}
-    @php $hasResults = collect($results)->flatten(1)->isNotEmpty(); @endphp
+    @php $hasResults = collect($results)->flatten(1)->isNotEmpty() || ($adulteCaches ?? 0) > 0; @endphp
     @if(!$hasResults)
     <div class="card text-center py-12 text-muted">
         <p class="text-lg font-semibold mb-2">Aucun résultat pour «&nbsp;{{ $q }}&nbsp;»</p>

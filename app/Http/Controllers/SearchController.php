@@ -22,6 +22,12 @@ class SearchController extends Controller
         $type = in_array($type, ['all','products','people','pages','groups','hashtags','posts','videos','events','jobs'], true) ? $type : 'all';
         $q = mb_substr($q, 0, 100);
 
+        // « porno », « sexuel », « vidéo intime »… : ces mots-clés référencent les contenus réservés aux
+        // adultes, même quand le mot ne figure pas dans le texte de la publication.
+        $adulte      = app(\App\Services\ContenuAdulte::class);
+        $motAdulte   = $q !== '' && $adulte->detecte($q);
+        $adulteActif = $adulte->accepte(Auth::user());
+
         if ($q) {
             // Historique : une seule ligne par requête (la plus récente remonte)
             SearchHistory::where('user_id', Auth::id())->where('query', $q)->delete();
@@ -46,7 +52,8 @@ class SearchController extends Controller
             if (in_array($type, ['all','posts'])) {
                 // Seulement ce que la personne a le droit de voir (blocages, amis, groupes, programmation…)
                 $posts = \App\Models\Post::visibleTo(Auth::user())->forViewer(Auth::user())
-                    ->whereLike('posts.content', '%'.addcslashes($q, '%_\\').'%')
+                    ->where(fn ($w) => $w->whereLike('posts.content', '%'.addcslashes($q, '%_\\').'%')
+                        ->when($motAdulte && $adulteActif, fn ($a) => $a->orWhere('posts.is_sensitive', true)))
                     ->with('user','media','poll.options','postable','sharedPost.user','sharedPost.media')
                     ->orderByRaw('COALESCE(posts.published_at, posts.created_at) DESC')
                     ->limit($type === 'posts' ? 30 : 10)
@@ -61,7 +68,9 @@ class SearchController extends Controller
                 $results['reels'] = \App\Models\Reel::visibleTo(Auth::user())
                     ->where(fn ($w) => $w->whereHas('post', fn ($p) => $p->whereLike('posts.content', $motif))
                         ->orWhereLike('reels.audio_name', $motif)
-                        ->orWhereLike('reels.audio_artist', $motif))
+                        ->orWhereLike('reels.audio_artist', $motif)
+                        ->when($motAdulte && $adulteActif,
+                            fn ($a) => $a->orWhereHas('post', fn ($p) => $p->where('posts.is_sensitive', true))))
                     ->with('user', 'post')->orderByDesc('reels.created_at')
                     ->limit($type === 'videos' ? 24 : 6)->get();
             }
@@ -82,11 +91,16 @@ class SearchController extends Controller
 
         // Mot-clé à caractère sexuel : les résultats réservés aux adultes ne sortent que pour les membres
         // majeurs qui les ont activés. Pour les autres, on dit que cela existe et comment l'activer.
-        $adulte        = app(\App\Services\ContenuAdulte::class);
-        $motAdulte     = $q !== '' && $adulte->detecte($q);
-        $adulteActif   = $adulte->accepte(Auth::user());
+        // Le mot-clé référence bien ces contenus : on annonce combien il y en a, sans rien dévoiler.
+        // Rien n'est montré tant que la personne n'a pas confirmé sa majorité — elle touche, et cela s'ouvre.
+        $adulteCaches = 0;
+        if ($motAdulte && ! $adulteActif && Auth::check()) {
+            $adulteCaches = \App\Models\Post::visibleTo(Auth::user(), true)
+                ->where('posts.is_sensitive', true)
+                ->count();
+        }
 
-        return view('search.index', compact('results','q','type','history','motAdulte','adulteActif'));
+        return view('search.index', compact('results','q','type','history','motAdulte','adulteActif','adulteCaches'));
     }
 
     /** Annonces visibles par le membre dont le titre, la description ou la catégorie contiennent TOUS les mots cherchés ; boostées d'abord. */
