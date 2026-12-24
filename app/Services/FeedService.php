@@ -181,7 +181,11 @@ class FeedService
         });
     }
 
-    /** Stories actives visibles par le membre : les siennes, celles de ses amis (privacy amis/public), hors blocages. */
+    /**
+     * Stories actives visibles par le membre : les siennes, celles de ses amis et de ses abonnements
+     * (amis/public), et TOUTES les stories publiques de la plateforme — un statut est fait pour être vu.
+     * Hors blocages et hors comptes mis en sourdine.
+     */
     public function getStories(User $user): \Illuminate\Support\Collection
     {
         // Les stories d'amis changent peu : 45 s de cache par membre (les siennes : invalidé à la publication)
@@ -191,25 +195,35 @@ class FeedService
     private function computeStories(User $user): \Illuminate\Support\Collection
     {
         $friendIds  = $this->friendIds($user);
+        $procheIds  = $friendIds->merge($this->followingIds($user))->unique();
         $blockedIds = $this->blockedIds($user);
 
         return Story::where('expires_at', '>', now())
             ->whereNotIn('user_id', $blockedIds)
+            ->whereNotIn('user_id', fn ($q) => $q->select('muted_user_id')->from('muted_users')->where('user_id', $user->id))
             ->where(fn ($q) => $q->where('user_id', $user->id)
-                ->orWhere(fn ($q2) => $q2->whereIn('user_id', $friendIds)->whereIn('privacy', ['public', 'friends'])))
+                // Mes amis et mes abonnements : leurs statuts publics et ceux réservés aux amis
+                ->orWhere(fn ($q2) => $q2->whereIn('user_id', $procheIds)->whereIn('privacy', ['public', 'friends']))
+                // Tout le monde : les statuts publics, même d'une personne que je ne connais pas encore
+                ->orWhere('privacy', 'public'))
             ->with('user', 'sharedPost.user', 'sharedPost.media')
-            ->oldest()
+            // Au-delà de ce nombre, on garde les plus récents : le bandeau reste léger à charger.
+            ->latest('id')
+            ->limit((int) config('feed.stories_max', 150))
             ->get()
+            ->sortBy('id')
             ->groupBy('user_id')
             ->map(fn ($stories) => [
                 'user'         => ['id' => $stories->first()->user->id, 'first_name' => $stories->first()->user->first_name, 'full_name' => $stories->first()->user->full_name, 'avatar_url' => $stories->first()->user->avatar_url],
                 'stories'      => $stories->values(),
                 'latest_story' => $stories->last(),
                 'is_me'        => $stories->first()->user_id === $user->id,
+                'is_close'     => $procheIds->contains($stories->first()->user_id),
                 'has_unseen'   => $stories->contains(fn ($s) => !$s->hasBeenViewedBy($user->id)),
             ])
-            // Mes stories d'abord, puis celles que je n'ai pas encore vues.
-            ->sortBy(fn ($g) => [$g['is_me'] ? 0 : 1, $g['has_unseen'] ? 0 : 1])
+            // Mes stories d'abord, puis mes proches, puis les personnes que je ne suis pas encore ;
+            // à l'intérieur de chaque groupe, celles que je n'ai pas encore vues passent devant.
+            ->sortBy(fn ($g) => [$g['is_me'] ? 0 : 1, $g['is_close'] ? 0 : 1, $g['has_unseen'] ? 0 : 1])
             ->values();
     }
 

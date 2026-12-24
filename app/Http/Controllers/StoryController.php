@@ -51,7 +51,8 @@ class StoryController extends Controller
             'text_content'     => $data['text_content'] ?? null,
             'background_color' => $data['background_color'] ?? null,
             'text_color'       => $data['text_color'] ?? null,
-            'privacy'          => $data['privacy'] ?? 'friends',
+            // Un statut est public par défaut : il est fait pour être vu de tous, pas des seuls amis.
+            'privacy'          => $data['privacy'] ?? 'public',
             'expires_at'       => now()->addDay(),
         ]);
 

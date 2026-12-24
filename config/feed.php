@@ -17,6 +17,10 @@ return [
         'featured_boost' => (float) env('GROUP_MENTIONS_BOOST', 5),     // multiplicateur de rang pendant la mise à la une
     ],
 
+    // Statuts (stories) du bandeau d'accueil : les statuts publics de toute la plateforme y figurent,
+    // ce nombre borne la requête aux plus récents pour que le bandeau reste léger.
+    'stories_max' => (int) env('FEED_STORIES_MAX', 150),
+
     // « X a publié » envoyé aux amis et abonnés, et aux membres qui suivent un #hashtag de la publication.
     'post_notifications' => [
         'enabled'          => (bool) env('POST_NOTIFICATIONS', true),

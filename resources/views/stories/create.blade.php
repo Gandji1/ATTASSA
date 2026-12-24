@@ -63,7 +63,7 @@
 
         <textarea x-show="type!=='text'" x-model="legende" maxlength="500" rows="2" placeholder="{{ __('Légende (optionnelle)') }}" class="input-field"></textarea>
         <select x-model="privacy" class="input-field" aria-label="{{ __('Qui peut voir cette story') }}">
-            <option value="friends">{{ __('Mes amis') }}</option><option value="public">{{ __('Public') }}</option><option value="only_me">{{ __('Moi uniquement') }}</option>
+            <option value="public">{{ __('Public (tout le monde)') }}</option><option value="friends">{{ __('Mes amis') }}</option><option value="only_me">{{ __('Moi uniquement') }}</option>
         </select>
         <p class="text-sm text-red-600" x-show="err" x-text="err"></p>
         <button class="btn-primary w-full py-3" :disabled="busy" x-text="busy ? (items.length>1 ? `Publication… ${faits}/${items.length}` : 'Publication…') : (items.length>1 ? `Publier mes ${items.length} stories` : 'Publier ma story')"></button>
@@ -73,7 +73,7 @@
 <script>
 function storyCreate() {
     return {
-        type: 'photo', bg: '#e8590c', fg: '#ffffff', text: '', legende: '', privacy: 'friends',
+        type: 'photo', bg: '#e8590c', fg: '#ffffff', text: '', legende: '', privacy: 'public',
         items: [], busy: false, faits: 0, err: '', _n: 0,
 
         /* Le clic sur Photo ou Vidéo ouvre la galerie tout de suite : c'est le geste que

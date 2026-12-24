@@ -117,11 +117,33 @@ class StoriesTest extends TestCase
         $this->story($etranger, 'public');
 
         $groupes = app(FeedService::class)->getStories($ami);
-        $this->assertCount(2, $groupes);                         // ses propres stories + celles de son ami (pas l'étranger)
+        // Les siennes, celles de son ami, et le statut public d'un inconnu : un statut est fait pour être vu.
+        $this->assertCount(3, $groupes);
         $this->assertTrue($groupes[0]['is_me']);
         $this->assertCount(1, $groupes[1]['stories']);           // la story « only_me » n'apparaît pas
         $this->assertTrue($groupes[1]['has_unseen']);
         $this->assertArrayHasKey('avatar_url', $groupes[1]['user']);
+        // Les proches passent devant les inconnus
+        $this->assertSame($a->id, $groupes[1]['user']['id']);
+        $this->assertSame($etranger->id, $groupes[2]['user']['id']);
+    }
+
+    public function test_un_statut_est_public_par_defaut_et_visible_de_tous(): void
+    {
+        $auteur  = User::factory()->create();
+        $inconnu = User::factory()->create();
+
+        // Aucune confidentialité indiquée : le statut part en public
+        $this->actingAs($auteur)->post('/stories', ['type' => 'text', 'text_content' => 'Bonjour tout le monde'])
+            ->assertRedirect();
+        $story = Story::where('user_id', $auteur->id)->firstOrFail();
+        $this->assertSame('public', $story->privacy);
+
+        // Un inconnu le voit dans son bandeau et peut l'ouvrir
+        $groupes = app(FeedService::class)->getStories($inconnu);
+        $this->assertCount(1, $groupes);
+        $this->assertSame($auteur->id, $groupes[0]['user']['id']);
+        $this->actingAs($inconnu)->postJson("/stories/{$story->id}/view")->assertOk();
     }
 
     public function test_reponse_a_une_story_arrive_en_message_prive(): void

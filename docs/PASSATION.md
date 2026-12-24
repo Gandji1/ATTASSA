@@ -36,6 +36,22 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2027-02-03 (suite 4) — Les statuts sont publics par défaut et vus de tous
+
+Un statut partait en « Mes amis » (valeur par défaut de `StoryController@store` et du formulaire), et le
+bandeau d'accueil ne montrait que les statuts de ses amis : sur un réseau jeune, personne ne voyait rien.
+
+- Valeur par défaut à la publication et dans le formulaire : **public** (« Public (tout le monde) » en tête
+  de la liste). Les choix « Mes amis » et « Moi uniquement » restent disponibles.
+- `FeedService::computeStories` montre maintenant : les siens, ceux des amis **et des abonnements**
+  (public/amis), et **tous les statuts publics de la plateforme**. Hors blocages et comptes en sourdine,
+  bornés aux `feed.stories_max` (150) plus récents. L'ordre reste lisible : moi, mes proches, puis les
+  autres ; les non vus devant.
+- Le bandeau se rafraîchit au plus tard 45 s après la publication (cache par membre, déjà en place).
+
+Non traité, à décider : les visiteurs **sans compte** ne voient toujours pas de bandeau de statuts
+(les routes `/stories/*` sont derrière l'authentification).
+
 ### 2027-02-03 (suite 3) — Lecture automatique rétablie, et l'installation proposée aux seuls non-équipés
 
 **Les vidéos ne démarraient plus du tout.** Cause : tous les comptes créés avant aujourd'hui ont
