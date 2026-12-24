@@ -15,7 +15,7 @@ class Event extends Model {
     public function coOrganizers()  { return $this->hasMany(EventCoOrganizer::class); }
     public function posts()         { return $this->morphMany(Post::class,'postable'); }
     public function getRouteKeyName(): string { return 'slug'; }
-    public function getCoverUrlAttribute(): ?string { return $this->cover_photo ? media_url($this->cover_photo) : asset('images/default-event.svg'); }
+    public function getCoverUrlAttribute(): ?string { return $this->cover_photo ? media_apercu($this->cover_photo, 'moyen') : asset('images/default-event.svg'); }
     public function userStatus(int $userId): ?string { return $this->guests()->where('user_id',$userId)->value('status'); }
     public function isGoing(int $userId): bool { return $this->guests()->where('user_id',$userId)->where('status','going')->exists(); }
 

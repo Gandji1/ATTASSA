@@ -12,8 +12,17 @@
 
 const CLE_SON = 'attasaVideoSon';
 
-/** Le membre a demandé d'économiser son forfait Internet (réglage du compte, posé sur <body>). */
-const economie = () => document.body?.dataset.econo === '1';
+/**
+ * Pas de lecture automatique : soit le membre a demandé d'économiser son forfait (réglage du compte,
+ * posé sur <body>), soit le navigateur annonce une connexion lente ou un mode économie du téléphone.
+ * Une vidéo lancée toute seule sur un forfait mobile, c'est de l'argent dépensé sans l'avoir voulu.
+ */
+const economie = () => {
+    if (document.body?.dataset.econo === '1') return true;
+    const c = navigator.connection || {};
+    if (c.saveData) return true;
+    return ['slow-2g', '2g', '3g'].includes(c.effectiveType);
+};
 
 const sonActif = () => {
     try { return localStorage.getItem(CLE_SON) === '1'; } catch { return false; }

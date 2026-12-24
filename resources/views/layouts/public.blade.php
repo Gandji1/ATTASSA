@@ -35,5 +35,6 @@
     </footer>
     @include('partials.cookie-consent')
     @include('partials.pwa')
+@include('partials.icon-sprite')
 </body>
 </html>

@@ -91,7 +91,10 @@ class FeedService
             // Classement : ce qui est aimé, commenté, partagé ou étonne remonte ; le temps fait redescendre
             $q->orderByRaw(EngagementRanker::rankSql($user->id, $this->circleIds($user)).' DESC')->orderByDesc('posts.id');
         }
-        $posts = $q->simplePaginate(15, ['posts.*'], 'page', $page);   // sans COUNT(*) : une requête de moins
+        // Le nombre de publications envoyées d'un coup est ce qui pèse le plus dans une page de fil.
+        // Une page courte coûte moins de données ; la suite arrive au défilement, seulement si la personne descend.
+        $parPage = $user->data_saver ? 5 : 8;
+        $posts = $q->simplePaginate($parPage, ['posts.*'], 'page', $page);   // sans COUNT(*) : une requête de moins
 
         return $this->decorate($posts, $user);
     }

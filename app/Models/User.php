@@ -66,7 +66,16 @@ class User extends Authenticatable
     // ─── Accessors ────────────────────────────────────────────────────────────
     public function getFullNameAttribute(): string { return "{$this->first_name} {$this->last_name}"; }
 
+    /** Photo de profil à la taille où elle s'affiche (256 px) : une photo de 512 px coûterait quatre fois plus de données. */
     public function getAvatarUrlAttribute(): string
+    {
+        if (!$this->avatar) return asset('images/default-avatar.svg');
+        if (str_starts_with($this->avatar, 'http')) return $this->avatar;
+        return media_apercu($this->avatar, 'avatar') ?? media_url($this->avatar) ?? '';
+    }
+
+    /** Photo de profil en taille d'origine (téléchargement, affichage plein écran). */
+    public function getAvatarCompletUrlAttribute(): string
     {
         if (!$this->avatar) return asset('images/default-avatar.svg');
         if (str_starts_with($this->avatar, 'http')) return $this->avatar;
@@ -75,7 +84,7 @@ class User extends Authenticatable
 
     public function getCoverUrlAttribute(): string
     {
-        return $this->cover_photo ? media_url($this->cover_photo) : asset('images/default-cover.svg');
+        return $this->cover_photo ? (media_apercu($this->cover_photo, 'moyen') ?? media_url($this->cover_photo)) : asset('images/default-cover.svg');
     }
 
     public function getProfileUrlAttribute(): string

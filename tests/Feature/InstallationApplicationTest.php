@@ -210,7 +210,7 @@ class InstallationApplicationTest extends TestCase
         $this->assertStringContainsString("x-attasa-guest') === '1'", $sw);
         $js = file_get_contents(resource_path('js/offline.js'));
         $this->assertStringContainsString("'offline-precache'", $js);
-        $this->assertStringContainsString("videos: 'always'", $js, 'les vidéos sont conservées aussi sur données mobiles');
+        $this->assertStringContainsString("videos: 'wifi'", $js, 'le préchargement des vidéos est réservé au Wi-Fi : les mégaoctets coûtent cher');
     }
 
     public function test_le_lecteur_de_stories_ne_cree_aucune_video_tant_qu_il_n_est_pas_ouvert(): void

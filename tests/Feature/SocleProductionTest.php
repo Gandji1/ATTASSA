@@ -177,7 +177,9 @@ class SocleProductionTest extends TestCase
         $chemin = $moi->fresh()->avatar;
         $this->assertNotEmpty($chemin);
         Storage::disk('s3')->assertExists($chemin);
-        $this->assertStringStartsWith('https://media.attasabook.test/', $moi->fresh()->avatar_url);
+        // L'original est sur le disque média ; la photo affichée est sa version allégée (adresse d'aperçu).
+        $this->assertStringStartsWith('https://media.attasabook.test/', $moi->fresh()->avatar_complet_url);
+        $this->assertStringContainsString('/apercu/avatar/', $moi->fresh()->avatar_url);
     }
 
     public function test_une_publication_avec_image_est_enregistree_sur_le_disque_media(): void

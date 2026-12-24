@@ -48,3 +48,39 @@ if (!function_exists('private_disk')) {
         return config('filesystems.private', 'local');
     }
 }
+
+if (!function_exists('media_apercu')) {
+    /**
+     * URL d'une image à la taille réellement affichée, au lieu de l'original.
+     *
+     * Un téléphone affiche une photo sur 390 points de large : lui envoyer l'original de 2048 pixels
+     * fait payer au membre cinq à dix fois trop de données. Cette fonction renvoie l'adresse d'une
+     * version réduite en WebP, fabriquée à la première demande puis conservée comme un fichier normal
+     * (cache d'un an côté navigateur et côté serveur). Les anciennes photos en profitent aussi.
+     *
+     * $taille : 'avatar' (256 px), 'vignette' (480 px), 'moyen' (1080 px).
+     */
+    function media_apercu(?string $chemin, string $taille = 'moyen'): ?string
+    {
+        if ($chemin === null || $chemin === '') return null;
+        if (preg_match('#^(https?:)?//#i', $chemin)) return $chemin;              // image hébergée ailleurs
+        if (! array_key_exists($taille, (array) config('media.apercus'))) return media_url($chemin);
+
+        $chemin = ltrim($chemin, '/');
+        $ext = strtolower(pathinfo($chemin, PATHINFO_EXTENSION));
+        if (! in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) return media_url($chemin);
+
+        // Déjà fabriqué : on sert le fichier statique (aucun passage par PHP).
+        $derive = 'apercus/'.$taille.'/'.preg_replace('/\.[A-Za-z0-9]+$/', '', $chemin).'.webp';
+        try {
+            if (\Illuminate\Support\Facades\Cache::remember('apercu:'.$derive, now()->addHours(6),
+                fn () => Storage::disk(media_disk())->exists($derive))) {
+                return media_url($derive);
+            }
+        } catch (\Throwable) {
+            return media_url($chemin);
+        }
+
+        return route('media.apercu', ['taille' => $taille, 'chemin' => $chemin]);
+    }
+}

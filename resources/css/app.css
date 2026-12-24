@@ -21,6 +21,20 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ── Icônes : habillage commun ──────────────────────────────────
+   Toutes les icônes (<x-icon>) partagent ces réglages au lieu de les répéter dans chaque balise SVG.
+   C'est ce qui permet d'écrire une icône en quelques octets : sur une page de fil, cela retire
+   environ 150 ko de HTML, données que le membre n'a plus à payer. */
+@layer components {
+  .ico {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.9;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+}
+
 /* ── 1. Design Tokens ───────────────────────────────────────── */
 :root {
   /* Thème Orange (défaut) */

@@ -28,8 +28,8 @@ class Page extends Model {
     public function lives()     { return $this->morphMany(Live::class,'liveable'); }
     public function jobs()      { return $this->hasMany(Job::class); }
     public function subscriptions(){ return $this->hasMany(PageSubscription::class); }
-    public function getAvatarUrlAttribute(): string { return $this->avatar ? media_url($this->avatar) : asset('images/default-page.svg'); }
-    public function getCoverUrlAttribute(): string  { return $this->cover_photo ? media_url($this->cover_photo) : asset('images/default-cover.svg'); }
+    public function getAvatarUrlAttribute(): string { return $this->avatar ? media_apercu($this->avatar, 'avatar') : asset('images/default-page.svg'); }
+    public function getCoverUrlAttribute(): string  { return $this->cover_photo ? media_apercu($this->cover_photo, 'moyen') : asset('images/default-cover.svg'); }
     public function getRouteKeyName(): string { return 'slug'; }
     public function hasAdmin(int $userId): bool { return $this->userRole($userId) !== null; }
 

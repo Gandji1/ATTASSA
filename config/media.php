@@ -18,7 +18,18 @@ return [
         'event'    => 1600,
         'thumb'    => 480,
     ],
-    'quality' => (int) env('MEDIA_IMAGE_QUALITY', 85),
+    'quality' => (int) env('MEDIA_IMAGE_QUALITY', 82),
+
+    // Tailles d'affichage fabriquées à la demande (voir media_apercu() et MediaApercuController).
+    // Un téléphone n'affiche jamais 2048 pixels de large : envoyer l'original coûte au membre
+    // plusieurs fois le poids utile. Ces versions WebP sont fabriquées une fois, puis servies
+    // comme des fichiers normaux (cache d'un an).
+    'apercus' => [
+        'avatar'   => 256,    // photos de profil (affichées de 32 à 112 points)
+        'vignette' => 480,    // grilles, galeries, cartes
+        'moyen'    => 1080,   // photo d'une publication en pleine largeur
+    ],
+    'apercu_qualite' => (int) env('MEDIA_APERCU_QUALITY', 72),
     // Garde-fou contre les images « bombes » : au-delà, l'image est refusée sans être décodée (la mémoire d'une image
     // décodée vaut ~4 octets par pixel).
     'max_pixels' => (int) env('MEDIA_MAX_PIXELS', 40_000_000),

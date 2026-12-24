@@ -216,7 +216,8 @@ Alpine.store('messages', {
             window.Echo.private(`user.${window.authUserId}`).listen('.NewMessageAlert', (e) => this.alert(e.alert));
         }
         // Filet de sécurité : sans temps réel (réseau coupé, Reverb injoignable), la pastille reste juste
-        setInterval(() => { if (!document.hidden) this.fetchCount(); }, window.Echo ? 90000 : 30000);
+        const ecoN = window.attasaEconomie?.();
+        setInterval(() => { if (!document.hidden) this.fetchCount(); }, window.Echo ? (ecoN ? 300000 : 120000) : (ecoN ? 60000 : 30000));
         document.addEventListener('visibilitychange', () => { if (!document.hidden) this.fetchCount(); });
         // Retour arrière (page restaurée depuis le cache du navigateur) : la pastille ne doit pas rester périmée
         window.addEventListener('pageshow', (e) => { if (e.persisted) { this.fetchCount(); Alpine.store('notifications').fetchCount(); } });
@@ -2742,7 +2743,8 @@ Alpine.data('callManager', () => ({
         // 2) Filet de sécurité : sans Reverb, ou si l'onglet vient de s'ouvrir pendant
         //    qu'on nous appelait, rien ne sonnerait. On interroge donc le serveur.
         //    Plus souvent quand le temps réel est absent, rarement quand il est là.
-        const periode = (window.Echo ? 15000 : 4000);
+        const ecoA = window.attasaEconomie?.();
+        const periode = window.Echo ? (ecoA ? 60000 : 30000) : (ecoA ? 10000 : 4000);
         this.check();
         this._poll = setInterval(() => { if (!document.hidden) this.check(); }, periode);
         document.addEventListener('visibilitychange', () => { if (!document.hidden) this.check(); });
@@ -3030,6 +3032,17 @@ window.t = (key) => window.translations[key] || key;
 /* ─────────────────────────────────────────────────────────────
    UTILITAIRE : CSRF TOKEN
 ───────────────────────────────────────────────────────────── */
+/**
+ * Faut-il ménager le forfait Internet du membre ? (réglage du compte, mode économie du navigateur,
+ * ou connexion lente). Les sondages réguliers passent alors plus rarement : chaque appel au serveur
+ * est payé par la personne.
+ */
+window.attasaEconomie = () => {
+    if (document.body?.dataset.econo === '1') return true;
+    const c = navigator.connection || {};
+    return !!c.saveData || ['slow-2g', '2g', '3g'].includes(c.effectiveType);
+};
+
 window.csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '';
 window.authUserId   = document.querySelector('meta[name="auth-user-id"]')?.content || null;
 window.authUserName = document.querySelector('meta[name="auth-user-name"]')?.content || '';
@@ -3095,7 +3108,7 @@ Alpine.data('groupOnline', (url, online) => ({
     online, faces: [], timer: null,
     init() {
         this.refresh();
-        this.timer = setInterval(() => { if (document.visibilityState === 'visible') this.refresh(); }, 60000);
+        this.timer = setInterval(() => { if (document.visibilityState === 'visible') this.refresh(); }, window.attasaEconomie?.() ? 180000 : 60000);
     },
     async refresh() {
         try {

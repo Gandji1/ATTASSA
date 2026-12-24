@@ -71,7 +71,7 @@ class Conversation extends Model
 
     public function getAvatarUrlAttribute(): ?string
     {
-        return $this->avatar ? media_url($this->avatar) : null;
+        return $this->avatar ? media_apercu($this->avatar, 'avatar') : null;
     }
 
     /** Participants actuels (ceux qui n'ont pas quitté la conversation). */

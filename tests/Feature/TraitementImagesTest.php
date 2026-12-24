@@ -145,6 +145,30 @@ class TraitementImagesTest extends TestCase
         $this->assertStringContainsString('/thumbs/', $m->thumbnail_url);
     }
 
+    public function test_image_allegee_a_la_taille_affichee_est_fabriquee_puis_reservie(): void
+    {
+        // Le forfait Internet coûte cher dans la zone : une photo doit arriver à la taille de l'écran,
+        // pas à sa taille d'origine. La version réduite est fabriquée une fois puis gardée.
+        config(['media.max_side.post' => 1200, 'media.apercus.moyen' => 120]);
+        $u = $this->membre();
+        $this->actingAs($u)->post('/posts', ['content' => 'Ma photo', 'privacy' => 'public', 'attachments' => [$this->jpegExif(900, 600, 1)]], ['Accept' => 'application/json'])->assertCreated();
+        $m = Post::firstOrFail()->media->first();
+
+        $derive = 'apercus/moyen/'.preg_replace('/\.[A-Za-z0-9]+$/', '', $m->path).'.webp';
+        $this->assertFalse(Storage::disk(media_disk())->exists($derive));
+
+        // Un visiteur sans compte y a droit : le média est déjà public.
+        $this->get('/apercu/moyen/'.$m->path)->assertRedirect();
+        $this->assertTrue(Storage::disk(media_disk())->exists($derive));
+        [$w] = getimagesizefromstring(Storage::disk(media_disk())->get($derive));
+        $this->assertSame(120, $w);
+        $this->assertLessThan(Storage::disk(media_disk())->size($m->path), Storage::disk(media_disk())->size($derive));
+
+        // Chemin inventé ou extension non image : rien n'est fabriqué.
+        $this->get('/apercu/moyen/posts/inexistante.jpg')->assertNotFound();
+        $this->get('/apercu/moyen/'.$m->path.'.php')->assertNotFound();
+    }
+
     public function test_avatar_couverture_et_pieces_jointes_passent_par_le_traitement(): void
     {
         config(['media.max_side.avatar' => 64]);

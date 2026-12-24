@@ -29,6 +29,17 @@ class PostMedia extends Model
         return media_url($this->path) ?? '';
     }
 
+    /**
+     * Image à la taille réellement affichée dans le fil (WebP, 1080 px au plus).
+     * L'original reste accessible par url (plein écran, téléchargement) : ici on évite
+     * de faire payer au membre une photo cinq fois plus lourde que ce que son écran montre.
+     */
+    public function getAffichageUrlAttribute(): string
+    {
+        if ($this->type !== 'image' || str_starts_with($this->path, 'http')) return $this->url;
+        return media_apercu($this->path, 'moyen') ?? $this->url;
+    }
+
     public function getThumbnailUrlAttribute(): ?string
     {
         if (!$this->thumbnail) return null;

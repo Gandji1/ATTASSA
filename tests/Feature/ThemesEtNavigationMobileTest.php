@@ -117,8 +117,10 @@ class ThemesEtNavigationMobileTest extends TestCase
         $a = $this->actingAs($u)->post('/profile/avatar', ['avatar' => UploadedFile::fake()->image('a.jpg', 800, 800)], ['Accept' => 'application/json'])->assertOk()->json('avatar_url');
         $c = $this->actingAs($u)->post('/profile/cover', ['cover' => UploadedFile::fake()->image('c.jpg', 1600, 600)], ['Accept' => 'application/json'])->assertOk()->json('cover_url');
 
-        $this->assertStringStartsWith('https://media.attasabook.test/avatars/', $a);
-        $this->assertStringStartsWith('https://media.attasabook.test/covers/', $c);
+        // Adresses d'aperçu (image allégée à la taille affichée) ; l'original reste sur le disque média.
+        $this->assertStringContainsString('/apercu/avatar/avatars/', $a);
+        $this->assertStringContainsString('/apercu/moyen/covers/', $c);
+        $this->assertStringStartsWith('https://media.attasabook.test/avatars/', $u->fresh()->avatar_complet_url);
 
         // Un second envoi remplace le premier (nouvelle adresse, ancien fichier supprimé)
         $old = $u->fresh()->avatar;

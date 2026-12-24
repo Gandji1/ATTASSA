@@ -56,6 +56,10 @@ Route::get('/i18n/{locale}.js', function (string $locale) {
         'Cache-Control' => 'public, max-age=86400',
     ]);
 })->whereIn('locale', ['fr', 'en'])->name('i18n.js');
+
+/* Image à la taille affichée (fabriquée une fois, puis servie comme un fichier normal) : voir media_apercu(). */
+Route::get('/apercu/{taille}/{chemin}', \App\Http\Controllers\MediaApercuController::class)
+    ->where('chemin', '.*')->whereIn('taille', ['avatar', 'vignette', 'moyen'])->name('media.apercu');
 Route::get('/.well-known/assetlinks.json', [\App\Http\Controllers\InstallerController::class, 'assetLinks'])->name('pwa.assetlinks');
 Route::get('/offline', [\App\Http\Controllers\InstallerController::class, 'offline'])->name('pwa.offline');
 Route::view('/community-standards', 'legal.community-standards')->name('community-standards');

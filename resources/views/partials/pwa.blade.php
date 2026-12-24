@@ -12,10 +12,10 @@
     </div>
 
     <div x-show="$store.pwa.showBanner" x-transition
-         class="fixed z-[80] left-3 right-3 bottom-[calc(env(safe-area-inset-bottom)+4.5rem)] lg:left-auto lg:right-6 lg:bottom-6 lg:w-96 card shadow-2xl border border-orange-200"
+         class="js-invite-bas fixed z-[80] left-3 right-3 bottom-[calc(env(safe-area-inset-bottom)+4.5rem)] lg:left-auto lg:right-6 lg:bottom-6 lg:w-96 card shadow-2xl border border-orange-200"
          role="dialog" aria-label="{{ __('Installer l\'application') }}">
         <div class="p-4 flex gap-3 items-start">
-            <img src="/icons/icon-192.png" alt="" class="w-12 h-12 rounded-xl shrink-0">
+            <img src="/icons/favicon-48.png" alt="" width="48" height="48" loading="lazy" decoding="async" class="w-12 h-12 rounded-xl shrink-0">
             <div class="min-w-0 flex-1">
                 <p class="font-bold leading-tight">{{ __('Installez') }} {{ config('app.name') }}</p>
                 <template x-if="$store.pwa.canPrompt">

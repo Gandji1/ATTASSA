@@ -15,7 +15,7 @@
                 @if($img->isVideo())
                 <video x-show="i==={{ $k }}" src="{{ $img->url }}" poster="{{ $img->thumbnail_url }}" controls playsinline preload="metadata" class="w-full h-full object-contain"></video>
                 @else
-                <img x-show="i==={{ $k }}" src="{{ $img->url }}" alt="" class="w-full h-full object-contain">
+                <img x-show="i==={{ $k }}" src="{{ $img->affichage_url }}" alt="" class="w-full h-full object-contain" loading="lazy" decoding="async">
                 @endif
                 @empty
                 <img src="/images/placeholder.svg" alt="" class="w-full h-full object-contain">

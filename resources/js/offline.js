@@ -16,7 +16,9 @@ const USER_KEY = 'attasa_offline_user';
 const PAGES = 'attasa-offline-pages';
 const META = 'attasa-offline-meta';
 
-const read = () => { try { return { enabled: true, videos: 'always', ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return { enabled: true, videos: 'always' }; } };
+// Par défaut, les vidéos ne sont gardées hors ligne qu'en Wi-Fi : garder des vidéos sur le forfait mobile
+// coûtait très cher aux membres, pour des vidéos qu'ils n'ouvraient pas toujours.
+const read = () => { try { return { enabled: true, videos: 'wifi', ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return { enabled: true, videos: 'wifi' }; } };
 const write = (v) => localStorage.setItem(KEY, JSON.stringify(v));
 const userId = () => document.querySelector('meta[name="auth-user-id"]')?.content || null;
 // Visiteur sans compte sur une page publique (meta posée par la mise en page) : le hors ligne marche aussi pour lui
@@ -40,8 +42,10 @@ function videosAllowed(mode) {
     const c = navigator.connection || {};
     if (c.saveData) return false;
     if (mode === 'always') return true;
-    if (c.type) return ['wifi', 'ethernet', 'unknown', 'other'].includes(c.type);
-    return !c.effectiveType || c.effectiveType === '4g';
+    // Mode « Wi-Fi » : on ne garde des vidéos que si le navigateur dit clairement que la connexion
+    // n'est pas facturée au mégaoctet. Dans le doute (la plupart des téléphones ne disent rien),
+    // on ne télécharge rien : c'est l'argent du membre.
+    return ['wifi', 'ethernet'].includes(c.type);
 }
 
 function clean(u) {
