@@ -2,8 +2,8 @@
 @section('title','Archive des stories')
 @section('content')
 <div class="max-w-4xl mx-auto px-4 py-6" x-data="{sel:[], title:'', msg:'', save(){ fetch('{{ route('highlights.store') }}',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'},body:JSON.stringify({title:this.title,story_ids:this.sel})}).then(async r=>{const d=await r.json();if(r.ok)location.reload();else this.msg=d.message||'Erreur'}) } }">
-    <h1 class="text-2xl font-bold mb-6"><x-icon name="folder" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Archive des stories</h1>
-    <p class="text-muted text-sm mb-4">Vos stories expirées. Elles ne sont visibles que par vous. Sélectionnez-en pour créer une mise à la une sur votre profil.</p>
+    <h1 class="text-2xl font-bold mb-6"><x-icon name="folder" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ __('Archive des stories') }}</h1>
+    <p class="text-muted text-sm mb-4">{{ __('Vos stories expirées. Elles ne sont visibles que par vous. Sélectionnez-en pour créer une mise à la une sur votre profil.') }}</p>
     @if($highlights->isNotEmpty())
     <div class="flex flex-wrap gap-2 mb-4">
         @foreach($highlights as $hl)
@@ -13,12 +13,12 @@
     </div>
     @endif
     <div x-show="sel.length" x-cloak class="card card-body mb-4 flex items-center gap-2">
-        <input type="text" x-model="title" maxlength="40" placeholder="Titre (ex. Voyage)" class="input-field flex-1">
-        <button type="button" class="btn-primary" :disabled="!title.trim()" @click="save()">Créer (<span x-text="sel.length"></span>)</button>
+        <input type="text" x-model="title" maxlength="40" placeholder="{{ __('Titre (ex. Voyage)') }}" class="input-field flex-1">
+        <button type="button" class="btn-primary" :disabled="!title.trim()" @click="save()">{{ __('Créer (') }}<span x-text="sel.length"></span>)</button>
         <span class="text-sm text-red-600" x-text="msg"></span>
     </div>
     @if($stories->isEmpty())
-        <div class="card text-center py-12"><p class="text-muted">Aucune story archivée.</p></div>
+        <div class="card text-center py-12"><p class="text-muted">{{ __('Aucune story archivée.') }}</p></div>
     @else
     <div class="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3">
         @foreach($stories as $story)

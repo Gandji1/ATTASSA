@@ -19,14 +19,14 @@
     <div class="card rounded-t-none border-t-0 pt-14 pb-4 px-6">
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
-                <h1 class="text-2xl font-bold flex items-center gap-2">{{ $page->name }}@if($page->is_verified)<span class="text-accent" title="Page vérifiée">✓</span>@endif</h1>
+                <h1 class="text-2xl font-bold flex items-center gap-2">{{ $page->name }}@if($page->is_verified)<span class="text-accent" title="{{ __('Page vérifiée') }}">✓</span>@endif</h1>
                 <p class="text-sm text-muted">
                     {{ $page->category }} · {{ number_format($page->followers_count) }} abonnés
                     @if($page->reviews_count > 0) · ★ {{ number_format($page->rating, 1) }} ({{ $page->reviews_count }})@endif
                 </p>
             </div>
             <div class="flex flex-wrap gap-2 items-center">
-                <button type="button" class="btn btn-primary" @click="{{ $ask('suivre '.$page->name) }}">+ Suivre</button>
+                <button type="button" class="btn btn-primary" @click="{{ $ask('suivre '.$page->name) }}">{{ __('+ Suivre') }}</button>
                 @if($page->hasPaidSubscription())
                 <button type="button" class="btn btn-accent" @click="{{ $ask('vous abonner à '.$page->name) }}"><x-icon name="star" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> S'abonner · {{ number_format((float) $page->subscription_price, 0, ',', ' ') }} XOF/mois</button>
                 @endif
@@ -35,8 +35,8 @@
         </div>
         @if($page->description)<p class="text-sm text-muted mt-2">{{ $page->description }}</p>@endif
         <div class="tab-nav mt-4">
-            <button type="button" class="tab-item" :class="tab==='posts' && 'active'" @click="tab='posts'">Publications</button>
-            <button type="button" class="tab-item" :class="tab==='about' && 'active'" @click="tab='about'">À propos</button>
+            <button type="button" class="tab-item" :class="tab==='posts' && 'active'" @click="tab='posts'">{{ __('Publications') }}</button>
+            <button type="button" class="tab-item" :class="tab==='about' && 'active'" @click="tab='about'">{{ __('À propos') }}</button>
             <button type="button" class="tab-item" :class="tab==='reviews' && 'active'" @click="tab='reviews'">Avis @if($page->reviews_count)({{ $page->reviews_count }})@endif</button>
         </div>
     </div>
@@ -45,12 +45,12 @@
         @forelse($posts as $post)
             @include('components.post-card', ['post' => $post])
         @empty
-            <div class="card text-center py-10 text-muted">Aucune publication publique.</div>
+            <div class="card text-center py-10 text-muted">{{ __('Aucune publication publique.') }}</div>
         @endforelse
         @if($posts->hasMorePages())
-            <div class="text-center"><a class="btn btn-ghost" href="{{ $posts->nextPageUrl() }}">Voir plus</a></div>
+            <div class="text-center"><a class="btn btn-ghost" href="{{ $posts->nextPageUrl() }}">{{ __('Voir plus') }}</a></div>
         @endif
-        <div class="text-center py-4"><a href="{{ route('auth.register', ['next' => request()->getRequestUri()]) }}" class="btn btn-primary">Rejoignez-nous pour suivre cette page</a></div>
+        <div class="text-center py-4"><a href="{{ route('auth.register', ['next' => request()->getRequestUri()]) }}" class="btn btn-primary">{{ __('Rejoignez-nous pour suivre cette page') }}</a></div>
     </div>
 
     <div x-show="tab==='about'" x-cloak class="card mt-4 mx-2 p-5 space-y-2 text-sm">
@@ -58,7 +58,7 @@
         @if($page->address)<p><x-icon name="map-pin" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ $page->address }}</p>@endif
         @if($page->website)<p><x-icon name="globe" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> <a class="text-primary hover:underline" rel="nofollow noopener noreferrer" target="_blank" href="{{ $page->website }}">{{ $page->website }}</a></p>@endif
         @if($page->phone)<p><x-icon name="phone" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ $page->phone }}</p>@endif
-        @if(! $page->description && ! $page->address && ! $page->website && ! $page->phone)<p class="text-muted">Pas encore d'informations.</p>@endif
+        @if(! $page->description && ! $page->address && ! $page->website && ! $page->phone)<p class="text-muted">{{ __('Pas encore d\'informations.') }}</p>@endif
     </div>
 
     <div x-show="tab==='reviews'" x-cloak class="mt-4 mx-2 space-y-3">
@@ -72,7 +72,7 @@
             @if($review->comment ?? $review->content ?? null)<p class="text-sm">{{ $review->comment ?? $review->content }}</p>@endif
         </div>
         @empty
-        <div class="card text-center py-8 text-muted">Pas encore d'avis.</div>
+        <div class="card text-center py-8 text-muted">{{ __('Pas encore d\'avis.') }}</div>
         @endforelse
     </div>
 </div>

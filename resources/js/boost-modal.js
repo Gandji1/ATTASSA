@@ -36,12 +36,12 @@ export function registerBoostModal() {
         const presetsBudget = [min, 100, 500, 1000, 5000, 20000].filter((v, i, a) => v >= min && a.indexOf(v) === i).slice(0, 6);
         const presetsPortee = [1000, 5000, 20000, 100000];
         const durations = [[30, '30 minutes'], [60, '1 heure'], [180, '3 heures'], [720, '12 heures'], [1440, '1 jour'],
-            [2880, '2 jours'], [4320, '3 jours'], [10080, '7 jours'], [20160, '14 jours'], [43200, '30 jours']];
+            [2880, '2 jours'], [4320, '3 jours'], [10080, trad('7 jours')], [20160, '14 jours'], [43200, '30 jours']];
 
         const el = document.createElement('div');
         el.id = 'boost-modal';
         el.style.cssText = 'position:fixed;inset:0;z-index:99998;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:1rem;overflow:auto';
-        el.innerHTML = `<div class="card card-body boost-sheet" role="dialog" aria-modal="true" aria-label="Booster la publication">
+        el.innerHTML = `<div class="card card-body boost-sheet" role="dialog" aria-modal="true" aria-label=trad("Booster la publication")>
             <h3 class="font-bold text-lg mb-1">Booster ${url ? 'cette annonce' : 'cette publication'}</h3>
             <p class="text-sm text-muted mb-2">Elle sera montrée à plus de monde, signalée « Sponsorisé », et démarre tout de suite après le paiement. Ce qui n'est pas diffusé vous est rendu.</p>
 
@@ -77,7 +77,7 @@ export function registerBoostModal() {
                         <label class="text-xs text-muted">Votre numéro WhatsApp (avec l'indicatif du pays)
                             <input id="boost-wa-number" type="tel" inputmode="tel" class="input-field w-full" placeholder="+229 97 00 00 00" value="${myPhone}"></label>
                         <label class="text-xs text-muted mt-2 block">Message d'accueil (facultatif)
-                            <input id="boost-wa-msg" class="input-field w-full" maxlength="160" placeholder="Bonjour, je suis intéressé(e)"></label>
+                            <input id="boost-wa-msg" class="input-field w-full" maxlength="160" placeholder=trad("Bonjour, je suis intéressé(e)")></label>
                     </div>
                 </div>
             </div>
@@ -107,11 +107,11 @@ export function registerBoostModal() {
             const fin = new Date(Date.now() + (enCours ? enCours.minutes_restantes + m : m) * 60000);
             const lignes = [
                 ['Objectif', o ? o.label : '—'],
-                ['Public', audienceEstimee ? audienceEstimee.summary : 'Tout le monde'],
-                ['Affichages estimés', '≈ ' + xof(affichages)],
-                [enCours ? 'Budget après rechargement' : 'Budget', xof(enCours ? enCours.budget + b : b) + ' XOF'],
-                [enCours ? 'Durée totale restante' : 'Durée', dureeLisible(enCours ? enCours.minutes_restantes + m : m)],
-                ['Fin de diffusion', fin.toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })],
+                [trad('Public'), audienceEstimee ? audienceEstimee.summary : trad('Tout le monde')],
+                [trad('Affichages estimés'), '≈ ' + xof(affichages)],
+                [enCours ? trad('Budget après rechargement') : trad('Budget'), xof(enCours ? enCours.budget + b : b) + ' XOF'],
+                [enCours ? trad('Durée totale restante') : trad('Durée'), dureeLisible(enCours ? enCours.minutes_restantes + m : m)],
+                [trad('Fin de diffusion'), fin.toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })],
             ];
             recap.innerHTML = lignes.map(([k, v]) => `<li class="flex justify-between gap-3"><span class="text-muted">${k}</span><b style="text-align:right">${v}</b></li>`).join('');
             // Le nombre de personnes visé, rapporté au budget saisi
@@ -120,7 +120,7 @@ export function registerBoostModal() {
                 const conseille = Math.max(min, Math.round(voulu / 1000 * cpm));
                 q('#boost-portee-hint').innerHTML = voulu
                     ? `Pour toucher environ <b>${xof(voulu)}</b> personnes, il faut à peu près <b>${xof(conseille)} XOF</b>.`
-                      + (b < conseille ? ' Votre budget actuel est en dessous.' : ' Votre budget suffit.')
+                      + (b < conseille ? trad(' Votre budget actuel est en dessous.') : trad(' Votre budget suffit.'))
                     : '';
             }
         };
@@ -166,7 +166,7 @@ export function registerBoostModal() {
                     audienceEstimee = d;
                     audBox.innerHTML = `Public visé : <b>${d.summary}</b><br>Audience estimée : <b>${d.match_label} personne${d.match >= 2 || d.match_label === 'moins de 20' ? 's' : ''}</b> <span class="text-[11px] text-muted">sur ${Number(d.targetable).toLocaleString('fr-FR')} membres ciblables</span>`;
                     majRecap();
-                } catch (e) { audBox.textContent = 'Audience : estimation indisponible.'; }
+                } catch (e) { audBox.textContent = trad('Audience : estimation indisponible.'); }
             }, 400);
         };
 
@@ -193,7 +193,7 @@ export function registerBoostModal() {
                 body.addEventListener('input', estimer);
                 body.addEventListener('change', estimer);
             })
-            .catch(() => { q('#boost-target-body').textContent = 'Options indisponibles pour le moment.'; });
+            .catch(() => { q('#boost-target-body').textContent = trad('Options indisponibles pour le moment.'); });
 
         // ── Boost déjà en cours : le temps et l'argent s'ajoutent (publication ou annonce) ──
         {
@@ -208,7 +208,7 @@ export function registerBoostModal() {
                     box.innerHTML = `<b>Un boost tourne déjà ${url ? 'sur cette annonce' : 'sur cette publication'}.</b><br>
                         Budget retenu : <b>${xof(d.budget)} XOF</b> · il reste <b>${dureeLisible(d.minutes_restantes)}</b> de diffusion.<br>
                         Ce que vous ajoutez ici <b>s'additionne</b> : le temps s'ajoute au temps qui reste et le budget au budget en cours. Rien n'est interrompu.`;
-                    q('#boost-go').textContent = 'Recharger ce boost';
+                    q('#boost-go').textContent = trad('Recharger ce boost');
                     majRecap();
                 })
                 .catch(() => {});
@@ -261,8 +261,8 @@ export function registerBoostModal() {
                 fermer();
                 const recharge = enCours || (r?.topups_count > 0);
                 window.toast?.(recharge
-                    ? 'Boost rechargé : le temps et le budget se sont ajoutés à ce qui restait.'
-                    : (r?.status === 'active' ? 'Boost en ligne ! Suivez les résultats dans « Mes boosts ».' : 'Boost reçu : il démarre après un court examen.'), 'success');
+                    ? trad('Boost rechargé : le temps et le budget se sont ajoutés à ce qui restait.')
+                    : (r?.status === 'active' ? trad('Boost en ligne ! Suivez les résultats dans « Mes boosts ».') : trad('Boost reçu : il démarre après un court examen.')), 'success');
                 setTimeout(() => { location.href = '/ads/boosts'; }, 1200);
             } catch (e) {
                 err.textContent = e?.message || 'Le boost n\'a pas pu être créé.';

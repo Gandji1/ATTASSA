@@ -16,14 +16,14 @@
 
     @if(!$userReview)
     <div class="card card-body mb-6" x-data="{rating:0,comment:''}">
-        <h3 class="font-bold mb-3">Donnez votre avis</h3>
+        <h3 class="font-bold mb-3">{{ __('Donnez votre avis') }}</h3>
         <div class="flex gap-2 mb-3">
             @for($i=1;$i<=5;$i++)
             <button @click="rating={{ $i }}" :class="rating>={{ $i }}?'text-yellow-400':'text-gray-300'" class="text-3xl transition">★</button>
             @endfor
         </div>
-        <textarea x-model="comment" class="textarea-field mb-3" rows="3" placeholder="Partagez votre expérience…"></textarea>
-        <button @click="if(rating===0)return alert('Sélectionnez une note');act('{{ route('pages.reviews.store', $page) }}','POST',{rating,comment}).then(()=>location.reload()).catch(()=>{})" class="btn-primary">Publier l'avis</button>
+        <textarea x-model="comment" class="textarea-field mb-3" rows="3" placeholder="{{ __('Partagez votre expérience…') }}"></textarea>
+        <button @click="if(rating===0)return alert('Sélectionnez une note');act('{{ route('pages.reviews.store', $page) }}','POST',{rating,comment}).then(()=>location.reload()).catch(()=>{})" class="btn-primary">{{ __('Publier l\'avis') }}</button>
     </div>
     @endif
 
@@ -43,7 +43,7 @@
             </div>
         </div>
         @empty
-        <div class="card text-center py-8 text-muted">Aucun avis pour le moment.</div>
+        <div class="card text-center py-8 text-muted">{{ __('Aucun avis pour le moment.') }}</div>
         @endforelse
     </div>
     <div class="mt-4">{{ $reviews->links() }}</div>

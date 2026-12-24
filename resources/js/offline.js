@@ -106,8 +106,8 @@ export function registerOffline(Alpine) {
         if (method !== 'GET' && method !== 'HEAD' && !navigator.onLine) {
             const target = new URL(input instanceof Request ? input.url : String(input), location.href);
             if (target.origin === location.origin) {
-                window.toast?.('Vous êtes hors ligne : cette action nécessite une connexion.', 'error');
-                return Promise.reject(Object.assign(new TypeError('Hors ligne'), { handled: true }));
+                window.toast?.(trad('Vous êtes hors ligne : cette action nécessite une connexion.'), 'error');
+                return Promise.reject(Object.assign(new TypeError(trad('Hors ligne')), { handled: true }));
             }
         }
         return nativeFetch(input, init);
@@ -118,7 +118,7 @@ export function registerOffline(Alpine) {
         // data-offline-ok : formulaire géré par la file d'attente (publication, commentaire) — il s'occupe lui-même du hors ligne
         if (f.closest?.('[data-offline-ok]')) return;
         const method = String(f.getAttribute?.('method') || 'GET').toUpperCase();
-        if (method !== 'GET') { e.preventDefault(); window.toast?.('Vous êtes hors ligne : cette action nécessite une connexion.', 'error'); }
+        if (method !== 'GET') { e.preventDefault(); window.toast?.(trad('Vous êtes hors ligne : cette action nécessite une connexion.'), 'error'); }
     }, true);
 
     // ── Préchargement des grandes sections (au plus toutes les 20 min, jamais en économie de données) ──

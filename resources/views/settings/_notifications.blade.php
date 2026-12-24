@@ -7,13 +7,13 @@
     <div class="p-3 rounded-xl bg-surface mb-5 text-sm" data-push-device x-show="vapid" x-cloak>
         <div class="flex items-center justify-between gap-3 flex-wrap">
             <div>
-                <p class="font-semibold"><x-icon name="bell" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Notifications sur cet appareil</p>
+                <p class="font-semibold"><x-icon name="bell" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ __('Notifications sur cet appareil') }}</p>
                 <p class="text-xs text-muted" x-text="deviceMsg"></p>
             </div>
-            <button type="button" class="btn btn-ghost text-xs" x-show="supported" x-on:click="toggleDevice()" :disabled="busy" x-text="subscribed ? 'Désactiver' : 'Activer'" data-push-toggle></button>
+            <button type="button" class="btn btn-ghost text-xs" x-show="supported" x-on:click="toggleDevice()" :disabled="busy" x-text="subscribed ? 'Désactiver' : trad('Activer')" data-push-toggle></button>
         </div>
     </div>
-    <p class="text-xs text-muted mb-4">Le bouton de gauche active la catégorie dans l'application (la cloche). <strong>E-mail</strong> : au plus un e-mail toutes les {{ \App\Listeners\DeliverNotificationChannels::EMAIL_WINDOW_MINUTES }} minutes par catégorie, avec un lien pour se désinscrire. <strong>Push</strong> : notification sur vos appareils activés ci-dessus.</p>
+    <p class="text-xs text-muted mb-4">{{ __('Le bouton de gauche active la catégorie dans l\'application (la cloche).') }} <strong>{{ __('E-mail') }}</strong> {{ __(': au plus un e-mail toutes les') }} {{ \App\Listeners\DeliverNotificationChannels::EMAIL_WINDOW_MINUTES }} {{ __('minutes par catégorie, avec un lien pour se désinscrire.') }} <strong>{{ __('Push') }}</strong> {{ __(': notification sur vos appareils activés ci-dessus.') }}</p>
         <form @submit.prevent="saving=true;fetch('/settings/notifications',{method:'PUT',headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'},body:JSON.stringify({notifications:prefs})}).then(r=>{saving=false;window.toast(r.ok?'Préférences sauvegardées':'Échec de la sauvegarde',r.ok?'success':'error')})">
         @foreach([
             'general' => [
@@ -50,7 +50,7 @@
         <div class="mb-6">
             <h3 class="text-sm font-bold uppercase tracking-wide text-muted mb-3">{{ ucfirst($group === 'general' ? 'Général' : ($group === 'social' ? 'Social' : ($group === 'content' ? 'Contenu' : 'Monétisation'))) }}</h3>
             <div class="space-y-3">
-                <div class="flex items-center justify-end gap-6 text-xs text-muted pr-1" aria-hidden="true"><span class="w-10 text-center">E-mail</span><span class="w-10 text-center">Push</span><span class="w-12 text-center">Appli</span></div>
+                <div class="flex items-center justify-end gap-6 text-xs text-muted pr-1" aria-hidden="true"><span class="w-10 text-center">{{ __('E-mail') }}</span><span class="w-10 text-center">{{ __('Push') }}</span><span class="w-12 text-center">{{ __('Appli') }}</span></div>
                 @foreach($items as $item)
                 <div class="flex items-center justify-between py-2 border-b last:border-0" style="border-color:var(--c-border)">
                     <div class="flex items-center gap-2">
@@ -79,7 +79,7 @@
         @endforeach
         <button type="submit" class="btn btn-primary" :class="saving?'opacity-75':''">
             <span x-show="saving" class="spinner spinner-sm" style="border-top-color:white"></span>
-            <span x-show="!saving">Sauvegarder</span>
+            <span x-show="!saving">{{ __('Sauvegarder') }}</span>
         </button>
         </form>
     </div>

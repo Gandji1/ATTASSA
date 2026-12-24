@@ -39,6 +39,9 @@
           data-scheme="{{ ($rv['client']['scheme'] ?? null) ?: ($rv['options']['scheme'] ?? null) ?: 'http' }}">
     @endif
 
+    {{-- Traduction côté navigateur --}}
+    <script>window.trad=function(s){return (window.__LANG&&window.__LANG[s])||s;};</script>
+    @if(app()->getLocale() !== 'fr')<script src="{{ route('i18n.js', app()->getLocale()) }}"></script>@endif
     @vite(['resources/css/app.css','resources/js/app.js'])
     <script>window.__mediaLimits=@js(\App\Services\MediaService::limits());</script>
     @auth<script>window.__defaultPrivacy=@js(auth()->user()->privacy_posts_default ?: 'public');</script>@endauth
@@ -52,7 +55,7 @@
 $pendingFriends = (int) \App\Models\Friendship::where('receiver_id', auth()->id())->where('status', 'pending')->count();
 $navLinks = [
     ['route'=>'friends.*',     'href'=>route('friends.index'),      'icon'=>'users', 'label'=>__('app.friends')],
-    ['route'=>'feed.saved',    'href'=>route('feed.saved'),         'icon'=>'star', 'label'=>'Favoris'],
+    ['route'=>'feed.saved',    'href'=>route('feed.saved'),         'icon'=>'star', 'label'=>__('Favoris')],
     ['route'=>'messages.*',    'href'=>route('messages.index'),     'icon'=>'message', 'label'=>__('app.messages')],
     ['route'=>'groups.*',      'href'=>route('groups.index'),       'icon'=>'users', 'label'=>__('app.groups')],
     ['route'=>'pages.*',       'href'=>route('pages.index'),        'icon'=>'file', 'label'=>__('app.pages')],
@@ -65,7 +68,7 @@ $navLinks = [
     ['route'=>'watch.*',       'href'=>route('watch.index'),        'icon'=>'play-circle',  'label'=>__('app.watch')],
     ['route'=>'birthdays.*',   'href'=>route('birthdays.index'),    'icon'=>'cake', 'label'=>__('app.birthdays')],
     ['route'=>'games.*',       'href'=>route('games.index'),        'icon'=>'gamepad', 'label'=>__('app.games')],
-    ['route'=>'wallet.*',      'href'=>route('wallet.index'),       'icon'=>'wallet', 'label'=>'Attasa Pay'],
+    ['route'=>'wallet.*',      'href'=>route('wallet.index'),       'icon'=>'wallet', 'label'=>__('Attasa Pay')],
     ['route'=>'ads.*',         'href'=>route('ads.dashboard'),      'icon'=>'megaphone', 'label'=>__('app.ads')],
 ];
 @endphp
@@ -77,7 +80,7 @@ $navLinks = [
 <nav class="navbar" x-data="globalSearch()" id="main-navbar">
     {{-- Menu complet (tablette ; sur téléphone : onglet « Menu » de la barre du bas) --}}
     @auth
-    <button type="button" class="navbar-icon hidden md:flex lg:hidden" style="min-width:2.5rem;padding:.4rem" @click="$store.menu.open = true" aria-label="Ouvrir le menu">
+    <button type="button" class="navbar-icon hidden md:flex lg:hidden" style="min-width:2.5rem;padding:.4rem" @click="$store.menu.open = true" aria-label="{{ __('Ouvrir le menu') }}">
         <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
     </button>
     @endauth
@@ -89,7 +92,7 @@ $navLinks = [
             <path d="M14 20h12M20 14v12" stroke="white" stroke-width="3" stroke-linecap="round"/>
             <circle cx="20" cy="20" r="6" stroke="white" stroke-width="2.5" fill="none"/>
         </svg>
-        <span class="font-brand hidden sm:inline">attasa</span>
+        <span class="font-brand hidden sm:inline">{{ __('attasa') }}</span>
     </a>
 
     {{-- Barre de recherche --}}
@@ -122,7 +125,7 @@ $navLinks = [
                             <img :src="l.image || '/images/default-page.svg'" class="avatar avatar-sm" style="border-radius:.5rem;object-fit:cover">
                             <div class="min-w-0">
                                 <div class="font-semibold text-sm truncate" x-text="l.title"></div>
-                                <div class="text-xs text-muted"><span x-text="l.price"></span> · Marketplace<span x-show="l.boosted"> · Sponsorisé</span></div>
+                                <div class="text-xs text-muted"><span x-text="l.price"></span> {{ __('· Marketplace') }}<span x-show="l.boosted"> {{ __('· Sponsorisé') }}</span></div>
                             </div>
                         </a>
                     </template>
@@ -163,7 +166,7 @@ $navLinks = [
     <div class="navbar-nav hidden md:flex">
         <a href="{{ route('feed.index') }}" class="navbar-icon {{ request()->routeIs('feed.index') ? 'active' : '' }}" data-tooltip="{{ __('app.feed') }}" aria-label="{{ __('app.feed') }}"><x-icon name="home" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </a>
         <a href="{{ route('visiteur.marketplace') }}" class="navbar-icon {{ request()->routeIs('visiteur.marketplace') ? 'active' : '' }}" data-tooltip="{{ __('app.marketplace') }}" aria-label="{{ __('app.marketplace') }}"><x-icon name="cart" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </a>
-        <a href="{{ route('visiteur.videos') }}" class="navbar-icon {{ request()->routeIs('visiteur.videos') ? 'active' : '' }}" data-tooltip="Vidéos" aria-label="Vidéos"><x-icon name="clapper" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </a>
+        <a href="{{ route('visiteur.videos') }}" class="navbar-icon {{ request()->routeIs('visiteur.videos') ? 'active' : '' }}" data-tooltip="Vidéos" aria-label="{{ __('Vidéos') }}"><x-icon name="clapper" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </a>
     </div>
     @endguest
     @auth
@@ -214,11 +217,11 @@ $navLinks = [
         {{-- Couleur de l'application (tablette / ordinateur ; sur téléphone : menu) --}}
         <div class="relative hidden sm:block" x-data="{open:false}" @click.outside="open=false" @keydown.escape="open=false">
             <button type="button" class="navbar-icon" style="min-width:2.5rem;padding:.4rem" @click="open=!open"
-                    aria-label="Couleur de l'application" data-tooltip="Couleur de l'application" :aria-expanded="open" id="theme-menu-button">
+                    aria-label="{{ __('Couleur de l\'application') }}" data-tooltip="Couleur de l'application" :aria-expanded="open" id="theme-menu-button">
                 <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3a9 9 0 100 18c1.1 0 1.5-.8 1.5-1.5 0-.5-.3-.9-.5-1.2-.3-.4-.5-.8-.5-1.3 0-1 .8-1.5 1.5-1.5H16a5 5 0 005-5c0-4.4-4-8.5-9-8.5z"/><circle cx="7.5" cy="11" r="1" fill="currentColor"/><circle cx="10.5" cy="7" r="1" fill="currentColor"/><circle cx="15" cy="7.5" r="1" fill="currentColor"/></svg>
             </button>
             <div x-show="open" x-cloak class="dropdown-menu p-3 space-y-3" style="width:17rem;right:0;left:auto">
-                <p class="font-bold text-sm"><x-icon name="palette" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Couleur de l'application</p>
+                <p class="font-bold text-sm"><x-icon name="palette" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ __('Couleur de l\'application') }}</p>
                 @include('partials.theme-picker')
                 <button type="button" class="btn btn-ghost btn-sm w-full" @click="$store.theme.toggleDark()">
                     <span x-text="$store.theme.isDark() ? 'Passer en mode clair' : 'Passer en mode sombre'"></span>
@@ -230,8 +233,8 @@ $navLinks = [
         <a href="{{ route('visiteur.search') }}" class="navbar-icon sm:hidden" style="min-width:2.5rem;padding:.4rem" aria-label="{{ __('app.search') }}">
             <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path stroke-linecap="round" d="M21 21l-4.35-4.35"/></svg>
         </a>
-        <a href="{{ route('auth.login', ['next' => request()->getRequestUri()]) }}" class="btn btn-ghost btn-sm">Connexion</a>
-        <a href="{{ route('auth.register', ['next' => request()->getRequestUri()]) }}" class="btn btn-primary btn-sm">S'inscrire</a>
+        <a href="{{ route('auth.login', ['next' => request()->getRequestUri()]) }}" class="btn btn-ghost btn-sm">{{ __('Connexion') }}</a>
+        <a href="{{ route('auth.register', ['next' => request()->getRequestUri()]) }}" class="btn btn-primary btn-sm">{{ __('S\'inscrire') }}</a>
         @endguest
 
         {{-- Messages --}}
@@ -240,7 +243,7 @@ $navLinks = [
             <svg class="w-6 h-6" fill="{{ request()->routeIs('messages.*')?'currentColor':'none' }}" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/>
             </svg>
-            <span x-data x-show="$store.messages.count>0" x-cloak class="notif-badge animate-notif-pop" aria-label="Messages non lus" x-text="$store.messages.count>99?'99+':$store.messages.count"></span>
+            <span x-data x-show="$store.messages.count>0" x-cloak class="notif-badge animate-notif-pop" aria-label="{{ __('Messages non lus') }}" x-text="$store.messages.count>99?'99+':$store.messages.count"></span>
         </a>
 
         {{-- Notifications --}}
@@ -291,7 +294,7 @@ $navLinks = [
         <div class="relative" x-data="{open:false}" @click.outside="open=false">
             <button @click="open=!open"
                     class="flex items-center rounded-full transition-all hover:ring-2 ring-white ring-offset-1 ring-offset-transparent ml-1"
-                    aria-label="Menu profil" aria-expanded="open">
+                    aria-label="{{ __('Menu profil') }}" aria-expanded="open">
                 <img src="{{ auth()->user()->avatar_url }}" alt="{{ auth()->user()->full_name }}" data-me-avatar
                      class="avatar avatar-md cursor-pointer" style="border-color:rgba(255,255,255,.5)">
             </button>
@@ -369,16 +372,16 @@ $navLinks = [
         @guest
         <a href="{{ route('feed.index') }}" class="sidebar-link"><span><x-icon name="home" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </span><span>{{ __('app.feed') }}</span></a>
         <a href="{{ route('visiteur.marketplace') }}" class="sidebar-link"><span><x-icon name="cart" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </span><span>{{ __('app.marketplace') }}</span></a>
-        <a href="{{ route('visiteur.videos') }}" class="sidebar-link"><span><x-icon name="clapper" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </span><span>Vidéos</span></a>
+        <a href="{{ route('visiteur.videos') }}" class="sidebar-link"><span><x-icon name="clapper" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </span><span>{{ __('Vidéos') }}</span></a>
         <a href="{{ route('visiteur.search') }}" class="sidebar-link"><span><x-icon name="search" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </span><span>{{ __('app.search') }}</span></a>
         <div class="sidebar-divider"></div>
         <div class="p-3 rounded-xl text-sm" style="background:var(--c-hover)">
-            <p class="font-bold mb-1">Envie de participer ?</p>
-            <p class="text-muted text-xs mb-3">Aimez, commentez, publiez, vendez et discutez avec la communauté.</p>
-            <a href="{{ route('auth.register', ['next' => request()->getRequestUri()]) }}" class="btn btn-primary btn-sm w-full">Créer un compte gratuit</a>
+            <p class="font-bold mb-1">{{ __('Envie de participer ?') }}</p>
+            <p class="text-muted text-xs mb-3">{{ __('Aimez, commentez, publiez, vendez et discutez avec la communauté.') }}</p>
+            <a href="{{ route('auth.register', ['next' => request()->getRequestUri()]) }}" class="btn btn-primary btn-sm w-full">{{ __('Créer un compte gratuit') }}</a>
         </div>
         <div class="px-3 py-4 text-xs text-muted">
-            <a href="{{ route('terms') }}" class="hover:underline">Conditions</a> · <a href="{{ route('privacy') }}" class="hover:underline">Confidentialité</a> · <a href="{{ route('cookies') }}" class="hover:underline">Cookies</a>
+            <a href="{{ route('terms') }}" class="hover:underline">{{ __('Conditions') }}</a> · <a href="{{ route('privacy') }}" class="hover:underline">{{ __('Confidentialité') }}</a> · <a href="{{ route('cookies') }}" class="hover:underline">{{ __('Cookies') }}</a>
             <p class="mt-2">© {{ date('Y') }} Attasa</p>
         </div>
         @endguest
@@ -403,13 +406,13 @@ $navLinks = [
         @endforeach
 
         <div class="sidebar-divider"></div>
-        <a href="{{ route('installer') }}" class="sidebar-link" x-data x-show="!$store.pwa.standalone" x-cloak><span class="w-6 flex items-center justify-center flex-shrink-0"><x-icon name="download" class="w-5 h-5" /></span><span class="truncate-1">Installer l'application</span></a>
+        <a href="{{ route('installer') }}" class="sidebar-link" x-data x-show="!$store.pwa.standalone" x-cloak><span class="w-6 flex items-center justify-center flex-shrink-0"><x-icon name="download" class="w-5 h-5" /></span><span class="truncate-1">{{ __('Installer l\'application') }}</span></a>
         <div class="px-3 py-2 text-xs text-muted">
             <a href="{{ route('community-standards') }}" class="hover:underline">{{ __('app.community_standards') }}</a> ·
-            <a href="{{ route('terms') }}" class="hover:underline">CGU</a> ·
+            <a href="{{ route('terms') }}" class="hover:underline">{{ __('CGU') }}</a> ·
             <a href="{{ route('privacy') }}" class="hover:underline">{{ __('app.privacy') }}</a> ·
-            <a href="{{ route('cookies') }}" class="hover:underline">Cookies</a> ·
-            <a href="#" class="hover:underline" onclick="event.preventDefault();window.dispatchEvent(new Event('cookie-settings'))">Mes choix</a>
+            <a href="{{ route('cookies') }}" class="hover:underline">{{ __('Cookies') }}</a> ·
+            <a href="#" class="hover:underline" onclick="event.preventDefault();window.dispatchEvent(new Event('cookie-settings'))">{{ __('Mes choix') }}</a>
             <p class="mt-2">© {{ date('Y') }} Attasa</p>
         </div>
         @endauth
@@ -462,8 +465,8 @@ $navLinks = [
                 <div class="text-lg font-bold" x-text="incoming?.initiator?.name"></div>
                 <div class="text-sm text-muted" x-text="incoming?.type==='video' ? 'Appel vidéo entrant…' : 'Appel audio entrant…'"></div>
                 <div class="flex gap-3 justify-center pt-2">
-                    <button class="btn btn-danger" @click="decline()">Refuser</button>
-                    <button class="btn btn-primary" @click="accept()">Décrocher</button>
+                    <button class="btn btn-danger" @click="decline()">{{ __('Refuser') }}</button>
+                    <button class="btn btn-primary" @click="accept()">{{ __('Décrocher') }}</button>
                 </div>
             </div>
         </div>

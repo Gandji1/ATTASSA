@@ -34,11 +34,11 @@
             @class([
                 'btn btn-ghost btn-sm' => $variant === 'row',
                 'dropdown-item'        => $variant === 'menu',
-            ])><x-icon name="link" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Copier le lien</button>
+            ])><x-icon name="link" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ __('Copier le lien') }}</button>
 
     <button type="button" x-show="canShareNatively" x-cloak x-on:click="native()"
             @class([
                 'btn btn-ghost btn-sm' => $variant === 'row',
                 'dropdown-item'        => $variant === 'menu',
-            ])><x-icon name="download" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Autres applications</button>
+            ])><x-icon name="download" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ __('Autres applications') }}</button>
 </div>

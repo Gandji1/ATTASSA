@@ -2,7 +2,7 @@
 @section('title', 'Reel de '.$reel->user->full_name)
 @section('content')
 <div class="max-w-xl mx-auto px-4 py-6">
-    <a href="{{ route('reels.index') }}" class="text-sm text-primary">← Reels</a>
+    <a href="{{ route('reels.index') }}" class="text-sm text-primary">{{ __('← Reels') }}</a>
     <div class="mt-3">
         @include('components.post-card', ['post' => $reel->post])
         @include('reels._meta', ['reel' => $reel])

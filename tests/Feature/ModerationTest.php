@@ -425,7 +425,7 @@ class ModerationTest extends TestCase
     {
         $admin = $this->staff('admin'); $mod = $this->staff('moderator'); $m = $this->membre();
         Appeal::create(['user_id' => $m->id, 'type' => 'account_restriction', 'reason' => 'Je conteste cet avertissement']);
-        $this->actingAs($admin)->get('/admin')->assertOk()->assertSee('Recours')->assertSee("Journal d'audit", false);
+        $this->actingAs($admin)->get('/admin')->assertOk()->assertSee('Recours')->assertSee('Journal d&#039;audit', false);
         $this->actingAs($mod)->get('/admin')->assertOk()->assertSee('Recours')->assertDontSee("Journal d'audit", false);
         foreach (['/admin/users', '/admin/users?status=staff', '/admin/users?status=warned', '/admin/moderation', '/admin/appeals', '/admin/announcements', '/admin/audit', '/admin/settings'] as $url) {
             $this->actingAs($admin)->get($url)->assertOk();

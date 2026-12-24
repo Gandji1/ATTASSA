@@ -314,7 +314,7 @@ export function startFootball(o) {
         c.textAlign = 'left'; c.fillText(o.myName || 'Moi', w / 2 - 108, 66); c.textAlign = 'right'; c.fillText(net ? (o.opName || 'Ami') : 'Ordinateur', w / 2 + 108, 66);
 
         c.textAlign = 'center';
-        if (state === 'wait') banner('En attente de ton ami…', '');
+        if (state === 'wait') banner(trad('En attente de ton ami…'), '');
         else if (V.st === 'count') banner('Coup d\'envoi !', 'Prépare-toi');
         if (V.st === 'goal') banner('⚽ BUT !', `${V.score[0]} - ${V.score[1]}`);
         if (V.st === 'ended') {
@@ -330,7 +330,7 @@ export function startFootball(o) {
             { id: 'switch', x: w - m2 - b * 0.9, y: h - m2 - b * 3.6, r: b * 0.75, label: '⇄', sub: 'Joueur', color: '#e5e7eb' },
         ]);
         pad.draw(c);
-        if (!pad.stick.on && 'ontouchstart' in window) { c.fillStyle = 'rgba(255,255,255,.35)'; c.font = '600 13px sans-serif'; c.textAlign = 'left'; c.fillText('Glisse le doigt ici pour courir', 20, h - 30); }
+        if (!pad.stick.on && 'ontouchstart' in window) { c.fillStyle = 'rgba(255,255,255,.35)'; c.font = '600 13px sans-serif'; c.textAlign = 'left'; c.fillText(trad('Glisse le doigt ici pour courir'), 20, h - 30); }
     }
 
     function banner(a, b) {

@@ -6,13 +6,13 @@
     <div class="flex items-center justify-between mb-4">
         <h2 class="text-xl font-bold"><x-icon name="camera" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Photos de {{ $profile->first_name }}</h2>
         @if(isset($is_owner) && $is_owner)
-        <button @click="$dispatch('open-post-modal')" class="btn btn-primary btn-sm">+ Ajouter des photos</button>
+        <button @click="$dispatch('open-post-modal')" class="btn btn-primary btn-sm">{{ __('+ Ajouter des photos') }}</button>
         @endif
     </div>
     @if($photos->isEmpty())
     <div class="card text-center py-12">
         <p class="text-5xl mb-3"><x-icon name="camera" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </p>
-        <p class="text-muted">Aucune photo publiée.</p>
+        <p class="text-muted">{{ __('Aucune photo publiée.') }}</p>
     </div>
     @else
     <div class="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2">

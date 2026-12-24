@@ -32,7 +32,7 @@ class JeuxArcadeTest extends TestCase
         $u = $this->membre();
         $this->actingAs($u)->get(route('games.index'))->assertOk()->assertSee('Course de voitures')->assertSee('Football')->assertSee('Échecs');
         $this->actingAs($u)->get(route('games.race'))->assertOk()->assertSee('data-play-solo', false);
-        $this->actingAs($u)->get(route('games.football'))->assertOk()->assertSee('Coup d\'envoi', false);
+        $this->actingAs($u)->get(route('games.football'))->assertOk()->assertSee('Coup d&#039;envoi', false);
     }
 
     public function test_inviter_un_ami_cree_la_salle_et_le_previent(): void

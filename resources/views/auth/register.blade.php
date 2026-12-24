@@ -3,35 +3,35 @@
 @section('title', 'Inscription – '.config('app.name'))
 @section('content')
 <div class="card card-body space-y-4">
-    <div><h2 class="text-2xl font-bold">Créer un compte</h2><p class="text-muted text-sm">C'est rapide et facile.</p></div>
+    <div><h2 class="text-2xl font-bold">{{ __('Créer un compte') }}</h2><p class="text-muted text-sm">{{ __('C\'est rapide et facile.') }}</p></div>
     @if($errors->any())<div class="alert alert-error"><ul class="text-sm list-disc pl-4">@foreach($errors->all() as $e)<li>{{ $e }}</li>@endforeach</ul></div>@endif
     <form method="POST" action="{{ route('auth.register.post') }}" class="space-y-3">
         @csrf
         <div class="grid grid-cols-2 gap-2">
-            <input name="first_name" value="{{ old('first_name') }}" class="input" placeholder="Prénom" required>
-            <input name="last_name" value="{{ old('last_name') }}" class="input" placeholder="Nom" required>
+            <input name="first_name" value="{{ old('first_name') }}" class="input" placeholder="{{ __('Prénom') }}" required>
+            <input name="last_name" value="{{ old('last_name') }}" class="input" placeholder="{{ __('Nom') }}" required>
         </div>
-        <input type="tel" name="phone" value="{{ old('phone') }}" class="input w-full" placeholder="Numéro de téléphone (ex. +229 01 97 44 15 42)" autocomplete="tel" inputmode="tel" required>
-        <p class="text-xs text-muted">Votre numéro sera votre identifiant de connexion.</p>
-        <input type="email" name="email" value="{{ old('email') }}" class="input w-full" placeholder="Adresse e-mail (facultatif)" autocomplete="email">
-        <input type="password" name="password" class="input w-full" placeholder="Nouveau mot de passe" required>
-        <input type="password" name="password_confirmation" class="input w-full" placeholder="Confirmer le mot de passe" required>
-        <label class="input-label">Date de naissance</label>
+        <input type="tel" name="phone" value="{{ old('phone') }}" class="input w-full" placeholder="{{ __('Numéro de téléphone (ex. +229 01 97 44 15 42)') }}" autocomplete="tel" inputmode="tel" required>
+        <p class="text-xs text-muted">{{ __('Votre numéro sera votre identifiant de connexion.') }}</p>
+        <input type="email" name="email" value="{{ old('email') }}" class="input w-full" placeholder="{{ __('Adresse e-mail (facultatif)') }}" autocomplete="email">
+        <input type="password" name="password" class="input w-full" placeholder="{{ __('Nouveau mot de passe') }}" required>
+        <input type="password" name="password_confirmation" class="input w-full" placeholder="{{ __('Confirmer le mot de passe') }}" required>
+        <label class="input-label">{{ __('Date de naissance') }}</label>
         <input type="date" name="birth_date" value="{{ old('birth_date') }}" class="input w-full" required>
-        <label class="input-label">Genre</label>
+        <label class="input-label">{{ __('Genre') }}</label>
         <div class="flex gap-4 text-sm">
             @foreach(['female'=>'Femme','male'=>'Homme','other'=>'Autre'] as $v=>$l)
             <label class="flex items-center gap-1"><input type="radio" name="gender" value="{{ $v }}" @checked(old('gender')===$v)> {{ $l }}</label>
             @endforeach
         </div>
         <details class="border rounded-lg p-3" style="border-color:var(--c-border)" @if(old('interests')) open @endif>
-            <summary class="text-sm font-semibold" style="cursor:pointer">Vos centres d'intérêt (facultatif)</summary>
-            <p class="text-xs text-muted mt-1 mb-2">Choisissez jusqu'à 8 sujets : nous vous montrerons plus de ce qui vous plaît. Vous pourrez les changer dans votre profil.</p>
+            <summary class="text-sm font-semibold" style="cursor:pointer">{{ __('Vos centres d\'intérêt (facultatif)') }}</summary>
+            <p class="text-xs text-muted mt-1 mb-2">{{ __('Choisissez jusqu\'à 8 sujets : nous vous montrerons plus de ce qui vous plaît. Vous pourrez les changer dans votre profil.') }}</p>
             @include('partials.interests-picker', ['selected' => (array) old('interests', [])])
         </details>
-        <label class="flex items-start gap-2 text-xs text-muted"><input type="checkbox" name="terms" value="1" required> J'accepte les <a href="{{ route('terms') }}" class="text-primary">conditions d'utilisation</a>.</label>
-        <button class="btn btn-accent btn-full btn-lg w-full">S'inscrire</button>
+        <label class="flex items-start gap-2 text-xs text-muted"><input type="checkbox" name="terms" value="1" required> {{ __('J\'accepte les') }} <a href="{{ route('terms') }}" class="text-primary">{{ __('conditions d\'utilisation') }}</a>.</label>
+        <button class="btn btn-accent btn-full btn-lg w-full">{{ __('S\'inscrire') }}</button>
     </form>
-    <div class="text-center text-sm"><a href="{{ route('auth.login') }}" class="text-primary">Vous avez déjà un compte ?</a></div>
+    <div class="text-center text-sm"><a href="{{ route('auth.login') }}" class="text-primary">{{ __('Vous avez déjà un compte ?') }}</a></div>
 </div>
 @endsection

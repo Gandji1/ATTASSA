@@ -3,8 +3,8 @@
 @section('content')
 <div class="max-w-2xl mx-auto px-4 py-6">
     <div class="flex items-center justify-between mb-4">
-        <h1 class="text-2xl font-bold">Notifications</h1>
-        <button onclick="act('/notifications/mark-all-read','POST').then(()=>location.reload()).catch(()=>{})" class="btn-ghost text-sm">Tout marquer comme lu</button>
+        <h1 class="text-2xl font-bold">{{ __('Notifications') }}</h1>
+        <button onclick="act('/notifications/mark-all-read','POST').then(()=>location.reload()).catch(()=>{})" class="btn-ghost text-sm">{{ __('Tout marquer comme lu') }}</button>
     </div>
     <div class="space-y-2">
         @forelse($notifications as $notif)
@@ -17,7 +17,7 @@
             @if(!$notif->read_at)<div class="w-2.5 h-2.5 rounded-full bg-primary flex-shrink-0 mt-1"></div>@endif
         </a>
         @empty
-        <x-empty icon="🔔" title="Aucune notification" text="Les réactions, commentaires, cadeaux et demandes d'amis apparaîtront ici."/>
+        <x-empty icon="🔔" :title="__('Aucune notification')" :text="__('Les réactions, commentaires, cadeaux et demandes d\'amis apparaîtront ici.')"/>
         @endforelse
     </div>
     <div class="mt-4">{{ $notifications->links() }}</div>

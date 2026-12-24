@@ -1,6 +1,6 @@
 @extends('layouts.app')
 @php
-    $titre = $sens === 'abonnes' ? 'Abonnés' : 'Abonnements';
+    $titre = $sens === 'abonnes' ? __('Abonnés') : __('Abonnements');
     $ident = $profile->username ?? $profile->id;
 @endphp
 @section('title', $profile->full_name.' - '.$titre)
@@ -11,7 +11,7 @@
     <div class="tab-nav mt-4 mb-4">
         <a href="{{ route('profile.followers', $ident) }}" class="tab-item {{ $sens === 'abonnes' ? 'active' : '' }}">Abonnés ({{ $profile->followers_count }})</a>
         <a href="{{ route('profile.following', $ident) }}" class="tab-item {{ $sens === 'abonnements' ? 'active' : '' }}">Abonnements ({{ $profile->following_count }})</a>
-        <a href="{{ route('profile.friends', $ident) }}" class="tab-item">Amis</a>
+        <a href="{{ route('profile.friends', $ident) }}" class="tab-item">{{ __('Amis') }}</a>
     </div>
 
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">

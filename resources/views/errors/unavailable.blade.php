@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>{{ $title }} · Attasa</title>
+    <title>{{ $title }} {{ __('· Attasa') }}</title>
     @vite(['resources/css/app.css'])
     <style>
         body{min-height:100vh;display:flex;align-items:center;justify-content:center;background:var(--color-bg,#F0F2F5)}
@@ -16,9 +16,9 @@
     <p class="mb-8" style="color:var(--color-muted,#65676B)">{{ $message }}</p>
     <div class="flex gap-3 justify-center">
         @auth
-            <a href="{{ route('feed.index') }}" class="btn-primary px-6 py-3"><x-icon name="home" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Accueil</a>
+            <a href="{{ route('feed.index') }}" class="btn-primary px-6 py-3"><x-icon name="home" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ __('Accueil') }}</a>
         @else
-            <a href="{{ route('auth.login') }}" class="btn-primary px-6 py-3">Se connecter</a>
+            <a href="{{ route('auth.login') }}" class="btn-primary px-6 py-3">{{ __('Se connecter') }}</a>
         @endauth
     </div>
 </div>

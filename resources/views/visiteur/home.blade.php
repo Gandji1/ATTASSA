@@ -16,11 +16,11 @@
     {{-- Invitation --}}
     <section class="card overflow-hidden" style="background:linear-gradient(135deg,#FB923C,var(--c-primary),#E11D48);color:#fff;border:0">
         <div class="p-5 sm:p-6">
-            <h1 class="text-xl sm:text-2xl font-extrabold leading-tight">Bienvenue sur {{ config('app.name') }}</h1>
-            <p class="text-sm opacity-95 mt-1">Parcourez librement ce que la communauté partage. Créez un compte gratuit pour aimer, commenter, publier, vendre et discuter.</p>
+            <h1 class="text-xl sm:text-2xl font-extrabold leading-tight">{{ __('Bienvenue sur') }} {{ config('app.name') }}</h1>
+            <p class="text-sm opacity-95 mt-1">{{ __('Parcourez librement ce que la communauté partage. Créez un compte gratuit pour aimer, commenter, publier, vendre et discuter.') }}</p>
             <div class="flex flex-wrap gap-2 mt-4">
-                <a href="{{ route('auth.register') }}" class="btn" style="background:#fff;color:#111;font-weight:700">Créer un compte gratuit</a>
-                <a href="{{ route('auth.login') }}" class="btn" style="background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.5)">Se connecter</a>
+                <a href="{{ route('auth.register') }}" class="btn" style="background:#fff;color:#111;font-weight:700">{{ __('Créer un compte gratuit') }}</a>
+                <a href="{{ route('auth.login') }}" class="btn" style="background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.5)">{{ __('Se connecter') }}</a>
             </div>
         </div>
     </section>
@@ -39,8 +39,8 @@
     @if($listings->isNotEmpty())
     <section>
         <div class="flex items-center justify-between mb-2">
-            <h2 class="font-bold"><x-icon name="cart" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Bonnes affaires</h2>
-            <a href="{{ route('visiteur.marketplace') }}" class="text-sm text-primary font-semibold">Tout voir</a>
+            <h2 class="font-bold"><x-icon name="cart" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ __('Bonnes affaires') }}</h2>
+            <a href="{{ route('visiteur.marketplace') }}" class="text-sm text-primary font-semibold">{{ __('Tout voir') }}</a>
         </div>
         <div class="flex gap-3 overflow-x-auto pb-2 -mx-1 px-1" style="scrollbar-width:none">
             @foreach($listings as $listing)
@@ -51,9 +51,9 @@
     @endif
 
     {{-- Publications --}}
-    <h2 class="font-bold"><x-icon name="flame" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> À la une</h2>
+    <h2 class="font-bold"><x-icon name="flame" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ __('À la une') }}</h2>
     @if($posts->isEmpty())
-        <x-empty icon="📰" title="Rien à afficher pour l'instant" text="Les premières publications publiques apparaîtront ici." href="{{ route('auth.register') }}" action="Créer un compte" />
+        <x-empty icon="📰" :title="__('Rien à afficher pour l\'instant')" :text="__('Les premières publications publiques apparaîtront ici.')" href="{{ route('auth.register') }}" action="Créer un compte" />
     @else
     <div id="feed-list" class="space-y-4">
         @foreach($posts as $post)

@@ -131,7 +131,7 @@
     "isEntry": true
   },
   "resources/js/app.js": {
-    "file": "assets/app-Bzd2DgjG.js",
+    "file": "assets/app-D9Gm_7bh.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
@@ -146,7 +146,7 @@
     ]
   },
   "resources/js/games/arcade.js": {
-    "file": "assets/arcade-B5I9GW0F.js",
+    "file": "assets/arcade-DLs7a1yc.js",
     "name": "arcade",
     "src": "resources/js/games/arcade.js",
     "isDynamicEntry": true

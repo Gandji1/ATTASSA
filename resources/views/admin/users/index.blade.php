@@ -2,17 +2,17 @@
 @section('title','Gestion des utilisateurs')
 @section('content')
 <div class="max-w-6xl mx-auto px-4 py-6">
-    <h1 class="text-2xl font-bold mb-6"><x-icon name="users" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Gestion des utilisateurs</h1>
+    <h1 class="text-2xl font-bold mb-6"><x-icon name="users" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ __('Gestion des utilisateurs') }}</h1>
     <form method="GET" class="card card-body mb-4 flex gap-3">
-        <input type="text" name="q" value="{{ request('q') }}" placeholder="Nom, email…" class="input-field flex-1">
-        <select name="status" class="input-field w-40"><option value="">Tous</option><option value="banned" {{ request('status')==='banned'?'selected':'' }}>Bannis</option><option value="verified" {{ request('status')==='verified'?'selected':'' }}>Vérifiés</option><option value="new" {{ request('status')==='new'?'selected':'' }}>Nouveaux</option><option value="warned" {{ request('status')==='warned'?'selected':'' }}>Avertis</option><option value="staff" {{ request('status')==='staff'?'selected':'' }}>Équipe</option></select>
-        <select name="role" class="input-field w-44" aria-label="Rôle"><option value="">Tous les rôles</option>@foreach(['user'=>'Membres','moderator'=>'Modérateurs','admin'=>'Administrateurs'] as $r=>$l)<option value="{{ $r }}" @selected(request('role')===$r)>{{ $l }}</option>@endforeach</select>
-        <button type="submit" class="btn-primary">Filtrer</button>
+        <input type="text" name="q" value="{{ request('q') }}" placeholder="{{ __('Nom, email…') }}" class="input-field flex-1">
+        <select name="status" class="input-field w-40"><option value="">{{ __('Tous') }}</option><option value="banned" {{ request('status')==='banned'?'selected':'' }}>{{ __('Bannis') }}</option><option value="verified" {{ request('status')==='verified'?'selected':'' }}>{{ __('Vérifiés') }}</option><option value="new" {{ request('status')==='new'?'selected':'' }}>{{ __('Nouveaux') }}</option><option value="warned" {{ request('status')==='warned'?'selected':'' }}>{{ __('Avertis') }}</option><option value="staff" {{ request('status')==='staff'?'selected':'' }}>{{ __('Équipe') }}</option></select>
+        <select name="role" class="input-field w-44" aria-label="{{ __('Rôle') }}"><option value="">{{ __('Tous les rôles') }}</option>@foreach(['user'=>'Membres','moderator'=>'Modérateurs','admin'=>'Administrateurs'] as $r=>$l)<option value="{{ $r }}" @selected(request('role')===$r)>{{ __($l) }}</option>@endforeach</select>
+        <button type="submit" class="btn-primary">{{ __('Filtrer') }}</button>
     </form>
     <div class="card overflow-x-auto">
         <table class="w-full text-sm">
             <thead><tr class="border-b text-muted" style="border-color:var(--c-border)">
-                <th class="text-left p-3">Utilisateur</th><th class="text-left p-3">Email</th><th class="text-left p-3">Inscrit</th><th class="text-left p-3">Statut</th><th class="text-left p-3">Actions</th>
+                <th class="text-left p-3">{{ __('Utilisateur') }}</th><th class="text-left p-3">{{ __('Email') }}</th><th class="text-left p-3">{{ __('Inscrit') }}</th><th class="text-left p-3">{{ __('Statut') }}</th><th class="text-left p-3">{{ __('Actions') }}</th>
             </tr></thead>
             <tbody class="divide-y" style="--tw-divide-color:var(--c-border)">
                 @forelse($users as $user)
@@ -24,8 +24,8 @@
                         @if($user->hasRole(['super-admin','admin','moderator']))<span class="badge" style="background:#6366f1">{{ ['super-admin'=>'Super-admin','admin'=>'Administrateur','moderator'=>'Modérateur'][$user->roles->first()?->name] ?? $user->roles->first()?->name }}</span>@endif
                         @if($user->warnings_count)<span class="badge" style="background:#f59e0b">{{ $user->warnings_count }} avert.</span>@endif
                         @if($user->is_banned)<span class="badge" style="background:#ef4444">Banni{{ $user->banned_until ? ' → '.$user->banned_until->format('d/m') : '' }}</span>
-                        @elseif($user->is_verified)<span class="badge" style="background:#22c55e">Vérifié</span>
-                        @else<span class="px-2 py-0.5 text-xs rounded-full bg-surface text-muted">Normal</span>@endif
+                        @elseif($user->is_verified)<span class="badge" style="background:#22c55e">{{ __('Vérifié') }}</span>
+                        @else<span class="px-2 py-0.5 text-xs rounded-full bg-surface text-muted">{{ __('Normal') }}</span>@endif
                     </td>
                     <td class="p-3">
                         @php $staff = $user->hasRole(['super-admin','admin','moderator']); @endphp
@@ -33,33 +33,33 @@
                             @if(!$staff || auth()->user()->hasRole('super-admin'))
                             @unless($user->id === auth()->id())
                             @if(!$user->is_banned)
-                            <button x-on:click="ban()" class="text-xs btn-ghost text-red-500">Suspendre</button>
+                            <button x-on:click="ban()" class="text-xs btn-ghost text-red-500">{{ __('Suspendre') }}</button>
                             @else
-                            <button x-on:click="post('unban')" class="text-xs btn-ghost text-green-600">Débannir</button>
+                            <button x-on:click="post('unban')" class="text-xs btn-ghost text-green-600">{{ __('Débannir') }}</button>
                             @endif
-                            <button x-on:click="warn()" class="text-xs btn-ghost text-yellow-600">Avertir</button>
-                            @if(!$user->is_verified)<button x-on:click="post('verify')" class="text-xs btn-ghost text-accent">✓ Vérifier</button>@endif
+                            <button x-on:click="warn()" class="text-xs btn-ghost text-yellow-600">{{ __('Avertir') }}</button>
+                            @if(!$user->is_verified)<button x-on:click="post('verify')" class="text-xs btn-ghost text-accent">{{ __('✓ Vérifier') }}</button>@endif
                             @endunless
                             @endif
                             @if(\App\Http\Controllers\Admin\UserManagerController::canChangeRole(auth()->user(), $user))
                             @php $current = $user->roles->first()?->name ?? 'user'; @endphp
                             <select class="text-xs input-field py-0.5 w-auto" aria-label="Rôle de {{ $user->full_name }}" x-on:change="setRole($event)" data-current="{{ $current }}">
                                 @foreach(['user'=>'Membre','moderator'=>'Modérateur','admin'=>'Administrateur'] as $r=>$l)
-                                    @if(in_array($r, \App\Http\Controllers\Admin\UserManagerController::assignableBy(auth()->user()), true))<option value="{{ $r }}" @selected($current===$r)>{{ $l }}</option>@endif
+                                    @if(in_array($r, \App\Http\Controllers\Admin\UserManagerController::assignableBy(auth()->user()), true))<option value="{{ $r }}" @selected($current===$r)>{{ __($l) }}</option>@endif
                                 @endforeach
                             </select>
                             @endif
                             @if(auth()->user()->hasRole('super-admin') && !$staff)
-                            <button x-on:click="impersonate()" class="text-xs btn-ghost" title="Se connecter en tant que"><x-icon name="user" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </button>
+                            <button x-on:click="impersonate()" class="text-xs btn-ghost" title="{{ __('Se connecter en tant que') }}"><x-icon name="user" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </button>
                             @endif
                             @if(auth()->user()->hasRole(['super-admin','admin']) && !$staff)
-                            <button x-on:click="destroy()" class="text-xs btn-ghost text-red-600" title="Supprimer le compte"><x-icon name="trash" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </button>
+                            <button x-on:click="destroy()" class="text-xs btn-ghost text-red-600" title="{{ __('Supprimer le compte') }}"><x-icon name="trash" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </button>
                             @endif
                         </div>
                     </td>
                 </tr>
                 @empty
-                <tr><td colspan="5" class="p-6 text-center text-muted">Aucun utilisateur.</td></tr>
+                <tr><td colspan="5" class="p-6 text-center text-muted">{{ __('Aucun utilisateur.') }}</td></tr>
                 @endforelse
             </tbody>
         </table>

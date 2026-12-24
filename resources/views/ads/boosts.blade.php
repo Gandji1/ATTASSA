@@ -2,21 +2,21 @@
 @section('title','Mes boosts')
 @section('content')
 @php
-    $etats = ['active'=>['En diffusion','badge-success'],'paused'=>['En pause','badge-warning'],'pending_review'=>['En examen','badge-warning'],'completed'=>['Terminé','badge-muted'],'cancelled'=>['Arrêté','badge-muted'],'rejected'=>['Refusé','badge-danger']];
+    $etats = ['active'=>[__('En diffusion'),'badge-success'],'paused'=>[__('En pause'),'badge-warning'],'pending_review'=>[__('En examen'),'badge-warning'],'completed'=>[__('Terminé'),'badge-muted'],'cancelled'=>[__('Arrêté'),'badge-muted'],'rejected'=>[__('Refusé'),'badge-danger']];
     $cpm = (float) config('monetization.ads.cpm');
 @endphp
 <div class="max-w-3xl mx-auto px-4 py-6" x-data="boostsPage()">
     <div class="flex items-center justify-between mb-4 gap-2 flex-wrap">
-        <h1 class="text-2xl font-bold"><x-icon name="rocket" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Mes boosts</h1>
-        <a href="{{ route('ads.dashboard') }}" class="btn-ghost text-sm"><x-icon name="megaphone" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Campagnes</a>
+        <h1 class="text-2xl font-bold"><x-icon name="rocket" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ __('Mes boosts') }}</h1>
+        <a href="{{ route('ads.dashboard') }}" class="btn-ghost text-sm"><x-icon name="megaphone" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ __('Campagnes') }}</a>
     </div>
     <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
-        <div class="card card-body text-center"><p class="text-xl font-bold text-primary">{{ number_format($totals['reach'],0,',',' ') }}</p><p class="text-xs text-muted">Personnes atteintes</p></div>
-        <div class="card card-body text-center"><p class="text-xl font-bold">{{ number_format($totals['clicks'],0,',',' ') }}</p><p class="text-xs text-muted">Clics</p></div>
-        <div class="card card-body text-center"><p class="text-xl font-bold">{{ number_format($totals['spent'],0,',',' ') }}</p><p class="text-xs text-muted">XOF dépensés</p></div>
-        <div class="card card-body text-center"><p class="text-xl font-bold text-green-600">{{ number_format($wallet->balance,0,',',' ') }}</p><p class="text-xs text-muted">XOF disponibles · <a class="underline" href="{{ route('wallet.index') }}">recharger</a></p></div>
+        <div class="card card-body text-center"><p class="text-xl font-bold text-primary">{{ number_format($totals['reach'],0,',',' ') }}</p><p class="text-xs text-muted">{{ __('Personnes atteintes') }}</p></div>
+        <div class="card card-body text-center"><p class="text-xl font-bold">{{ number_format($totals['clicks'],0,',',' ') }}</p><p class="text-xs text-muted">{{ __('Clics') }}</p></div>
+        <div class="card card-body text-center"><p class="text-xl font-bold">{{ number_format($totals['spent'],0,',',' ') }}</p><p class="text-xs text-muted">{{ __('XOF dépensés') }}</p></div>
+        <div class="card card-body text-center"><p class="text-xl font-bold text-green-600">{{ number_format($wallet->balance,0,',',' ') }}</p><p class="text-xs text-muted">{{ __('XOF disponibles ·') }} <a class="underline" href="{{ route('wallet.index') }}">{{ __('recharger') }}</a></p></div>
     </div>
-    <p class="text-sm text-muted mb-4">Pour booster : appuyez sur <b><x-icon name="rocket" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Booster</b> sous une de vos publications publiques (ou dans son menu <b>⋯</b>), à partir de {{ number_format(config('monetization.ads.boost_min_budget'),0,',',' ') }} XOF. Le budget est retenu sur votre portefeuille ; ce qui n'est pas dépensé vous est remboursé automatiquement.</p>
+    <p class="text-sm text-muted mb-4">{{ __('Pour booster : appuyez sur') }} <b><x-icon name="rocket" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ __('Booster') }}</b> {{ __('sous une de vos publications publiques (ou dans son menu') }} <b>⋯</b>{{ __('), à partir de') }} {{ number_format(config('monetization.ads.boost_min_budget'),0,',',' ') }} {{ __('XOF. Le budget est retenu sur votre portefeuille ; ce qui n\'est pas dépensé vous est remboursé automatiquement.') }}</p>
 
     @forelse($boosts as $b)
     @php [$libelle, $classe] = $etats[$b->status] ?? [$b->status, 'badge-muted']; $pct = $b->budget_held > 0 ? min(100, round((float) $b->spent / (float) $b->budget_held * 100)) : 0; $ctr = $b->impressions ? round($b->clicks / $b->impressions * 100, 1) : 0; @endphp
@@ -43,41 +43,41 @@
         </div>
         <div class="h-2 rounded-full mt-3 overflow-hidden" style="background:var(--c-hover)"><div class="h-2 rounded-full" style="width:{{ $pct }}%;background:var(--c-primary,#1877f2)"></div></div>
         <div class="grid grid-cols-4 gap-2 text-center mt-3">
-            <div><b>{{ number_format($b->reach,0,',',' ') }}</b><p class="text-[11px] text-muted">Atteints</p></div>
-            <div><b>{{ number_format($b->impressions,0,',',' ') }}</b><p class="text-[11px] text-muted">Affichages</p></div>
-            <div><b>{{ number_format($b->clicks,0,',',' ') }}</b><p class="text-[11px] text-muted">Clics ({{ $ctr }} %)</p></div>
-            <div><b>{{ number_format($b->spent,0,',',' ') }}</b><p class="text-[11px] text-muted">XOF dépensés</p></div>
+            <div><b>{{ number_format($b->reach,0,',',' ') }}</b><p class="text-[11px] text-muted">{{ __('Atteints') }}</p></div>
+            <div><b>{{ number_format($b->impressions,0,',',' ') }}</b><p class="text-[11px] text-muted">{{ __('Affichages') }}</p></div>
+            <div><b>{{ number_format($b->clicks,0,',',' ') }}</b><p class="text-[11px] text-muted">{{ __('Clics (') }}{{ $ctr }} %)</p></div>
+            <div><b>{{ number_format($b->spent,0,',',' ') }}</b><p class="text-[11px] text-muted">{{ __('XOF dépensés') }}</p></div>
         </div>
         {{-- WhatsApp : numéro qui reçoit les messages des personnes qui voient le boost --}}
         <div class="mt-3 text-sm flex items-center gap-2 flex-wrap" x-data="{ edit:false, num:@js($b->whatsapp_number ?? ''), msg:@js($b->whatsapp_message ?? ''), saved:@js($b->whatsapp_number ?? ''), busy:false, err:'' }">
             <x-icon name="whatsapp" class="w-4 h-4" style="color:#25d366" />
-            <span x-show="saved" x-cloak>WhatsApp : <b x-text="saved"></b> · {{ number_format($b->whatsapp_clicks,0,',',' ') }} clic{{ $b->whatsapp_clicks > 1 ? 's' : '' }}</span>
-            <span x-show="!saved" class="text-muted">Aucun numéro WhatsApp : personne ne peut vous écrire depuis ce boost.</span>
+            <span x-show="saved" x-cloak>{{ __('WhatsApp :') }} <b x-text="saved"></b> · {{ number_format($b->whatsapp_clicks,0,',',' ') }} clic{{ $b->whatsapp_clicks > 1 ? 's' : '' }}</span>
+            <span x-show="!saved" class="text-muted">{{ __('Aucun numéro WhatsApp : personne ne peut vous écrire depuis ce boost.') }}</span>
             @if(in_array($b->status,['active','paused','pending_review']))
-            <button type="button" class="btn-ghost text-sm" @click="edit=!edit" x-text="saved ? 'Modifier' : 'Ajouter un numéro'"></button>
+            <button type="button" class="btn-ghost text-sm" @click="edit=!edit" x-text="saved ? trad('Modifier') : 'Ajouter un numéro'"></button>
             <div x-show="edit" x-cloak class="w-full grid gap-2 mt-1">
-                <input x-model="num" type="tel" inputmode="tel" class="input-field" placeholder="+229 97 00 00 00" maxlength="30" aria-label="Numéro WhatsApp">
-                <input x-model="msg" class="input-field" placeholder="Message d'accueil (facultatif)" maxlength="160" aria-label="Message d'accueil">
+                <input x-model="num" type="tel" inputmode="tel" class="input-field" placeholder="+229 97 00 00 00" maxlength="30" aria-label="{{ __('Numéro WhatsApp') }}">
+                <input x-model="msg" class="input-field" placeholder="{{ __('Message d\'accueil (facultatif)') }}" maxlength="160" aria-label="{{ __('Message d\'accueil') }}">
                 <p class="text-xs" style="color:#dc2626" x-show="err" x-text="err"></p>
-                <div class="flex gap-2"><button type="button" class="btn-primary text-sm" :disabled="busy" @click="busy=true;err='';fetch('{{ route('ads.boosts.whatsapp', $b) }}',{method:'POST',headers:{'Accept':'application/json','Content-Type':'application/json','X-CSRF-TOKEN':window.csrfToken},body:JSON.stringify({whatsapp_number:num,whatsapp_message:msg})}).then(async r=>{const d=await r.json().catch(()=>({}));if(!r.ok){err=d.message||'Numéro invalide.';return}saved=d.whatsapp_number||'';num=saved;edit=false;window.toast&&toast(saved?'Numéro WhatsApp enregistré.':'Numéro WhatsApp retiré.','success')}).finally(()=>busy=false)">Enregistrer</button>
-                <button type="button" class="btn-ghost text-sm" @click="num='';msg=''">Vider (retirer WhatsApp)</button></div>
+                <div class="flex gap-2"><button type="button" class="btn-primary text-sm" :disabled="busy" @click="busy=true;err='';fetch('{{ route('ads.boosts.whatsapp', $b) }}',{method:'POST',headers:{'Accept':'application/json','Content-Type':'application/json','X-CSRF-TOKEN':window.csrfToken},body:JSON.stringify({whatsapp_number:num,whatsapp_message:msg})}).then(async r=>{const d=await r.json().catch(()=>({}));if(!r.ok){err=d.message||'Numéro invalide.';return}saved=d.whatsapp_number||'';num=saved;edit=false;window.toast&&toast(saved?'Numéro WhatsApp enregistré.':'Numéro WhatsApp retiré.','success')}).finally(()=>busy=false)">{{ __('Enregistrer') }}</button>
+                <button type="button" class="btn-ghost text-sm" @click="num='';msg=''">{{ __('Vider (retirer WhatsApp)') }}</button></div>
             </div>
             @endif
         </div>
         <div class="flex gap-2 mt-3 flex-wrap">
-            @if($b->status==='active')<button class="btn-ghost text-sm" @click="act({{ $b->id }},'pause')">⏸ Pause</button>@endif
-            @if($b->status==='paused')<button class="btn-primary text-sm" @click="act({{ $b->id }},'resume')"><x-icon name="play" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Reprendre</button>@endif
-            @if(in_array($b->status,['active','paused','pending_review']))<button class="btn-ghost text-sm" style="color:#dc2626" @click="if(confirm('Arrêter ce boost ? Le reliquat est remboursé sur votre portefeuille.')) act({{ $b->id }},'cancel')">⏹ Arrêter et me rembourser</button>@endif
-            <button class="btn-ghost text-sm" @click="detail({{ $b->id }})"><x-icon name="trending" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Détail par jour</button>
+            @if($b->status==='active')<button class="btn-ghost text-sm" @click="act({{ $b->id }},'pause')">{{ __('⏸ Pause') }}</button>@endif
+            @if($b->status==='paused')<button class="btn-primary text-sm" @click="act({{ $b->id }},'resume')"><x-icon name="play" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ __('Reprendre') }}</button>@endif
+            @if(in_array($b->status,['active','paused','pending_review']))<button class="btn-ghost text-sm" style="color:#dc2626" @click="if(confirm('Arrêter ce boost ? Le reliquat est remboursé sur votre portefeuille.')) act({{ $b->id }},'cancel')">{{ __('⏹ Arrêter et me rembourser') }}</button>@endif
+            <button class="btn-ghost text-sm" @click="detail({{ $b->id }})"><x-icon name="trending" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ __('Détail par jour') }}</button>
         </div>
         <div x-show="open==={{ $b->id }}" x-cloak class="mt-3 text-sm">
-            <template x-if="rows.length===0"><p class="text-muted">Pas encore de données.</p></template>
-            <table class="w-full" x-show="rows.length"><thead><tr class="text-muted"><th class="text-left">Jour</th><th class="text-right">Affichages</th><th class="text-right">Clics</th><th class="text-right">XOF</th></tr></thead>
+            <template x-if="rows.length===0"><p class="text-muted">{{ __('Pas encore de données.') }}</p></template>
+            <table class="w-full" x-show="rows.length"><thead><tr class="text-muted"><th class="text-left">{{ __('Jour') }}</th><th class="text-right">{{ __('Affichages') }}</th><th class="text-right">{{ __('Clics') }}</th><th class="text-right">{{ __('XOF') }}</th></tr></thead>
                 <tbody><template x-for="r in rows" :key="r.date"><tr><td x-text="r.date"></td><td class="text-right" x-text="r.impressions"></td><td class="text-right" x-text="r.clicks"></td><td class="text-right" x-text="Math.round(r.spent)"></td></tr></template></tbody></table>
         </div>
     </div>
     @empty
-    <div class="card card-body text-center text-muted py-10">Aucun boost pour l'instant. Faites connaître une publication à plus de monde dès {{ number_format(config('monetization.ads.boost_min_budget'),0,',',' ') }} XOF, pour 30 minutes ou plus.</div>
+    <div class="card card-body text-center text-muted py-10">{{ __('Aucun boost pour l\'instant. Faites connaître une publication à plus de monde dès') }} {{ number_format(config('monetization.ads.boost_min_budget'),0,',',' ') }} {{ __('XOF, pour 30 minutes ou plus.') }}</div>
     @endforelse
 </div>
 <script>

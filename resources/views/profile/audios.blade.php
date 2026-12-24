@@ -6,11 +6,11 @@
     <div class="flex items-center justify-between mb-4">
         <h2 class="text-xl font-bold"><x-icon name="music" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Audios de {{ $profile->first_name }}</h2>
         @if($profile->id === auth()->id())
-        <button @click="$dispatch('open-post-modal')" class="btn btn-primary btn-sm">+ Publier un audio</button>
+        <button @click="$dispatch('open-post-modal')" class="btn btn-primary btn-sm">{{ __('+ Publier un audio') }}</button>
         @endif
     </div>
     @if($audios->isEmpty())
-        <x-empty icon="🎵" title="Aucun audio publié" />
+        <x-empty icon="🎵" :title="__('Aucun audio publié')" />
     @else
     <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3" data-profile-audios>
         @foreach($audios as $post)

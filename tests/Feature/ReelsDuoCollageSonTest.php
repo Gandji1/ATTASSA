@@ -197,7 +197,7 @@ class ReelsDuoCollageSonTest extends TestCase
         $ferme = $this->reelAvecSon($auteur, ['allow_sound' => 0]);
         $this->actingAs($membre)->get('/reels/create?mode=sound&sound='.$ferme->sound_id)->assertRedirect()->assertSessionHas('error');
         $this->monter($membre, ['mode' => 'sound', 'sound_id' => $ferme->sound_id])->assertStatus(422);
-        $this->actingAs($membre)->get('/sounds/'.$ferme->sound_id)->assertOk()->assertSee("n'autorise pas", false);
+        $this->actingAs($membre)->get('/sounds/'.$ferme->sound_id)->assertOk()->assertSee('n&#039;autorise pas', false);
 
         $prive = $this->reelAvecSon($auteur, ['privacy' => 'friends']);
         $this->actingAs($membre)->get('/reels/create?mode=sound&sound='.$prive->sound_id)->assertRedirect()->assertSessionHas('error');

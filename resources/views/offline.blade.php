@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#F97316">
-    <title>Hors ligne – {{ config('app.name') }}</title>
+    <title>{{ __('Hors ligne –') }} {{ config('app.name') }}</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <style>
         *{box-sizing:border-box}
@@ -24,13 +24,13 @@
 <body>
     <main class="card">
         <img src="/icons/icon-192.png" alt="">
-        <h1>Vous êtes hors ligne</h1>
-        <p>Cette page n'est pas disponible sans connexion : vous ne l'avez pas encore ouverte avec du réseau (les pages vues restent 7 jours), ou elle nécessite Internet (messages, paiements, lives en direct). La page se rechargera toute seule dès que la connexion reviendra.</p>
+        <h1>{{ __('Vous êtes hors ligne') }}</h1>
+        <p>{{ __('Cette page n\'est pas disponible sans connexion : vous ne l\'avez pas encore ouverte avec du réseau (les pages vues restent 7 jours), ou elle nécessite Internet (messages, paiements, lives en direct). La page se rechargera toute seule dès que la connexion reviendra.') }}</p>
         <section id="cached" hidden>
-            <h2>Disponible hors ligne</h2>
+            <h2>{{ __('Disponible hors ligne') }}</h2>
             <ul class="list" id="cached-list"></ul>
         </section>
-        <button type="button" onclick="location.reload()">Réessayer</button>
+        <button type="button" onclick="location.reload()">{{ __('Réessayer') }}</button>
     </main>
     <script>
         addEventListener('online', () => location.reload());

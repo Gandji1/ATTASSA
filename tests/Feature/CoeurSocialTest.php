@@ -359,7 +359,7 @@ class CoeurSocialTest extends TestCase
         $this->amis($a, $b); $this->amis($b, $c);
         $original = $this->publier($a, 'friends');
         $partage = $this->publier($b, 'public', ['shared_post_id' => $original->id, 'content' => 'regardez']);
-        $this->actingAs($c)->get("/posts/{$partage->id}")->assertOk()->assertSee("n'est plus disponible", false)->assertDontSee($original->content);
+        $this->actingAs($c)->get("/posts/{$partage->id}")->assertOk()->assertSee('n&#039;est plus disponible', false)->assertDontSee($original->content);
     }
 
     // ───────────────────────── Commentaires ─────────────────────────

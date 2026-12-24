@@ -12,7 +12,7 @@
             @if($friend->mutual_count ?? false)<p class="text-xs text-muted">{{ $friend->mutual_count }} amis communs</p>@endif
         </a>
         @empty
-        <x-empty span="col-span-4" icon="👥" title="Aucun ami à afficher" />
+        <x-empty span="col-span-4" icon="👥" :title="__('Aucun ami à afficher')" />
         @endforelse
     </div>
 </div>

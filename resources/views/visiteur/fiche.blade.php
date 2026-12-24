@@ -31,7 +31,7 @@
                     <button type="button" class="btn {{ $k === 0 ? 'btn-primary' : 'btn-ghost' }}" @click="{{ $ask($a[1]) }}" data-visiteur-action>{{ $a[0] }}</button>
                 @endforeach
             </div>
-            <p class="text-xs text-muted">Pas besoin de compte pour regarder. Un compte gratuit est demandé seulement pour agir.</p>
+            <p class="text-xs text-muted">{{ __('Pas besoin de compte pour regarder. Un compte gratuit est demandé seulement pour agir.') }}</p>
         </div>
     </article>
 </div>

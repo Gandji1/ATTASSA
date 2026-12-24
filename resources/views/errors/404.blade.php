@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>404 — Page introuvable · Attasa</title>
+    <title>{{ __('404 — Page introuvable · Attasa') }}</title>
     @vite(['resources/css/app.css'])
     <style>
         body{min-height:100vh;display:flex;align-items:center;justify-content:center;background:var(--color-bg,#F0F2F5)}
@@ -31,7 +31,7 @@
         </button>
     </div>
     <div class="mt-10 text-sm" style="color:var(--color-muted,#65676B)">
-        <a href="/" style="color:var(--color-primary,#F97316);font-weight:600">attasa</a>
+        <a href="/" style="color:var(--color-primary,#F97316);font-weight:600">{{ __('attasa') }}</a>
     </div>
 </div>
 </body>

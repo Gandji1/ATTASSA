@@ -4,11 +4,11 @@
 <div class="max-w-4xl mx-auto">
     {{-- Couverture & Avatar --}}
     <div class="relative">
-        <img src="{{ $profile->cover_url }}" alt="Photo de couverture" data-profile-cover class="w-full h-40 sm:h-64 object-cover sm:rounded-t-2xl">
+        <img src="{{ $profile->cover_url }}" alt="{{ __('Photo de couverture') }}" data-profile-cover class="w-full h-40 sm:h-64 object-cover sm:rounded-t-2xl">
         @if($is_owner)
         <label class="absolute bottom-3 right-3 btn-ghost text-sm cursor-pointer">
             <input type="file" class="hidden" accept="image/*" onchange="uploadProfileImage(this, 'cover')">
-            <x-icon name="camera" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Modifier
+            <x-icon name="camera" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ __('Modifier') }}
         </label>
         @endif
         <div class="absolute -bottom-16 left-6">
@@ -60,31 +60,31 @@
             {{-- Boutons d'action --}}
             <div class="flex items-center gap-2 flex-wrap" x-data="{menu:false}">
                 @if($is_owner)
-                    <a href="{{ route('profile.edit') }}" class="btn-ghost"><x-icon name="pencil" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Modifier le profil</a>
+                    <a href="{{ route('profile.edit') }}" class="btn-ghost"><x-icon name="pencil" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ __('Modifier le profil') }}</a>
                 @else
                     @unless($is_blocked_by_me)
                     {{-- Un seul bouton : s'abonner. Deux abonnements croisés font une amitié. --}}
                     <x-follow-button :user="$profile" :following="$is_following" :follows-me="$follows_me" :friends="$is_friend" />
-                    <button class="btn-ghost" onclick="act('/conversations/private','POST',{user_id:{{ $profile->id }}}).then(d=>window.location='/messages/'+d.conversation_id)"><x-icon name="message" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Message</button>
+                    <button class="btn-ghost" onclick="act('/conversations/private','POST',{user_id:{{ $profile->id }}}).then(d=>window.location='/messages/'+d.conversation_id)"><x-icon name="message" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ __('Message') }}</button>
                     @endunless
                     <div class="relative">
-                        <button class="btn-ghost" @click="menu=!menu" @click.outside="menu=false" aria-label="Plus d'options">⋯</button>
+                        <button class="btn-ghost" @click="menu=!menu" @click.outside="menu=false" aria-label="{{ __('Plus d\'options') }}">⋯</button>
                         <div x-show="menu" x-cloak class="absolute right-0 mt-1 w-56 bg-white rounded-lg shadow-lg border z-30 py-1 text-sm">
                             @if($is_blocked_by_me)
-                                <button class="w-full text-left px-3 py-2 hover:bg-gray-50" onclick="act('/users/{{ $profile->id }}/unblock').then(()=>location.reload())"><x-icon name="lock" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Débloquer</button>
+                                <button class="w-full text-left px-3 py-2 hover:bg-gray-50" onclick="act('/users/{{ $profile->id }}/unblock').then(()=>location.reload())"><x-icon name="lock" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ __('Débloquer') }}</button>
                             @else
                                 @if($is_muted)
-                                    <button class="w-full text-left px-3 py-2 hover:bg-gray-50" onclick="act('/users/{{ $profile->id }}/unmute').then(()=>location.reload())"><x-icon name="bell" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Réafficher dans mon fil</button>
+                                    <button class="w-full text-left px-3 py-2 hover:bg-gray-50" onclick="act('/users/{{ $profile->id }}/unmute').then(()=>location.reload())"><x-icon name="bell" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ __('Réafficher dans mon fil') }}</button>
                                 @else
-                                    <button class="w-full text-left px-3 py-2 hover:bg-gray-50" onclick="act('/users/{{ $profile->id }}/mute').then(()=>{toast('Publications masquées de votre fil','success');location.reload()})"><x-icon name="bell-off" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Masquer de mon fil</button>
+                                    <button class="w-full text-left px-3 py-2 hover:bg-gray-50" onclick="act('/users/{{ $profile->id }}/mute').then(()=>{toast('Publications masquées de votre fil','success');location.reload()})"><x-icon name="bell-off" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ __('Masquer de mon fil') }}</button>
                                 @endif
                                 <button class="w-full text-left px-3 py-2 hover:bg-gray-50" onclick="act('/users/{{ $profile->id }}/{{ $is_restricted ? 'unrestrict' : 'restrict' }}').then(()=>location.reload())">{{ $is_restricted ? 'Lever la restriction' : 'Restreindre' }}</button>
                                 @if($friendship_status === 'friends')
-                                    <a href="{{ route('friends.lists') }}" class="block px-3 py-2 hover:bg-gray-50"><x-icon name="list" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Gérer mes listes d'amis</a>
+                                    <a href="{{ route('friends.lists') }}" class="block px-3 py-2 hover:bg-gray-50"><x-icon name="list" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ __('Gérer mes listes d\'amis') }}</a>
                                 @endif
-                                <button class="w-full text-left px-3 py-2 hover:bg-gray-50 text-red-600" onclick="if(confirm('Bloquer {{ e($profile->first_name) }} ? Vous ne serez plus amis ni abonnés.')) act('/users/{{ $profile->id }}/block').then(()=>window.location='/friends')"><x-icon name="ban" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Bloquer</button>
+                                <button class="w-full text-left px-3 py-2 hover:bg-gray-50 text-red-600" onclick="if(confirm('Bloquer {{ e($profile->first_name) }} ? Vous ne serez plus amis ni abonnés.')) act('/users/{{ $profile->id }}/block').then(()=>window.location='/friends')"><x-icon name="ban" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ __('Bloquer') }}</button>
                             @endif
-                            <button class="w-full text-left px-3 py-2 hover:bg-gray-50" onclick="reportContent('App\\Models\\User',{{ $profile->id }})"><x-icon name="flag" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Signaler</button>
+                            <button class="w-full text-left px-3 py-2 hover:bg-gray-50" onclick="reportContent('App\\Models\\User',{{ $profile->id }})"><x-icon name="flag" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ __('Signaler') }}</button>
                         </div>
                     </div>
                 @endif
@@ -98,7 +98,7 @@
     @if(!$can_view)
     <div class="card mt-4 text-center py-10">
         <svg class="w-16 h-16 mx-auto mb-4 text-muted opacity-40" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
-        <h3 class="text-lg font-bold mb-1">Profil privé</h3>
+        <h3 class="text-lg font-bold mb-1">{{ __('Profil privé') }}</h3>
         <p class="text-muted text-sm">Devenez ami(e) avec {{ $profile->first_name }} pour voir son profil.</p>
     </div>
     @else
@@ -107,9 +107,9 @@
         <div class="lg:col-span-1 space-y-4">
             {{-- À propos résumé --}}
             <div class="card card-body">
-                <h3 class="section-title">À propos</h3>
-                @if($profile->current_city)<p class="text-sm flex items-center gap-2 mb-2"><x-icon name="building" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Vit à <strong>{{ $profile->current_city }}</strong></p>@endif
-                @if($profile->hometown)<p class="text-sm flex items-center gap-2 mb-2"><x-icon name="home" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Originaire de <strong>{{ $profile->hometown }}</strong></p>@endif
+                <h3 class="section-title">{{ __('À propos') }}</h3>
+                @if($profile->current_city)<p class="text-sm flex items-center gap-2 mb-2"><x-icon name="building" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ __('Vit à') }} <strong>{{ $profile->current_city }}</strong></p>@endif
+                @if($profile->hometown)<p class="text-sm flex items-center gap-2 mb-2"><x-icon name="home" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ __('Originaire de') }} <strong>{{ $profile->hometown }}</strong></p>@endif
                 @if($work_education->count())
                     @foreach($work_education->take(2) as $we)
                     <p class="text-sm flex items-center gap-2 mb-2">
@@ -118,12 +118,12 @@
                     </p>
                     @endforeach
                 @endif
-                @if($is_owner)<a href="{{ route('profile.edit') }}" class="text-accent text-sm hover:underline">+ Modifier les infos</a>@endif
+                @if($is_owner)<a href="{{ route('profile.edit') }}" class="text-accent text-sm hover:underline">{{ __('+ Modifier les infos') }}</a>@endif
             </div>
             {{-- Highlights stories --}}
             @if(isset($story_highlights) && $story_highlights->count())
             <div class="card card-body">
-                <h3 class="section-title">Points forts</h3>
+                <h3 class="section-title">{{ __('Points forts') }}</h3>
                 <div class="flex gap-3 overflow-x-auto no-scrollbar">
                     @foreach($story_highlights as $hl)
                     <div class="flex-shrink-0 text-center cursor-pointer" @click="$dispatch('open-highlight',{id:{{ $hl->id }}})">
@@ -156,7 +156,7 @@
                 @include('components.post-card', ['post' => $post])
             @empty
             <div class="card text-center py-10 text-muted">
-                <p>Aucune publication pour l'instant.</p>
+                <p>{{ __('Aucune publication pour l\'instant.') }}</p>
             </div>
             @endforelse
 </div>

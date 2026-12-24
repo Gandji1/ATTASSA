@@ -1,9 +1,9 @@
 {{-- Scène de jeu plein écran (canevas) + écran de résultat. Attend $game (race|football) ; piloté par arcadeStage() --}}
 <div x-show="playing" x-cloak class="fixed inset-0 z-[100] bg-black" data-arcade-stage @keydown.escape.window="if(playing) quit()">
-    <canvas x-ref="cv" class="w-full h-full block" style="touch-action:none;user-select:none;-webkit-user-select:none" aria-label="Zone de jeu"></canvas>
+    <canvas x-ref="cv" class="w-full h-full block" style="touch-action:none;user-select:none;-webkit-user-select:none" aria-label="{{ __('Zone de jeu') }}"></canvas>
     <div class="absolute top-2 left-2 flex gap-2" style="padding-top:env(safe-area-inset-top)">
-        <button type="button" class="px-3 py-1.5 rounded-full bg-black/55 text-white text-sm font-semibold" @click="quit()" data-arcade-quit>✕ Quitter</button>
-        <button type="button" class="px-3 py-1.5 rounded-full bg-black/55 text-white text-sm" @click="toggleSound()" aria-label="Son"><span x-show="!muted"><x-icon name="volume" class="w-4 h-4" /></span><span x-show="muted" x-cloak><x-icon name="volume-off" class="w-4 h-4" /></span></button>
+        <button type="button" class="px-3 py-1.5 rounded-full bg-black/55 text-white text-sm font-semibold" @click="quit()" data-arcade-quit>{{ __('✕ Quitter') }}</button>
+        <button type="button" class="px-3 py-1.5 rounded-full bg-black/55 text-white text-sm" @click="toggleSound()" aria-label="{{ __('Son') }}"><span x-show="!muted"><x-icon name="volume" class="w-4 h-4" /></span><span x-show="muted" x-cloak><x-icon name="volume-off" class="w-4 h-4" /></span></button>
     </div>
     <p class="hidden md:block absolute bottom-2 inset-x-0 text-center text-xs text-white/70 pointer-events-none">
         @if($game === 'race') ← → tourner · ↑ accélérer · ↓ ou Espace freiner
@@ -18,8 +18,8 @@
             <p class="text-muted mb-1" x-text="result?.line"></p>
             <p class="text-sm mb-4" x-show="official" x-text="official"></p>
             <div class="flex gap-2 justify-center flex-wrap">
-                <button type="button" class="btn-primary" x-show="mode === 'solo'" @click="again()">↻ Rejouer</button>
-                <a :href="backUrl" class="btn-ghost">Retour aux jeux</a>
+                <button type="button" class="btn-primary" x-show="mode === 'solo'" @click="again()">{{ __('↻ Rejouer') }}</button>
+                <a :href="backUrl" class="btn-ghost">{{ __('Retour aux jeux') }}</a>
             </div>
         </div>
     </div>

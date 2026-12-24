@@ -4,7 +4,7 @@
 {{-- Environnement vidéo : plein écran, une vidéo par écran, on déroule et il n'y a que des vidéos. --}}
 <div class="video-stage" data-video-stage>
     <a href="{{ url()->previous() !== url()->current() ? url()->previous() : route('watch.index') }}"
-       class="video-stage-retour" aria-label="Retour">
+       class="video-stage-retour" aria-label="{{ __('Retour') }}">
         <x-icon name="x" class="w-5 h-5" />
     </a>
 
@@ -12,7 +12,7 @@
             x-init="son = !!window.attasaVideoSon?.actif()"
             x-on:video-son.window="son = $event.detail.actif"
             x-on:click="window.attasaVideoSon?.basculer()"
-            x-bind:aria-label="son ? 'Couper le son' : 'Activer le son'">
+            x-bind:aria-label="son ? 'Couper le son' : trad('Activer le son')">
         <x-icon name="volume-off" class="w-5 h-5" x-show="!son" />
         <x-icon name="volume" class="w-5 h-5" x-show="son" x-cloak />
     </button>
@@ -36,7 +36,7 @@
             <p class="text-sm mt-2 line-clamp-3">{{ $v->content }}</p>
             @endif
             <a href="{{ route('posts.show', $v->id) }}" class="text-xs underline opacity-80 mt-2 inline-block">
-                Commentaires et réactions
+                {{ __('Commentaires et réactions') }}
             </a>
         </div>
     </section>
@@ -45,8 +45,8 @@
     <section class="video-stage-item">
         <div class="text-center text-white px-6">
             <x-icon name="clapper" class="w-10 h-10 mx-auto mb-3 opacity-70" />
-            <p class="font-semibold">Aucune vidéo à dérouler pour l'instant</p>
-            <a href="{{ route('watch.index') }}" class="btn btn-primary mt-4 inline-block">Aller à Watch</a>
+            <p class="font-semibold">{{ __('Aucune vidéo à dérouler pour l\'instant') }}</p>
+            <a href="{{ route('watch.index') }}" class="btn btn-primary mt-4 inline-block">{{ __('Aller à Watch') }}</a>
         </div>
     </section>
     @endforelse

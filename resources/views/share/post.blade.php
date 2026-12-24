@@ -35,14 +35,14 @@
 
         <div class="p-4">
             <a href="{{ route('posts.show', $post) }}" class="btn btn-primary w-full">
-                Voir sur {{ config('app.name') }}
+                {{ __('Voir sur') }} {{ config('app.name') }}
             </a>
-            <p class="text-xs text-muted text-center mt-2">Connectez-vous pour réagir et commenter.</p>
+            <p class="text-xs text-muted text-center mt-2">{{ __('Connectez-vous pour réagir et commenter.') }}</p>
         </div>
     </article>
 
     <div class="card card-body mt-4">
-        <p class="text-sm font-semibold mb-2">Partager cette publication</p>
+        <p class="text-sm font-semibold mb-2">{{ __('Partager cette publication') }}</p>
         <x-share-menu :subject="$post" variant="row" />
     </div>
 </div>

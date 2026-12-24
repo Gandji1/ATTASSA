@@ -15,7 +15,7 @@
 <div class="max-w-3xl mx-auto px-4 py-6" x-data="{ allow: @js((bool) $live->allow_download), busy: false,
     async toggle() { this.busy = true; try { const d = await window.act('{{ route('lives.replay.update', $live) }}', 'PATCH', { allow_download: !this.allow }); this.allow = d.allow_download; window.toast?.(this.allow ? 'Le téléchargement est autorisé' : 'Le téléchargement est interdit', 'success'); } catch {} this.busy = false; },
     async remove() { if (!window.confirm('Supprimer cette rediffusion ? Le live et ses statistiques sont conservés.')) return; try { await window.act('{{ route('lives.replay.destroy', $live) }}', 'DELETE'); window.location.href = '{{ route('lives.index') }}'; } catch {} } }">
-    <a href="{{ route('lives.index') }}" class="text-sm text-primary">← Lives</a>
+    <a href="{{ route('lives.index') }}" class="text-sm text-primary">{{ __('← Lives') }}</a>
 
     <video class="lv-replay-video mt-3" controls playsinline preload="metadata" src="{{ $live->replay_url }}" @if($live->replay_thumb_url) poster="{{ $live->replay_thumb_url }}" @endif
         @unless($canDownload) controlsList="nodownload noremoteplayback" disablepictureinpicture oncontextmenu="return false" @endunless data-replay-video></video>
@@ -41,23 +41,23 @@
     <div class="flex flex-wrap gap-2 mt-4">
         @auth
             @if($canDownload)
-            <a href="{{ route('lives.replay.download', $live) }}" class="btn btn-primary" data-no-progress download data-replay-download><x-icon name="download" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Télécharger</a>
+            <a href="{{ route('lives.replay.download', $live) }}" class="btn btn-primary" data-no-progress download data-replay-download><x-icon name="download" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ __('Télécharger') }}</a>
             @endif
         @else
             <a href="{{ route('auth.login', ['next' => route('lives.replay', $live, false)]) }}" class="btn btn-ghost">Se connecter pour suivre {{ $live->user->first_name }}</a>
         @endauth
-        <a class="btn btn-ghost" target="_blank" rel="noopener" href="https://wa.me/?text={{ urlencode(($live->title ?: 'Live de '.$live->user->full_name).' – '.route('lives.replay', $live)) }}">Partager sur WhatsApp</a>
+        <a class="btn btn-ghost" target="_blank" rel="noopener" href="https://wa.me/?text={{ urlencode(($live->title ?: 'Live de '.$live->user->full_name).' – '.route('lives.replay', $live)) }}">{{ __('Partager sur WhatsApp') }}</a>
     </div>
 
     @if($isHost)
     <div class="card card-body mt-5" data-replay-owner>
-        <div class="font-semibold mb-2">Votre rediffusion</div>
+        <div class="font-semibold mb-2">{{ __('Votre rediffusion') }}</div>
         <label class="flex items-start gap-3 text-sm cursor-pointer">
             <input type="checkbox" class="mt-1" :checked="allow" :disabled="busy" @change="toggle()">
-            <span><b>Autoriser le téléchargement</b><br><span class="text-muted">Quand c'est décoché, les autres ne peuvent plus enregistrer cette rediffusion depuis la plateforme. Vous gardez toujours le droit de la télécharger.</span></span>
+            <span><b>{{ __('Autoriser le téléchargement') }}</b><br><span class="text-muted">{{ __('Quand c\'est décoché, les autres ne peuvent plus enregistrer cette rediffusion depuis la plateforme. Vous gardez toujours le droit de la télécharger.') }}</span></span>
         </label>
-        <p class="text-xs text-muted mt-3">Conservée {{ (int) config('live.replay.retention_days') ?: 'sans limite de' }} {{ config('live.replay.retention_days') ? 'jours après le live' : 'durée' }}. Vous pouvez la supprimer quand vous voulez.</p>
-        <button type="button" class="btn btn-ghost btn-sm mt-3 self-start" style="color:#dc2626" @click="remove()">Supprimer la rediffusion</button>
+        <p class="text-xs text-muted mt-3">{{ __('Conservée') }} {{ (int) config('live.replay.retention_days') ?: 'sans limite de' }} {{ config('live.replay.retention_days') ? 'jours après le live' : 'durée' }}{{ __('. Vous pouvez la supprimer quand vous voulez.') }}</p>
+        <button type="button" class="btn btn-ghost btn-sm mt-3 self-start" style="color:#dc2626" @click="remove()">{{ __('Supprimer la rediffusion') }}</button>
     </div>
     @endif
 

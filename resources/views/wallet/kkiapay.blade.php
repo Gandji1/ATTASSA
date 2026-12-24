@@ -2,11 +2,11 @@
 @section('title', 'Paiement KKiaPay')
 @section('content')
 <div class="max-w-md mx-auto card card-body text-center space-y-4 my-8">
-    <h1 class="text-lg font-bold">Recharge de {{ number_format($cfg['amount'], 0, ',', ' ') }} XOF</h1>
-    <p class="text-sm text-muted">Une fenêtre de paiement sécurisée KKiaPay (Mobile Money ou carte) va s'ouvrir. Ne fermez pas cette page avant la fin.</p>
+    <h1 class="text-lg font-bold">{{ __('Recharge de') }} {{ number_format($cfg['amount'], 0, ',', ' ') }} XOF</h1>
+    <p class="text-sm text-muted">{{ __('Une fenêtre de paiement sécurisée KKiaPay (Mobile Money ou carte) va s\'ouvrir. Ne fermez pas cette page avant la fin.') }}</p>
     <p id="kk-msg" class="text-sm text-muted" role="status"></p>
-    <button id="kk-open" type="button" class="btn-primary w-full py-3">Payer {{ number_format($cfg['amount'], 0, ',', ' ') }} XOF</button>
-    <a href="{{ route('wallet.index') }}" class="btn-ghost block text-sm">Annuler et revenir au portefeuille</a>
+    <button id="kk-open" type="button" class="btn-primary w-full py-3">{{ __('Payer') }} {{ number_format($cfg['amount'], 0, ',', ' ') }} XOF</button>
+    <a href="{{ route('wallet.index') }}" class="btn-ghost block text-sm">{{ __('Annuler et revenir au portefeuille') }}</a>
 </div>
 <script src="https://cdn.kkiapay.me/k.js"></script>
 <script>

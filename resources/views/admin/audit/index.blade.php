@@ -2,19 +2,19 @@
 @section('title',"Journal d'audit")
 @section('content')
 <div class="max-w-6xl mx-auto px-4 py-6">
-    <h1 class="text-2xl font-bold mb-6"><x-icon name="receipt" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Journal d'audit</h1>
+    <h1 class="text-2xl font-bold mb-6"><x-icon name="receipt" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ __('Journal d\'audit') }}</h1>
     <form method="GET" class="card card-body mb-4 flex flex-wrap gap-3">
-        <select name="action" class="input-field w-56"><option value="">Toutes les actions</option>
+        <select name="action" class="input-field w-56"><option value="">{{ __('Toutes les actions') }}</option>
             @foreach($actions as $a)@php $short = substr($a, 6); @endphp<option value="{{ $short }}" @selected(request('action')===$short)>{{ \App\Support\AuditLabels::action($a) }} ({{ $short }})</option>@endforeach</select>
-        <input type="search" name="q" value="{{ request('q') }}" placeholder="Acteur (nom, e-mail) ou IP" class="input-field w-56">
-        <input type="number" name="actor" value="{{ request('actor') }}" placeholder="ID de l'acteur" class="input-field w-36">
+        <input type="search" name="q" value="{{ request('q') }}" placeholder="{{ __('Acteur (nom, e-mail) ou IP') }}" class="input-field w-56">
+        <input type="number" name="actor" value="{{ request('actor') }}" placeholder="{{ __('ID de l\'acteur') }}" class="input-field w-36">
         <input type="date" name="from" value="{{ request('from') }}" class="input-field"><input type="date" name="to" value="{{ request('to') }}" class="input-field">
-        <button class="btn-primary">Filtrer</button>
-        <a href="{{ request()->fullUrlWithQuery(['export' => 'csv', 'page' => null]) }}" class="btn-ghost"><x-icon name="download" class="inline-block w-[1em] h-[1em] align-[-0.15em]" /> Exporter (CSV)</a>
+        <button class="btn-primary">{{ __('Filtrer') }}</button>
+        <a href="{{ request()->fullUrlWithQuery(['export' => 'csv', 'page' => null]) }}" class="btn-ghost"><x-icon name="download" class="inline-block w-[1em] h-[1em] align-[-0.15em]" /> {{ __('Exporter (CSV)') }}</a>
     </form>
     <div class="card overflow-x-auto">
         <table class="w-full text-sm">
-            <thead><tr class="text-muted text-left"><th class="p-2">Date</th><th class="p-2">Acteur</th><th class="p-2">Action</th><th class="p-2">Cible</th><th class="p-2">Détails</th><th class="p-2">IP</th></tr></thead>
+            <thead><tr class="text-muted text-left"><th class="p-2">{{ __('Date') }}</th><th class="p-2">{{ __('Acteur') }}</th><th class="p-2">{{ __('Action') }}</th><th class="p-2">{{ __('Cible') }}</th><th class="p-2">{{ __('Détails') }}</th><th class="p-2">{{ __('IP') }}</th></tr></thead>
             <tbody>
             @forelse($logs as $l)
             @php $t = $l->loggable; $tn = $l->loggable_type ? class_basename($l->loggable_type) : null; @endphp
@@ -31,7 +31,7 @@
                 <td class="p-2 text-xs text-muted">{{ $l->ip_address }}</td>
             </tr>
             @empty
-            <tr><td colspan="6" class="p-6 text-center text-muted">Aucune action enregistrée.</td></tr>
+            <tr><td colspan="6" class="p-6 text-center text-muted">{{ __('Aucune action enregistrée.') }}</td></tr>
             @endforelse
             </tbody>
         </table>

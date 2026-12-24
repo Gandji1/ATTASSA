@@ -19,7 +19,7 @@
 
 {{-- Barre du bas (téléphone uniquement) --}}
 @if(! View::hasSection('no_bottom_nav'))
-<nav class="bottom-nav md:hidden" aria-label="Navigation principale" id="bottom-nav">
+<nav class="bottom-nav md:hidden" aria-label="{{ __('Navigation principale') }}" id="bottom-nav">
     @foreach($tabs as $tab)
     @continue(! \App\Http\Middleware\EnforceSiteSettings::routeEnabled($tab['route']))
     <a href="{{ route($tab['name']) }}" class="bottom-nav-item {{ request()->routeIs($tab['match']) ? 'active' : '' }}">
@@ -27,9 +27,9 @@
         <span>{{ $tab['label'] }}</span>
     </a>
     @endforeach
-    <button type="button" class="bottom-nav-item" @click="$store.menu.open = true" aria-label="Ouvrir le menu" :aria-expanded="$store.menu.open" data-open-menu>
+    <button type="button" class="bottom-nav-item" @click="$store.menu.open = true" aria-label="{{ __('Ouvrir le menu') }}" :aria-expanded="$store.menu.open" data-open-menu>
         <span class="bottom-nav-icon" aria-hidden="true"><x-icon name="menu" class="w-6 h-6" /></span>
-        <span>Menu</span>
+        <span>{{ __('Menu') }}</span>
     </button>
 </nav>
 @endif
@@ -40,7 +40,7 @@
      @keydown.escape.window="$store.menu.open = false" id="menu-root">
     <div class="menu-drawer-backdrop" @click="$store.menu.open = false"
          x-transition.opacity.duration.150ms></div>
-    <aside class="menu-drawer" role="dialog" aria-modal="true" aria-label="Menu"
+    <aside class="menu-drawer" role="dialog" aria-modal="true" aria-label="{{ __('Menu') }}"
            x-show="$store.menu.open"
            x-transition:enter="transition ease-out duration-200" x-transition:enter-start="-translate-x-full" x-transition:enter-end="translate-x-0"
            x-transition:leave="transition ease-in duration-150" x-transition:leave-start="translate-x-0" x-transition:leave-end="-translate-x-full">
@@ -49,10 +49,10 @@
                 <img src="{{ $me->avatar_url }}" class="avatar avatar-lg" data-me-avatar alt="">
                 <div class="min-w-0">
                     <div class="font-bold truncate-1">{{ $me->full_name }}</div>
-                    <div class="text-xs text-muted">Voir mon profil</div>
+                    <div class="text-xs text-muted">{{ __('Voir mon profil') }}</div>
                 </div>
             </a>
-            <button type="button" class="navbar-icon" style="color:var(--c-text);min-width:2.5rem;padding:.4rem" @click="$store.menu.open = false" aria-label="Fermer le menu">✕</button>
+            <button type="button" class="navbar-icon" style="color:var(--c-text);min-width:2.5rem;padding:.4rem" @click="$store.menu.open = false" aria-label="{{ __('Fermer le menu') }}">✕</button>
         </div>
 
         <div class="menu-drawer-body space-y-4">
@@ -86,7 +86,7 @@
 
             {{-- Apparence --}}
             <section class="card card-body space-y-3">
-                <h3 class="font-bold text-sm"><x-icon name="palette" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Couleur de l'application</h3>
+                <h3 class="font-bold text-sm"><x-icon name="palette" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ __('Couleur de l\'application') }}</h3>
                 @include('partials.theme-picker')
             </section>
 
@@ -105,14 +105,14 @@
             </section>
 
             <a href="{{ route('installer') }}" class="menu-tile" style="flex-direction:row;gap:.6rem" x-show="!$store.pwa.standalone" x-cloak>
-                <span class="menu-tile-icon"><x-icon name="download" class="w-6 h-6" /></span><span>Installer l'application</span>
+                <span class="menu-tile-icon"><x-icon name="download" class="w-6 h-6" /></span><span>{{ __('Installer l\'application') }}</span>
             </a>
 
             <div class="px-1 text-xs text-muted">
                 <a href="{{ route('community-standards') }}" class="hover:underline">{{ __('app.community_standards') }}</a> ·
-                <a href="{{ route('terms') }}" class="hover:underline">CGU</a> ·
+                <a href="{{ route('terms') }}" class="hover:underline">{{ __('CGU') }}</a> ·
                 <a href="{{ route('privacy') }}" class="hover:underline">{{ __('app.privacy') }}</a> ·
-                <a href="{{ route('cookies') }}" class="hover:underline">Cookies</a>
+                <a href="{{ route('cookies') }}" class="hover:underline">{{ __('Cookies') }}</a>
                 <p class="mt-1">© {{ date('Y') }} Attasa</p>
             </div>
 

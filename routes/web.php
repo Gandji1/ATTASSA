@@ -45,6 +45,17 @@ Route::post('/cookies/consent', [\App\Http\Controllers\CookieConsentController::
 Route::get('/installer', [\App\Http\Controllers\InstallerController::class, 'page'])->name('installer');
 Route::get('/installer/telecharger/{platform}', [\App\Http\Controllers\InstallerController::class, 'download'])->middleware('throttle:60,1')->name('installer.download');
 Route::get('/manifest.webmanifest', [\App\Http\Controllers\InstallerController::class, 'manifest'])->name('pwa.manifest');
+
+/* Dictionnaire de traduction pour le JavaScript (Alpine, messages, boutons). */
+Route::get('/i18n/{locale}.js', function (string $locale) {
+    $chemin = lang_path($locale.'.json');
+    $dico = is_file($chemin) ? (json_decode(file_get_contents($chemin), true) ?: []) : [];
+
+    return response('window.__LANG='.json_encode($dico, JSON_UNESCAPED_UNICODE).';', 200, [
+        'Content-Type'  => 'application/javascript; charset=utf-8',
+        'Cache-Control' => 'public, max-age=86400',
+    ]);
+})->whereIn('locale', ['fr', 'en'])->name('i18n.js');
 Route::get('/.well-known/assetlinks.json', [\App\Http\Controllers\InstallerController::class, 'assetLinks'])->name('pwa.assetlinks');
 Route::get('/offline', [\App\Http\Controllers\InstallerController::class, 'offline'])->name('pwa.offline');
 Route::view('/community-standards', 'legal.community-standards')->name('community-standards');

@@ -4,20 +4,20 @@
 {{-- Créer une story : toucher Photo ou Vidéo ouvre directement la galerie de l'appareil,
      et plusieurs fichiers peuvent être choisis d'un coup (une story par fichier). --}}
 <div class="max-w-md mx-auto px-4 py-6" x-data="storyCreate()">
-    <h1 class="text-2xl font-bold mb-1">Créer une story</h1>
-    <p class="text-muted text-sm mb-5">Visible 24 h, puis conservée dans votre archive.</p>
+    <h1 class="text-2xl font-bold mb-1">{{ __('Créer une story') }}</h1>
+    <p class="text-muted text-sm mb-5">{{ __('Visible 24 h, puis conservée dans votre archive.') }}</p>
 
     <div class="flex gap-2 mb-4">
-        <button type="button" class="btn-ghost flex-1" :class="type==='photo'&&'ring-2 ring-primary'" data-story-tab="photo" @click="choisir('photo')"><x-icon name="camera" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Photo</button>
-        <button type="button" class="btn-ghost flex-1" :class="type==='video'&&'ring-2 ring-primary'" data-story-tab="video" @click="choisir('video')"><x-icon name="clapper" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Vidéo</button>
-        <button type="button" class="btn-ghost flex-1" :class="type==='text'&&'ring-2 ring-primary'" data-story-tab="text" @click="choisir('text')"><x-icon name="pencil" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Texte</button>
+        <button type="button" class="btn-ghost flex-1" :class="type==='photo'&&'ring-2 ring-primary'" data-story-tab="photo" @click="choisir('photo')"><x-icon name="camera" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ __('Photo') }}</button>
+        <button type="button" class="btn-ghost flex-1" :class="type==='video'&&'ring-2 ring-primary'" data-story-tab="video" @click="choisir('video')"><x-icon name="clapper" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ __('Vidéo') }}</button>
+        <button type="button" class="btn-ghost flex-1" :class="type==='text'&&'ring-2 ring-primary'" data-story-tab="text" @click="choisir('text')"><x-icon name="pencil" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ __('Texte') }}</button>
     </div>
 
     {{-- Les deux sélecteurs : ouverts par le bouton, jamais affichés tels quels --}}
-    <input x-ref="photoInput" type="file" accept="image/*" multiple class="hidden" @change="ajouter($event)" aria-label="Choisir des photos dans la galerie">
-    <input x-ref="videoInput" type="file" accept="video/mp4,video/webm,video/quicktime" multiple class="hidden" @change="ajouter($event)" aria-label="Choisir des vidéos dans la galerie">
-    <input x-ref="photoCapture" type="file" accept="image/*" capture="environment" class="hidden" @change="ajouter($event)" aria-label="Prendre une photo">
-    <input x-ref="videoCapture" type="file" accept="video/*" capture="environment" class="hidden" @change="ajouter($event)" aria-label="Filmer une vidéo">
+    <input x-ref="photoInput" type="file" accept="image/*" multiple class="hidden" @change="ajouter($event)" aria-label="{{ __('Choisir des photos dans la galerie') }}">
+    <input x-ref="videoInput" type="file" accept="video/mp4,video/webm,video/quicktime" multiple class="hidden" @change="ajouter($event)" aria-label="{{ __('Choisir des vidéos dans la galerie') }}">
+    <input x-ref="photoCapture" type="file" accept="image/*" capture="environment" class="hidden" @change="ajouter($event)" aria-label="{{ __('Prendre une photo') }}">
+    <input x-ref="videoCapture" type="file" accept="video/*" capture="environment" class="hidden" @change="ajouter($event)" aria-label="{{ __('Filmer une vidéo') }}">
 
     <form class="space-y-3" @submit.prevent="publier()">
         <div x-show="type!=='text'">
@@ -26,13 +26,13 @@
                 <button type="button" @click="enregistrerDirect()" data-story-direct
                         class="border-2 border-dashed rounded-xl p-5 text-center hover:border-primary transition" style="border-color:var(--c-border)">
                     <x-icon name="record" class="w-9 h-9 mx-auto mb-2 text-red-500" :stroke="1.5" />
-                    <span class="block font-semibold text-sm">Enregistrement direct</span>
-                    <span class="block text-xs text-muted mt-1" x-text="type==='video' ? 'Filmer avec la caméra' : 'Prendre une photo'"></span>
+                    <span class="block font-semibold text-sm">{{ __('Enregistrement direct') }}</span>
+                    <span class="block text-xs text-muted mt-1" x-text="type==='video' ? 'Filmer avec la caméra' : trad('Prendre une photo')"></span>
                 </button>
                 <button type="button" @click="ouvrirGalerie()" data-story-galerie
                         class="border-2 border-dashed rounded-xl p-5 text-center hover:border-primary transition" style="border-color:var(--c-border)">
                     <x-icon name="image" class="w-9 h-9 mx-auto mb-2 text-green-600" :stroke="1.5" />
-                    <span class="block font-semibold text-sm">Parcourir</span>
+                    <span class="block font-semibold text-sm">{{ __('Parcourir') }}</span>
                     <span class="block text-xs text-muted mt-1" x-text="type==='video' ? 'Une ou plusieurs vidéos' : 'Une ou plusieurs photos'"></span>
                 </button>
             </div>
@@ -48,22 +48,22 @@
                         </button>
                     </div>
                 </template>
-                <button type="button" @click="ouvrirGalerie()" class="aspect-1-1 border-2 border-dashed rounded-xl flex items-center justify-center text-3xl text-muted hover:border-primary hover:text-primary transition" style="border-color:var(--c-border)" aria-label="Ajouter depuis la galerie">+</button>
+                <button type="button" @click="ouvrirGalerie()" class="aspect-1-1 border-2 border-dashed rounded-xl flex items-center justify-center text-3xl text-muted hover:border-primary hover:text-primary transition" style="border-color:var(--c-border)" aria-label="{{ __('Ajouter depuis la galerie') }}">+</button>
             </div>
             <p class="text-xs text-muted mt-2" x-show="items.length>1" x-text="items.length+' stories seront publiées, une par fichier.'"></p>
         </div>
 
         <div x-show="type==='text'" class="rounded-2xl p-6 min-h-[16rem] flex items-center justify-center" :style="`background:${bg}`">
-            <textarea x-model="text" maxlength="500" rows="4" placeholder="Écrivez quelque chose…" class="w-full bg-transparent text-center text-xl font-semibold border-0 focus:ring-0 resize-none" :style="`color:${fg}`"></textarea>
+            <textarea x-model="text" maxlength="500" rows="4" placeholder="{{ __('Écrivez quelque chose…') }}" class="w-full bg-transparent text-center text-xl font-semibold border-0 focus:ring-0 resize-none" :style="`color:${fg}`"></textarea>
         </div>
         <div x-show="type==='text'" class="flex items-center gap-3 text-sm">
-            <label>Fond <input type="color" x-model="bg"></label>
-            <label>Texte <input type="color" x-model="fg"></label>
+            <label>{{ __('Fond') }} <input type="color" x-model="bg"></label>
+            <label>{{ __('Texte') }} <input type="color" x-model="fg"></label>
         </div>
 
-        <textarea x-show="type!=='text'" x-model="legende" maxlength="500" rows="2" placeholder="Légende (optionnelle)" class="input-field"></textarea>
-        <select x-model="privacy" class="input-field" aria-label="Qui peut voir cette story">
-            <option value="friends">Mes amis</option><option value="public">Public</option><option value="only_me">Moi uniquement</option>
+        <textarea x-show="type!=='text'" x-model="legende" maxlength="500" rows="2" placeholder="{{ __('Légende (optionnelle)') }}" class="input-field"></textarea>
+        <select x-model="privacy" class="input-field" aria-label="{{ __('Qui peut voir cette story') }}">
+            <option value="friends">{{ __('Mes amis') }}</option><option value="public">{{ __('Public') }}</option><option value="only_me">{{ __('Moi uniquement') }}</option>
         </select>
         <p class="text-sm text-red-600" x-show="err" x-text="err"></p>
         <button class="btn-primary w-full py-3" :disabled="busy" x-text="busy ? (items.length>1 ? `Publication… ${faits}/${items.length}` : 'Publication…') : (items.length>1 ? `Publier mes ${items.length} stories` : 'Publier ma story')"></button>

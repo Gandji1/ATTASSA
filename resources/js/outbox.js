@@ -15,7 +15,7 @@ let dbp = null;
 function db() {
     if (dbp) return dbp;
     dbp = new Promise((resolve, reject) => {
-        if (!('indexedDB' in window)) { reject(new Error('IndexedDB indisponible')); return; }
+        if (!('indexedDB' in window)) { reject(new Error(trad('IndexedDB indisponible'))); return; }
         const req = indexedDB.open(DB_NAME, 1);
         req.onupgradeneeded = () => { if (!req.result.objectStoreNames.contains(STORE)) req.result.createObjectStore(STORE, { keyPath: 'id', autoIncrement: true }); };
         req.onsuccess = () => resolve(req.result);
@@ -67,7 +67,7 @@ async function reload() {
 async function enqueue(job) {
     const row = {
         url: job.url, method: (job.method || 'POST').toUpperCase(), kind: job.kind || 'action',
-        label: job.label || 'Action', json: job.json || null, form: job.form || null,
+        label: job.label || trad('Action'), json: job.json || null, form: job.form || null,
         meta: job.meta || {}, replaceKey: job.replaceKey || null, createdAt: Date.now(), tries: 0, error: null,
     };
     if (row.replaceKey) {
@@ -120,7 +120,7 @@ async function flush({ silent = false } = {}) {
             if (res.status === 419) { await freshToken(); job.tries = (job.tries || 0) + 1; }
             else if (res.status >= 400 && res.status < 500 && res.status !== 408 && res.status !== 429) {
                 // Refusé pour de bon (droits, validation, contenu supprimé) : inutile de réessayer
-                let msg = 'Action refusée par le serveur';
+                let msg = trad('Action refusée par le serveur');
                 try { const d = await res.json(); msg = d.message || msg; } catch { /* réponse non JSON */ }
                 await delJob(job.id);
                 state.lastError = `${job.label} : ${msg}`;
@@ -135,7 +135,7 @@ async function flush({ silent = false } = {}) {
         await reload();
     }
     if (done && !silent) {
-        window.toast?.(done > 1 ? `${done} actions faites hors ligne ont été envoyées.` : 'Votre action faite hors ligne a été envoyée.', 'success');
+        window.toast?.(done > 1 ? `${done} actions faites hors ligne ont été envoyées.` : trad('Votre action faite hors ligne a été envoyée.'), 'success');
         window.dispatchEvent(new CustomEvent('outbox-flushed', { detail: { count: done } }));
     }
     return done;

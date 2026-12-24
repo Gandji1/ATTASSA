@@ -2,70 +2,70 @@
 @section('title','Attasa Pay')
 @section('content')
 <div class="max-w-2xl mx-auto px-4 py-6" x-data="{tab:'overview'}">
-    <h1 class="text-2xl font-bold mb-6"><x-icon name="wallet" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Attasa Pay</h1>
+    <h1 class="text-2xl font-bold mb-6"><x-icon name="wallet" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ __('Attasa Pay') }}</h1>
     <div class="rounded-3xl p-6 text-white mb-6 shadow-lg relative overflow-hidden" style="background:linear-gradient(135deg,#F97316 0%,#EA580C 55%,#BE123C 100%)"><span class="absolute -right-8 -top-8 w-36 h-36 rounded-full bg-white/10"></span><span class="absolute right-10 -bottom-10 w-28 h-28 rounded-full bg-white/10"></span>
-        <p class="text-sm opacity-90 mb-1 relative">Solde disponible</p>
-        <p class="text-4xl font-bold">{{ number_format($wallet->balance,0,',',' ') }} <span class="text-xl">XOF</span></p>
+        <p class="text-sm opacity-90 mb-1 relative">{{ __('Solde disponible') }}</p>
+        <p class="text-4xl font-bold">{{ number_format($wallet->balance,0,',',' ') }} <span class="text-xl">{{ __('XOF') }}</span></p>
         <p class="text-sm opacity-70 mt-1">En attente : {{ number_format($wallet->pending_balance,0,',',' ') }} XOF</p>
     </div>
     @if(session('success'))<div class="mb-4 p-3 rounded-xl bg-green-50 text-green-800 text-sm">{{ session('success') }}</div>@endif
     @if(session('error'))<div class="mb-4 p-3 rounded-xl bg-red-50 text-red-800 text-sm">{{ session('error') }}</div>@endif
     <div class="grid grid-cols-4 gap-2 sm:gap-3 mb-6">
         <button @click="tab='topup'" :class="tab==='topup'?'ring-2 ring-primary':''" class="card text-center px-1 py-3 sm:p-4 hover:shadow-card-hover cursor-pointer min-w-0">
-            <div class="text-2xl mb-1"><x-icon name="plus" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </div><p class="text-xs sm:text-sm font-semibold">Recharger</p>
+            <div class="text-2xl mb-1"><x-icon name="plus" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </div><p class="text-xs sm:text-sm font-semibold">{{ __('Recharger') }}</p>
         </button>
         <button @click="tab='send'" :class="tab==='send'?'ring-2 ring-primary':''" class="card text-center px-1 py-3 sm:p-4 hover:shadow-card-hover cursor-pointer min-w-0">
-            <div class="text-2xl mb-1">↗️</div><p class="text-xs sm:text-sm font-semibold">Envoyer</p>
+            <div class="text-2xl mb-1">↗️</div><p class="text-xs sm:text-sm font-semibold">{{ __('Envoyer') }}</p>
         </button>
         <button @click="tab='withdraw'" :class="tab==='withdraw'?'ring-2 ring-primary':''" class="card text-center px-1 py-3 sm:p-4 hover:shadow-card-hover cursor-pointer min-w-0">
-            <div class="text-2xl mb-1"><x-icon name="landmark" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </div><p class="text-xs sm:text-sm font-semibold">Retirer</p>
+            <div class="text-2xl mb-1"><x-icon name="landmark" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </div><p class="text-xs sm:text-sm font-semibold">{{ __('Retirer') }}</p>
         </button>
         <button @click="tab='history'" :class="tab==='history'||tab==='overview'?'ring-2 ring-primary':''" class="card text-center px-1 py-3 sm:p-4 hover:shadow-card-hover cursor-pointer min-w-0">
-            <div class="text-2xl mb-1"><x-icon name="list" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </div><p class="text-xs sm:text-sm font-semibold">Historique</p>
+            <div class="text-2xl mb-1"><x-icon name="list" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </div><p class="text-xs sm:text-sm font-semibold">{{ __('Historique') }}</p>
         </button>
     </div>
     <div x-show="tab==='topup'" x-cloak class="card card-body mb-6" x-data="{amount:'', provider:'{{ $topupProviders[0]['key'] ?? '' }}', busy:false, err:''}">
-        <h3 class="font-bold mb-4">Recharger mon portefeuille</h3>
+        <h3 class="font-bold mb-4">{{ __('Recharger mon portefeuille') }}</h3>
         @if($topupDisponible)
-        <p class="text-sm text-muted mb-3">Paiement sécurisé par Mobile Money ou carte bancaire. Montant de {{ number_format(config('monetization.topup.min'),0,',',' ') }} à {{ number_format(config('monetization.topup.max'),0,',',' ') }} XOF, par multiples de {{ config('monetization.topup.step') }}.</p>
-        <form class="space-y-3" @submit.prevent="busy=true;err='';fetch('{{ route('wallet.topup') }}',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'},body:JSON.stringify({amount:parseInt(amount),provider:provider})}).then(async r=>{const d=await r.json();if(r.ok&&d.payment_url){window.location=d.payment_url}else{err=d.message||(d.errors?Object.values(d.errors)[0][0]:'Erreur');busy=false}}).catch(()=>{err='Réseau indisponible';busy=false})">
+        <p class="text-sm text-muted mb-3">{{ __('Paiement sécurisé par Mobile Money ou carte bancaire. Montant de') }} {{ number_format(config('monetization.topup.min'),0,',',' ') }} à {{ number_format(config('monetization.topup.max'),0,',',' ') }} {{ __('XOF, par multiples de') }} {{ config('monetization.topup.step') }}.</p>
+        <form class="space-y-3" @submit.prevent="busy=true;err='';fetch('{{ route('wallet.topup') }}',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'},body:JSON.stringify({amount:parseInt(amount),provider:provider})}).then(async r=>{const d=await r.json();if(r.ok&&d.payment_url){window.location=d.payment_url}else{err=d.message||(d.errors?Object.values(d.errors)[0][0]:'Erreur');busy=false}}).catch(()=>{err=trad('Réseau indisponible');busy=false})">
             @if(count($topupProviders) > 1)
-            <select x-model="provider" class="input-field" aria-label="Moyen de recharge">
-                @foreach($topupProviders as $p)<option value="{{ $p['key'] }}">Payer avec {{ $p['label'] }}</option>@endforeach
+            <select x-model="provider" class="input-field" aria-label="{{ __('Moyen de recharge') }}">
+                @foreach($topupProviders as $p)<option value="{{ $p['key'] }}">{{ __('Payer avec') }} {{ $p['label'] }}</option>@endforeach
             </select>
             @endif
-            <input type="number" x-model="amount" class="input-field" placeholder="Montant (XOF)" min="{{ config('monetization.topup.min') }}" max="{{ config('monetization.topup.max') }}" step="{{ config('monetization.topup.step') }}" required>
+            <input type="number" x-model="amount" class="input-field" placeholder="{{ __('Montant (XOF)') }}" min="{{ config('monetization.topup.min') }}" max="{{ config('monetization.topup.max') }}" step="{{ config('monetization.topup.step') }}" required>
             <p class="text-sm text-red-600" x-text="err" x-show="err"></p>
             <button type="submit" class="btn-primary w-full py-3" :disabled="busy" x-text="busy?'Redirection…':'Payer'"></button>
         </form>
         @else
-        <p class="text-sm text-muted">La recharge n'est pas encore disponible. Revenez bientôt.</p>
+        <p class="text-sm text-muted">{{ __('La recharge n\'est pas encore disponible. Revenez bientôt.') }}</p>
         @endif
     </div>
     <div x-show="tab==='withdraw'" x-cloak class="card card-body mb-6" x-data="{busy:false, err:'', ok:''}">
-        <h3 class="font-bold mb-2">Demander un retrait @if($wallet->pin_hash)<button type="button" @click="tab='pin'" class="text-xs text-primary underline font-normal ml-2">Changer mon PIN</button>@endif</h3>
+        <h3 class="font-bold mb-2">Demander un retrait @if($wallet->pin_hash)<button type="button" @click="tab='pin'" class="text-xs text-primary underline font-normal ml-2">{{ __('Changer mon PIN') }}</button>@endif</h3>
         @php($wd = app(\App\Services\WithdrawalService::class)) @php($wl = config('monetization.withdrawal')) @php($wday = $wd->last24h(auth()->user())) @php($wheld = $wd->heldBalance(auth()->user()))
-        <p class="text-sm text-muted mb-2">Minimum {{ number_format($wl['min'],0,',',' ') }} XOF, maximum {{ number_format($wl['max'],0,',',' ') }} XOF par demande, {{ number_format($wl['daily_max'],0,',',' ') }} XOF par 24 h (déjà demandé : {{ number_format($wday['total'],0,',',' ') }} XOF). Le montant est réservé immédiatement et versé sur votre Mobile Money ; en cas de refus de l'opérateur, vous êtes remboursé.</p>
-        @if($wheld > 0)<p class="text-sm p-3 rounded-xl bg-amber-50 text-amber-800 mb-3">Retirable maintenant : <b>{{ number_format($wd->withdrawable(auth()->user()),0,',',' ') }} XOF</b>. Vos recharges des {{ $wl['topup_hold_hours'] }} dernières heures ({{ number_format($wheld,0,',',' ') }} XOF) restent dépensables dans Attasa, mais ne sont pas encore retirables (protection contre la fraude).</p>@endif
-        @if($wl['auto_max'] > 0)<p class="text-xs text-muted mb-3">Au-dessus de {{ number_format($wl['auto_max'],0,',',' ') }} XOF, la demande est contrôlée par l'équipe avant l'envoi (quelques heures).</p>@endif
+        <p class="text-sm text-muted mb-2">{{ __('Minimum') }} {{ number_format($wl['min'],0,',',' ') }} {{ __('XOF, maximum') }} {{ number_format($wl['max'],0,',',' ') }} {{ __('XOF par demande,') }} {{ number_format($wl['daily_max'],0,',',' ') }} {{ __('XOF par 24 h (déjà demandé :') }} {{ number_format($wday['total'],0,',',' ') }} {{ __('XOF). Le montant est réservé immédiatement et versé sur votre Mobile Money ; en cas de refus de l\'opérateur, vous êtes remboursé.') }}</p>
+        @if($wheld > 0)<p class="text-sm p-3 rounded-xl bg-amber-50 text-amber-800 mb-3">{{ __('Retirable maintenant :') }} <b>{{ number_format($wd->withdrawable(auth()->user()),0,',',' ') }} XOF</b>{{ __('. Vos recharges des') }} {{ $wl['topup_hold_hours'] }} {{ __('dernières heures (') }}{{ number_format($wheld,0,',',' ') }} {{ __('XOF) restent dépensables dans Attasa, mais ne sont pas encore retirables (protection contre la fraude).') }}</p>@endif
+        @if($wl['auto_max'] > 0)<p class="text-xs text-muted mb-3">{{ __('Au-dessus de') }} {{ number_format($wl['auto_max'],0,',',' ') }} {{ __('XOF, la demande est contrôlée par l\'équipe avant l\'envoi (quelques heures).') }}</p>@endif
         @if(!$wallet->pin_hash)
-        <p class="text-sm p-3 rounded-xl bg-surface mb-4">Vous devez d'abord <button type="button" @click="tab='pin'" class="text-primary underline">choisir un code PIN à 4 chiffres</button>.</p>
+        <p class="text-sm p-3 rounded-xl bg-surface mb-4">{{ __('Vous devez d\'abord') }} <button type="button" @click="tab='pin'" class="text-primary underline">{{ __('choisir un code PIN à 4 chiffres') }}</button>.</p>
         @endif
         @if($methods->isEmpty())
-            <p class="text-sm text-muted">Ajoutez d'abord un moyen de réception (Mobile Money, banque) dans <a href="{{ route('payment-methods.index') }}" class="text-primary underline">Mes moyens de paiement</a>.</p>
+            <p class="text-sm text-muted">{{ __('Ajoutez d\'abord un moyen de réception (Mobile Money, banque) dans') }} <a href="{{ route('payment-methods.index') }}" class="text-primary underline">{{ __('Mes moyens de paiement') }}</a>.</p>
         @else
-        <form class="space-y-3" @submit.prevent="busy=true;err='';ok='';const f=$event.target;fetch('{{ route('wallet.withdraw') }}',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'},body:JSON.stringify({amount:f.amount.value,payment_method_id:f.payment_method_id.value,pin:f.pin.value})}).then(async r=>{const d=await r.json();if(r.ok){ok='Demande enregistrée ('+d.reference+').';setTimeout(()=>location.reload(),1200)}else{err=d.message||(d.errors?Object.values(d.errors)[0][0]:'Erreur')}busy=false}).catch(()=>{err='Réseau indisponible';busy=false})">
+        <form class="space-y-3" @submit.prevent="busy=true;err='';ok='';const f=$event.target;fetch('{{ route('wallet.withdraw') }}',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'},body:JSON.stringify({amount:f.amount.value,payment_method_id:f.payment_method_id.value,pin:f.pin.value})}).then(async r=>{const d=await r.json();if(r.ok){ok='Demande enregistrée ('+d.reference+').';setTimeout(()=>location.reload(),1200)}else{err=d.message||(d.errors?Object.values(d.errors)[0][0]:'Erreur')}busy=false}).catch(()=>{err=trad('Réseau indisponible');busy=false})">
             <select name="payment_method_id" class="input-field" required>
                 @foreach($methods as $m)<option value="{{ $m->id }}">{{ $m->label }} {{ $m->masked }}</option>@endforeach
             </select>
-            <input type="number" name="amount" class="input-field" placeholder="Montant (XOF)" min="{{ config('monetization.withdrawal.min') }}" max="{{ config('monetization.withdrawal.max') }}" required>
-            <input type="password" name="pin" inputmode="numeric" maxlength="4" class="input-field tracking-widest text-center text-xl" placeholder="PIN" required>
+            <input type="number" name="amount" class="input-field" placeholder="{{ __('Montant (XOF)') }}" min="{{ config('monetization.withdrawal.min') }}" max="{{ config('monetization.withdrawal.max') }}" required>
+            <input type="password" name="pin" inputmode="numeric" maxlength="4" class="input-field tracking-widest text-center text-xl" placeholder="{{ __('PIN') }}" required>
             <p class="text-sm text-red-600" x-text="err" x-show="err"></p><p class="text-sm text-green-600" x-text="ok" x-show="ok"></p>
-            <button type="submit" class="btn-primary w-full py-3" :disabled="busy">Demander le retrait</button>
+            <button type="submit" class="btn-primary w-full py-3" :disabled="busy">{{ __('Demander le retrait') }}</button>
         </form>
         @endif
         @if($withdrawals->isNotEmpty())
-        <h4 class="font-semibold mt-5 mb-2 text-sm">Mes derniers retraits</h4>
+        <h4 class="font-semibold mt-5 mb-2 text-sm">{{ __('Mes derniers retraits') }}</h4>
         @foreach($withdrawals as $w)
         <div class="flex justify-between text-sm py-1.5 border-b last:border-0" style="border-color:var(--c-border)">
             <span>{{ $w->created_at->format('d/m/Y') }} · {{ $w->reference }}</span>
@@ -75,33 +75,33 @@
         @endif
     </div>
     <div x-show="tab==='send'" x-cloak class="card card-body mb-6" x-data="{busy:false, err:'', ok:''}">
-        <h3 class="font-bold mb-2">Envoyer de l'argent</h3>
+        <h3 class="font-bold mb-2">{{ __('Envoyer de l\'argent') }}</h3>
         <p class="text-sm text-muted mb-3">De {{ number_format(config('monetization.transfer.min'),0,',',' ') }} à {{ number_format(config('monetization.transfer.max'),0,',',' ') }} XOF par envoi, à un membre identifié par son e-mail, son téléphone ou son @pseudo. L'envoi est immédiat et ne peut pas être annulé.</p>
         @if(!$wallet->pin_hash)
-        <p class="text-sm p-3 rounded-xl bg-surface">Vous devez d'abord <button type="button" @click="tab='pin'" class="text-primary underline">choisir un code PIN à 4 chiffres</button>.</p>
+        <p class="text-sm p-3 rounded-xl bg-surface">{{ __('Vous devez d\'abord') }} <button type="button" @click="tab='pin'" class="text-primary underline">{{ __('choisir un code PIN à 4 chiffres') }}</button>.</p>
         @else
         <form class="space-y-3" @submit.prevent="busy=true;err='';ok='';const f=$event.target;fetch('{{ route('wallet.send') }}',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'},body:JSON.stringify({receiver_identifier:f.receiver.value,amount:f.amount.value,pin:f.pin.value})}).then(async r=>{const d=await r.json().catch(()=>({}));if(r.ok){ok='Envoyé à '+d.receiver+' ('+d.reference+').';setTimeout(()=>location.reload(),1200)}else{err=d.message||(d.errors?Object.values(d.errors)[0][0]:'Envoi impossible.');f.pin.value=''}busy=false}).catch(()=>{err='Réseau indisponible, réessayez.';busy=false})">
             <input type="text" name="receiver" class="input-field" placeholder="E-mail, téléphone ou @pseudo du destinataire" required maxlength="190">
-            <input type="number" name="amount" class="input-field" placeholder="Montant (XOF)" min="{{ config('monetization.transfer.min') }}" max="{{ config('monetization.transfer.max') }}" step="1" required>
-            <input type="password" name="pin" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" class="input-field tracking-widest text-center text-xl" placeholder="PIN" required autocomplete="off">
+            <input type="number" name="amount" class="input-field" placeholder="{{ __('Montant (XOF)') }}" min="{{ config('monetization.transfer.min') }}" max="{{ config('monetization.transfer.max') }}" step="1" required>
+            <input type="password" name="pin" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" class="input-field tracking-widest text-center text-xl" placeholder="{{ __('PIN') }}" required autocomplete="off">
             <p class="text-sm text-red-600" x-text="err" x-show="err"></p><p class="text-sm text-green-600" x-text="ok" x-show="ok"></p>
-            <button type="submit" class="btn-primary w-full py-3" :disabled="busy">Envoyer l'argent</button>
+            <button type="submit" class="btn-primary w-full py-3" :disabled="busy">{{ __('Envoyer l\'argent') }}</button>
         </form>
         @endif
     </div>
     <div x-show="tab==='pin'" x-cloak class="card card-body mb-6" x-data="{busy:false, err:'', ok:''}">
         <h3 class="font-bold mb-2">{{ $wallet->pin_hash ? 'Changer mon code PIN' : 'Choisir mon code PIN' }}</h3>
-        <p class="text-sm text-muted mb-3">Le PIN à 4 chiffres protège vos envois et vos retraits. Après {{ config('monetization.pin.max_attempts') }} erreurs, il est verrouillé {{ config('monetization.pin.lock_minutes') }} minutes.</p>
+        <p class="text-sm text-muted mb-3">{{ __('Le PIN à 4 chiffres protège vos envois et vos retraits. Après') }} {{ config('monetization.pin.max_attempts') }} {{ __('erreurs, il est verrouillé') }} {{ config('monetization.pin.lock_minutes') }} {{ __('minutes.') }}</p>
         <form class="space-y-3" @submit.prevent="busy=true;err='';ok='';const f=$event.target;fetch('{{ route('wallet.pin') }}',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'},body:JSON.stringify({pin:f.pin.value,pin_confirmation:f.pin2.value,password:f.password?f.password.value:null})}).then(async r=>{const d=await r.json().catch(()=>({}));if(r.ok){ok='Code PIN enregistré.';setTimeout(()=>location.reload(),900)}else{err=d.message||(d.errors?Object.values(d.errors)[0][0]:'Enregistrement impossible.')}busy=false}).catch(()=>{err='Réseau indisponible, réessayez.';busy=false})">
-            @if($wallet->pin_hash)<input type="password" name="password" class="input-field" placeholder="Mot de passe de votre compte" required autocomplete="current-password">@endif
-            <input type="password" name="pin" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" class="input-field tracking-widest text-center text-xl" placeholder="Nouveau PIN" required autocomplete="off">
-            <input type="password" name="pin2" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" class="input-field tracking-widest text-center text-xl" placeholder="Confirmer le PIN" required autocomplete="off">
+            @if($wallet->pin_hash)<input type="password" name="password" class="input-field" placeholder="{{ __('Mot de passe de votre compte') }}" required autocomplete="current-password">@endif
+            <input type="password" name="pin" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" class="input-field tracking-widest text-center text-xl" placeholder="{{ __('Nouveau PIN') }}" required autocomplete="off">
+            <input type="password" name="pin2" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" class="input-field tracking-widest text-center text-xl" placeholder="{{ __('Confirmer le PIN') }}" required autocomplete="off">
             <p class="text-sm text-red-600" x-text="err" x-show="err"></p><p class="text-sm text-green-600" x-text="ok" x-show="ok"></p>
-            <button type="submit" class="btn-primary w-full py-3" :disabled="busy">Enregistrer</button>
+            <button type="submit" class="btn-primary w-full py-3" :disabled="busy">{{ __('Enregistrer') }}</button>
         </form>
     </div>
     <div class="card card-body">
-        <h3 class="font-bold mb-4">Historique des transactions</h3>
+        <h3 class="font-bold mb-4">{{ __('Historique des transactions') }}</h3>
         <div class="space-y-2">
             @forelse($transactions as $tx)
             <div class="flex items-center justify-between py-2.5 border-b last:border-0" style="border-color:var(--c-border)">
@@ -115,7 +115,7 @@
                 </div>
             </div>
             @empty
-            <p class="text-muted text-center py-6">Aucune transaction pour l'instant.</p>
+            <p class="text-muted text-center py-6">{{ __('Aucune transaction pour l\'instant.') }}</p>
             @endforelse
         </div>
         <div class="mt-3">{{ $transactions->links() }}</div>

@@ -276,7 +276,7 @@ class MesSonsTest extends TestCase
     public function test_la_page_ajouter_un_son_et_la_connexion_requise(): void
     {
         $u = $this->membre();
-        $this->actingAs($u)->get('/sounds?tab=mine&add=1')->assertOk()->assertSee('Ajouter un son')->assertSee("M'enregistrer", false)->assertSee('Mes sons');
+        $this->actingAs($u)->get('/sounds?tab=mine&add=1')->assertOk()->assertSee('Ajouter un son')->assertSee('M&#039;enregistrer', false)->assertSee('Mes sons');
         $this->actingAs($u)->get('/reels/create')->assertOk()->assertSee('choisir parmi mes sons');
     }
 

@@ -23,11 +23,11 @@
         <div class="lv-poster-inner">
             <img src="{{ $live->user->avatar_url }}" class="lv-poster-avatar" alt="">
             <p class="font-bold text-lg">{{ $live->user->full_name }}</p>
-            <p class="text-sm opacity-80" x-show="!ready">Les lives ne sont pas encore disponibles.</p>
-            <p class="text-sm opacity-80" x-show="ready && status==='live' && connection!=='connected'">Connexion au live…</p>
-            <p class="text-sm opacity-80" x-show="ready && status==='live' && connection==='connected'">En attente du flux vidéo…</p>
-            <p class="text-sm opacity-80" x-show="status==='ended'" x-cloak>Ce live est terminé.</p>
-            <a x-show="status==='ended'" x-cloak href="{{ route('lives.index') }}" class="btn btn-primary mt-2">Voir les autres lives</a>
+            <p class="text-sm opacity-80" x-show="!ready">{{ __('Les lives ne sont pas encore disponibles.') }}</p>
+            <p class="text-sm opacity-80" x-show="ready && status==='live' && connection!=='connected'">{{ __('Connexion au live…') }}</p>
+            <p class="text-sm opacity-80" x-show="ready && status==='live' && connection==='connected'">{{ __('En attente du flux vidéo…') }}</p>
+            <p class="text-sm opacity-80" x-show="status==='ended'" x-cloak>{{ __('Ce live est terminé.') }}</p>
+            <a x-show="status==='ended'" x-cloak href="{{ route('lives.index') }}" class="btn btn-primary mt-2">{{ __('Voir les autres lives') }}</a>
             <p class="text-sm" x-show="error" x-cloak x-text="error" style="color:#fca5a5"></p>
         </div>
     </div>
@@ -40,15 +40,15 @@
                 <a href="{{ route('profile.show', $live->user->username ?: $live->user->id) }}" class="lv-host-name">{{ $live->user->full_name }}</a>
                 <span class="lv-host-sub"><svg class="lv-i lv-i-fill lv-i-sm lv-c-heart"><use href="#i-heart"/></svg> <span x-text="fmt(likes)"></span></span>
             </div>
-            <button class="lv-follow" @click.stop="$store.login.ask('suivre {{ addslashes($live->user->first_name) }}')">Suivre</button>
+            <button class="lv-follow" @click.stop="$store.login.ask('suivre {{ addslashes($live->user->first_name) }}')">{{ __('Suivre') }}</button>
         </div>
         <div class="lv-top-right">
-            <span class="lv-viewers" title="Spectateurs"><svg class="lv-i lv-i-sm"><use href="#i-eye"/></svg> <span x-text="fmt(viewers)"></span></span>
-            <a href="{{ route('lives.index') }}" class="lv-icon-btn" aria-label="Fermer"><svg class="lv-i"><use href="#i-x"/></svg></a>
+            <span class="lv-viewers" title="{{ __('Spectateurs') }}"><svg class="lv-i lv-i-sm"><use href="#i-eye"/></svg> <span x-text="fmt(viewers)"></span></span>
+            <a href="{{ route('lives.index') }}" class="lv-icon-btn" aria-label="{{ __('Fermer') }}"><svg class="lv-i"><use href="#i-x"/></svg></a>
         </div>
     </div>
 
-    <button type="button" x-show="audioBlocked" x-cloak class="btn btn-primary" style="position:absolute;top:5.5rem;left:50%;transform:translateX(-50%);z-index:8" @click.stop="enableAudio()"><x-icon name="volume" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Activer le son</button>
+    <button type="button" x-show="audioBlocked" x-cloak class="btn btn-primary" style="position:absolute;top:5.5rem;left:50%;transform:translateX(-50%);z-index:8" @click.stop="enableAudio()"><x-icon name="volume" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ __('Activer le son') }}</button>
 
     <div class="lv-bottom-left">
         <div x-ref="chat" class="lv-chat" data-no-swipe>
@@ -63,17 +63,17 @@
                 <span class="lv-shop-title" x-text="product?.title"></span>
                 <span class="lv-shop-price" x-text="money(product?.price, product?.currency)"></span>
             </div>
-            <a :href="product?.url" class="lv-shop-buy">Voir</a>
-            <button class="lv-shop-x" @click.stop="productHidden = true" aria-label="Masquer l'article"><svg class="lv-i lv-i-sm"><use href="#i-x"/></svg></button>
+            <a :href="product?.url" class="lv-shop-buy">{{ __('Voir') }}</a>
+            <button class="lv-shop-x" @click.stop="productHidden = true" aria-label="{{ __('Masquer l\'article') }}"><svg class="lv-i lv-i-sm"><use href="#i-x"/></svg></button>
         </div>
     </div>
 
     {{-- Actions : tout demande de se connecter --}}
     <div class="lv-actions" data-no-tap>
         <div class="lv-actions-row">
-            <div class="lv-input-wrap"><button type="button" class="lv-input" style="text-align:left" @click.stop="$store.login.ask('écrire dans le chat')">Dites quelque chose…</button></div>
-            <button type="button" class="lv-icon-btn" aria-label="Envoyer un cœur" @click.stop="$store.login.ask('envoyer des cœurs')"><svg class="lv-i lv-i-fill lv-c-heart"><use href="#i-heart"/></svg></button>
-            <button type="button" class="lv-icon-btn" aria-label="Offrir un cadeau" @click.stop="$store.login.ask('offrir un cadeau')"><svg class="lv-i"><use href="#i-gift"/></svg></button>
+            <div class="lv-input-wrap"><button type="button" class="lv-input" style="text-align:left" @click.stop="$store.login.ask('écrire dans le chat')">{{ __('Dites quelque chose…') }}</button></div>
+            <button type="button" class="lv-icon-btn" aria-label="{{ __('Envoyer un cœur') }}" @click.stop="$store.login.ask('envoyer des cœurs')"><svg class="lv-i lv-i-fill lv-c-heart"><use href="#i-heart"/></svg></button>
+            <button type="button" class="lv-icon-btn" aria-label="{{ __('Offrir un cadeau') }}" @click.stop="$store.login.ask('offrir un cadeau')"><svg class="lv-i"><use href="#i-gift"/></svg></button>
         </div>
     </div>
   </div>

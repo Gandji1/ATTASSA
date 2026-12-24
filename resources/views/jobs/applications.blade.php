@@ -4,8 +4,8 @@
 @section('content')
 @php $couleurs = ['applied'=>'badge-muted','viewed'=>'badge-primary','shortlisted'=>'badge-primary','interview'=>'badge-warning','rejected'=>'badge-danger','hired'=>'badge-success']; @endphp
 <div class="max-w-4xl mx-auto px-4 py-6">
-    <a href="{{ route('jobs.index') }}" class="text-sm text-primary">← Emplois</a>
-    <h1 class="text-2xl font-bold mt-2 mb-5">Mes candidatures</h1>
+    <a href="{{ route('jobs.index') }}" class="text-sm text-primary">{{ __('← Emplois') }}</a>
+    <h1 class="text-2xl font-bold mt-2 mb-5">{{ __('Mes candidatures') }}</h1>
 
     <div class="card card-flush">
         @forelse($applications as $a)
@@ -17,13 +17,13 @@
             </div>
             <span class="badge {{ $couleurs[$a->status] ?? 'badge-muted' }}">{{ $statuts[$a->status] ?? $a->status }}</span>
             @if($a->status !== 'hired')
-            <button class="btn btn-ghost btn-sm" onclick="if(confirm('Retirer cette candidature ?')) window.act('{{ route('jobs.applications.withdraw', $a) }}','DELETE').then(()=>location.reload())">Retirer</button>
+            <button class="btn btn-ghost btn-sm" onclick="if(confirm('Retirer cette candidature ?')) window.act('{{ route('jobs.applications.withdraw', $a) }}','DELETE').then(()=>location.reload())">{{ __('Retirer') }}</button>
             @endif
         </div>
         @empty
         <div class="p-12 text-center text-muted">
-            Vous n'avez postulé à aucune offre.
-            <a href="{{ route('jobs.index') }}" class="text-primary">Voir les offres</a>.
+            {{ __('Vous n\'avez postulé à aucune offre.') }}
+            <a href="{{ route('jobs.index') }}" class="text-primary">{{ __('Voir les offres') }}</a>.
         </div>
         @endforelse
     </div>

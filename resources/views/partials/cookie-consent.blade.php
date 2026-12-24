@@ -7,21 +7,21 @@
      x-show="open" role="dialog" aria-modal="false" aria-labelledby="cookie-title"
      class="fixed bottom-0 inset-x-0 z-[60] p-3 sm:p-4" data-cookie-banner>
     <div class="card card-body max-w-3xl mx-auto shadow-2xl">
-        <h2 id="cookie-title" class="font-bold mb-1"><x-icon name="cookie" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Vos choix de confidentialité</h2>
+        <h2 id="cookie-title" class="font-bold mb-1"><x-icon name="cookie" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ __('Vos choix de confidentialité') }}</h2>
         <p class="text-sm text-muted">
-            Attasa utilise des cookies <strong>indispensables</strong> (connexion, sécurité, langue, thème) qui ne demandent pas de consentement.
-            Avec votre accord, nous utilisons aussi votre genre, votre âge et votre ville pour vous montrer des <strong>publicités personnalisées</strong>.
-            Sans accord, vous voyez quand même des publicités, mais non ciblées. <a href="{{ route('cookies') }}" class="underline">En savoir plus</a>
+            {{ __('Attasa utilise des cookies') }} <strong>{{ __('indispensables') }}</strong> {{ __('(connexion, sécurité, langue, thème) qui ne demandent pas de consentement.
+            Avec votre accord, nous utilisons aussi votre genre, votre âge et votre ville pour vous montrer des') }} <strong>{{ __('publicités personnalisées') }}</strong>{{ __('.
+            Sans accord, vous voyez quand même des publicités, mais non ciblées.') }} <a href="{{ route('cookies') }}" class="underline">{{ __('En savoir plus') }}</a>
         </p>
         <div x-show="details" x-cloak class="mt-3 space-y-2 text-sm">
-            <label class="flex items-start gap-2 opacity-70"><input type="checkbox" checked disabled class="mt-1"> <span><strong>Indispensables</strong> — toujours actifs.</span></label>
-            <label class="flex items-start gap-2"><input type="checkbox" x-model="ads" class="mt-1" data-cookie-ads> <span><strong>Publicité personnalisée</strong> — ciblage selon mon genre, mon âge et ma ville.</span></label>
+            <label class="flex items-start gap-2 opacity-70"><input type="checkbox" checked disabled class="mt-1"> <span><strong>{{ __('Indispensables') }}</strong> {{ __('— toujours actifs.') }}</span></label>
+            <label class="flex items-start gap-2"><input type="checkbox" x-model="ads" class="mt-1" data-cookie-ads> <span><strong>{{ __('Publicité personnalisée') }}</strong> {{ __('— ciblage selon mon genre, mon âge et ma ville.') }}</span></label>
         </div>
         <div class="flex flex-wrap gap-2 mt-3">
-            <button type="button" class="btn-primary" x-on:click="save(true)" data-cookie-accept>Tout accepter</button>
-            <button type="button" class="btn-ghost" x-on:click="save(false)" data-cookie-refuse>Tout refuser</button>
-            <button type="button" class="btn-ghost" x-show="!details" x-on:click="details=true" data-cookie-custom>Personnaliser</button>
-            <button type="button" class="btn-ghost" x-show="details" x-on:click="save(ads)" data-cookie-save>Enregistrer mon choix</button>
+            <button type="button" class="btn-primary" x-on:click="save(true)" data-cookie-accept>{{ __('Tout accepter') }}</button>
+            <button type="button" class="btn-ghost" x-on:click="save(false)" data-cookie-refuse>{{ __('Tout refuser') }}</button>
+            <button type="button" class="btn-ghost" x-show="!details" x-on:click="details=true" data-cookie-custom>{{ __('Personnaliser') }}</button>
+            <button type="button" class="btn-ghost" x-show="details" x-on:click="save(ads)" data-cookie-save>{{ __('Enregistrer mon choix') }}</button>
         </div>
     </div>
 </div>

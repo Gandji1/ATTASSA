@@ -243,14 +243,14 @@ export function startRace(o) {
 
         // compte à rebours / attente / arrivée
         c.textAlign = 'center';
-        if (state === 'wait') { banner(c, w, h, 'En attente de ton ami…', ''); }
+        if (state === 'wait') { banner(c, w, h, trad('En attente de ton ami…'), ''); }
         if (state === 'count') {
             const n = 3 - Math.floor((performance.now() - countAt) / 900);
             c.fillStyle = '#fff'; c.font = 'bold 120px sans-serif'; c.strokeStyle = '#000'; c.lineWidth = 8; c.strokeText(n > 0 ? String(n) : 'GO!', w / 2, h * 0.38); c.fillText(n > 0 ? String(n) : 'GO!', w / 2, h * 0.38);
         }
         if (me.finished != null) {
             const r = rank.indexOf(me) + 1;
-            banner(c, w, h, r === 1 ? '🏆 Victoire !' : `🏁 ${r}${r === 1 ? 'er' : 'e'} place`, `Temps ${fmt(me.finished)}` + (net ? (opFinish != null ? ` · ami ${fmt(opFinish)}` : ' · en attente de ton ami…') : ''));
+            banner(c, w, h, r === 1 ? '🏆 Victoire !' : `🏁 ${r}${r === 1 ? 'er' : 'e'} place`, `Temps ${fmt(me.finished)}` + (net ? (opFinish != null ? ` · ami ${fmt(opFinish)}` : trad(' · en attente de ton ami…')) : ''));
         }
         // boutons tactiles
         const b = Math.max(34, Math.min(46, Math.min(w, h) * 0.1)), pad2 = 14;

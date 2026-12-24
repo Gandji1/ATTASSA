@@ -13,25 +13,25 @@
 
     <div x-show="$store.pwa.showBanner" x-transition
          class="fixed z-[80] left-3 right-3 bottom-[calc(env(safe-area-inset-bottom)+4.5rem)] lg:left-auto lg:right-6 lg:bottom-6 lg:w-96 card shadow-2xl border border-orange-200"
-         role="dialog" aria-label="Installer l'application">
+         role="dialog" aria-label="{{ __('Installer l\'application') }}">
         <div class="p-4 flex gap-3 items-start">
             <img src="/icons/icon-192.png" alt="" class="w-12 h-12 rounded-xl shrink-0">
             <div class="min-w-0 flex-1">
-                <p class="font-bold leading-tight">Installez {{ config('app.name') }}</p>
+                <p class="font-bold leading-tight">{{ __('Installez') }} {{ config('app.name') }}</p>
                 <template x-if="$store.pwa.canPrompt">
-                    <p class="text-xs text-muted mt-0.5">Accès direct depuis votre écran d'accueil, plein écran, lives et notifications.</p>
+                    <p class="text-xs text-muted mt-0.5">{{ __('Accès direct depuis votre écran d\'accueil, plein écran, lives et notifications.') }}</p>
                 </template>
                 <template x-if="!$store.pwa.canPrompt && !$store.pwa.safariIos">
                     <p class="text-xs text-muted mt-0.5" x-text="$store.pwa.dlUrl ? 'Téléchargez l\'application ' + $store.pwa.osLabel + ' : plein écran, lives et notifications.' : 'Ajoutez l\'application à votre appareil : accès direct, plein écran, lives.'"></p>
                 </template>
                 <template x-if="!$store.pwa.canPrompt && $store.pwa.safariIos">
-                    <p class="text-xs text-muted mt-0.5">Touchez <strong>Partager</strong> <span aria-hidden="true">⬆️</span> puis <strong>« Sur l'écran d'accueil »</strong>.</p>
+                    <p class="text-xs text-muted mt-0.5">{{ __('Touchez') }} <strong>{{ __('Partager') }}</strong> <span aria-hidden="true">⬆️</span> {{ __('puis') }} <strong>{{ __('« Sur l\'écran d\'accueil »') }}</strong>.</p>
                 </template>
                 <div class="flex items-center gap-2 mt-3">
-                    <button type="button" class="btn-primary btn-sm" x-show="$store.pwa.canPrompt" @click="$store.pwa.install()">Installer</button>
-                    <a x-show="!$store.pwa.canPrompt && $store.pwa.dlUrl" :href="$store.pwa.dlUrl" class="btn-primary btn-sm" data-install-download data-no-progress>Télécharger</a>
-                    <a href="{{ route('installer') }}" class="btn-ghost btn-sm">Toutes les options</a>
-                    <button type="button" class="text-xs text-muted ml-auto hover:underline" @click="$store.pwa.dismiss()">Plus tard</button>
+                    <button type="button" class="btn-primary btn-sm" x-show="$store.pwa.canPrompt" @click="$store.pwa.install()">{{ __('Installer') }}</button>
+                    <a x-show="!$store.pwa.canPrompt && $store.pwa.dlUrl" :href="$store.pwa.dlUrl" class="btn-primary btn-sm" data-install-download data-no-progress>{{ __('Télécharger') }}</a>
+                    <a href="{{ route('installer') }}" class="btn-ghost btn-sm">{{ __('Toutes les options') }}</a>
+                    <button type="button" class="text-xs text-muted ml-auto hover:underline" @click="$store.pwa.dismiss()">{{ __('Plus tard') }}</button>
                 </div>
             </div>
         </div>

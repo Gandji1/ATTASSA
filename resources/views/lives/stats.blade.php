@@ -3,8 +3,8 @@
 @section('title','Statistiques de mes lives')
 @section('content')
 <div class="max-w-5xl mx-auto px-4 py-6">
-    <a href="{{ route('lives.index') }}" class="text-sm text-primary">← Lives</a>
-    <h1 class="text-2xl font-bold mt-2 mb-5">Statistiques de mes lives</h1>
+    <a href="{{ route('lives.index') }}" class="text-sm text-primary">{{ __('← Lives') }}</a>
+    <h1 class="text-2xl font-bold mt-2 mb-5">{{ __('Statistiques de mes lives') }}</h1>
 
     <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-6">
         @foreach([
@@ -24,13 +24,13 @@
     <div class="card card-flush scroll" style="overflow-x:auto">
         <table class="w-full text-sm">
             <thead><tr style="border-bottom:1px solid var(--c-border)">
-                <th class="text-left p-3">Live</th>
-                <th class="text-left p-3">Date</th>
-                <th class="text-right p-3">Spectateurs</th>
-                <th class="text-right p-3">Pic</th>
-                <th class="text-right p-3">Messages</th>
-                <th class="text-left p-3">État</th>
-                <th class="text-left p-3">Rediffusion</th>
+                <th class="text-left p-3">{{ __('Live') }}</th>
+                <th class="text-left p-3">{{ __('Date') }}</th>
+                <th class="text-right p-3">{{ __('Spectateurs') }}</th>
+                <th class="text-right p-3">{{ __('Pic') }}</th>
+                <th class="text-right p-3">{{ __('Messages') }}</th>
+                <th class="text-left p-3">{{ __('État') }}</th>
+                <th class="text-left p-3">{{ __('Rediffusion') }}</th>
             </tr></thead>
             <tbody>
             @forelse($lives as $live)
@@ -44,14 +44,14 @@
                         {{ ['live'=>'En direct','ended'=>'Terminé','scheduled'=>'Programmé'][$live->status] ?? $live->status }}</span></td>
                     <td class="p-3 whitespace-nowrap">
                         @if($live->hasReplay())<a href="{{ route('lives.replay', $live) }}" class="text-primary font-semibold">Voir · {{ number_format($live->replay_views) }} vue{{ $live->replay_views > 1 ? 's' : '' }}</a>
-                        @elseif(in_array($live->replay_status, ['recording', 'processing'], true))<span class="text-muted">En préparation…</span>
-                        @elseif($live->replay_status === 'failed')<span class="text-muted">Échec de l'assemblage</span>
+                        @elseif(in_array($live->replay_status, ['recording', 'processing'], true))<span class="text-muted">{{ __('En préparation…') }}</span>
+                        @elseif($live->replay_status === 'failed')<span class="text-muted">{{ __('Échec de l\'assemblage') }}</span>
                         @elseif(in_array($live->replay_status, ['deleted', 'expired'], true))<span class="text-muted">{{ $live->replay_status === 'deleted' ? 'Supprimée' : 'Expirée' }}</span>
                         @else<span class="text-muted">—</span>@endif
                     </td>
                 </tr>
             @empty
-                <tr><td colspan="7" class="p-10 text-center text-muted">Vous n'avez encore diffusé aucun live.</td></tr>
+                <tr><td colspan="7" class="p-10 text-center text-muted">{{ __('Vous n\'avez encore diffusé aucun live.') }}</td></tr>
             @endforelse
             </tbody>
         </table>

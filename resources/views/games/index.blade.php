@@ -2,8 +2,8 @@
 @section('title','Jeux')
 @section('content')
 <div class="max-w-3xl mx-auto px-4 py-6">
-    <h1 class="text-2xl font-bold mb-1"><x-icon name="gamepad" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Jeux</h1>
-    <p class="text-muted text-sm mb-6">Seul contre l'ordinateur, ou en direct avec un ami</p>
+    <h1 class="text-2xl font-bold mb-1"><x-icon name="gamepad" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ __('Jeux') }}</h1>
+    <p class="text-muted text-sm mb-6">{{ __('Seul contre l\'ordinateur, ou en direct avec un ami') }}</p>
     <div class="grid sm:grid-cols-2 gap-4 mb-6">
         @foreach($games as $game)
         <a href="{{ $game['url'] }}" class="card overflow-hidden hover:shadow-lg transition-shadow block" style="text-decoration:none;color:inherit" data-game-card="{{ $game['id'] }}">

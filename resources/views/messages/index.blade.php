@@ -7,19 +7,19 @@
     <div class="w-full md:w-80 border-r flex-shrink-0 flex flex-col" style="border-color:var(--c-border);background:var(--c-card)">
         <div class="p-3 border-b" style="border-color:var(--c-border)">
             <div class="flex items-center justify-between mb-2">
-                <h2 class="text-xl font-bold">Messages</h2>
-                <button type="button" class="btn-ghost p-2" title="Nouvelle conversation" @click="openNew()"><x-icon name="pencil" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </button>
+                <h2 class="text-xl font-bold">{{ __('Messages') }}</h2>
+                <button type="button" class="btn-ghost p-2" title="{{ __('Nouvelle conversation') }}" @click="openNew()"><x-icon name="pencil" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </button>
             </div>
-            <input type="search" x-model="q" @input.debounce.300ms="searchMessages()" placeholder="Rechercher une conversation ou un message" class="input-field text-sm" maxlength="100">
+            <input type="search" x-model="q" @input.debounce.300ms="searchMessages()" placeholder="{{ __('Rechercher une conversation ou un message') }}" class="input-field text-sm" maxlength="100">
             <div class="flex gap-3 mt-2 text-xs">
-                <a href="{{ route('messages.index') }}" class="{{ $archived ? 'text-muted' : 'font-semibold text-primary' }}">Discussions</a>
+                <a href="{{ route('messages.index') }}" class="{{ $archived ? 'text-muted' : 'font-semibold text-primary' }}">{{ __('Discussions') }}</a>
                 <a href="{{ route('messages.index', ['archived' => 1]) }}" class="{{ $archived ? 'font-semibold text-primary' : 'text-muted' }}">Archivées @if(!$archived && $archivedCount)({{ $archivedCount }})@endif</a>
             </div>
         </div>
         <div class="flex-1 overflow-y-auto">
             <template x-if="results.length">
                 <div class="border-b" style="border-color:var(--c-border)">
-                    <p class="px-3 pt-2 text-xs font-semibold text-muted">Messages trouvés</p>
+                    <p class="px-3 pt-2 text-xs font-semibold text-muted">{{ __('Messages trouvés') }}</p>
                     <template x-for="r in results" :key="r.message_id">
                         <a :href="'/messages/'+r.conversation_id" class="block px-3 py-2 hover:bg-surface">
                             <span class="text-sm font-semibold" x-text="r.name"></span>
@@ -53,23 +53,23 @@
     {{-- Placeholder si aucune conversation ouverte --}}
     <div class="hidden md:flex flex-1 items-center justify-center flex-col gap-4 text-center p-8">
         <svg class="w-20 h-20 text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
-        <h3 class="text-xl font-bold">Vos messages</h3>
-        <p class="text-muted text-sm">Envoyez des messages privés à vos amis et votre famille</p>
-        <button type="button" class="btn-primary px-6" @click="openNew()">Nouvelle conversation</button>
+        <h3 class="text-xl font-bold">{{ __('Vos messages') }}</h3>
+        <p class="text-muted text-sm">{{ __('Envoyez des messages privés à vos amis et votre famille') }}</p>
+        <button type="button" class="btn-primary px-6" @click="openNew()">{{ __('Nouvelle conversation') }}</button>
     </div>
 
     {{-- Nouvelle conversation --}}
     <div x-show="modal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4" style="background:rgba(0,0,0,.5)" @keydown.escape.window="modal=false" @click.self="modal=false">
         <div class="card p-5 w-full max-w-md max-h-[85vh] flex flex-col">
             <div class="flex items-center justify-between mb-3">
-                <h3 class="font-bold text-lg" x-text="group ? 'Nouveau groupe' : 'Nouvelle conversation'"></h3>
+                <h3 class="font-bold text-lg" x-text="group ? 'Nouveau groupe' : trad('Nouvelle conversation')"></h3>
                 <button type="button" @click="modal=false" class="btn-ghost p-1">✕</button>
             </div>
             <div class="flex gap-2 mb-3">
-                <button type="button" @click="group=false;picked=[]" :class="!group?'btn-primary':'btn-ghost'" class="flex-1 text-sm"><x-icon name="message" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Privée</button>
-                <button type="button" @click="group=true" :class="group?'btn-primary':'btn-ghost'" class="flex-1 text-sm"><x-icon name="users" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Groupe</button>
+                <button type="button" @click="group=false;picked=[]" :class="!group?'btn-primary':'btn-ghost'" class="flex-1 text-sm"><x-icon name="message" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ __('Privée') }}</button>
+                <button type="button" @click="group=true" :class="group?'btn-primary':'btn-ghost'" class="flex-1 text-sm"><x-icon name="users" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ __('Groupe') }}</button>
             </div>
-            <input x-show="group" type="text" x-model="groupName" maxlength="100" class="input-field mb-2" placeholder="Nom du groupe">
+            <input x-show="group" type="text" x-model="groupName" maxlength="100" class="input-field mb-2" placeholder="{{ __('Nom du groupe') }}">
             <div x-show="picked.length" class="flex flex-wrap gap-1 mb-2">
                 <template x-for="p in picked" :key="p.id"><span class="text-xs px-2 py-1 rounded-full bg-surface"><span x-text="p.name"></span> <button type="button" @click="toggle(p)">✕</button></span></template>
             </div>
@@ -85,7 +85,7 @@
                 <p x-show="!contacts.length && !loading" class="p-4 text-center text-sm text-muted" x-text="cq ? 'Aucun membre trouvé.' : 'Vous n\'avez pas encore d\'amis : recherchez un membre par son nom.'"></p>
             </div>
             <p class="text-sm text-red-600 mt-2" x-text="err" x-show="err"></p>
-            <button x-show="group" type="button" class="btn-primary w-full mt-3" :disabled="busy||!picked.length||!groupName.trim()" @click="createGroup()">Créer le groupe</button>
+            <button x-show="group" type="button" class="btn-primary w-full mt-3" :disabled="busy||!picked.length||!groupName.trim()" @click="createGroup()">{{ __('Créer le groupe') }}</button>
         </div>
     </div>
 </div>

@@ -80,7 +80,7 @@
                                         <b class="text-sm text-gray-900" x-text="story.shared.auteur"></b>
                                     </span>
                                     <span class="block text-sm text-gray-700 leading-snug" x-text="story.shared.texte"></span>
-                                    <span class="block text-xs font-semibold mt-2" style="color:var(--c-primary)">Voir la publication</span>
+                                    <span class="block text-xs font-semibold mt-2" style="color:var(--c-primary)">{{ __('Voir la publication') }}</span>
                                 </span>
                             </a>
                         </template>
@@ -92,14 +92,14 @@
             <div class="absolute bottom-0 left-0 right-0 p-4 z-20"
                  style="background:linear-gradient(to top,rgba(0,0,0,.6),transparent)">
                 <template x-if="group?.is_me">
-                    <a :href="'/stories/'+story?.id+'/viewers'" class="block text-center text-white text-sm font-semibold py-2"><x-icon name="eye" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> <span x-text="story?.views_count||0"></span> vue(s) · voir qui</a>
+                    <a :href="'/stories/'+story?.id+'/viewers'" class="block text-center text-white text-sm font-semibold py-2"><x-icon name="eye" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> <span x-text="story?.views_count||0"></span> {{ __('vue(s) · voir qui') }}</a>
                 </template>
                 <template x-if="!group?.is_me && !group?.is_highlight">
                     <div class="flex items-center gap-3">
-                        <input type="text" placeholder="Répondre…" x-model="replyText" @focus="playing=false" @blur="playing=true" @keydown.enter.prevent="sendReply()"
+                        <input type="text" placeholder="{{ __('Répondre…') }}" x-model="replyText" @focus="playing=false" @blur="playing=true" @keydown.enter.prevent="sendReply()"
                                class="flex-1 bg-white/20 border border-white/30 rounded-full px-4 py-2 text-white text-sm placeholder-white/60 outline-none focus:bg-white/30">
                         <button type="button" @click="sendReply('❤️')" class="text-white text-2xl hover:scale-110 transition-transform">❤️</button>
-                        <span class="text-white text-xs" x-show="replySent" x-cloak>Envoyé ✓</span>
+                        <span class="text-white text-xs" x-show="replySent" x-cloak>{{ __('Envoyé ✓') }}</span>
                     </div>
                 </template>
             </div>

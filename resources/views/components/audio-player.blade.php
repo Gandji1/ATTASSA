@@ -12,7 +12,7 @@
     <div class="absolute inset-0 bg-gradient-to-t from-black/60 via-black/5 to-black/20 pointer-events-none"></div>
 
     {{-- Toucher n'importe où : lecture / pause --}}
-    <button type="button" @click="toggle()" class="absolute inset-0 w-full h-full flex items-center justify-center focus:outline-none" :aria-label="playing ? 'Pause' : 'Lecture'">
+    <button type="button" @click="toggle()" class="absolute inset-0 w-full h-full flex items-center justify-center focus:outline-none" :aria-label="playing ? trad('Pause') : 'Lecture'">
         <span class="w-20 h-20 rounded-full bg-white/90 text-black flex items-center justify-center shadow-xl transition-all duration-300"
               :class="playing ? 'opacity-0 scale-90 hover:opacity-90' : 'opacity-100 hover:scale-105'">
             <span x-show="!playing" class="ml-1"><x-icon name="play" class="w-9 h-9" /></span>
@@ -27,7 +27,7 @@
 
     {{-- Barre de progression : seulement après le premier lancement --}}
     <div x-show="started" x-cloak x-transition.opacity class="absolute left-0 right-0 bottom-0 px-4 pb-3 pt-6 text-white bg-gradient-to-t from-black/70 to-transparent">
-        <input type="range" min="0" max="100" step="0.1" :value="pct" @input="seek($event.target.value)" class="w-full h-1.5 accent-primary cursor-pointer" aria-label="Position">
+        <input type="range" min="0" max="100" step="0.1" :value="pct" @input="seek($event.target.value)" class="w-full h-1.5 accent-primary cursor-pointer" aria-label="{{ __('Position') }}">
         <div class="flex justify-between text-xs tabular-nums mt-1"><span x-text="fmt(current)">0:00</span><span x-text="fmt(duration)">0:00</span></div>
     </div>
 

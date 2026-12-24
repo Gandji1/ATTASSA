@@ -13,7 +13,7 @@
         <h1 class="text-xl font-bold mb-1">{{ $room->name() }}</h1>
         <div class="flex items-center justify-center gap-3 my-4">
             <div><img src="{{ $room->host->avatar_url }}" class="avatar avatar-lg mx-auto" alt=""><p class="text-xs mt-1">{{ $room->host->first_name }}</p></div>
-            <span class="font-bold text-muted">VS</span>
+            <span class="font-bold text-muted">{{ __('VS') }}</span>
             <div><img src="{{ $room->guest->avatar_url }}" class="avatar avatar-lg mx-auto" alt=""><p class="text-xs mt-1">{{ $room->guest->first_name }}</p></div>
         </div>
         <p class="text-sm text-muted mb-4">{{ $room->game === 'race' ? (int) ($room->settings['laps'] ?? 3).' tour(s)' : (int) ($room->settings['minutes'] ?? 3).' minutes' }}</p>
@@ -21,10 +21,10 @@
         {{-- Invité : accepter ou refuser --}}
         <template x-if="status === 'waiting' && !host">
             <div>
-                <p class="mb-3"><strong>{{ $room->host->full_name }}</strong> t'invite à jouer !</p>
+                <p class="mb-3"><strong>{{ $room->host->full_name }}</strong> {{ __('t\'invite à jouer !') }}</p>
                 <div class="flex gap-2 justify-center">
-                    <button class="btn-primary px-6" :disabled="busy" @click="accept()" data-room-accept><x-icon name="play" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Accepter et jouer</button>
-                    <button class="btn-ghost" :disabled="busy" @click="decline()">Refuser</button>
+                    <button class="btn-primary px-6" :disabled="busy" @click="accept()" data-room-accept><x-icon name="play" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ __('Accepter et jouer') }}</button>
+                    <button class="btn-ghost" :disabled="busy" @click="decline()">{{ __('Refuser') }}</button>
                 </div>
             </div>
         </template>
@@ -34,13 +34,13 @@
         </template>
         <template x-if="status === 'playing'">
             <div>
-                <p class="text-sm mb-3">Partie prête.</p>
-                <button class="btn-primary px-6" @click="join()" data-room-join><x-icon name="play" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Jouer maintenant</button>
+                <p class="text-sm mb-3">{{ __('Partie prête.') }}</p>
+                <button class="btn-primary px-6" @click="join()" data-room-join><x-icon name="play" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ __('Jouer maintenant') }}</button>
             </div>
         </template>
-        <template x-if="status === 'declined'"><p class="text-sm text-muted">Invitation déclinée.</p></template>
-        <template x-if="status === 'expired'"><p class="text-sm text-muted">Cette invitation a expiré. <a class="underline" href="{{ route('games.'.$room->game) }}">Inviter à nouveau</a></p></template>
-        <template x-if="status === 'finished'"><p class="text-sm text-muted">Partie terminée. {{ $room->winner_id ? ($room->winner_id === $moi ? '🏆 Victoire !' : 'Défaite.') : 'Égalité.' }} <a class="underline" href="{{ route('games.'.$room->game) }}">Rejouer</a></p></template>
+        <template x-if="status === 'declined'"><p class="text-sm text-muted">{{ __('Invitation déclinée.') }}</p></template>
+        <template x-if="status === 'expired'"><p class="text-sm text-muted">{{ __('Cette invitation a expiré.') }} <a class="underline" href="{{ route('games.'.$room->game) }}">{{ __('Inviter à nouveau') }}</a></p></template>
+        <template x-if="status === 'finished'"><p class="text-sm text-muted">Partie terminée. {{ $room->winner_id ? ($room->winner_id === $moi ? '🏆 Victoire !' : 'Défaite.') : 'Égalité.' }} <a class="underline" href="{{ route('games.'.$room->game) }}">{{ __('Rejouer') }}</a></p></template>
     </div>
 
     @include('games._stage', ['game' => $room->game])

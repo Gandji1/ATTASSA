@@ -105,7 +105,7 @@ export function arrangeStage(stage, { roster = [], hostId, layout = 'auto', focu
     let title = stage.querySelector('.lk-viewers-title');
     if (wantV.length) {
         if (!title) { title = document.createElement('div'); title.className = 'lk-viewers-title'; stage.appendChild(title); }
-        title.textContent = 'Spectateurs connectés (' + wantV.length + ')'; title.style.order = '1999';
+        title.textContent = trad('Spectateurs connectés (') + wantV.length + ')'; title.style.order = '1999';
         wantV.forEach((v, n) => {
             let t = stage.querySelector(`.lk-viewer[data-identity="v${v.id}"]`);
             if (!t) {
@@ -247,15 +247,15 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
         async quickMute(id, kind) {
             const allow = this.lockOf(id, kind);
             const { ok, data } = await postJson(`/live/${this.id}/guests/${id}/mute`, { kind, allow });
-            if (!ok) { window.toast?.(data.message || 'Action impossible', 'error'); return; }
+            if (!ok) { window.toast?.(data.message || trad('Action impossible'), 'error'); return; }
             const p = this.stage.find(x => x.id === id); if (p) p.locks = { ...(p.locks || {}), [kind]: !allow };
-            window.toast?.(allow ? 'Autorisé de nouveau' : (kind === 'mic' ? 'Micro coupé et verrouillé' : 'Caméra coupée et verrouillée'), 'success');
+            window.toast?.(allow ? trad('Autorisé de nouveau') : (kind === 'mic' ? trad('Micro coupé et verrouillé') : trad('Caméra coupée et verrouillée')), 'success');
         },
         /** Coupe (ou autorise de nouveau) le micro / la caméra de tous les invités présents (hôte et modérateurs). */
         async muteAll(kind, allow = false) {
             const { ok, data } = await postJson(`/live/${this.id}/guests/mute-all`, { kind, allow });
-            if (!ok) { window.toast?.(data.message || 'Action impossible', 'error'); return; }
-            window.toast?.(data.count ? (allow ? `${kind === 'mic' ? 'Micros' : 'Caméras'} autorisés de nouveau` : `${kind === 'mic' ? 'Micros' : 'Caméras'} de ${data.count} invité(s) coupés`) : 'Aucun invité à couper pour le moment.', data.count ? 'success' : 'info');
+            if (!ok) { window.toast?.(data.message || trad('Action impossible'), 'error'); return; }
+            window.toast?.(data.count ? (allow ? `${kind === 'mic' ? 'Micros' : 'Caméras'} autorisés de nouveau` : `${kind === 'mic' ? 'Micros' : 'Caméras'} de ${data.count} invité(s) coupés`) : trad('Aucun invité à couper pour le moment.'), data.count ? 'success' : 'info');
         },
         /** Places de la scène (affichage de l'hôte) : toucher une place puis une autre les échange ; la première est la vedette. */
         async swapSlot(i) {
@@ -271,7 +271,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             this.slotBusy = true;
             const before = this.stage; this.stage = list; this.$nextTick(() => this.applyLayout());
             try { const d = await window.act(`/live/${this.id}/slots`, 'PUT', { slots: list.map(p => p.id) }); this.applySnapshot(d); }
-            catch { this.stage = before; this.$nextTick(() => this.applyLayout()); window.toast?.('Impossible de changer les places.', 'error'); }
+            catch { this.stage = before; this.$nextTick(() => this.applyLayout()); window.toast?.(trad('Impossible de changer les places.'), 'error'); }
             this.slotBusy = false;
         },
         async refresh() { const { ok, data } = await api(`/live/${this.id}/snapshot`); if (ok) this.applySnapshot(data); },
@@ -288,7 +288,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
         battleLeft() { return this.battle?.status === 'active' ? Math.max(0, this.battle.seconds_left - Math.floor((this.now - this.battleAt) / 1000)) : 0; },
         battleClock() { const s = this.battleLeft(); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); },
         battlePct() { const b = this.battle; if (!b) return 50; const t = b.host.score + b.opponent.score; return t ? Math.round((b.host.score / t) * 100) : 50; },
-        battleWinnerName() { const b = this.battle; if (!b?.winner_id) return 'Égalité !'; return (b.winner_id === b.host.id ? b.host.name : b.opponent.name) + ' remporte le duel !'; },
+        battleWinnerName() { const b = this.battle; if (!b?.winner_id) return 'Égalité !'; return (b.winner_id === b.host.id ? b.host.name : b.opponent.name) + trad(' remporte le duel !'); },
 
         goalPct() { return this.goal ? Math.round(Math.min(1, this.giftsTotal / this.goal.amount) * 100) : 0; },
 
@@ -341,15 +341,15 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
                 case 'pinned': this.pinned = d.message; break;
                 case 'message_deleted': this.messages = this.messages.filter(m => m.id !== d.id); break;
                 case 'muted': if (d.user_id === this.authId) { this.muted = true; window.toast?.('Vous avez été réduit au silence par l\'hôte.', 'warning'); } break;
-                case 'unmuted': if (d.user_id === this.authId) { this.muted = false; window.toast?.('Vous pouvez de nouveau écrire.', 'success'); } break;
-                case 'kicked': if (d.user_id === this.authId) { window.toast?.('Vous avez été retiré de ce live.', 'error'); this.disconnect(); setTimeout(() => { window.location.href = '/live'; }, 1200); } break;
+                case 'unmuted': if (d.user_id === this.authId) { this.muted = false; window.toast?.(trad('Vous pouvez de nouveau écrire.'), 'success'); } break;
+                case 'kicked': if (d.user_id === this.authId) { window.toast?.(trad('Vous avez été retiré de ce live.'), 'error'); this.disconnect(); setTimeout(() => { window.location.href = '/live'; }, 1200); } break;
                 case 'guest_muted':
                     if (d.user_id === this.authId) {
                         this.myLocks = { ...this.myLocks, [d.kind]: !!d.locked };
                         const what = d.kind === 'cam' ? 'votre caméra' : 'votre micro', who = d.by || 'L\'hôte';
                         window.toast?.(d.locked ? `${who} a coupé ${what}. Il reste coupé jusqu'à ce qu'on vous autorise à le rallumer.` : `${who} vous autorise à rallumer ${what}. Touchez le bouton pour l'activer.`, d.locked ? 'warning' : 'success');
                     } break;
-                case 'moderator': if (d.user_id !== this.authId) { this.modIds = d.is_moderator ? [...new Set([...this.modIds, d.user_id])] : this.modIds.filter(i => i !== d.user_id); } if (d.user_id === this.authId) { this.canModerate = d.is_moderator; window.toast?.(d.is_moderator ? 'Vous êtes modérateur de ce live 🛡️' : 'Vous n\'êtes plus modérateur.', 'info'); } break;
+                case 'moderator': if (d.user_id !== this.authId) { this.modIds = d.is_moderator ? [...new Set([...this.modIds, d.user_id])] : this.modIds.filter(i => i !== d.user_id); } if (d.user_id === this.authId) { this.canModerate = d.is_moderator; window.toast?.(d.is_moderator ? trad('Vous êtes modérateur de ce live 🛡️') : 'Vous n\'êtes plus modérateur.', 'info'); } break;
                 case 'settings':
                     this.slowMode = d.slow_mode; this.allowComments = d.allow_comments; this.allowReactions = d.allow_reactions; this.goal = d.goal; this.setLayout_(d); break;
                 case 'battle': this.setBattle(d); break;
@@ -362,7 +362,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
         async loadSellable() {
             if (this.sellableLoaded) return;
             try { this.sellable = await window.act(`/live/${this.id}/articles`, 'GET'); this.sellableLoaded = true; }
-            catch { window.toast?.('Impossible de charger vos articles.', 'error'); }
+            catch { window.toast?.(trad('Impossible de charger vos articles.'), 'error'); }
         },
         /** Hôte : met un article en avant (ou le retire avec id = null). */
         async setProduct(id) {
@@ -372,8 +372,8 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
                 const d = await window.act(`/live/${this.id}/article`, 'POST', { listing_id: id || null });
                 this.product = d.product || null;
                 this.panel = null;
-                window.toast?.(this.product ? 'Article mis en avant dans le live.' : 'Article retiré du live.', 'success');
-            } catch (e) { window.toast?.(e.message || 'Action impossible', 'error'); }
+                window.toast?.(this.product ? trad('Article mis en avant dans le live.') : trad('Article retiré du live.'), 'success');
+            } catch (e) { window.toast?.(e.message || trad('Action impossible'), 'error'); }
             finally { this.productBusy = false; }
         },
         money(v, cur) { return new Intl.NumberFormat('fr-FR').format(Math.round(v || 0)) + ' ' + (cur || 'XOF'); },
@@ -403,7 +403,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             this.chatInput = '';
             const { ok, data } = await postJson(`/live/${this.id}/message`, { message: txt });
             if (ok) { this.addMessage(data); if (this.slowMode && !this.canModerate) this.slowUntil = Date.now() + this.slowMode * 1000; }
-            else { this.chatInput = txt; window.toast?.(data.message || 'Message non envoyé', 'error'); }
+            else { this.chatInput = txt; window.toast?.(data.message || trad('Message non envoyé'), 'error'); }
         },
 
         // ═════════════════════ cœurs ═════════════════════
@@ -460,7 +460,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             tick(); this._burstTimer = setInterval(tick, 85);
         },
         like(x = null, y = null, { burst = false } = {}) {
-            if (!this.allowReactions) { window.toast?.('Les cœurs sont désactivés sur ce live.', 'info'); return; }
+            if (!this.allowReactions) { window.toast?.(trad('Les cœurs sont désactivés sur ce live.'), 'info'); return; }
             if (this.status !== 'live') return;
             const layer = this.$refs.hearts;
             const n = burst ? 2 : 3;
@@ -485,9 +485,9 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             this.isFavorite = !was; this.favorites = Math.max(0, this.favorites + (was ? -1 : 1));
             if (!was) { const r = this.$refs.hearts.getBoundingClientRect(); emojiBurst(this.$refs.hearts, r.width - 40, r.height * 0.55, '⭐', 8); }
             const { ok, data } = await postJson(`/live/${this.id}/favorite`);
-            if (!ok) { this.isFavorite = was; this.favorites = Math.max(0, this.favorites + (was ? 1 : -1)); window.toast?.(data.message || 'Impossible de modifier vos favoris.', 'error'); return; }
+            if (!ok) { this.isFavorite = was; this.favorites = Math.max(0, this.favorites + (was ? 1 : -1)); window.toast?.(data.message || trad('Impossible de modifier vos favoris.'), 'error'); return; }
             this.isFavorite = data.favorite; this.favorites = data.count;
-            window.toast?.(data.favorite ? 'Ajouté à vos favoris. Vous serez prévenu de ses prochains directs.' : 'Retiré de vos favoris.', 'success');
+            window.toast?.(data.favorite ? trad('Ajouté à vos favoris. Vous serez prévenu de ses prochains directs.') : trad('Retiré de vos favoris.'), 'success');
         },
 
         // ═════════════════════ cadeaux ═════════════════════
@@ -511,12 +511,12 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             if (this.sending) return;
             key = key || this.selGift; qty = qty || this.qty;
             if (!key) return;
-            if (this.isHost && !this.giftToUser) { window.toast?.('Choisissez la personne à qui offrir ce cadeau.', 'warning'); return; }
+            if (this.isHost && !this.giftToUser) { window.toast?.(trad('Choisissez la personne à qui offrir ce cadeau.'), 'warning'); return; }
             this.sending = true;
             try {
                 const { ok, data } = await postJson(`/live/${this.id}/badges`, { badge_type: key, quantity: qty, to: this.battle?.status === 'active' ? this.giftTo : 'host', ...(this.isHost ? { to_user: this.giftToUser } : {}) });
                 if (!ok) {
-                    window.toast?.(data.message || 'Cadeau non envoyé', 'error');
+                    window.toast?.(data.message || trad('Cadeau non envoyé'), 'error');
                     if (data.message === 'Solde insuffisant.') this.panel = 'topup';
                     return;
                 }
@@ -567,9 +567,9 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             try { await window.act(`/users/${this.hostId}/${this.following ? 'unfollow' : 'follow'}`, 'POST'); this.following = !this.following; } catch {}
         },
         async share() {
-            const url = window.location.origin + '/live/' + this.id, title = cfg.title || ('Live de ' + this.hostName);
-            if (navigator.share) { try { await navigator.share({ title, text: title + ' — en direct sur Attasa', url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
-            try { await navigator.clipboard.writeText(url); window.toast?.('Lien du live copié', 'success'); } catch { window.prompt('Copiez le lien du live :', url); }
+            const url = window.location.origin + '/live/' + this.id, title = cfg.title || (trad('Live de ') + this.hostName);
+            if (navigator.share) { try { await navigator.share({ title, text: title + trad(' — en direct sur Attasa'), url }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+            try { await navigator.clipboard.writeText(url); window.toast?.(trad('Lien du live copié'), 'success'); } catch { window.prompt(trad('Copiez le lien du live :'), url); }
         },
         report() { window.reportContent('App\\Models\\Live', this.id); this.panel = null; },
 
@@ -587,7 +587,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
                 else if (action === 'delete') await window.act(`/live/${this.id}/messages/${m.id}`, 'DELETE');
                 else if (action === 'mute') { await window.act(`/live/${this.id}/restrict/${u}`, 'POST', { type: 'mute', minutes: 10 }); window.toast?.(`${m.user.first_name} est réduit au silence 10 min`, 'success'); }
                 else if (action === 'kick') { if (!window.confirm(`Retirer ${m.user.name} de ce live ?`)) return; await window.act(`/live/${this.id}/restrict/${u}`, 'POST', { type: 'kick' }); window.toast?.(`${m.user.first_name} a été retiré`, 'success'); }
-                else if (action === 'moderator') { const r = await window.act(`/live/${this.id}/moderators/${u}`, 'POST'); window.toast?.(r.moderator ? `${m.user.first_name} est modérateur` : 'Modérateur retiré', 'success'); this.messages.forEach(x => { if (x.user?.id === u) x.is_mod = r.moderator; }); }
+                else if (action === 'moderator') { const r = await window.act(`/live/${this.id}/moderators/${u}`, 'POST'); window.toast?.(r.moderator ? `${m.user.first_name} est modérateur` : trad('Modérateur retiré'), 'success'); this.messages.forEach(x => { if (x.user?.id === u) x.is_mod = r.moderator; }); }
                 this.panel = null; this.modTarget = null;
             } catch {}
         },
@@ -623,7 +623,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             try {
                 const { ok, data } = await api(`/live/next?current=${this.id}&dir=${dir}`);
                 if (ok && data.url) { this.flushLikes(); this.$root.classList.add(dir === 'next' ? 'lv-out-up' : 'lv-out-down'); setTimeout(() => { window.location.href = data.url; }, 220); return; }
-                window.toast?.('Aucun autre live pour le moment.', 'info');
+                window.toast?.(trad('Aucun autre live pour le moment.'), 'info');
             } finally { setTimeout(() => { this.navLock = false; }, 900); }
         },
 
@@ -636,7 +636,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             if (this.room || !this.ready) return;
             this.error = ''; this.connection = 'connecting';
             const { ok, data } = await postJson(`/live/${this.id}/token`);
-            if (!ok) { this.connection = 'idle'; this.error = data.message || 'Impossible de rejoindre le live.'; return; }
+            if (!ok) { this.connection = 'idle'; this.error = data.message || trad('Impossible de rejoindre le live.'); return; }
             this.role = data.role;
             try {
                 this.room = await lkOpen({
@@ -664,7 +664,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
         async enableMic(on, quiet = false) {
             try { await this.room.localParticipant.setMicrophoneEnabled(on); return on; }
             catch (e) { if (on && /permission/i.test(e?.message || '')) { this.lockedNotice('mic'); return false; }
-                if (on) { this.mediaProblem = lkErrorMessage(e); if (!quiet) window.toast?.(this.mediaProblem, 'error'); else window.toast?.('Micro indisponible : ' + this.mediaProblem, 'warning'); } return false; }
+                if (on) { this.mediaProblem = lkErrorMessage(e); if (!quiet) window.toast?.(this.mediaProblem, 'error'); else window.toast?.(trad('Micro indisponible : ') + this.mediaProblem, 'warning'); } return false; }
         },
         /** Vérifie auprès du serveur (au cas où le signal « autorisé » aurait été manqué) ; prévient si le verrou est toujours là. */
         async stillLocked(kind) {
@@ -695,7 +695,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
                     { videoEncoding: PUBLISH_VIDEO.encoding, simulcast: true });
                 return true;
             } catch (e) { if (on && /permission/i.test(e?.message || '')) { this.lockedNotice('cam'); return false; }
-                if (on) { this.mediaProblem = lkErrorMessage(e); window.toast?.(quiet ? 'Caméra indisponible : ' + this.mediaProblem : this.mediaProblem, quiet ? 'warning' : 'error'); } return false; }
+                if (on) { this.mediaProblem = lkErrorMessage(e); window.toast?.(quiet ? trad('Caméra indisponible : ') + this.mediaProblem : this.mediaProblem, quiet ? 'warning' : 'error'); } return false; }
         },
         /**
          * Enregistre ce que voient les spectateurs pour la rediffusion ; voir live-recorder.js et live-compositor.js.
@@ -834,7 +834,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             try {
                 const on = await this.cam.setDual(!this.dual);
                 this.dual = on; sessionStorage.setItem('lv_dual', on ? '1' : '0');
-                if (on) window.toast?.('Deux caméras actives : touchez « Échanger » pour inverser.', 'success');
+                if (on) window.toast?.(trad('Deux caméras actives : touchez « Échanger » pour inverser.'), 'success');
             } catch (e) {
                 this.dual = false; sessionStorage.setItem('lv_dual', '0');
                 window.toast?.(e?.name === 'NotAllowedError' ? 'Autorisez l\'accès à la caméra pour utiliser les deux caméras.' : 'Cet appareil ne permet pas d\'utiliser les deux caméras en même temps. Utilisez « Retourner » pour passer de l\'une à l\'autre.', 'warning');
@@ -852,7 +852,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             this.zoomFlash = true; clearTimeout(this._zf); this._zf = setTimeout(() => { this.zoomFlash = false; }, 1100);
         },
         setFilter(key) {
-            if (!this.filtersOk && key !== 'none') { window.toast?.('Les filtres ne sont pas pris en charge par ce navigateur.', 'warning'); return; }
+            if (!this.filtersOk && key !== 'none') { window.toast?.(trad('Les filtres ne sont pas pris en charge par ce navigateur.'), 'warning'); return; }
             this.filterKey = key; sessionStorage.setItem('lv_filter', key);
             this.cam?.setFilter(key);     // le filtre ne change que le dessin : aucune republication, aucune coupure
         },
@@ -870,13 +870,13 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
 
         async start() {
             const { ok, data } = await postJson(`/live/${this.id}/start`);
-            if (ok) { this.status = 'live'; await this.connect(); } else this.error = data.message || 'Démarrage impossible.';
+            if (ok) { this.status = 'live'; await this.connect(); } else this.error = data.message || trad('Démarrage impossible.');
         },
         async end() {
-            if (!window.confirm('Terminer ce live ?')) return;
-            if (this.recorder) { clearInterval(this._recWatch); window.toast?.('Envoi de la rediffusion…', 'info'); await this.recorder.stop(); this.stopRecordingTools(); }
+            if (!window.confirm(trad('Terminer ce live ?'))) return;
+            if (this.recorder) { clearInterval(this._recWatch); window.toast?.(trad('Envoi de la rediffusion…'), 'info'); await this.recorder.stop(); this.stopRecordingTools(); }
             const { ok, data } = await postJson(`/live/${this.id}/end`);
-            if (!ok) { window.toast?.(data.message || 'Impossible de terminer le live', 'error'); return; }
+            if (!ok) { window.toast?.(data.message || trad('Impossible de terminer le live'), 'error'); return; }
             clearInterval(this._thumb);
             this.summary = data.summary; this.status = 'ended'; this.ended = true; this.panel = 'summary';
             this.cam?.stop(); await this.disconnect();
@@ -885,14 +885,14 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
 
         async saveSettings() {
             const f = this.settingsForm; const body = { slow_mode_seconds: Number(f.slow), goal_label: f.goal_label || null, goal_amount: f.goal_amount ? Number(f.goal_amount) : null };
-            try { const d = await window.act(`/live/${this.id}/settings`, 'PATCH', body); this.applySnapshot(d); window.toast?.('Réglages enregistrés', 'success'); this.panel = null; } catch {}
+            try { const d = await window.act(`/live/${this.id}/settings`, 'PATCH', body); this.applySnapshot(d); window.toast?.(trad('Réglages enregistrés'), 'success'); this.panel = null; } catch {}
         },
         async toggleSetting(key) {
             const next = !this[key === 'allow_comments' ? 'allowComments' : 'allowReactions'];
             try { const d = await window.act(`/live/${this.id}/settings`, 'PATCH', { [key]: next }); this.applySnapshot(d); } catch {}
         },
         async startBattle() {
-            if (!this.battleForm.opponent) { window.toast?.('Choisissez un invité sur scène.', 'warning'); return; }
+            if (!this.battleForm.opponent) { window.toast?.(trad('Choisissez un invité sur scène.'), 'warning'); return; }
             try { const b = await window.act(`/live/${this.id}/battle`, 'POST', { opponent_id: Number(this.battleForm.opponent), duration: Number(this.battleForm.duration) }); this.setBattle(b); this.panel = null; } catch {}
         },
         async endBattle() { try { const b = await window.act(`/live/${this.id}/battle/end`, 'POST'); this.setBattle(b); this.panel = null; } catch {} },
@@ -900,13 +900,13 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
         async inviteFriend(userId, name) {
             if (!userId) return;
             const { ok, data } = await postJson(`/live/${this.id}/invite`, { user_id: Number(userId) });
-            if (ok) { if (!this.guests.find(g => g.id == userId)) this.guests.push({ id: Number(userId), name, status: 'invited' }); window.toast?.('Invitation envoyée', 'success'); }
-            else window.toast?.(data.message || 'Invitation impossible', 'error');
+            if (ok) { if (!this.guests.find(g => g.id == userId)) this.guests.push({ id: Number(userId), name, status: 'invited' }); window.toast?.(trad('Invitation envoyée'), 'success'); }
+            else window.toast?.(data.message || trad('Invitation impossible'), 'error');
         },
         async removeGuest(userId) { const { ok } = await postJson(`/live/${this.id}/guests/${userId}/remove`); if (ok) this.guests = this.guests.filter(g => g.id !== userId); },
         async acceptInvite() {
             const { ok, data } = await postJson(`/live/${this.id}/guest/accept`);
-            if (!ok) { this.error = data.message || 'Invitation expirée.'; return; }
+            if (!ok) { this.error = data.message || trad('Invitation expirée.'); return; }
             this.invite = { status: 'joined' }; await this.reconnect();
         },
         async declineInvite() {
@@ -924,13 +924,13 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             const { ok, data } = await postJson(`/live/${this.id}/guest/request`);
             this.reqBusy = false;
             if (ok) { this.invite = { status: data.status || 'requested' }; if (data.status === 'requested') window.toast?.('Demande envoyée à l\'hôte', 'success'); }
-            else window.toast?.(data.message || 'Demande impossible', 'error');
+            else window.toast?.(data.message || trad('Demande impossible'), 'error');
         },
-        async cancelRequest() { await postJson(`/live/${this.id}/guest/decline`); this.invite = null; window.toast?.('Demande annulée', 'info'); },
+        async cancelRequest() { await postJson(`/live/${this.id}/guest/decline`); this.invite = null; window.toast?.(trad('Demande annulée'), 'info'); },
         async answerRequest(userId, action) {
             const { ok, data } = await postJson(`/live/${this.id}/guests/${userId}/answer`, { action });
-            if (!ok) { window.toast?.(data.message || 'Action impossible', 'error'); if (data.message) this.guests = this.guests.filter(g => g.id !== userId); return; }
-            if (action === 'accept') { const g = this.guests.find(x => x.id === userId); if (g) g.status = 'invited'; window.toast?.('Invitation envoyée', 'success'); }
+            if (!ok) { window.toast?.(data.message || trad('Action impossible'), 'error'); if (data.message) this.guests = this.guests.filter(g => g.id !== userId); return; }
+            if (action === 'accept') { const g = this.guests.find(x => x.id === userId); if (g) g.status = 'invited'; window.toast?.(trad('Invitation envoyée'), 'success'); }
             else this.guests = this.guests.filter(g => g.id !== userId);
         },
         async loadInvitables() {
@@ -952,17 +952,17 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             this.invSending = true;
             const { ok, data } = await postJson(`/live/${this.id}/invite`, { user_ids: ids });
             this.invSending = false;
-            if (!ok) { window.toast?.(data.message || 'Invitation impossible', 'error'); return; }
+            if (!ok) { window.toast?.(data.message || trad('Invitation impossible'), 'error'); return; }
             const done = data.ids || [];
             this.invitables.forEach(u => { if (done.includes(u.id)) { u.state = 'invited'; if (!this.guests.find(x => x.id === u.id)) this.guests.push({ id: u.id, name: u.name, status: 'invited' }); } });
             this.invPicked = this.invPicked.filter(i => !done.includes(i));
-            window.toast?.(done.length > 1 ? done.length + ' invitations envoyées' : 'Invitation envoyée', 'success');
-            if (Object.keys(data.skipped || {}).length) window.toast?.('Certaines personnes ne peuvent pas être invitées.', 'info');
+            window.toast?.(done.length > 1 ? done.length + trad(' invitations envoyées') : trad('Invitation envoyée'), 'success');
+            if (Object.keys(data.skipped || {}).length) window.toast?.(trad('Certaines personnes ne peuvent pas être invitées.'), 'info');
         },
         async inviteUser(u) {
             const { ok, data } = await postJson(`/live/${this.id}/invite`, { user_id: u.id });
-            if (ok) { u.state = 'invited'; const g = this.guests.find(x => x.id === u.id); if (g) g.status = 'invited'; else this.guests.push({ id: u.id, name: u.name, status: 'invited' }); window.toast?.('Invitation envoyée à ' + u.name, 'success'); }
-            else window.toast?.(data.message || 'Invitation impossible', 'error');
+            if (ok) { u.state = 'invited'; const g = this.guests.find(x => x.id === u.id); if (g) g.status = 'invited'; else this.guests.push({ id: u.id, name: u.name, status: 'invited' }); window.toast?.(trad('Invitation envoyée à ') + u.name, 'success'); }
+            else window.toast?.(data.message || trad('Invitation impossible'), 'error');
         },
         // ── Appui long sur un cadre : menu de l'hôte / des modérateurs ──
         canHoldTile(identity) {
@@ -982,18 +982,18 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
                 if (action === 'focus') { await this.setFocus(m.isFocus ? null : m.id); }
                 else if (action === 'moderator') {
                     const { ok, data } = await postJson(`/live/${this.id}/moderators/${m.id}`);
-                    if (!ok) { window.toast?.(data.message || 'Action impossible', 'error'); return; }
+                    if (!ok) { window.toast?.(data.message || trad('Action impossible'), 'error'); return; }
                     this.modIds = data.moderator ? [...new Set([...this.modIds, m.id])] : this.modIds.filter(i => i !== m.id);
                     window.toast?.(data.moderator ? `${m.name} est modérateur` : `${m.name} n'est plus modérateur`, 'success');
                 } else if (action === 'mic' || action === 'cam') {
                     const allow = action === 'mic' ? m.micLocked : m.camLocked;
                     const { ok, data } = await postJson(`/live/${this.id}/guests/${m.id}/mute`, { kind: action, allow });
-                    if (!ok) { window.toast?.(data.message || 'Action impossible', 'error'); return; }
+                    if (!ok) { window.toast?.(data.message || trad('Action impossible'), 'error'); return; }
                     const sp = this.stage.find(x => x.id === m.id); if (sp) sp.locks = { ...(sp.locks || {}), [action]: !allow };
                     window.toast?.(allow ? `${m.name} peut de nouveau rallumer ${action === 'mic' ? 'son micro' : 'sa caméra'}` : (action === 'mic' ? `Micro de ${m.name} coupé et verrouillé` : `Caméra de ${m.name} coupée et verrouillée`), 'success');
                 } else if (action === 'remove') {
                     const { ok, data } = await postJson(`/live/${this.id}/guests/${m.id}/remove`);
-                    if (!ok) { window.toast?.(data.message || 'Action impossible', 'error'); return; }
+                    if (!ok) { window.toast?.(data.message || trad('Action impossible'), 'error'); return; }
                     this.guests = this.guests.filter(g => g.id !== m.id); window.toast?.(`${m.name} a quitté la scène`, 'success');
                 }
                 this.panel = null; this.tileMenu = null;
@@ -1018,7 +1018,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             this.busy = true;
             const { ok, data } = await postJson(`/live/${i.live_id}/guest/accept`);
             this.busy = false;
-            if (!ok) { window.toast?.(data.message || 'Invitation expirée.', 'error'); this.items = this.items.filter(x => x.live_id !== i.live_id); return; }
+            if (!ok) { window.toast?.(data.message || trad('Invitation expirée.'), 'error'); this.items = this.items.filter(x => x.live_id !== i.live_id); return; }
             window.location.href = i.url;
         },
         async decline(i) {
@@ -1050,7 +1050,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             if (this.room || !this.ready) return;
             this.error = ''; this.connection = 'connecting';
             const { ok, data } = await postJson(`/live/${this.id}/visiteur`);
-            if (!ok) { this.connection = 'idle'; this.error = data.message || 'Impossible de rejoindre le live.'; if (data.message && /termin/i.test(data.message)) this.status = 'ended'; return; }
+            if (!ok) { this.connection = 'idle'; this.error = data.message || trad('Impossible de rejoindre le live.'); if (data.message && /termin/i.test(data.message)) this.status = 'ended'; return; }
             try {
                 this.room = await lkOpen({
                     url: data.url, token: data.token, stage: this.$refs.stage, audioHost: this.$refs.audio, hostIdentity: 'u' + this.hostId, frames: true,
@@ -1125,7 +1125,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             try {
                 const on = await this.cam.setDual(!this.dual);
                 this.dual = on; sessionStorage.setItem('lv_dual', on ? '1' : '0');
-                if (on) window.toast?.('Deux caméras actives : touchez « Échanger » pour inverser.', 'success');
+                if (on) window.toast?.(trad('Deux caméras actives : touchez « Échanger » pour inverser.'), 'success');
             } catch (e) {
                 this.dual = false; sessionStorage.setItem('lv_dual', '0');
                 window.toast?.(e?.name === 'NotAllowedError' ? 'Autorisez l\'accès à la caméra pour utiliser les deux caméras.' : 'Cet appareil ne permet pas d\'utiliser les deux caméras en même temps. Utilisez « Retourner » pour passer de l\'une à l\'autre.', 'warning');
@@ -1144,7 +1144,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
         pinchMove(e) { if (this._pinch && e.touches.length === 2) this.setZoom(this._pinch.z0 * this.pinchDistance(e) / Math.max(1, this._pinch.d0)); },
         pinchEnd() { this._pinch = null; },
         setFilter(k) {
-            if (!this.filtersOk && k !== 'none') { window.toast?.('Les filtres ne sont pas pris en charge par ce navigateur.', 'warning'); return; }
+            if (!this.filtersOk && k !== 'none') { window.toast?.(trad('Les filtres ne sont pas pris en charge par ce navigateur.'), 'warning'); return; }
             this.filterKey = k; this.cam?.setFilter(k); sessionStorage.setItem('lv_filter', k);
         },
 
@@ -1163,7 +1163,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
                 record: !!f.record, allow_download: !!f.record && !!f.allow_download,
             };
             const { ok, data } = await postJson('/live', body);
-            if (!ok) { this.starting = false; this.err = data.message || (data.errors ? Object.values(data.errors).flat()[0] : 'Impossible de démarrer le live.'); return; }
+            if (!ok) { this.starting = false; this.err = data.message || (data.errors ? Object.values(data.errors).flat()[0] : trad('Impossible de démarrer le live.')); return; }
             this.cam?.stop();
             window.location.href = data.url;
         },

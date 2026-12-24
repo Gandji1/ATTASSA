@@ -43,8 +43,8 @@ $canReact   = $me && ! $reactionsOff && ($isModel ? $me->can('react', $post) : t
 $canDelete  = $me && ($isModel ? $me->can('delete', $post) : (bool) data_get($post, 'can_delete'));
 $shareTarget = ($isModel && $post->shared_post_id) ? $post->sharedPost : $post;
 $canShare   = $me && $shareTarget && ($isModel ? $me->can('share', $shareTarget) : $privacy === 'public');
-$privacyIcons = ['public' => ['globe','Public'], 'friends' => ['users','Amis'], 'only_me' => ['lock','Moi uniquement'], 'custom' => ['settings','Personnalisé'], 'page_followers' => ['megaphone','Abonnés de la page']];
-[$privIcon, $privLabel] = $privacyIcons[$privacy] ?? ['users','Amis'];
+$privacyIcons = ['public' => ['globe',__('Public')], 'friends' => ['users',__('Amis')], 'only_me' => ['lock',__('Moi uniquement')], 'custom' => ['settings',__('Personnalisé')], 'page_followers' => ['megaphone',__('Abonnés de la page')]];
+[$privIcon, $privLabel] = $privacyIcons[$privacy] ?? ['users',__('Amis')];
 $custom = (array) (data_get($post, 'privacy_custom') ?? []);
 $createdAt = data_get($post, 'created_at');
 $whenText  = is_string($createdAt) ? $createdAt : ($createdAt?->diffForHumans() ?? '');
@@ -78,7 +78,7 @@ $isSaved = $me && $isModel
     {{-- Badge épinglé / sponsorisé --}}
     @if($isPinned)
     <div class="flex items-center gap-1.5 px-4 pt-3 pb-0 text-xs text-muted font-semibold">
-        <x-icon name="pin" class="w-3.5 h-3.5" /> Publication épinglée
+        <x-icon name="pin" class="w-3.5 h-3.5" /> {{ __('Publication épinglée') }}
     </div>
     @endif
     {{-- Parution programmée : seul l'auteur voit sa publication avant l'heure dite --}}
@@ -101,20 +101,20 @@ $isSaved = $me && $isModel
         <div class="flex-1 min-w-0">
             <div class="flex items-center gap-1 flex-wrap">
                 <a href="{{ $pageEntity ? route('pages.show', $pageEntity) : '/'.$profileKey }}" class="font-bold hover:underline" itemprop="author">{{ $userName }}</a>
-                @if($pageEntity ? $pageEntity->is_verified : data_get($user, 'is_verified'))<span class="verified-icon text-[10px]" title="Compte vérifié">✓</span>@endif
-                @if($pageEntity && $isMine)<span class="text-xs text-muted">· publié par vous</span>@endif
-                @if($feeling)<span class="text-sm text-muted">se sent <span class="font-medium">{{ $feelingEmoji }} {{ $feeling }}</span></span>@endif
+                @if($pageEntity ? $pageEntity->is_verified : data_get($user, 'is_verified'))<span class="verified-icon text-[10px]" title="{{ __('Compte vérifié') }}">✓</span>@endif
+                @if($pageEntity && $isMine)<span class="text-xs text-muted">{{ __('· publié par vous') }}</span>@endif
+                @if($feeling)<span class="text-sm text-muted">{{ __('se sent') }} <span class="font-medium">{{ $feelingEmoji }} {{ $feeling }}</span></span>@endif
                 @if($location)<span class="text-sm text-muted inline-flex items-center gap-1"><x-icon name="map-pin" class="w-3.5 h-3.5" /> {{ $location }}</span>@endif
             </div>
             <div class="flex items-center gap-1.5 text-xs text-muted">
-                @if($isSponsored)<span class="ad-label">Sponsorisé</span><span>·</span>@endif
+                @if($isSponsored)<span class="ad-label">{{ __('Sponsorisé') }}</span><span>·</span>@endif
                 @php $sujetCle = data_get($post, 'category'); $sujetNom = $sujetCle ? (config('targeting.interests.'.$sujetCle)[0] ?? null) : null; @endphp
                 @if($sujetNom)
                 {{-- Sujet choisi par l'auteur : un toucher ouvre le fil de ce sujet --}}
-                <a href="{{ route('feed.index', ['sujet' => $sujetCle]) }}" class="badge badge-muted" style="padding:.1rem .45rem">{{ $sujetNom }}</a><span>·</span>
+                <a href="{{ route('feed.index', ['sujet' => $sujetCle]) }}" class="badge badge-muted" style="padding:.1rem .45rem">{{ __($sujetNom) }}</a><span>·</span>
                 @endif
                 <a href="/posts/{{ $postId }}" class="hover:underline"><time itemprop="datePublished">{{ $whenText }}</time></a>
-                <span x-show="editedAt" x-cloak title="Cette publication a été modifiée">· modifiée</span>
+                <span x-show="editedAt" x-cloak title="{{ __('Cette publication a été modifiée') }}">{{ __('· modifiée') }}</span>
                 <span>·</span>
                 @if($isProfilePost)
                 <span title="{{ $privLabel }}" class="inline-flex">
@@ -133,41 +133,41 @@ $isSaved = $me && $isModel
         {{-- Menu options ••• --}}
         @auth
         <div class="relative" x-data="{open:false}" @click.outside="open=false">
-            <button @click="open=!open" class="btn btn-icon btn-ghost" aria-label="Options">
+            <button @click="open=!open" class="btn btn-icon btn-ghost" aria-label="{{ __('Options') }}">
                 <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/></svg>
             </button>
             <div x-show="open" x-cloak class="dropdown-menu" style="min-width:13rem" @click="open=false">
                 @if($isMine || ($isModel && $pageEntity && $me && $me->can('update', $post)))
-                    <button @click="openEdit()" class="dropdown-item"><x-icon name="pencil" class="w-4 h-4" /> Modifier</button>
+                    <button @click="openEdit()" class="dropdown-item"><x-icon name="pencil" class="w-4 h-4" /> {{ __('Modifier') }}</button>
                 @endif
                 @if($isMine)
                     @if($isProfilePost)
                         @if($isPinned)
-                        <button onclick="act('/posts/{{ $postId }}/unpin').then(()=>location.reload())" class="dropdown-item"><x-icon name="pin" class="w-4 h-4" /> Désépingler</button>
+                        <button onclick="act('/posts/{{ $postId }}/unpin').then(()=>location.reload())" class="dropdown-item"><x-icon name="pin" class="w-4 h-4" /> {{ __('Désépingler') }}</button>
                         @else
-                        <button onclick="act('/posts/{{ $postId }}/pin').then(()=>location.reload())" class="dropdown-item"><x-icon name="pin" class="w-4 h-4" /> Épingler sur mon profil</button>
+                        <button onclick="act('/posts/{{ $postId }}/pin').then(()=>location.reload())" class="dropdown-item"><x-icon name="pin" class="w-4 h-4" /> {{ __('Épingler sur mon profil') }}</button>
                         @endif
                     @endif
-                    <button onclick="openBoost({{ $postId }})" data-min="{{ config('monetization.ads.boost_min_budget') }}" data-cpm="{{ config('monetization.ads.cpm') }}" data-phone="{{ $me->phone }}" class="dropdown-item boost-open"><x-icon name="rocket" class="w-4 h-4" /> Booster</button>
+                    <button onclick="openBoost({{ $postId }})" data-min="{{ config('monetization.ads.boost_min_budget') }}" data-cpm="{{ config('monetization.ads.cpm') }}" data-phone="{{ $me->phone }}" class="dropdown-item boost-open"><x-icon name="rocket" class="w-4 h-4" /> {{ __('Booster') }}</button>
                 @endif
                 @if($me && ($allowDl || $isMine))
                     @foreach(array_slice(array_values(array_filter($mediaArr, fn ($mm) => in_array($mm['type'] ?? '', ['image','video','audio'], true))), 0, 4) as $di => $dm)
                     <a href="/posts/{{ $postId }}/download/{{ $dm['id'] }}" class="dropdown-item" data-no-progress download><x-icon name="download" class="w-4 h-4" /> Télécharger {{ ['video' => 'la vidéo', 'audio' => "l'audio", 'image' => "l'image"][$dm['type']] }}@if($mCount > 1) {{ $di + 1 }}@endif</a>
                     @endforeach
                 @endif
-                <button @click="toggleSave()" class="dropdown-item"><x-icon name="star" class="w-4 h-4" /><span x-text="saved ? 'Retirer des favoris' : 'Ajouter aux favoris'">Ajouter aux favoris</span></button>
+                <button @click="toggleSave()" class="dropdown-item"><x-icon name="star" class="w-4 h-4" /><span x-text="saved ? 'Retirer des favoris' : trad('Ajouter aux favoris')">{{ __('Ajouter aux favoris') }}</span></button>
                 @if(! $isMine)
-                    <button @click="hide()" class="dropdown-item"><x-icon name="eye-off" class="w-4 h-4" /> Masquer cette publication</button>
+                    <button @click="hide()" class="dropdown-item"><x-icon name="eye-off" class="w-4 h-4" /> {{ __('Masquer cette publication') }}</button>
                     @if($authorId && ! $pageEntity)
-                    <button onclick="act('/users/{{ $authorId }}/mute').then(()=>{toast('Vous ne verrez plus ses publications','success');document.querySelectorAll('#post-{{ $postId }}').forEach(e=>e.remove())})" class="dropdown-item"><x-icon name="bell-off" class="w-4 h-4" /> Masquer les publications de {{ e(data_get($user,'first_name') ?? 'cette personne') }}</button>
+                    <button onclick="act('/users/{{ $authorId }}/mute').then(()=>{toast('Vous ne verrez plus ses publications','success');document.querySelectorAll('#post-{{ $postId }}').forEach(e=>e.remove())})" class="dropdown-item"><x-icon name="bell-off" class="w-4 h-4" /> {{ __('Masquer les publications de') }} {{ e(data_get($user,'first_name') ?? 'cette personne') }}</button>
                     @endif
-                    <button onclick="reportContent('App\\Models\\Post',{{ $postId }})" class="dropdown-item danger"><x-icon name="flag" class="w-4 h-4" /> Signaler</button>
+                    <button onclick="reportContent('App\\Models\\Post',{{ $postId }})" class="dropdown-item danger"><x-icon name="flag" class="w-4 h-4" /> {{ __('Signaler') }}</button>
                 @endif
                 @if($canDelete)
-                    <button @click="remove()" class="dropdown-item danger"><x-icon name="trash" class="w-4 h-4" /> Supprimer</button>
+                    <button @click="remove()" class="dropdown-item danger"><x-icon name="trash" class="w-4 h-4" /> {{ __('Supprimer') }}</button>
                 @endif
                 <div class="dropdown-divider"></div>
-                <button onclick="navigator.clipboard?.writeText('{{ url('/posts/'.$postId) }}').then(()=>toast('Lien copié !','success'))" class="dropdown-item"><x-icon name="link" class="w-4 h-4" /> Copier le lien</button>
+                <button onclick="navigator.clipboard?.writeText('{{ url('/posts/'.$postId) }}').then(()=>toast(trad('Lien copié !'),'success'))" class="dropdown-item"><x-icon name="link" class="w-4 h-4" /> {{ __('Copier le lien') }}</button>
             </div>
         </div>
         @endauth
@@ -183,7 +183,7 @@ $isSaved = $me && $isModel
         <p x-ref="txt" class="text-sm leading-relaxed post-clamp" :class="full ? 'post-open' : ''" x-html="richText(content)">{!! \App\Support\RichText::html($content) !!}</p>
         <button type="button" x-show="long" x-cloak class="text-sm font-semibold text-primary hover:underline mt-0.5"
                 @click="full = !full; if (!full) $refs.txt.scrollIntoView({ block: 'nearest' })" data-read-more
-                x-text="full ? 'Lire moins' : 'Lire plus'">Lire plus</button>
+                x-text="full ? 'Lire moins' : trad('Lire plus')">{{ __('Lire plus') }}</button>
         @endif
     </div>
 
@@ -199,8 +199,8 @@ $isSaved = $me && $isModel
     <div x-show="voile" class="adulte-voile" x-on:click="voile = false" role="button" tabindex="0"
          x-on:keydown.enter="voile = false">
         <x-icon name="eye-off" class="w-8 h-8" />
-        <b class="mt-2">Contenu réservé aux adultes</b>
-        <span class="text-xs mt-1 opacity-80">Touchez pour afficher</span>
+        <b class="mt-2">{{ __('Contenu réservé aux adultes') }}</b>
+        <span class="text-xs mt-1 opacity-80">{{ __('Touchez pour afficher') }}</span>
     </div>
     @endif
     <div @if($estAdulte) x-show="! voile" x-cloak @endif class="post-media {{ $mCount === 1 ? 'photo-grid-1' : ($mCount === 2 ? 'photo-grid-2' : ($mCount === 3 ? 'photo-grid-3' : 'photo-grid-n')) }}"
@@ -230,10 +230,10 @@ $isSaved = $me && $isModel
                        x-on:play.once="fetch('/posts/{{ $postId }}/view',{method:'POST',headers:{'X-CSRF-TOKEN':window.csrfToken,'Accept':'application/json'}}).catch(()=>{})"></video>
                 {{-- Toucher la vidéo ouvre l'environnement vidéo ; la barre du lecteur en bas reste accessible --}}
                 <a href="{{ route('videos.fil', $postId) }}" data-video-ouvrir class="absolute inset-x-0 top-0 bottom-12 z-10"
-                   aria-label="Ouvrir cette vidéo en plein écran"></a>
+                   aria-label="{{ __('Ouvrir cette vidéo en plein écran') }}"></a>
 
                 {{-- Grande icône lecture au centre de la miniature ; disparaît dès que la vidéo démarre --}}
-                <button type="button" x-show="!played" @click="$refs.vid.play()" class="absolute inset-0 m-auto z-20 w-16 h-16 rounded-full bg-black/55 text-white flex items-center justify-center backdrop-blur-sm hover:bg-black/70 transition" style="bottom:3rem" aria-label="Lire la vidéo">
+                <button type="button" x-show="!played" @click="$refs.vid.play()" class="absolute inset-0 m-auto z-20 w-16 h-16 rounded-full bg-black/55 text-white flex items-center justify-center backdrop-blur-sm hover:bg-black/70 transition" style="bottom:3rem" aria-label="{{ __('Lire la vidéo') }}">
                     <x-icon name="play" class="w-8 h-8 ml-1" />
                 </button>
 
@@ -243,14 +243,14 @@ $isSaved = $me && $isModel
                         x-on:video-son.window="son = $event.detail.actif"
                         x-on:click.stop.prevent="window.attasaVideoSon?.basculer()"
                         class="absolute bottom-3 right-3 z-20 w-9 h-9 rounded-full bg-black/55 text-white flex items-center justify-center backdrop-blur-sm hover:bg-black/75 transition"
-                        x-bind:aria-label="son ? 'Couper le son' : 'Activer le son'">
+                        x-bind:aria-label="son ? 'Couper le son' : trad('Activer le son')">
                     <x-icon name="volume-off" class="w-5 h-5" x-show="!son" />
                     <x-icon name="volume" class="w-5 h-5" x-show="son" x-cloak />
                 </button>
 
                 <a href="{{ route('videos.fil', $postId) }}" data-video-ouvrir
                    class="absolute top-3 right-3 z-20 px-2.5 py-1.5 rounded-full bg-black/55 text-white text-xs font-semibold backdrop-blur-sm hover:bg-black/75 transition flex items-center gap-1">
-                    <x-icon name="clapper" class="w-4 h-4" /> Plein écran
+                    <x-icon name="clapper" class="w-4 h-4" /> {{ __('Plein écran') }}
                 </a>
             </div>
             @else
@@ -287,13 +287,13 @@ $isSaved = $me && $isModel
         @endif
         @if($peutCreer)
         <div class="relative ml-auto">
-            <button type="button" class="w-9 h-9 rounded-full bg-primary/10 text-primary flex items-center justify-center hover:bg-primary/20 transition" data-create-from-video @click="cm=!cm" @keydown.escape.window="cm=false" aria-haspopup="true" :aria-expanded="cm" title="Créer avec cette vidéo" aria-label="Créer avec cette vidéo : duo, collage, son">
+            <button type="button" class="w-9 h-9 rounded-full bg-primary/10 text-primary flex items-center justify-center hover:bg-primary/20 transition" data-create-from-video @click="cm=!cm" @keydown.escape.window="cm=false" aria-haspopup="true" :aria-expanded="cm" title="{{ __('Créer avec cette vidéo') }}" aria-label="{{ __('Créer avec cette vidéo : duo, collage, son') }}">
                 <x-icon name="swoosh" class="w-5 h-5" />
             </button>
             <div x-show="cm" x-cloak @click.outside="cm=false" class="absolute right-0 bottom-full mb-1 z-20 w-60 rounded-xl shadow-lg border bg-white dark:bg-gray-800 text-sm text-gray-900 dark:text-gray-100 overflow-hidden" role="menu">
-                <a role="menuitem" style="color:inherit" href="{{ route('reels.create', ['mode' => 'duet', 'post' => $postId]) }}" class="block px-4 py-2.5 hover:bg-gray-100 dark:hover:bg-gray-700"><b>Duo</b><br><span class="text-xs text-muted">Votre vidéo à côté de celle-ci</span></a>
-                <a role="menuitem" style="color:inherit" href="{{ route('reels.create', ['mode' => 'stitch', 'post' => $postId]) }}" class="block px-4 py-2.5 hover:bg-gray-100 dark:hover:bg-gray-700"><b>Collage</b><br><span class="text-xs text-muted">Un extrait de celle-ci, puis la vôtre</span></a>
-                <a role="menuitem" style="color:inherit" href="{{ route('reels.create', ['mode' => 'sound', 'post' => $postId]) }}" class="block px-4 py-2.5 hover:bg-gray-100 dark:hover:bg-gray-700"><b>Utiliser ce son</b><br><span class="text-xs text-muted">Filmez avec le son de cette vidéo</span></a>
+                <a role="menuitem" style="color:inherit" href="{{ route('reels.create', ['mode' => 'duet', 'post' => $postId]) }}" class="block px-4 py-2.5 hover:bg-gray-100 dark:hover:bg-gray-700"><b>{{ __('Duo') }}</b><br><span class="text-xs text-muted">{{ __('Votre vidéo à côté de celle-ci') }}</span></a>
+                <a role="menuitem" style="color:inherit" href="{{ route('reels.create', ['mode' => 'stitch', 'post' => $postId]) }}" class="block px-4 py-2.5 hover:bg-gray-100 dark:hover:bg-gray-700"><b>{{ __('Collage') }}</b><br><span class="text-xs text-muted">{{ __('Un extrait de celle-ci, puis la vôtre') }}</span></a>
+                <a role="menuitem" style="color:inherit" href="{{ route('reels.create', ['mode' => 'sound', 'post' => $postId]) }}" class="block px-4 py-2.5 hover:bg-gray-100 dark:hover:bg-gray-700"><b>{{ __('Utiliser ce son') }}</b><br><span class="text-xs text-muted">{{ __('Filmez avec le son de cette vidéo') }}</span></a>
             </div>
         </div>
         @endif
@@ -326,7 +326,7 @@ $isSaved = $me && $isModel
         </a>
         @else
         <div class="p-4 bg-surface text-sm text-muted flex items-center gap-2">
-            <x-icon name="lock" class="w-4 h-4" /> Ce contenu n'est plus disponible ou vous n'avez pas l'autorisation de le voir.
+            <x-icon name="lock" class="w-4 h-4" /> {{ __('Ce contenu n\'est plus disponible ou vous n\'avez pas l\'autorisation de le voir.') }}
         </div>
         @endif
     </div>
@@ -370,9 +370,9 @@ $isSaved = $me && $isModel
     <div class="post-stats px-4 py-1">
         <span class="text-sm text-muted"><span x-show="rxnTotal > 0">👍❤️ <span x-text="rxnTotal">{{ $rxnCount }}</span></span></span>
         <div class="flex gap-4 text-sm text-muted">
-            <span class="inline-flex items-center gap-1" data-views title="Nombre de vues"><x-icon name="eye" class="inline-block w-[1.1em] h-[1.1em]" /> <span x-text="window.compactNumber(views)">{{ number_format($viewCount, 0, ',', ' ') }}</span> <span class="sr-only">vues</span></span>
-            <button x-show="cmtTotal > 0" @click="{{ $me ? 'showComments=!showComments' : "\$store.login.ask('lire les commentaires')" }}" class="hover:underline"><span x-text="cmtTotal">{{ $cmtCount }}</span> commentaire<span x-show="cmtTotal > 1">s</span></button>
-            <span x-show="shares > 0"><span x-text="shares">{{ $shCount }}</span> partage<span x-show="shares > 1">s</span></span>
+            <span class="inline-flex items-center gap-1" data-views title="{{ __('Nombre de vues') }}"><x-icon name="eye" class="inline-block w-[1.1em] h-[1.1em]" /> <span x-text="window.compactNumber(views)">{{ number_format($viewCount, 0, ',', ' ') }}</span> <span class="sr-only">{{ __('vues') }}</span></span>
+            <button x-show="cmtTotal > 0" @click="{{ $me ? 'showComments=!showComments' : "\$store.login.ask('lire les commentaires')" }}" class="hover:underline"><span x-text="cmtTotal">{{ $cmtCount }}</span> {{ __('commentaire') }}<span x-show="cmtTotal > 1">s</span></button>
+            <span x-show="shares > 0"><span x-text="shares">{{ $shCount }}</span> {{ __('partage') }}<span x-show="shares > 1">s</span></span>
         </div>
     </div>
 
@@ -381,14 +381,14 @@ $isSaved = $me && $isModel
         <div class="post-actions">
             {{-- Statistiques : en bas à gauche (auteur, équipe de la page, administrateurs) → ouvre le panneau de statistiques --}}
             @if($canStats)
-            <button type="button" class="post-action-btn post-action-stats" data-post-stats-btn @click="$dispatch('open-post-stats', { id: {{ $postId }} })" title="Statistiques de la publication" aria-label="Statistiques">
-                <x-icon name="chart" class="w-5 h-5" /> <span>Statistiques</span>
+            <button type="button" class="post-action-btn post-action-stats" data-post-stats-btn @click="$dispatch('open-post-stats', { id: {{ $postId }} })" title="{{ __('Statistiques de la publication') }}" aria-label="{{ __('Statistiques') }}">
+                <x-icon name="chart" class="w-5 h-5" /> <span>{{ __('Statistiques') }}</span>
             </button>
             @endif
             {{-- Booster : visible sous la publication (auteur d'une publication publique parue) ; le menu ⋯ garde aussi l'entrée --}}
             @if($isMine && $isModel && $privacy === 'public' && ! ($post->published_at && $post->published_at->isFuture()))
-            <button type="button" class="post-action-btn post-action-boost boost-open" onclick="openBoost({{ $postId }})" data-min="{{ config('monetization.ads.boost_min_budget') }}" data-cpm="{{ config('monetization.ads.cpm') }}" data-phone="{{ $me->phone }}" title="Booster : montrer cette publication à plus de monde" aria-label="Booster">
-                <x-icon name="rocket" class="w-5 h-5" /> <span>Booster</span>
+            <button type="button" class="post-action-btn post-action-boost boost-open" onclick="openBoost({{ $postId }})" data-min="{{ config('monetization.ads.boost_min_budget') }}" data-cpm="{{ config('monetization.ads.cpm') }}" data-phone="{{ $me->phone }}" title="{{ __('Booster : montrer cette publication à plus de monde') }}" aria-label="{{ __('Booster') }}">
+                <x-icon name="rocket" class="w-5 h-5" /> <span>{{ __('Booster') }}</span>
             </button>
             @endif
             @guest
@@ -396,7 +396,7 @@ $isSaved = $me && $isModel
             <div class="flex-1" x-data="{ bar:false, touch: window.matchMedia('(hover: none)').matches, emojis:['👍','❤️','😂','😮','😢','😡','🙏'] }" @mouseleave="if(!touch) bar=false" @click.outside="bar=false">
                 <div class="relative">
                     <button type="button" class="post-action-btn w-full" @mouseenter="if(!touch) bar=true" @click="touch ? bar=!bar : $store.login.ask('réagir à cette publication')">
-                        <x-icon name="thumbs-up" class="w-5 h-5" /> <span>J'aime</span>
+                        <x-icon name="thumbs-up" class="w-5 h-5" /> <span>{{ __('J\'aime') }}</span>
                     </button>
                     <div x-show="bar" x-cloak class="reactions-bar" @mouseenter="bar=true" style="bottom:calc(100% + 6px);top:auto;left:0;right:auto">
                         <template x-for="e in emojis" :key="e">
@@ -408,22 +408,22 @@ $isSaved = $me && $isModel
             @if(! $commentsOff)
             <button type="button" class="post-action-btn flex-1" @click="$store.login.ask('commenter')">
                 <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
-                Commenter
+                {{ __('Commenter') }}
             </button>
             @endif
             @if($privacy === 'public' && $isModel)
             <div class="flex-1 relative" x-data="{ o:false }" @click.outside="o=false">
                 <button type="button" class="post-action-btn w-full" @click="o=!o">
                     <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/></svg>
-                    <span class="post-action-label">Partager</span>
+                    <span class="post-action-label">{{ __('Partager') }}</span>
                 </button>
                 <div x-show="o" x-cloak class="dropdown-menu" style="bottom:calc(100% + 6px);top:auto;left:50%;transform:translateX(-50%)" @click="o=false">
                     <x-share-menu :subject="$shareTarget" variant="menu" />
                 </div>
             </div>
             @endif
-            <button type="button" class="post-action-btn" @click="$store.login.ask('ajouter aux favoris')" title="Ajouter aux favoris">
-                <x-icon name="star" class="w-5 h-5" /> <span class="hidden sm:inline">Favori</span>
+            <button type="button" class="post-action-btn" @click="$store.login.ask('ajouter aux favoris')" title="{{ __('Ajouter aux favoris') }}">
+                <x-icon name="star" class="w-5 h-5" /> <span class="hidden sm:inline">{{ __('Favori') }}</span>
             </button>
             @endguest
             @auth
@@ -433,7 +433,7 @@ $isSaved = $me && $isModel
                 <div class="relative">
                     <button class="post-action-btn w-full" :class="myReaction ? 'text-primary font-semibold' : ''" @mouseenter="if(!touch) showBar=true" @touchstart.passive="startPress()" @touchend="endPress()" @contextmenu.prevent @click="quickReact()">
                         <span x-text="activeEmoji">👍</span>
-                        <span x-text="activeLabel">J'aime</span>
+                        <span x-text="activeLabel">{{ __('J\'aime') }}</span>
                     </button>
                     <div x-show="showBar" x-cloak class="reactions-bar" @mouseenter="showBar=true" @mouseleave="if(!touch) showBar=false" style="bottom:calc(100% + 6px);top:auto;left:0;right:auto">
                         <template x-for="e in emojis" :key="e.type">
@@ -446,17 +446,17 @@ $isSaved = $me && $isModel
                 </div>
             </div>
             @elseif($reactionsOff)
-            <div class="flex-1 text-center text-xs text-muted py-2" title="L'auteur a désactivé les réactions">Réactions désactivées</div>
+            <div class="flex-1 text-center text-xs text-muted py-2" title="{{ __('L\'auteur a désactivé les réactions') }}">{{ __('Réactions désactivées') }}</div>
             @endif
 
             {{-- Commentaire --}}
             @if(! $commentsOff)
             <button class="post-action-btn flex-1" @click="showComments=!showComments">
                 <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
-                Commenter
+                {{ __('Commenter') }}
             </button>
             @else
-            <div class="flex-1 text-center text-xs text-muted py-2" title="L'auteur a désactivé les commentaires">Commentaires désactivés</div>
+            <div class="flex-1 text-center text-xs text-muted py-2" title="{{ __('L\'auteur a désactivé les commentaires') }}">{{ __('Commentaires désactivés') }}</div>
             @endif
 
             {{-- Partager --}}
@@ -464,11 +464,11 @@ $isSaved = $me && $isModel
             <div class="relative flex-1" @click.outside="showShareMenu=false">
                 <button class="post-action-btn w-full" @click="showShareMenu=!showShareMenu">
                     <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/></svg>
-                    <span class="post-action-label">Partager</span>
+                    <span class="post-action-label">{{ __('Partager') }}</span>
                 </button>
                 <div x-show="showShareMenu" x-cloak class="dropdown-menu" style="bottom:calc(100% + 6px);top:auto;left:50%;transform:translateX(-50%)" @click="showShareMenu=false">
-                    <button @click="shareOpen=true" class="dropdown-item"><x-icon name="user" class="w-4 h-4" /> Partager sur mon profil…</button>
-                    <button @click="partagerDansStory()" class="dropdown-item" data-partage-story><x-icon name="camera" class="w-4 h-4" /> Partager dans ma story</button>
+                    <button @click="shareOpen=true" class="dropdown-item"><x-icon name="user" class="w-4 h-4" /> {{ __('Partager sur mon profil…') }}</button>
+                    <button @click="partagerDansStory()" class="dropdown-item" data-partage-story><x-icon name="camera" class="w-4 h-4" /> {{ __('Partager dans ma story') }}</button>
                     @if($isModel && $privacy === 'public')
                         {{-- Vers l'extérieur : le lien pointe sur l'aperçu public, que les
                              réseaux sociaux savent lire pour afficher l'image et le texte. --}}
@@ -477,7 +477,7 @@ $isSaved = $me && $isModel
                     @else
                         {{-- Publication non publique : comportement d'origine conservé
                              (partage natif du téléphone, sinon copie du lien). --}}
-                        <button onclick="navigator.share?navigator.share({url:'{{ url('/posts/'.$postId) }}'}).catch(()=>{}):(navigator.clipboard?.writeText('{{ url('/posts/'.$postId) }}').then(()=>toast('Lien copié !','success')))" class="dropdown-item"><x-icon name="link" class="w-4 h-4" /> Copier le lien</button>
+                        <button onclick="navigator.share?navigator.share({url:'{{ url('/posts/'.$postId) }}'}).catch(()=>{}):(navigator.clipboard?.writeText('{{ url('/posts/'.$postId) }}').then(()=>toast(trad('Lien copié !'),'success')))" class="dropdown-item"><x-icon name="link" class="w-4 h-4" /> {{ __('Copier le lien') }}</button>
                     @endif
                 </div>
             </div>
@@ -486,9 +486,9 @@ $isSaved = $me && $isModel
             @endauth
             {{-- Favori --}}
             @auth
-            <button type="button" class="post-action-btn" :class="saved ? 'text-amber-500 font-semibold' : ''" @click="toggleSave()" :aria-pressed="saved" title="Ajouter aux favoris">
+            <button type="button" class="post-action-btn" :class="saved ? 'text-amber-500 font-semibold' : ''" @click="toggleSave()" :aria-pressed="saved" title="{{ __('Ajouter aux favoris') }}">
                 <span x-show="!saved"><x-icon name="star" class="w-5 h-5" /></span><span x-show="saved" x-cloak><x-icon name="star-fill" class="w-5 h-5" /></span>
-                <span class="hidden sm:inline">Favori</span>
+                <span class="hidden sm:inline">{{ __('Favori') }}</span>
             </button>
             @endauth
         </div>
@@ -497,8 +497,8 @@ $isSaved = $me && $isModel
         @if(! $commentsOff)
         <div x-show="showComments" x-cloak x-collapse class="pt-3 border-t" style="border-color:var(--c-border)"
              x-data="commentThread({{ $postId }}, {{ $me?->id ?? 0 }}, {{ $cmtCount }}, @js($canComment))" x-effect="if (showComments) open()">
-            <div x-show="loading && !loaded" class="text-sm text-muted text-center py-3">Chargement…</div>
-            <div x-show="loaded && !items.length" x-cloak class="text-sm text-muted text-center py-3">Aucun commentaire pour l'instant.</div>
+            <div x-show="loading && !loaded" class="text-sm text-muted text-center py-3">{{ __('Chargement…') }}</div>
+            <div x-show="loaded && !items.length" x-cloak class="text-sm text-muted text-center py-3">{{ __('Aucun commentaire pour l\'instant.') }}</div>
 
             <div class="space-y-3 mb-3">
                 <template x-for="c in items" :key="c.id">
@@ -511,8 +511,8 @@ $isSaved = $me && $isModel
                                     <div class="flex items-center gap-1 text-sm">
                                         <a :href="c.user.url" class="font-semibold hover:underline" x-text="c.user.name"></a>
                                         <span x-show="c.user.verified" class="verified-icon text-[10px]">✓</span>
-                                        <span x-show="c.is_pinned" title="Épinglé par l'auteur"><x-icon name="pin" class="w-3 h-3 inline" /></span>
-                                        <span x-show="c.is_hot && !c.is_pinned" x-cloak class="text-xs font-semibold text-orange-600" title="Ce commentaire fait réagir"><x-icon name="flame" class="w-3 h-3 inline" /> Fait réagir</span>
+                                        <span x-show="c.is_pinned" title="{{ __('Épinglé par l\'auteur') }}"><x-icon name="pin" class="w-3 h-3 inline" /></span>
+                                        <span x-show="c.is_hot && !c.is_pinned" x-cloak class="text-xs font-semibold text-orange-600" title="{{ __('Ce commentaire fait réagir') }}"><x-icon name="flame" class="w-3 h-3 inline" /> {{ __('Fait réagir') }}</span>
                                     </div>
                                     <template x-if="editing !== c.id">
                                         <p class="text-sm break-words" x-html="rich(c.content)"></p>
@@ -520,31 +520,31 @@ $isSaved = $me && $isModel
                                     <template x-if="editing === c.id">
                                         <div>
                                             <textarea x-model="editText" class="input text-sm w-full" rows="2" maxlength="8000" @keydown.enter.prevent="if(!$event.shiftKey) saveEdit(c)" @keydown.escape="editing=null"></textarea>
-                                            <div class="flex gap-2 mt-1 text-xs"><button class="text-primary font-semibold" @click="saveEdit(c)">Enregistrer</button><button class="text-muted" @click="editing=null">Annuler</button></div>
+                                            <div class="flex gap-2 mt-1 text-xs"><button class="text-primary font-semibold" @click="saveEdit(c)">{{ __('Enregistrer') }}</button><button class="text-muted" @click="editing=null">{{ __('Annuler') }}</button></div>
                                         </div>
                                     </template>
                                     <img x-show="c.gif_url" :src="c.gif_url" class="rounded-lg mt-1 max-h-40" alt="" loading="lazy">
                                 </div>
                                 <div class="flex items-center gap-3 text-xs text-muted mt-0.5 px-1 relative" :class="c.pending ? 'pending-send' : ''">
                                     <span x-text="c.created_human"></span>
-                                    <span x-show="c.pending" x-cloak class="pending-chip" title="Sera envoyé dès le retour de la connexion">en attente d'envoi</span>
-                                    <span x-show="c.edited">· modifié</span>
+                                    <span x-show="c.pending" x-cloak class="pending-chip" title="{{ __('Sera envoyé dès le retour de la connexion') }}">{{ __('en attente d\'envoi') }}</span>
+                                    <span x-show="c.edited">{{ __('· modifié') }}</span>
                                     <button class="font-semibold hover:underline" :class="c.my_reaction ? 'text-primary' : ''" @click="react(c, c.my_reaction || 'like')" @contextmenu.prevent="pickerFor = pickerFor===c.id ? null : c.id" @dblclick="pickerFor = pickerFor===c.id ? null : c.id"
                                             x-text="c.my_reaction ? 'J\'aime ✓' : 'J\'aime'"></button>
                                     <span x-show="c.reactions_total > 0" x-text="'👍 ' + c.reactions_total"></span>
-                                    <button x-show="canComment" class="font-semibold hover:underline" @click="startReply(c)">Répondre</button>
-                                    <a x-show="c.video_reply" x-cloak :href="c.video_reply && c.video_reply.url" class="font-semibold text-primary hover:underline"><x-icon name="clapper" class="w-3 h-3 inline" /> <span x-text="c.video_reply && c.video_reply.count > 1 ? 'Réponses vidéo (' + c.video_reply.count + ')' : 'Réponse vidéo'"></span></a>
+                                    <button x-show="canComment" class="font-semibold hover:underline" @click="startReply(c)">{{ __('Répondre') }}</button>
+                                    <a x-show="c.video_reply" x-cloak :href="c.video_reply && c.video_reply.url" class="font-semibold text-primary hover:underline"><x-icon name="clapper" class="w-3 h-3 inline" /> <span x-text="c.video_reply && c.video_reply.count > 1 ? 'Réponses vidéo (' + c.video_reply.count + ')' : trad('Réponse vidéo')"></span></a>
                                     <div x-show="pickerFor === c.id" x-cloak class="absolute bottom-full left-8 bg-white shadow-lg rounded-full px-2 py-1 flex gap-1 z-10" @click.outside="pickerFor=null">
                                         <template x-for="r in reactionTypes" :key="r[0]"><button class="text-lg hover:scale-125 transition" @click="react(c, r[0])" x-text="r[1]"></button></template>
                                     </div>
                                     <span class="relative" x-data="{m:false}" @click.outside="m=false">
-                                        <button class="hover:underline" @click="m=!m" aria-label="Plus">⋯</button>
+                                        <button class="hover:underline" @click="m=!m" aria-label="{{ __('Plus') }}">⋯</button>
                                         <span x-show="m" x-cloak class="absolute right-0 mt-1 w-56 bg-white border rounded-lg shadow-lg z-20 py-1 text-xs text-ink" @click="m=false">
-                                            <button x-show="c.can_edit" class="block w-full text-left px-3 py-1.5 hover:bg-gray-50" @click="startEdit(c)"><x-icon name="pencil" class="w-4 h-4 inline" /> Modifier</button>
-                                            <a x-show="c.can_video_reply" x-cloak :href="'/reels/create?mode=reply&comment=' + c.id" class="block w-full text-left px-3 py-1.5 hover:bg-gray-50" style="color:inherit"><x-icon name="clapper" class="w-4 h-4 inline" /> Répondre par une vidéo</a>
-                                            <button x-show="c.can_pin" class="block w-full text-left px-3 py-1.5 hover:bg-gray-50" @click="togglePin(c)" x-text="c.is_pinned ? 'Désépingler' : 'Épingler'"></button>
-                                            <button x-show="c.can_delete" class="block w-full text-left px-3 py-1.5 hover:bg-gray-50 text-red-600" @click="remove(c)"><x-icon name="trash" class="w-4 h-4 inline" /> Supprimer</button>
-                                            <button x-show="c.user.id !== meId" class="block w-full text-left px-3 py-1.5 hover:bg-gray-50" @click="report(c)"><x-icon name="flag" class="w-4 h-4 inline" /> Signaler</button>
+                                            <button x-show="c.can_edit" class="block w-full text-left px-3 py-1.5 hover:bg-gray-50" @click="startEdit(c)"><x-icon name="pencil" class="w-4 h-4 inline" /> {{ __('Modifier') }}</button>
+                                            <a x-show="c.can_video_reply" x-cloak :href="'/reels/create?mode=reply&comment=' + c.id" class="block w-full text-left px-3 py-1.5 hover:bg-gray-50" style="color:inherit"><x-icon name="clapper" class="w-4 h-4 inline" /> {{ __('Répondre par une vidéo') }}</a>
+                                            <button x-show="c.can_pin" class="block w-full text-left px-3 py-1.5 hover:bg-gray-50" @click="togglePin(c)" x-text="c.is_pinned ? trad('Désépingler') : trad('Épingler')"></button>
+                                            <button x-show="c.can_delete" class="block w-full text-left px-3 py-1.5 hover:bg-gray-50 text-red-600" @click="remove(c)"><x-icon name="trash" class="w-4 h-4 inline" /> {{ __('Supprimer') }}</button>
+                                            <button x-show="c.user.id !== meId" class="block w-full text-left px-3 py-1.5 hover:bg-gray-50" @click="report(c)"><x-icon name="flag" class="w-4 h-4 inline" /> {{ __('Signaler') }}</button>
                                         </span>
                                     </span>
                                 </div>
@@ -562,20 +562,20 @@ $isSaved = $me && $isModel
                                                     <template x-if="editing === r.id">
                                                         <div>
                                                             <textarea x-model="editText" class="input text-sm w-full" rows="2" maxlength="8000" @keydown.enter.prevent="if(!$event.shiftKey) saveEdit(r)" @keydown.escape="editing=null"></textarea>
-                                                            <div class="flex gap-2 mt-1 text-xs"><button class="text-primary font-semibold" @click="saveEdit(r)">Enregistrer</button><button class="text-muted" @click="editing=null">Annuler</button></div>
+                                                            <div class="flex gap-2 mt-1 text-xs"><button class="text-primary font-semibold" @click="saveEdit(r)">{{ __('Enregistrer') }}</button><button class="text-muted" @click="editing=null">{{ __('Annuler') }}</button></div>
                                                         </div>
                                                     </template>
                                                 </div>
                                                 <div class="flex items-center gap-3 text-xs text-muted mt-0.5 px-1">
                                                     <span x-text="r.created_human"></span>
-                                                    <span x-show="r.edited">· modifié</span>
+                                                    <span x-show="r.edited">{{ __('· modifié') }}</span>
                                                     <button class="font-semibold hover:underline" :class="r.my_reaction ? 'text-primary' : ''" @click="react(r, r.my_reaction || 'like')" x-text="r.my_reaction ? 'J\'aime ✓' : 'J\'aime'"></button>
                                                     <span x-show="r.reactions_total > 0" x-text="'👍 ' + r.reactions_total"></span>
-                                                    <button x-show="canComment" class="font-semibold hover:underline" @click="startReply(r, r.user.url.replace('/',''))">Répondre</button>
-                                                    <a x-show="r.video_reply" x-cloak :href="r.video_reply && r.video_reply.url" class="font-semibold text-primary hover:underline"><x-icon name="clapper" class="w-3 h-3 inline" /> Réponse vidéo</a>
-                                                    <a x-show="r.can_video_reply" x-cloak :href="'/reels/create?mode=reply&comment=' + r.id" class="hover:underline" style="color:inherit">Répondre par vidéo</a>
-                                                    <button x-show="r.can_edit" class="hover:underline" @click="startEdit(r)">Modifier</button>
-                                                    <button x-show="r.can_delete" class="hover:underline text-red-600" @click="remove(r)">Supprimer</button>
+                                                    <button x-show="canComment" class="font-semibold hover:underline" @click="startReply(r, r.user.url.replace('/',''))">{{ __('Répondre') }}</button>
+                                                    <a x-show="r.video_reply" x-cloak :href="r.video_reply && r.video_reply.url" class="font-semibold text-primary hover:underline"><x-icon name="clapper" class="w-3 h-3 inline" /> {{ __('Réponse vidéo') }}</a>
+                                                    <a x-show="r.can_video_reply" x-cloak :href="'/reels/create?mode=reply&comment=' + r.id" class="hover:underline" style="color:inherit">{{ __('Répondre par vidéo') }}</a>
+                                                    <button x-show="r.can_edit" class="hover:underline" @click="startEdit(r)">{{ __('Modifier') }}</button>
+                                                    <button x-show="r.can_delete" class="hover:underline text-red-600" @click="remove(r)">{{ __('Supprimer') }}</button>
                                                 </div>
                                             </div>
                                         </div>
@@ -585,7 +585,7 @@ $isSaved = $me && $isModel
                                 {{-- Zone de réponse --}}
                                 <div x-show="replyTo === c.id" x-cloak class="flex gap-2 mt-2">
                                     <div class="flex-1 relative">
-                                        <input :id="'reply-input-{{ $postId }}'" type="text" x-model="replyText" maxlength="8000" placeholder="Écrire une réponse…" class="input text-sm w-full" style="border-radius:var(--r-full)" @input="detectMention($el, 'replyText')" @keydown="mentionKey($event)" @keydown.enter.prevent="mention.open || submitReply()" @keydown.escape="replyTo=null" @blur="setTimeout(() => mention.open = false, 150)">
+                                        <input :id="'reply-input-{{ $postId }}'" type="text" x-model="replyText" maxlength="8000" placeholder="{{ __('Écrire une réponse…') }}" class="input text-sm w-full" style="border-radius:var(--r-full)" @input="detectMention($el, 'replyText')" @keydown="mentionKey($event)" @keydown.enter.prevent="mention.open || submitReply()" @keydown.escape="replyTo=null" @blur="setTimeout(() => mention.open = false, 150)">
                                         <div x-show="mention.open && mention.field === 'replyText'" x-cloak class="absolute left-0 right-0 mt-1 rounded-xl border shadow-lg overflow-hidden text-left text-sm z-20" style="background:var(--c-card);border-color:var(--c-border)">
                                             <template x-for="(it, i) in mention.items" :key="it.word">
                                                 <button type="button" class="w-full flex items-center gap-2 px-3 py-2 text-left hover:bg-hover" :class="i === mention.idx ? 'bg-primary/10' : ''" @mousedown.prevent="pickMention(it)">
@@ -594,14 +594,14 @@ $isSaved = $me && $isModel
                                             </template>
                                         </div>
                                     </div>
-                                    <button class="btn-primary text-xs px-3" :disabled="sending" @click="submitReply()">Envoyer</button>
+                                    <button class="btn-primary text-xs px-3" :disabled="sending" @click="submitReply()">{{ __('Envoyer') }}</button>
                                 </div>
                             </div>
                         </div>
                     </div>
                 </template>
             </div>
-            <button x-show="page < last" x-cloak class="text-sm font-semibold text-muted hover:underline mb-3" @click="load(true)">Afficher plus de commentaires</button>
+            <button x-show="page < last" x-cloak class="text-sm font-semibold text-muted hover:underline mb-3" @click="load(true)">{{ __('Afficher plus de commentaires') }}</button>
 
             {{-- Nouveau commentaire --}}
             @auth
@@ -616,10 +616,10 @@ $isSaved = $me && $isModel
                             </button>
                         </template>
                     </div>
-                    <button class="absolute right-3 top-1/2 -translate-y-1/2 text-primary font-semibold text-sm disabled:opacity-40" :disabled="!text.trim() || sending" @click="submit()">Envoyer</button>
+                    <button class="absolute right-3 top-1/2 -translate-y-1/2 text-primary font-semibold text-sm disabled:opacity-40" :disabled="!text.trim() || sending" @click="submit()">{{ __('Envoyer') }}</button>
                 </div>
             </div>
-            <p x-show="!canComment && loaded" x-cloak class="text-xs text-muted text-center pb-3">Vous ne pouvez pas commenter cette publication.</p>
+            <p x-show="!canComment && loaded" x-cloak class="text-xs text-muted text-center pb-3">{{ __('Vous ne pouvez pas commenter cette publication.') }}</p>
             @endauth
         </div>
         @endif
@@ -629,47 +629,47 @@ $isSaved = $me && $isModel
     @if($isMine)
     <div x-show="editOpen" x-cloak class="modal-backdrop" @click.self="editOpen=false" @keydown.escape.window="editOpen=false">
         <div class="modal p-5 max-w-lg w-full">
-            <h3 class="font-bold text-lg mb-3 flex items-center gap-2"><x-icon name="pencil" class="w-5 h-5" /> Modifier la publication</h3>
-            <textarea x-model="content" rows="5" maxlength="63206" class="input w-full text-sm" placeholder="Que voulez-vous dire ?"></textarea>
+            <h3 class="font-bold text-lg mb-3 flex items-center gap-2"><x-icon name="pencil" class="w-5 h-5" /> {{ __('Modifier la publication') }}</h3>
+            <textarea x-model="content" rows="5" maxlength="63206" class="input w-full text-sm" placeholder="{{ __('Que voulez-vous dire ?') }}"></textarea>
 
             <template x-if="canChangePrivacy">
                 <div class="mt-3">
-                    <label class="text-sm font-semibold block mb-1">Qui peut voir cette publication ?</label>
+                    <label class="text-sm font-semibold block mb-1">{{ __('Qui peut voir cette publication ?') }}</label>
                     <select x-model="privacy" class="input text-sm w-full" @change="if(privacy==='custom' && myLists===null) openEdit()">
-                        <option value="public">Public</option>
-                        <option value="friends">Amis</option>
-                        <option value="custom">Personnalisé (listes d'amis)</option>
-                        <option value="only_me">Moi uniquement</option>
+                        <option value="public">{{ __('Public') }}</option>
+                        <option value="friends">{{ __('Amis') }}</option>
+                        <option value="custom">{{ __('Personnalisé (listes d\'amis)') }}</option>
+                        <option value="only_me">{{ __('Moi uniquement') }}</option>
                     </select>
                     <div x-show="privacy==='custom'" x-cloak class="mt-2 border rounded-lg p-3 text-sm">
                         <template x-if="myLists && myLists.length">
                             <div class="grid sm:grid-cols-2 gap-3">
                                 <div>
-                                    <p class="font-semibold mb-1">Partager avec</p>
+                                    <p class="font-semibold mb-1">{{ __('Partager avec') }}</p>
                                     <template x-for="l in myLists" :key="'i'+l.id"><label class="flex items-center gap-2 py-0.5"><input type="checkbox" :checked="selLists.includes(l.id)" @change="toggleIn(selLists, l.id)"><span x-text="l.name + ' (' + l.members_count + ')'"></span></label></template>
                                 </div>
                                 <div>
-                                    <p class="font-semibold mb-1">Sauf</p>
+                                    <p class="font-semibold mb-1">{{ __('Sauf') }}</p>
                                     <template x-for="l in myLists" :key="'e'+l.id"><label class="flex items-center gap-2 py-0.5"><input type="checkbox" :checked="selExcept.includes(l.id)" @change="toggleIn(selExcept, l.id)"><span x-text="l.name"></span></label></template>
                                 </div>
                             </div>
                         </template>
-                        <p x-show="myLists && !myLists.length" class="text-muted">Vous n'avez pas encore de liste. <a href="/friends/lists" class="text-primary hover:underline">Créer une liste d'amis</a></p>
+                        <p x-show="myLists && !myLists.length" class="text-muted">{{ __('Vous n\'avez pas encore de liste.') }} <a href="/friends/lists" class="text-primary hover:underline">{{ __('Créer une liste d\'amis') }}</a></p>
                     </div>
                 </div>
             </template>
 
             <div class="mt-3 space-y-1 text-sm">
-                <label class="flex items-center gap-2"><input type="checkbox" x-model="commentsDisabled"> Désactiver les commentaires</label>
-                <label class="flex items-center gap-2"><input type="checkbox" x-model="reactionsDisabled"> Désactiver les réactions</label>
+                <label class="flex items-center gap-2"><input type="checkbox" x-model="commentsDisabled"> {{ __('Désactiver les commentaires') }}</label>
+                <label class="flex items-center gap-2"><input type="checkbox" x-model="reactionsDisabled"> {{ __('Désactiver les réactions') }}</label>
                 @if($mCount > 0)
-                <label class="flex items-center gap-2"><input type="checkbox" x-model="allowDownload"> Autoriser le téléchargement de mes fichiers (photo, vidéo, audio)</label>
+                <label class="flex items-center gap-2"><input type="checkbox" x-model="allowDownload"> {{ __('Autoriser le téléchargement de mes fichiers (photo, vidéo, audio)') }}</label>
                 @endif
             </div>
 
             <div class="flex justify-end gap-2 mt-4">
-                <button class="btn-ghost" @click="editOpen=false">Annuler</button>
-                <button class="btn-primary" :disabled="saving" @click="saveEdit()">Enregistrer</button>
+                <button class="btn-ghost" @click="editOpen=false">{{ __('Annuler') }}</button>
+                <button class="btn-primary" :disabled="saving" @click="saveEdit()">{{ __('Enregistrer') }}</button>
             </div>
         </div>
     </div>
@@ -679,17 +679,17 @@ $isSaved = $me && $isModel
     @if($canShare)
     <div x-show="shareOpen" x-cloak class="modal-backdrop" @click.self="shareOpen=false" @keydown.escape.window="shareOpen=false">
         <div class="modal p-5 max-w-md w-full">
-            <h3 class="font-bold text-lg mb-3">Partager sur mon profil</h3>
-            <textarea x-model="shareText" rows="3" maxlength="5000" class="input w-full text-sm" placeholder="Ajoutez un commentaire (facultatif)"></textarea>
-            <label class="text-sm font-semibold block mt-3 mb-1">Visibilité</label>
+            <h3 class="font-bold text-lg mb-3">{{ __('Partager sur mon profil') }}</h3>
+            <textarea x-model="shareText" rows="3" maxlength="5000" class="input w-full text-sm" placeholder="{{ __('Ajoutez un commentaire (facultatif)') }}"></textarea>
+            <label class="text-sm font-semibold block mt-3 mb-1">{{ __('Visibilité') }}</label>
             <select x-model="sharePrivacy" class="input text-sm w-full">
-                <option value="public">Public</option>
-                <option value="friends">Amis</option>
-                <option value="only_me">Moi uniquement</option>
+                <option value="public">{{ __('Public') }}</option>
+                <option value="friends">{{ __('Amis') }}</option>
+                <option value="only_me">{{ __('Moi uniquement') }}</option>
             </select>
             <div class="flex justify-end gap-2 mt-4">
-                <button class="btn-ghost" @click="shareOpen=false">Annuler</button>
-                <button class="btn-primary" :disabled="saving" @click="share()">Partager</button>
+                <button class="btn-ghost" @click="shareOpen=false">{{ __('Annuler') }}</button>
+                <button class="btn-primary" :disabled="saving" @click="share()">{{ __('Partager') }}</button>
             </div>
         </div>
     </div>

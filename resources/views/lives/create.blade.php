@@ -10,28 +10,28 @@
     <div class="lv-poster" x-show="camState!=='ready'" x-cloak>
         <div class="lv-poster-inner">
             <svg class="lv-i lv-i-xl"><use href="#i-camera"/></svg>
-            <p class="text-sm opacity-90" x-show="camState==='loading'">Ouverture de la caméra…</p>
+            <p class="text-sm opacity-90" x-show="camState==='loading'">{{ __('Ouverture de la caméra…') }}</p>
             <p class="text-sm" x-show="camState==='error'" x-text="camError" style="color:#fca5a5"></p>
-            <button class="btn btn-primary btn-sm" x-show="camState==='error'" @click="openCamera()">Réessayer</button>
+            <button class="btn btn-primary btn-sm" x-show="camState==='error'" @click="openCamera()">{{ __('Réessayer') }}</button>
         </div>
     </div>
     <div class="lv-shade-top"></div><div class="lv-shade-bottom"></div>
 
     <div class="lv-top">
-        <a href="{{ route('lives.index') }}" class="lv-icon-btn" aria-label="Fermer"><svg class="lv-i"><use href="#i-x"/></svg></a>
+        <a href="{{ route('lives.index') }}" class="lv-icon-btn" aria-label="{{ __('Fermer') }}"><svg class="lv-i"><use href="#i-x"/></svg></a>
     </div>
 
     {{-- Outils caméra --}}
     <div class="lv-rail lv-rail-studio" data-no-swipe>
-        <button type="button" class="lv-rb" @click="flip()" aria-label="Retourner la caméra"><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-flip-cam"/></svg></span><em>Retourner</em></button>
-        <button type="button" class="lv-rb" :class="{ on: dual }" x-show="canDual" @click="toggleDual()" aria-label="Utiliser les deux caméras"><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-dual-cam"/></svg></span><em x-text="dual ? 'Solo' : '2 caméras'"></em></button>
-        <button type="button" class="lv-rb" x-show="dual" x-cloak @click="swapCams()" aria-label="Échanger les deux caméras"><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-flip-cam"/></svg></span><em>Échanger</em></button>
-        <button type="button" class="lv-rb" :class="{ on: mirror }" @click="toggleMirror()" aria-label="Miroir"><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-mirror"/></svg></span><em>Miroir</em></button>
-        <button type="button" class="lv-rb" :class="{ on: zoomOpen || zoom>1.01 }" @click="zoomOpen=!zoomOpen" aria-label="Zoom"><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-zoom"/></svg></span><em x-text="zoom>1.01 ? zoom.toFixed(1)+'×' : 'Zoom'"></em></button>
+        <button type="button" class="lv-rb" @click="flip()" aria-label="{{ __('Retourner la caméra') }}"><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-flip-cam"/></svg></span><em>{{ __('Retourner') }}</em></button>
+        <button type="button" class="lv-rb" :class="{ on: dual }" x-show="canDual" @click="toggleDual()" aria-label="{{ __('Utiliser les deux caméras') }}"><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-dual-cam"/></svg></span><em x-text="dual ? 'Solo' : '2 caméras'"></em></button>
+        <button type="button" class="lv-rb" x-show="dual" x-cloak @click="swapCams()" aria-label="{{ __('Échanger les deux caméras') }}"><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-flip-cam"/></svg></span><em>{{ __('Échanger') }}</em></button>
+        <button type="button" class="lv-rb" :class="{ on: mirror }" @click="toggleMirror()" aria-label="{{ __('Miroir') }}"><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-mirror"/></svg></span><em>{{ __('Miroir') }}</em></button>
+        <button type="button" class="lv-rb" :class="{ on: zoomOpen || zoom>1.01 }" @click="zoomOpen=!zoomOpen" aria-label="{{ __('Zoom') }}"><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-zoom"/></svg></span><em x-text="zoom>1.01 ? zoom.toFixed(1)+'×' : trad('Zoom')"></em></button>
     </div>
     <div class="lv-zoombar lv-zoombar-studio" data-no-swipe x-show="zoomOpen" x-cloak>
         <template x-for="z in [1,2,3,5]" :key="z"><button type="button" :class="{ on: Math.abs(zoom - z) < 0.15 }" @click="setZoom(z)" x-text="z+'×'"></button></template>
-        <input type="range" min="1" max="5" step="0.05" :value="zoom" @input="setZoom($event.target.value)" aria-label="Niveau de zoom">
+        <input type="range" min="1" max="5" step="0.05" :value="zoom" @input="setZoom($event.target.value)" aria-label="{{ __('Niveau de zoom') }}">
     </div>
     <div class="lv-zoom-ind" x-show="zoomFlash" x-transition.opacity x-cloak x-text="zoom.toFixed(1)+'×'"></div>
 
@@ -41,30 +41,30 @@
             <button type="button" :class="{ on: filterKey===k }" @click="setFilter(k)"><i class="lv-fswatch" :style="'filter:'+(f.css||'none')"></i><small x-text="f.label"></small></button>
         </template>
     </div>
-    <p class="lv-studio-note" x-show="!filtersOk" x-cloak>Les filtres ne sont pas pris en charge par ce navigateur (utilisez Chrome, Edge ou Firefox).</p>
+    <p class="lv-studio-note" x-show="!filtersOk" x-cloak>{{ __('Les filtres ne sont pas pris en charge par ce navigateur (utilisez Chrome, Edge ou Firefox).') }}</p>
 
     {{-- Formulaire --}}
     <form class="lv-studio-form" @submit.prevent="go()">
-        <input x-model="form.title" class="lv-input" maxlength="100" placeholder="Donnez un titre à votre live…">
+        <input x-model="form.title" class="lv-input" maxlength="100" placeholder="{{ __('Donnez un titre à votre live…') }}">
         <div class="lv-privacy">
-            <button type="button" :class="{ on: form.privacy==='public' }" @click="form.privacy='public'"><svg class="lv-i lv-i-sm"><use href="#i-globe"/></svg> Tout le monde</button>
-            <button type="button" :class="{ on: form.privacy==='friends' }" @click="form.privacy='friends'"><svg class="lv-i lv-i-sm"><use href="#i-users"/></svg> Amis</button>
-            <button type="button" :class="{ on: form.privacy==='only_me' }" @click="form.privacy='only_me'"><svg class="lv-i lv-i-sm"><use href="#i-lock"/></svg> Moi (test)</button>
+            <button type="button" :class="{ on: form.privacy==='public' }" @click="form.privacy='public'"><svg class="lv-i lv-i-sm"><use href="#i-globe"/></svg> {{ __('Tout le monde') }}</button>
+            <button type="button" :class="{ on: form.privacy==='friends' }" @click="form.privacy='friends'"><svg class="lv-i lv-i-sm"><use href="#i-users"/></svg> {{ __('Amis') }}</button>
+            <button type="button" :class="{ on: form.privacy==='only_me' }" @click="form.privacy='only_me'"><svg class="lv-i lv-i-sm"><use href="#i-lock"/></svg> {{ __('Moi (test)') }}</button>
         </div>
         <button type="button" class="lv-more-toggle" @click="more=!more" x-text="more ? '− Moins d\'options' : '+ Plus d\'options (objectif, mode lent, programmation)'"></button>
         <div x-show="more" x-cloak class="lv-more">
-            <textarea x-model="form.description" rows="2" maxlength="500" class="lv-input" style="border-radius:.8rem" placeholder="Description (optionnel)"></textarea>
+            <textarea x-model="form.description" rows="2" maxlength="500" class="lv-input" style="border-radius:.8rem" placeholder="{{ __('Description (optionnel)') }}"></textarea>
             <div class="grid grid-cols-2 gap-2">
-                <input x-model="form.goal_amount" type="number" min="100" step="100" class="lv-input" placeholder="Objectif cadeaux (XOF)">
-                <input x-model="form.goal_label" class="lv-input" maxlength="60" placeholder="Intitulé de l'objectif">
+                <input x-model="form.goal_amount" type="number" min="100" step="100" class="lv-input" placeholder="{{ __('Objectif cadeaux (XOF)') }}">
+                <input x-model="form.goal_label" class="lv-input" maxlength="60" placeholder="{{ __('Intitulé de l\'objectif') }}">
             </div>
-            <select x-model="form.slow_mode_seconds" class="lv-input"><option value="0">Mode lent : désactivé</option>@foreach(config('live.slow_mode_options') as $s)@if($s>0)<option value="{{ $s }}">Mode lent : {{ $s }} s</option>@endif @endforeach</select>
-            <label class="lv-switch"><input type="checkbox" x-model="form.allow_comments"> Commentaires</label>
-            <label class="lv-switch"><input type="checkbox" x-model="form.allow_reactions"> Cœurs</label>
-            <label class="lv-switch" data-rec-option><input type="checkbox" x-model="form.record"> Enregistrer pour la rediffusion</label>
-            <label class="lv-switch" data-allow-download x-show="form.record" x-cloak><input type="checkbox" x-model="form.allow_download"> Autoriser le téléchargement de la rediffusion</label>
-            <p class="text-xs opacity-70" x-show="form.record" x-cloak>La rediffusion garde ce que vous diffusez (votre image et votre micro) ; vous pourrez la supprimer ou changer l'autorisation de téléchargement à tout moment.</p>
-            <label class="block text-xs opacity-80">Programmer pour plus tard (optionnel)<input x-model="form.scheduled_at" type="datetime-local" class="lv-input"></label>
+            <select x-model="form.slow_mode_seconds" class="lv-input"><option value="0">{{ __('Mode lent : désactivé') }}</option>@foreach(config('live.slow_mode_options') as $s)@if($s>0)<option value="{{ $s }}">{{ __('Mode lent :') }} {{ $s }} s</option>@endif @endforeach</select>
+            <label class="lv-switch"><input type="checkbox" x-model="form.allow_comments"> {{ __('Commentaires') }}</label>
+            <label class="lv-switch"><input type="checkbox" x-model="form.allow_reactions"> {{ __('Cœurs') }}</label>
+            <label class="lv-switch" data-rec-option><input type="checkbox" x-model="form.record"> {{ __('Enregistrer pour la rediffusion') }}</label>
+            <label class="lv-switch" data-allow-download x-show="form.record" x-cloak><input type="checkbox" x-model="form.allow_download"> {{ __('Autoriser le téléchargement de la rediffusion') }}</label>
+            <p class="text-xs opacity-70" x-show="form.record" x-cloak>{{ __('La rediffusion garde ce que vous diffusez (votre image et votre micro) ; vous pourrez la supprimer ou changer l\'autorisation de téléchargement à tout moment.') }}</p>
+            <label class="block text-xs opacity-80">{{ __('Programmer pour plus tard (optionnel)') }}<input x-model="form.scheduled_at" type="datetime-local" class="lv-input"></label>
         </div>
         <p x-show="err" x-text="err" class="text-sm" style="color:#fca5a5"></p>
         <button class="lv-go" :disabled="starting" x-text="form.scheduled_at ? 'Programmer le live' : 'GO LIVE'"></button>

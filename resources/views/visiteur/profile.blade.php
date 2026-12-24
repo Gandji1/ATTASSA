@@ -27,19 +27,19 @@
                 @if($ouvert)<span><b>{{ $amis }}</b> <span class="text-muted">ami{{ $amis > 1 ? 's' : '' }}</span></span>@endif
             </div>
             <div class="flex flex-wrap gap-2">
-                <button type="button" class="btn btn-primary" @click="$store.login.ask('vous abonner à {{ addslashes($profile->first_name) }}')" x-data><x-icon name="plus" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> S'abonner</button>
-                <button type="button" class="btn btn-ghost" @click="$store.login.ask('écrire à {{ addslashes($profile->first_name) }}')" x-data><x-icon name="message" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Message</button>
+                <button type="button" class="btn btn-primary" @click="$store.login.ask('vous abonner à {{ addslashes($profile->first_name) }}')" x-data><x-icon name="plus" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ __('S\'abonner') }}</button>
+                <button type="button" class="btn btn-ghost" @click="$store.login.ask('écrire à {{ addslashes($profile->first_name) }}')" x-data><x-icon name="message" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ __('Message') }}</button>
             </div>
         </div>
     </div>
 
     <div class="px-3 sm:px-0 mt-4 space-y-4">
         @if(! $ouvert)
-            <x-empty icon="🔒" title="Ce profil n'est pas public" text="Connectez-vous pour vous abonner à ce compte." href="{{ route('auth.login', ['next' => request()->getRequestUri()]) }}" action="Se connecter" />
+            <x-empty icon="🔒" :title="__('Ce profil n\'est pas public')" :text="__('Connectez-vous pour vous abonner à ce compte.')" href="{{ route('auth.login', ['next' => request()->getRequestUri()]) }}" action="Se connecter" />
         @elseif($posts->isEmpty())
-            <x-empty icon="📰" title="Aucune publication publique" text="Cette personne n'a encore rien partagé avec tout le monde." />
+            <x-empty icon="📰" :title="__('Aucune publication publique')" :text="__('Cette personne n\'a encore rien partagé avec tout le monde.')" />
         @else
-            <h2 class="font-bold">Publications</h2>
+            <h2 class="font-bold">{{ __('Publications') }}</h2>
             <div id="feed-list" class="space-y-4">
                 @foreach($posts as $post) @include('components.post-card', ['post' => $post]) @endforeach
             </div>

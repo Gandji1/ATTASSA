@@ -5,7 +5,7 @@
     <div class="bg-white w-full sm:max-w-xl rounded-t-2xl sm:rounded-2xl overflow-hidden" style="background:var(--c-card,#fff)" x-on:click.outside="close()">
         <div class="flex items-center justify-between px-4 py-3 border-b" style="border-color:var(--c-border)">
             <h3 class="font-bold" x-text="title"></h3>
-            <button type="button" class="w-8 h-8 rounded-full hover:bg-hover" x-on:click="close()" aria-label="Fermer">✕</button>
+            <button type="button" class="w-8 h-8 rounded-full hover:bg-hover" x-on:click="close()" aria-label="{{ __('Fermer') }}">✕</button>
         </div>
         <div class="p-4 space-y-3">
             <div x-ref="frame" class="relative overflow-hidden bg-gray-200 mx-auto" :style="isCover ? `aspect-ratio:${aspect.toFixed(4)}` : 'aspect-ratio:1;width:min(100%,16rem)'"
@@ -13,10 +13,10 @@
                 <img :src="img ? img.src : url" alt="" class="w-full h-full object-cover" x-show="!img" data-editor-current>
                 <img x-show="img" :src="img ? img.src : ''" :style="imgStyle()" alt="" draggable="false" data-editor-preview>
             </div>
-            <p class="text-xs text-muted text-center" x-show="img" x-cloak>Faites glisser la photo pour la repositionner, puis zoomez si besoin.</p>
+            <p class="text-xs text-muted text-center" x-show="img" x-cloak>{{ __('Faites glisser la photo pour la repositionner, puis zoomez si besoin.') }}</p>
             <div class="flex items-center gap-2" x-show="img" x-cloak>
-                <span class="text-xs text-muted">Zoom</span>
-                <input type="range" min="1" max="3" step="0.01" :value="zoom" x-on:input="setZoom($event.target.value)" class="flex-1" aria-label="Zoom" data-editor-zoom>
+                <span class="text-xs text-muted">{{ __('Zoom') }}</span>
+                <input type="range" min="1" max="3" step="0.01" :value="zoom" x-on:input="setZoom($event.target.value)" class="flex-1" aria-label="{{ __('Zoom') }}" data-editor-zoom>
             </div>
             <p class="text-sm text-red-600" x-show="err" x-cloak x-text="err"></p>
             <div class="flex flex-wrap items-center gap-2 justify-between">
@@ -24,9 +24,9 @@
                     <label class="btn-ghost cursor-pointer inline-flex items-center gap-1.5"><x-icon name="camera" class="w-4 h-4" /> <span x-text="img ? 'Choisir une autre photo' : 'Choisir une photo'"></span>
                         <input type="file" accept="image/jpeg,image/png,image/webp" class="hidden" x-on:change="pick($event)" data-editor-file>
                     </label>
-                    <button type="button" class="btn-ghost text-red-600" x-show="hasImage && removeUrl && !img" x-cloak x-on:click="remove()" :disabled="busy" data-editor-remove>Supprimer</button>
+                    <button type="button" class="btn-ghost text-red-600" x-show="hasImage && removeUrl && !img" x-cloak x-on:click="remove()" :disabled="busy" data-editor-remove>{{ __('Supprimer') }}</button>
                 </div>
-                <button type="button" class="btn-primary" x-show="img" x-cloak :disabled="busy" x-on:click="save()" data-editor-save><span x-text="busy ? 'Envoi…' : 'Enregistrer'"></span></button>
+                <button type="button" class="btn-primary" x-show="img" x-cloak :disabled="busy" x-on:click="save()" data-editor-save><span x-text="busy ? trad('Envoi…') : trad('Enregistrer')"></span></button>
             </div>
         </div>
     </div>

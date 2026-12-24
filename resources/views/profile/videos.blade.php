@@ -6,19 +6,19 @@
     <div class="flex items-center justify-between mb-4">
         <h2 class="text-xl font-bold"><x-icon name="clapper" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> Vidéos de {{ $profile->first_name }}</h2>
         @if($profile->id === auth()->id())
-        <button @click="$dispatch('open-post-modal')" class="btn btn-primary btn-sm">+ Publier une vidéo</button>
+        <button @click="$dispatch('open-post-modal')" class="btn btn-primary btn-sm">{{ __('+ Publier une vidéo') }}</button>
         @endif
     </div>
 
     @if($replays->isNotEmpty())
     <section class="mb-6" data-profile-replays>
-        <h3 class="font-bold mb-2">Lives enregistrés</h3>
+        <h3 class="font-bold mb-2">{{ __('Lives enregistrés') }}</h3>
         <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
             @foreach($replays as $live)
             <a href="{{ route('lives.replay', $live) }}" class="card p-0 overflow-hidden block hover:shadow-card-hover transition">
                 <div class="relative bg-black" style="aspect-ratio:16/9">
                     <img src="{{ $live->replay_thumb_url ?: asset('images/placeholder.svg') }}" alt="" class="w-full h-full object-cover" loading="lazy">
-                    <span class="absolute top-1.5 left-1.5 bg-red-600 text-white text-[10px] font-bold px-1.5 py-0.5 rounded">LIVE</span>
+                    <span class="absolute top-1.5 left-1.5 bg-red-600 text-white text-[10px] font-bold px-1.5 py-0.5 rounded">{{ __('LIVE') }}</span>
                     @if($live->started_at && $live->ended_at)
                     <span class="absolute bottom-1.5 right-1.5 bg-black/70 text-white text-xs px-1.5 py-0.5 rounded">{{ gmdate($live->started_at->diffInSeconds($live->ended_at) >= 3600 ? 'G:i:s' : 'i:s', $live->started_at->diffInSeconds($live->ended_at)) }}</span>
                     @endif
@@ -34,9 +34,9 @@
     @endif
 
     @if($videos->isEmpty() && $replays->isEmpty())
-        <x-empty icon="🎬" title="Aucune vidéo publiée" />
+        <x-empty icon="🎬" :title="__('Aucune vidéo publiée')" />
     @elseif($videos->isNotEmpty())
-    @if($replays->isNotEmpty())<h3 class="font-bold mb-2">Vidéos et reels</h3>@endif
+    @if($replays->isNotEmpty())<h3 class="font-bold mb-2">{{ __('Vidéos et reels') }}</h3>@endif
     <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3" data-profile-videos>
         @foreach($videos as $post)
         @php
@@ -50,7 +50,7 @@
             <div class="relative bg-black" style="aspect-ratio:16/9">
                 <img src="{{ $thumb }}" alt="" class="w-full h-full object-cover" loading="lazy">
                 <div class="absolute inset-0 flex items-center justify-center"><span class="w-10 h-10 bg-black/50 rounded-full flex items-center justify-center"><svg class="w-4 h-4 ml-0.5 text-white" fill="currentColor" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21"/></svg></span></div>
-                @if($post->type === 'reel')<span class="absolute top-1.5 left-1.5 bg-black/60 text-white text-[10px] font-bold px-1.5 py-0.5 rounded">REEL</span>@endif
+                @if($post->type === 'reel')<span class="absolute top-1.5 left-1.5 bg-black/60 text-white text-[10px] font-bold px-1.5 py-0.5 rounded">{{ __('REEL') }}</span>@endif
                 @if($dur)<span class="absolute bottom-1.5 right-1.5 bg-black/70 text-white text-xs px-1.5 py-0.5 rounded">{{ gmdate('i:s', $dur) }}</span>@endif
             </div>
             <div class="p-2">

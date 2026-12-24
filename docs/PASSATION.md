@@ -36,6 +36,36 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2027-02-02 — Traduction anglaise complète de l'interface
+
+**Fait et poussé** (commit à la fin de l'entrée) :
+
+- **Interface traduite en anglais, de bout en bout.** `lang/en.json` contient ~2 520 traductions. Tous les textes des
+  vues Blade (165 fichiers) passent par `__()` : textes affichés, `placeholder`, `title`, `alt`, `aria-label`,
+  libellés des tableaux PHP (`@php $tabs = [...]`), attributs des composants (`<x-empty :text="__('…')">`,
+  en `:attr` pour éviter le double échappement) et morceaux de phrases autour des montants et des compteurs.
+- **Textes du navigateur (Alpine + JavaScript)** : `window.trad()` est défini dans les trois gabarits
+  (`layouts/app|guest|public`) et le dictionnaire est servi par la route publique `GET /i18n/{locale}.js`
+  (cache 24 h, chargé seulement quand la langue n'est pas le français). 255 libellés et messages de
+  `resources/js/*.js` et des attributs Alpine passent par `trad('…')`.
+- **Catégories et listes de référence** traduites à l'affichage : centres d'intérêt (`config/targeting.php`),
+  catégories et états du Marketplace, types et statuts des offres d'emploi, humeurs du composeur.
+- **Paramètres → Langue** propose désormais « Français » et « English » (la mention « traduction partielle »
+  est retirée) ; le choix se fait par compte, et un visiteur reçoit sa langue de navigateur (`SetLocale`).
+- **Tests** : `tests/TestCase.php` envoie `Accept-Language: fr-FR` (le client de test annonçait « en-us », ce qui
+  faisait rendre l'interface en anglais) ; 6 assertions passent à l'apostrophe échappée (`&#039;`) puisque les textes
+  traduits sortent de `{{ }}` ; `RoutesProtegeesTest` connaît la nouvelle route publique `i18n/{locale}.js`.
+  Suite complète : 1100 tests verts.
+
+**Vérifié** : suite PHPUnit complète, `npm run build`, et contrôle au navigateur avec un compte en anglais
+(fil, Marketplace, Paramètres, Reels, portefeuille) : plus aucun texte d'interface en français.
+Ce qui reste en français est du contenu de la base (noms, anciens libellés de transactions).
+
+**Reste** : la release GitHub **v1.0.0** n'est toujours pas créée — la session ne peut pas pousser de tag
+(`git push origin refs/tags/v1.0.0` → HTTP 403) ni créer la référence par l'API. L'AppImage et le .deb Linux se
+construisent bien (`cd installers/desktop && npm run dist:linux`). Pour l'APK/AAB signé, il manque les 4 secrets
+de signature Android (`installers/android/make-keystore.sh`, puis GitHub → Settings → Secrets → Actions).
+
 ### 2027-02-01 — Boost des annonces, galerie directe, recherche du contenu adulte, bilan
 
 **Fait** (à déployer avec le commit de cette entrée) :

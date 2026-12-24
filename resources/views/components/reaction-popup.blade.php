@@ -14,7 +14,7 @@
         :class="myReaction ? 'text-primary' : 'text-muted hover:text-primary'"
         class="reaction-btn">
         <span class="text-base" x-text="activeEmoji">👍</span>
-        <span class="hidden sm:inline" x-text="activeLabel">J'aime</span>
+        <span class="hidden sm:inline" x-text="activeLabel">{{ __('J\'aime') }}</span>
         <span x-show="counts.total>0" x-text="counts.total" class="font-normal text-xs text-muted ml-0.5"></span>
     </button>
 

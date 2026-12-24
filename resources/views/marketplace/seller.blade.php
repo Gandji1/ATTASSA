@@ -8,8 +8,8 @@
 @endphp
 <div class="max-w-5xl mx-auto px-4 py-6" x-data="sellerPage()">
     <div class="flex items-center justify-between mb-5">
-        <h1 class="text-2xl font-bold">Mes annonces</h1>
-        <a href="{{ route('marketplace.create') }}" class="btn btn-primary">+ Nouvelle annonce</a>
+        <h1 class="text-2xl font-bold">{{ __('Mes annonces') }}</h1>
+        <a href="{{ route('marketplace.create') }}" class="btn btn-primary">{{ __('+ Nouvelle annonce') }}</a>
     </div>
     <div class="card card-flush divide-y" style="--tw-divide-opacity:1">
         @forelse($listings as $l)
@@ -31,41 +31,41 @@
                 @if($bEnCours)
                 <span class="text-xs" style="color:var(--c-primary)">en diffusion jusqu'au {{ $bEnCours->ends_at->translatedFormat('d/m à H:i') }}</span>
                 @else
-                <span class="text-xs text-muted">dès {{ number_format(config('monetization.ads.boost_min_budget'),0,',',' ') }} XOF, remonte en tête et paraît dans le fil</span>
+                <span class="text-xs text-muted">{{ __('dès') }} {{ number_format(config('monetization.ads.boost_min_budget'),0,',',' ') }} {{ __('XOF, remonte en tête et paraît dans le fil') }}</span>
                 @endif
             </div>
             @endif
         </div>
         @empty
-        <div class="p-10 text-center text-muted">Vous n'avez encore rien mis en vente.</div>
+        <div class="p-10 text-center text-muted">{{ __('Vous n\'avez encore rien mis en vente.') }}</div>
         @endforelse
     </div>
     <div class="mt-4">{{ $listings->links() }}</div>
 
-    <h2 class="text-lg font-bold mt-8 mb-3">Offres reçues</h2>
+    <h2 class="text-lg font-bold mt-8 mb-3">{{ __('Offres reçues') }}</h2>
     <div class="card card-flush divide-y" id="offers-received">
         @forelse($received as $o)
         <div class="flex flex-wrap items-center gap-3 p-3">
             <img src="{{ $o->buyer->avatar_url ?? '/images/default-avatar.svg' }}" class="avatar avatar-sm">
-            <div class="flex-1 min-w-0 text-sm"><b>{{ $o->buyer->full_name }}</b> propose <b>{{ $fmt($o->amount) }} XOF</b> pour « {{ $o->listing->title }} »
+            <div class="flex-1 min-w-0 text-sm"><b>{{ $o->buyer->full_name }}</b> {{ __('propose') }} <b>{{ $fmt($o->amount) }} XOF</b> pour « {{ $o->listing->title }} »
                 <span class="badge badge-muted">{{ $offerLabels[$o->status] }}</span>
                 @if($o->status==='countered')<span class="text-muted">(contre-offre {{ $fmt($o->counter_amount) }} XOF)</span>@endif
                 @if($o->message)<div class="text-muted truncate-1">{{ $o->message }}</div>@endif</div>
             @if($o->status==='pending' && $o->listing->status==='active')
             <div class="flex gap-2">
-                <button class="btn btn-primary btn-sm" x-on:click="respond({{ $o->id }}, 'accept')">Accepter</button>
-                <button class="btn btn-ghost btn-sm" x-on:click="counter({{ $o->id }}, {{ (int) $o->listing->price }})">Contre-offre</button>
-                <button class="btn btn-ghost btn-sm" x-on:click="respond({{ $o->id }}, 'decline')">Refuser</button>
+                <button class="btn btn-primary btn-sm" x-on:click="respond({{ $o->id }}, 'accept')">{{ __('Accepter') }}</button>
+                <button class="btn btn-ghost btn-sm" x-on:click="counter({{ $o->id }}, {{ (int) $o->listing->price }})">{{ __('Contre-offre') }}</button>
+                <button class="btn btn-ghost btn-sm" x-on:click="respond({{ $o->id }}, 'decline')">{{ __('Refuser') }}</button>
             </div>
             @endif
             <span class="text-xs text-muted whitespace-nowrap">{{ $o->created_at->diffForHumans() }}</span>
         </div>
         @empty
-        <div class="p-6 text-center text-muted text-sm">Aucune offre pour l'instant.</div>
+        <div class="p-6 text-center text-muted text-sm">{{ __('Aucune offre pour l\'instant.') }}</div>
         @endforelse
     </div>
 
-    <h2 class="text-lg font-bold mt-8 mb-3">Offres que j'ai envoyées</h2>
+    <h2 class="text-lg font-bold mt-8 mb-3">{{ __('Offres que j\'ai envoyées') }}</h2>
     <div class="card card-flush divide-y" id="offers-sent">
         @forelse($sent as $o)
         <div class="flex flex-wrap items-center gap-3 p-3">
@@ -77,15 +77,15 @@
             </div>
             @if($o->status==='countered')
             <div class="flex gap-2">
-                <button class="btn btn-primary btn-sm" x-on:click="respond({{ $o->id }}, 'accept')">Accepter</button>
-                <button class="btn btn-ghost btn-sm" x-on:click="respond({{ $o->id }}, 'decline')">Refuser</button>
+                <button class="btn btn-primary btn-sm" x-on:click="respond({{ $o->id }}, 'accept')">{{ __('Accepter') }}</button>
+                <button class="btn btn-ghost btn-sm" x-on:click="respond({{ $o->id }}, 'decline')">{{ __('Refuser') }}</button>
             </div>
             @elseif($o->status==='pending')
-            <button class="btn btn-ghost btn-sm" x-on:click="respond({{ $o->id }}, 'withdraw')">Retirer</button>
+            <button class="btn btn-ghost btn-sm" x-on:click="respond({{ $o->id }}, 'withdraw')">{{ __('Retirer') }}</button>
             @endif
         </div>
         @empty
-        <div class="p-6 text-center text-muted text-sm">Vous n'avez fait aucune offre.</div>
+        <div class="p-6 text-center text-muted text-sm">{{ __('Vous n\'avez fait aucune offre.') }}</div>
         @endforelse
     </div>
 </div>

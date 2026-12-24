@@ -7,7 +7,7 @@ import { sound } from './gamekit.js';
 export function startGame(cfg) {
     let net = null, channel = null;
     if (cfg.mode === 'multi') {
-        if (!window.Echo) throw new Error("Connexion temps réel indisponible : impossible de jouer à deux pour l'instant.");
+        if (!window.Echo) throw new Error(trad("Connexion temps réel indisponible : impossible de jouer à deux pour l'instant."));
         channel = window.Echo.private('game.' + cfg.roomId);
         net = {
             isHost: !!cfg.isHost,

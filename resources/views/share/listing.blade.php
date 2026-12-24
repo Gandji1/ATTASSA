@@ -30,11 +30,11 @@
             </div>
 
             <div class="flex flex-wrap gap-2 text-xs">
-                @if($listing->price_negotiable)<span class="badge badge-success">Prix négociable</span>@endif
+                @if($listing->price_negotiable)<span class="badge badge-success">{{ __('Prix négociable') }}</span>@endif
                 @if($etat = $share->condition($listing))<span class="badge badge-muted">{{ ucfirst($etat) }}</span>@endif
                 @if($listing->location_name)<span class="badge badge-muted"><x-icon name="map-pin" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ $listing->location_name }}</span>@endif
-                @if($listing->status === 'sold')<span class="badge badge-danger">Vendu</span>@endif
-                @if($listing->status === 'reserved')<span class="badge badge-warning">Réservé</span>@endif
+                @if($listing->status === 'sold')<span class="badge badge-danger">{{ __('Vendu') }}</span>@endif
+                @if($listing->status === 'reserved')<span class="badge badge-warning">{{ __('Réservé') }}</span>@endif
             </div>
 
             @if($listing->description)
@@ -47,14 +47,14 @@
             </div>
 
             <a href="{{ route('marketplace.show', $listing) }}" class="btn btn-primary w-full">
-                Voir l'annonce sur {{ config('app.name') }}
+                {{ __('Voir l\'annonce sur') }} {{ config('app.name') }}
             </a>
-            <p class="text-xs text-muted text-center">Connectez-vous pour contacter le vendeur ou faire une offre.</p>
+            <p class="text-xs text-muted text-center">{{ __('Connectez-vous pour contacter le vendeur ou faire une offre.') }}</p>
         </div>
     </article>
 
     <div class="card card-body mt-4">
-        <p class="text-sm font-semibold mb-2">Partager cette annonce</p>
+        <p class="text-sm font-semibold mb-2">{{ __('Partager cette annonce') }}</p>
         <x-share-menu :subject="$listing" variant="row" />
     </div>
 </div>

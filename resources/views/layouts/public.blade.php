@@ -16,19 +16,22 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-title" content="{{ config('app.name') }}">
     @stack('head')
+    {{-- Traduction côté navigateur --}}
+    <script>window.trad=function(s){return (window.__LANG&&window.__LANG[s])||s;};</script>
+    @if(app()->getLocale() !== 'fr')<script src="{{ route('i18n.js', app()->getLocale()) }}"></script>@endif
     @vite(['resources/css/app.css','resources/js/app.js'])
 </head>
 <body class="min-h-full" style="background:var(--c-bg)" data-no-install-banner>
     <header class="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between">
-        <a href="/" class="flex items-center gap-2 font-brand text-xl font-extrabold gradient-text-brand"><img src="/icons/icon-192.png" alt="" class="w-8 h-8 rounded-lg">attasa</a>
+        <a href="/" class="flex items-center gap-2 font-brand text-xl font-extrabold gradient-text-brand"><img src="/icons/icon-192.png" alt="" class="w-8 h-8 rounded-lg">{{ __('attasa') }}</a>
         <nav class="flex items-center gap-3 text-sm">
-            @guest<a href="{{ route('auth.login') }}" class="btn-ghost btn-sm">Connexion</a>@endguest
-            @auth<a href="/" class="btn-ghost btn-sm">Retour au site</a>@endauth
+            @guest<a href="{{ route('auth.login') }}" class="btn-ghost btn-sm">{{ __('Connexion') }}</a>@endguest
+            @auth<a href="/" class="btn-ghost btn-sm">{{ __('Retour au site') }}</a>@endauth
         </nav>
     </header>
     <main>@yield('content')</main>
     <footer class="max-w-5xl mx-auto px-4 py-8 text-center text-xs text-muted">
-        <a href="{{ route('terms') }}">Conditions</a> · <a href="{{ route('privacy') }}">Confidentialité</a> · <a href="{{ route('cookies') }}">Cookies</a> · © {{ date('Y') }} {{ config('app.name') }}
+        <a href="{{ route('terms') }}">{{ __('Conditions') }}</a> · <a href="{{ route('privacy') }}">{{ __('Confidentialité') }}</a> · <a href="{{ route('cookies') }}">{{ __('Cookies') }}</a> · © {{ date('Y') }} {{ config('app.name') }}
     </footer>
     @include('partials.cookie-consent')
     @include('partials.pwa')

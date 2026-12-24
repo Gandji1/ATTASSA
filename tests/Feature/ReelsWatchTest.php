@@ -133,7 +133,7 @@ class ReelsWatchTest extends TestCase
         $this->actingAs($a)->postJson('/posts/'.$reel->post_id.'/react', ['type' => 'like'])->assertSuccessful();
         $this->actingAs($a)->postJson('/posts/'.$reel->post_id.'/comments', ['content' => 'Super !'])->assertSuccessful();
         $html = $this->actingAs($a)->get('/reels')->assertOk();
-        $html->assertSee('Commenter')->assertSee('J\'aime', false);
+        $html->assertSee('Commenter')->assertSee('J&#039;aime', false);
         $this->assertSame(1, $reel->post->reactions()->count());
         $this->assertSame(1, $reel->post->allComments()->count());
     }

@@ -7,7 +7,7 @@
 ])
 @php
     $amis   = $friends === null ? ($following && $followsMe) : $friends;
-    $libelle = $following ? ($amis ? 'Amis' : 'Abonné(e)') : ($followsMe ? 'Suivre en retour' : "S'abonner");
+    $libelle = $following ? ($amis ? __('Amis') : __('Abonné(e)')) : ($followsMe ? __('Suivre en retour') : "S'abonner");
 @endphp
 {{-- Bouton unique du réseau : S'abonner / Abonné(e) / Suivre en retour / Amis.
      Il n'y a plus de demande d'ami : deux abonnements croisés font une amitié. --}}

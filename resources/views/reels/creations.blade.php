@@ -2,7 +2,7 @@
 @section('title', 'Vidéos créées à partir de la vidéo de '.$reel->user->full_name)
 @section('content')
 <div class="max-w-xl mx-auto px-4 py-6" data-creations>
-    <a href="{{ $reel->from_post ? route('posts.show', $reel->post_id) : route('reels.show', $reel) }}" class="text-sm text-primary">← La publication d'origine</a>
+    <a href="{{ $reel->from_post ? route('posts.show', $reel->post_id) : route('reels.show', $reel) }}" class="text-sm text-primary">{{ __('← La publication d\'origine') }}</a>
 
     {{-- La vidéo principale d'abord --}}
     <div class="mt-3 rounded-2xl overflow-hidden bg-black mx-auto" data-creations-main style="max-width:30rem">
@@ -12,12 +12,12 @@
         <img src="{{ $reel->user->avatar_url ?? '/images/default-avatar.svg' }}" alt="" class="w-10 h-10 rounded-full object-cover shrink-0">
         <div class="min-w-0">
             <h1 class="text-lg font-bold leading-tight">{{ $total }} vidéo{{ $total > 1 ? 's' : '' }} créée{{ $total > 1 ? 's' : '' }}</h1>
-            <p class="text-sm text-muted truncate">à partir de la vidéo de <b>{{ $reel->user->full_name }}</b>@if($isOwner) (la vôtre)@endif</p>
+            <p class="text-sm text-muted truncate">{{ __('à partir de la vidéo de') }} <b>{{ $reel->user->full_name }}</b>@if($isOwner) (la vôtre)@endif</p>
         </div>
     </div>
 
     <div class="tab-nav my-4 overflow-x-auto">
-        <a href="{{ route('reels.creations', $reel) }}" class="tab-item {{ ! $type ? 'active' : '' }}">Toutes ({{ $total }})</a>
+        <a href="{{ route('reels.creations', $reel) }}" class="tab-item {{ ! $type ? 'active' : '' }}">{{ __('Toutes (') }}{{ $total }})</a>
         @foreach(['duet' => 'Duos', 'stitch' => 'Collages', 'sound' => 'Avec le son', 'reply' => 'Réponses'] as $k => $l)
         <a href="{{ route('reels.creations', [$reel, 'type' => $k]) }}" class="tab-item {{ $type === $k ? 'active' : '' }}">{{ $l }} ({{ (int) ($counts[$k] ?? 0) }})</a>
         @endforeach
@@ -25,8 +25,8 @@
 
     @if($list->isEmpty())
     <div class="card card-body text-center text-muted">
-        <p>Aucune vidéo pour le moment.</p>
-        <a href="{{ route('reels.create', ['mode' => 'duet', $reel->from_post ? 'post' : 'of' => $reel->from_post ? $reel->post_id : $reel->id]) }}" class="btn btn-primary mx-auto mt-3">Soyez le premier : faire un duo</a>
+        <p>{{ __('Aucune vidéo pour le moment.') }}</p>
+        <a href="{{ route('reels.create', ['mode' => 'duet', $reel->from_post ? 'post' : 'of' => $reel->from_post ? $reel->post_id : $reel->id]) }}" class="btn btn-primary mx-auto mt-3">{{ __('Soyez le premier : faire un duo') }}</a>
     </div>
     @else
     <div class="grid grid-cols-4 sm:grid-cols-5 gap-1.5" data-creations-grid>

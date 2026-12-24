@@ -137,7 +137,7 @@ Alpine.store('notifications', {
                     this.count++;
                     this.items.unshift({
                         id:            notif.id || Date.now(),
-                        message:       notif.message || notif.title || 'Nouvelle notification',
+                        message:       notif.message || notif.title || trad('Nouvelle notification'),
                         url:           notif.url || '#',
                         sender_avatar: notif.sender_avatar || '/images/default-avatar.svg',
                         created_at:    'À l\'instant',
@@ -145,7 +145,7 @@ Alpine.store('notifications', {
                     });
                     if (this.items.length > 20) this.items.pop();
                     // Toast
-                    window.toast(notif.message || 'Nouvelle notification', 'info', notif.url);
+                    window.toast(notif.message || trad('Nouvelle notification'), 'info', notif.url);
                 });
         }
     },
@@ -279,12 +279,12 @@ Alpine.store('push', {
     async enable() {
         this.busy = true;
         try {
-            if (await Notification.requestPermission() !== 'granted') { this.later(); window.toast('Notifications non autorisées : vous pourrez les activer dans Paramètres → Notifications.', 'warning'); return; }
+            if (await Notification.requestPermission() !== 'granted') { this.later(); window.toast(trad('Notifications non autorisées : vous pourrez les activer dans Paramètres → Notifications.'), 'warning'); return; }
             await this.subscribe(false);
             this.show = false;
-            window.toast('Notifications activées sur cet appareil', 'success');
+            window.toast(trad('Notifications activées sur cet appareil'), 'success');
         } catch (e) {
-            window.toast("Impossible d'activer les notifications : " + (e.message || e), 'error');
+            window.toast(trad("Impossible d'activer les notifications : ") + (e.message || e), 'error');
         } finally { this.busy = false; }
     },
 
@@ -317,7 +317,7 @@ Alpine.data('audioPlayer', () => ({
         a.addEventListener('pause', () => { this.playing = false; });
         a.addEventListener('ended', () => { this.playing = false; this.started = false; this.current = 0; });
     },
-    toggle() { const a = this.$refs.a; a.paused ? a.play().catch(() => window.toast('Lecture impossible sur cet appareil.', 'error')) : a.pause(); },
+    toggle() { const a = this.$refs.a; a.paused ? a.play().catch(() => window.toast(trad('Lecture impossible sur cet appareil.'), 'error')) : a.pause(); },
     seek(v) { const a = this.$refs.a; if (this.duration) a.currentTime = (v / 100) * this.duration; },
     fmt(t) { t = Math.max(0, Math.floor(t || 0)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); },
 }));
@@ -436,18 +436,18 @@ const REEL_MOTION_CSS = { none: '', zoom_in: 'reel-zoom-in 4s ease-in-out infini
 /** Qualité de la caméra et du montage : hauteur de l'image, débit d'enregistrement (bits/s) et résolution demandée à la caméra. */
 const REEL_QUALITIES = {
     hd:  { label: 'HD 720p',       h: 720,  w: 1280, bps: 4000000 },
-    fhd: { label: 'Full HD 1080p', h: 1080, w: 1920, bps: 8000000 },
+    fhd: { label: trad('Full HD 1080p'), h: 1080, w: 1920, bps: 8000000 },
 };
 /** Polices du texte (auto-hébergées, voir app.css) : [clé, nom affiché, famille CSS, graisse]. */
 const REEL_FONTS = [
     ['sys', 'Standard', 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif', 800], ['poppins', 'Moderne', 'Poppins, sans-serif', 700],
-    ['bebas', 'Affiche', '"Bebas Neue", Impact, sans-serif', 400], ['oswald', 'Titre', 'Oswald, sans-serif', 600], ['playfair', 'Élégant', '"Playfair Display", Georgia, serif', 700],
+    ['bebas', 'Affiche', '"Bebas Neue", Impact, sans-serif', 400], ['oswald', trad('Titre'), 'Oswald, sans-serif', 600], ['playfair', 'Élégant', '"Playfair Display", Georgia, serif', 700],
     ['pacifico', 'Script', 'Pacifico, cursive', 400], ['lobster', 'Rétro', 'Lobster, cursive', 400], ['marker', 'Marqueur', '"Permanent Marker", cursive', 400],
     ['typewriter', 'Machine', '"Special Elite", "Courier New", monospace', 400],
 ];
 /** Animations du texte et des autocollants : entrée, mouvement continu, sortie (rendues par ffmpeg sur la vidéo finale). */
-const REEL_ANIM_IN = [['none', 'Aucune'], ['fade', 'Fondu'], ['slide_up', 'Monte'], ['slide_down', 'Descend'], ['slide_left', 'Vient de droite'], ['slide_right', 'Vient de gauche'], ['pop', 'Rebond'], ['zoom', 'Zoom'], ['write', 'Écriture']];
-const REEL_ANIM_LOOP = [['none', 'Aucun'], ['float', 'Flotte'], ['pulse', 'Pulse'], ['bounce', 'Saute'], ['shake', 'Tremble'], ['wiggle', 'Balance']];
+const REEL_ANIM_IN = [['none', 'Aucune'], ['fade', trad('Fondu')], ['slide_up', 'Monte'], ['slide_down', 'Descend'], ['slide_left', trad('Vient de droite')], ['slide_right', trad('Vient de gauche')], ['pop', 'Rebond'], ['zoom', trad('Zoom')], ['write', 'Écriture']];
+const REEL_ANIM_LOOP = [['none', trad('Aucun')], ['float', 'Flotte'], ['pulse', 'Pulse'], ['bounce', 'Saute'], ['shake', 'Tremble'], ['wiggle', 'Balance']];
 /** Couleurs, styles et autocollants proposés dans le studio de reels (texte et autocollants posés sur la vidéo). */
 const REEL_TEXT_COLORS = ['#ffffff', '#111111', '#ffd60a', '#ff453a', '#ff2d92', '#bf5af2', '#0a84ff', '#30d158', '#ff9f0a'];
 const REEL_STICKERS = ['😂','🤣','😍','🥰','😎','🤩','😭','😱','🥳','🤔','😴','😡','🙏','👏','👍','🔥','❤️','💔','✨','💯','🎉','🎶','🎵','💃','🕺','🙌','💪','👀','🤝','😅','😉','🥺','🤪','😇','🤗','🙈','💥','⭐','🌟','🌈','☀️','🌙','🌹','🍕','🍔','🍺','☕','⚽','🏀','🚗','✈️','📍','💰','🎁','👑','💎','📸','🎬','🇧🇯','🇨🇮','🇸🇳','🇹🇬','🇨🇲','🇧🇫','🇲🇱','🇨🇩','🇬🇦','🇳🇪','🇬🇳','🇲🇦'];
@@ -478,7 +478,7 @@ Alpine.data('reelStudio', (cfg) => withTrim({
     get isStitch() { return this.cfg.mode === 'stitch'; },
     get isSound() { return this.cfg.mode === 'sound'; },
     // ── Musique de fond (sélecteur du studio, comme sur TikTok) ──
-    music: cfg.soundId ? { id: cfg.soundId, title: cfg.soundTitle || 'Son choisi', artist: cfg.soundArtist || '' } : null,
+    music: cfg.soundId ? { id: cfg.soundId, title: cfg.soundTitle || trad('Son choisi'), artist: cfg.soundArtist || '' } : null,
     picker: { open: false, tab: 'trend', q: '', items: [], loading: false, playing: 0, err: '' },
     async openPicker() { this.picker.open = true; await this.loadSounds(); },
     closePicker() { this.stopPreviewSound(); this.picker.open = false; },
@@ -488,7 +488,7 @@ Alpine.data('reelStudio', (cfg) => withTrim({
             const r = await fetch('/sounds/pick?tab=' + encodeURIComponent(this.picker.tab) + '&q=' + encodeURIComponent(this.picker.q), { headers: { 'Accept': 'application/json' } });
             if (!r.ok) throw new Error();
             this.picker.items = (await r.json()).sounds || [];
-        } catch { this.picker.items = []; this.picker.err = 'Impossible de charger les sons pour le moment.'; }
+        } catch { this.picker.items = []; this.picker.err = trad('Impossible de charger les sons pour le moment.'); }
         this.picker.loading = false;
     },
     setPickerTab(t) { this.picker.tab = t; this.loadSounds(); },
@@ -560,7 +560,7 @@ Alpine.data('reelStudio', (cfg) => withTrim({
     addReplyBubble() {
         const r = this.cfg.reply; if (!r || this._bubbleDone) return;
         this._bubbleDone = true;
-        this.overlays.push({ id: ++this._ovId, kind: 'bubble', text: r.text, label: 'Réponse à ' + r.name, avatar: r.avatar || '', initial: r.initial || '', color: '#ffffff', style: 'plain', size: 4.4, x: 50, y: 15, rot: 0, a: 0, b: 100 });
+        this.overlays.push({ id: ++this._ovId, kind: 'bubble', text: r.text, label: trad('Réponse à ') + r.name, avatar: r.avatar || '', initial: r.initial || '', color: '#ffffff', style: 'plain', size: 4.4, x: 50, y: 15, rot: 0, a: 0, b: 100 });
     },
     /** Proportions de l'image finale : toile 404×720 pour un duo ou un collage, sinon celles de la vidéo. */
     get frameAspect() { return this.fixedCanvas ? (this.isLand ? 16 / 9 : 404 / 720) : (this.vidAspect > 0.2 && this.vidAspect < 5 ? this.vidAspect : 9 / 16); },
@@ -605,7 +605,7 @@ Alpine.data('reelStudio', (cfg) => withTrim({
         return { ...t, textShadow: '0 1px 4px rgba(0,0,0,.7)' };
     },
     _ovNew(kind, text) {
-        if (this.overlays.length >= REEL_MAX_OVERLAYS) { this.err = 'Dix éléments au maximum sur une vidéo.'; return null; }
+        if (this.overlays.length >= REEL_MAX_OVERLAYS) { this.err = trad('Dix éléments au maximum sur une vidéo.'); return null; }
         this.err = '';
         const o = { id: ++this._ovId, kind, text, color: '#ffffff', style: 'outline', font: 'sys', animIn: 'none', animOut: 'none', animLoop: 'none', pin: '', ploop: '', size: kind === 'emoji' ? 20 : 8, x: 50, y: kind === 'emoji' ? 45 : 40, rot: 0, a: 0, b: 100 };
         this.overlays.push(o); this.sel = o.id; return o;
@@ -772,7 +772,7 @@ Alpine.data('reelStudio', (cfg) => withTrim({
     // ── Capture : caméra ──
     async openCamera() {
         this.err = '';
-        if (!this.recSupported) { this.cam.state = 'error'; this.cam.error = "Cet appareil ou ce navigateur ne permet pas l'enregistrement. Utilisez « Importer une vidéo »."; return; }
+        if (!this.recSupported) { this.cam.state = 'error'; this.cam.error = trad("Cet appareil ou ce navigateur ne permet pas l'enregistrement. Utilisez « Importer une vidéo »."); return; }
         await this.startStream();
     },
     async startStream() {
@@ -805,10 +805,10 @@ Alpine.data('reelStudio', (cfg) => withTrim({
             this.cam.state = 'error';
             const n = e?.name || '';
             this.cam.error = n === 'NotAllowedError' || n === 'SecurityError'
-                ? "L'accès à la caméra est refusé. Autorisez-le dans les réglages du navigateur (icône à gauche de l'adresse), puis réessayez."
-                : n === 'NotFoundError' || n === 'OverconstrainedError' ? 'Aucune caméra détectée sur cet appareil.'
-                : n === 'NotReadableError' ? 'La caméra est déjà utilisée par une autre application.'
-                : "Impossible de démarrer la caméra (" + (e?.message || n || 'erreur inconnue') + ').';
+                ? trad("L'accès à la caméra est refusé. Autorisez-le dans les réglages du navigateur (icône à gauche de l'adresse), puis réessayez.")
+                : n === 'NotFoundError' || n === 'OverconstrainedError' ? trad('Aucune caméra détectée sur cet appareil.')
+                : n === 'NotReadableError' ? trad('La caméra est déjà utilisée par une autre application.')
+                : trad("Impossible de démarrer la caméra (") + (e?.message || n || 'erreur inconnue') + ').';
         }
     },
     /** Lampe torche et zoom : seulement si la caméra de l'appareil les propose (surtout la caméra arrière des téléphones Android). */
@@ -857,7 +857,7 @@ Alpine.data('reelStudio', (cfg) => withTrim({
         this._mime = list.find(m => MediaRecorder.isTypeSupported(m)) || '';
         try {
             this._mr = new MediaRecorder(this._stream, { ...(this._mime ? { mimeType: this._mime } : {}), audioBitsPerSecond: 128000, videoBitsPerSecond: REEL_QUALITIES[this.quality].bps });
-        } catch (e) { this.cam.state = 'error'; this.cam.error = "Ce navigateur ne sait pas enregistrer. Utilisez « Importer une vidéo »."; return; }
+        } catch (e) { this.cam.state = 'error'; this.cam.error = trad("Ce navigateur ne sait pas enregistrer. Utilisez « Importer une vidéo »."); return; }
         this._mr.ondataavailable = ev => { if (ev.data && ev.data.size) this._chunks.push(ev.data); };
         this._mr.onstop = () => this.finishRec();
         this._mr.start(1000);
@@ -895,7 +895,7 @@ Alpine.data('reelStudio', (cfg) => withTrim({
         const ext = mime.includes('mp4') ? 'mp4' : 'webm';
         const blob = new Blob(this._chunks, { type: mime }); this._chunks = [];
         this.stopStream(); this.cam.state = 'idle';
-        if (!blob.size) { this.cam.state = 'error'; this.cam.error = "L'enregistrement est vide, recommencez."; return; }
+        if (!blob.size) { this.cam.state = 'error'; this.cam.error = trad("L'enregistrement est vide, recommencez."); return; }
         const stamp = new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '');
         this.setClip(new File([blob], 'reel-' + stamp + '.' + ext, { type: mime }), this.cam.secs);
     },
@@ -904,8 +904,8 @@ Alpine.data('reelStudio', (cfg) => withTrim({
     pickFile(e) {
         const f = e.target.files?.[0]; if (!f) return;
         this.err = '';
-        if (!/^video\//.test(f.type) && !/\.(mp4|mov|webm)$/i.test(f.name)) { this.err = 'Choisissez une vidéo MP4, MOV ou WebM.'; return; }
-        if (f.size > 200 * 1024 * 1024) { this.err = 'Cette vidéo dépasse 200 Mo.'; return; }
+        if (!/^video\//.test(f.type) && !/\.(mp4|mov|webm)$/i.test(f.name)) { this.err = trad('Choisissez une vidéo MP4, MOV ou WebM.'); return; }
+        if (f.size > 200 * 1024 * 1024) { this.err = trad('Cette vidéo dépasse 200 Mo.'); return; }
         this.setClip(f, 0);
     },
     setClip(file, secs) {
@@ -939,11 +939,11 @@ Alpine.data('reelStudio', (cfg) => withTrim({
 
     // ── Publication ──
     async submit(el) {
-        if (!this.file) { this.err = 'Filmez ou importez une vidéo.'; return; }
-        if (this.finalSecs > 180) { this.err = 'Le reel dépasse 3 minutes : raccourcissez-le avec la barre de découpe.'; return; }
+        if (!this.file) { this.err = trad('Filmez ou importez une vidéo.'); return; }
+        if (this.finalSecs > 180) { this.err = trad('Le reel dépasse 3 minutes : raccourcissez-le avec la barre de découpe.'); return; }
         this.envoi = true; this.err = ''; this.sendPct = 0; this.stopPreview(); this.dropEmpty(); this.sel = null;
         let ovs = [];
-        try { ovs = await this.renderOverlays(); } catch (e) { this.err = 'Impossible de préparer les textes et autocollants : ' + (e?.message || 'erreur'); this.envoi = false; return; }
+        try { ovs = await this.renderOverlays(); } catch (e) { this.err = trad('Impossible de préparer les textes et autocollants : ') + (e?.message || 'erreur'); this.envoi = false; return; }
         const fd = new FormData(el);
         ovs.forEach(v => {
             fd.append('ov_img[]', v.blob, 'texte.png'); fd.append('ov_start[]', v.a); fd.append('ov_end[]', v.b); fd.append('ov_cx[]', v.cx.toFixed(2)); fd.append('ov_cy[]', v.cy.toFixed(2));
@@ -994,7 +994,7 @@ Alpine.data('soundAdd', (cfg) => ({
         if (!navigator.mediaDevices || !window.MediaRecorder) { this.recErr = 'Votre navigateur ne permet pas l\'enregistrement. Importez plutôt un fichier.'; return; }
         try {
             this._stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true } });
-        } catch (e) { this.recErr = 'Le micro est inaccessible : autorisez-le dans votre navigateur puis réessayez.'; return; }
+        } catch (e) { this.recErr = trad('Le micro est inaccessible : autorisez-le dans votre navigateur puis réessayez.'); return; }
         const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'].find(m => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) || '';
         this._chunks = [];
         this._mr = new MediaRecorder(this._stream, mime ? { mimeType: mime } : undefined);
@@ -1007,7 +1007,7 @@ Alpine.data('soundAdd', (cfg) => ({
             if (blob.size < 500) { this.recErr = 'Rien n\'a été enregistré : réessayez.'; return; }
             this.file = new File([blob], 'enregistrement.' + ext, { type });
             this.recUrl = URL.createObjectURL(blob);
-            if (!this.title) this.title = 'Mon enregistrement';
+            if (!this.title) this.title = trad('Mon enregistrement');
         };
         this.file = null; this.recUrl = ''; this.recSecs = 0; this.rec = true;
         this._mr.start(1000);
@@ -1017,8 +1017,8 @@ Alpine.data('soundAdd', (cfg) => ({
     resetRec() { this.file = null; this.recUrl = ''; this.recSecs = 0; },
     submit() {
         this.err = '';
-        if (!this.file) { this.err = 'Choisissez un fichier ou faites un enregistrement.'; return; }
-        if (!this.title.trim()) { this.err = 'Donnez un titre à votre son.'; return; }
+        if (!this.file) { this.err = trad('Choisissez un fichier ou faites un enregistrement.'); return; }
+        if (!this.title.trim()) { this.err = trad('Donnez un titre à votre son.'); return; }
         if (this.visibility === 'public' && !this.rights) { this.err = 'Pour partager un son avec tout le monde, confirmez que vous avez le droit de l\'utiliser.'; return; }
         const fd = new FormData();
         fd.set('file', this.file, this.file.name); fd.set('title', this.title.trim()); fd.set('artist', this.artist.trim());
@@ -1056,16 +1056,16 @@ Alpine.data('soundRow', (cfg) => ({
     save(data) { return window.act(cfg.url, 'PUT', data); },
     async rename() {
         const t = this.draft.trim(); if (!t || t === this.title) { this.edit = false; return; }
-        try { await this.save({ title: t }); this.title = t; this.edit = false; toast('Titre modifié'); } catch (e) {}
+        try { await this.save({ title: t }); this.title = t; this.edit = false; toast(trad('Titre modifié')); } catch (e) {}
     },
     async toggleVis() {
         const to = this.visibility === 'public' ? 'private' : 'public';
         if (to === 'public' && !confirm('Partager ce son avec tout le monde ? Confirmez que vous avez le droit de l\'utiliser (c\'est votre voix, votre création, ou un son libre de droits).')) return;
-        try { await this.save({ visibility: to, rights: to === 'public' ? 1 : 0 }); this.visibility = to; toast(to === 'public' ? 'Son partagé' : 'Son rendu privé'); } catch (e) {}
+        try { await this.save({ visibility: to, rights: to === 'public' ? 1 : 0 }); this.visibility = to; toast(to === 'public' ? trad('Son partagé') : trad('Son rendu privé')); } catch (e) {}
     },
     async remove() {
-        if (!confirm('Supprimer ce son ? Les reels déjà publiés avec ce son ne changent pas.')) return;
-        try { await window.act(cfg.url, 'DELETE'); this.gone = true; toast('Son supprimé'); } catch (e) {}
+        if (!confirm(trad('Supprimer ce son ? Les reels déjà publiés avec ce son ne changent pas.'))) return;
+        try { await window.act(cfg.url, 'DELETE'); this.gone = true; toast(trad('Son supprimé')); } catch (e) {}
     },
 }));
 
@@ -1118,7 +1118,7 @@ Alpine.data('createPost', () => withTrim({
     // orient : portrait ou paysage (retenu ; par défaut portrait sur téléphone, paysage sur ordinateur) ; aspect : proportions réelles de ce que filme la caméra
     rec: { mode: '', state: 'idle', max: 60, secs: 0, facing: 'user', error: '', aspect: 0, torch: false, hasTorch: false, zoom: 1, zoomMin: 1, zoomMax: 1, zoomStep: 0.1, grid: false, count: 0, delay: Number(localStorage.getItem('postRecDelay') ?? 0) || 0, orient: (() => { try { const o = localStorage.getItem('postRecOrient'); if (o === 'portrait' || o === 'landscape') return o; } catch {} return window.matchMedia && matchMedia('(pointer:coarse)').matches ? 'portrait' : 'landscape'; })() },
     _stream: null, _mr: null, _chunks: [], _timer: null, _mime: '',
-    durations: [{ s: 30, l: '30 s' }, { s: 60, l: '1 min' }, { s: 180, l: '3 min' }, { s: 300, l: '5 min' }, { s: 600, l: '10 min' }],
+    durations: [{ s: 30, l: '30 s' }, { s: 60, l: '1 min' }, { s: 180, l: '3 min' }, { s: 300, l: '5 min' }, { s: 600, l: trad('10 min') }],
 
     init() {
         // On quitte l'onglet vidéo/audio : la caméra et le micro sont coupés (voyant éteint)
@@ -1159,9 +1159,9 @@ Alpine.data('createPost', () => withTrim({
         Object.assign(this.mention, { q, start: pos - q.length - 1, idx: 0 });
         const pub = this.privacy === 'public';
         const groupes = [
-            { word: 'amis', label: 'Vos amis', hint: 'Prévient tous vos amis', group: true },
-            ...(pub ? [{ word: 'abonnes', label: 'Vos abonnés', hint: 'Prévient les personnes qui vous suivent', group: true },
-                      { word: 'public', label: 'Tout le monde · à la une', hint: 'Met la publication à la une et prévient amis et abonnés', group: true }] : []),
+            { word: 'amis', label: trad('Vos amis'), hint: trad('Prévient tous vos amis'), group: true },
+            ...(pub ? [{ word: 'abonnes', label: trad('Vos abonnés'), hint: trad('Prévient les personnes qui vous suivent'), group: true },
+                      { word: 'public', label: trad('Tout le monde · à la une'), hint: trad('Met la publication à la une et prévient amis et abonnés'), group: true }] : []),
         ].filter(g => g.word.startsWith(q));
         this.mention.items = groupes;
         this.mention.open = groupes.length > 0;
@@ -1223,7 +1223,7 @@ Alpine.data('createPost', () => withTrim({
         if (this.tab === 'audio' || this.tab === 'video') { this.stopMedia(); newFiles = newFiles.slice(0, 1); this.files = []; }
         const lim = window.__mediaLimits || { image: 10, video: 300, files: 10 };
         const trop = newFiles.filter(f => f.size > (f.type.startsWith('image/') ? lim.image : lim.video) * 1048576);
-        if (trop.length) { window.toast?.(`${trop.length > 1 ? 'Fichiers trop lourds' : 'Fichier trop lourd'} (maximum ${lim.image} Mo pour une image, ${lim.video} Mo pour une vidéo ou un audio).`, 'error'); newFiles = newFiles.filter(f => !trop.includes(f)); if (!newFiles.length) return; }
+        if (trop.length) { window.toast?.(`${trop.length > 1 ? trad('Fichiers trop lourds') : trad('Fichier trop lourd')} (maximum ${lim.image} Mo pour une image, ${lim.video} Mo pour une vidéo ou un audio).`, 'error'); newFiles = newFiles.filter(f => !trop.includes(f)); if (!newFiles.length) return; }
         this.files = [...this.files, ...newFiles].slice(0, lim.files);
         this.previews = this.files.map(f => ({ url: '', type: this.isAudioFile(f) ? 'audio' : (f.type || 'image/jpeg'), name: f.name, size: f.size }));
         this.files.forEach((f, i) => {
@@ -1250,7 +1250,7 @@ Alpine.data('createPost', () => withTrim({
     onCoverChange(e) {
         const f = e.target.files?.[0];
         if (!f) return;
-        if (!f.type.startsWith('image/')) { window.toast('La pochette doit être une image (JPG, PNG, WebP).', 'error'); return; }
+        if (!f.type.startsWith('image/')) { window.toast(trad('La pochette doit être une image (JPG, PNG, WebP).'), 'error'); return; }
         this.cover = f;
         this.coverUrl = URL.createObjectURL(f);
         try { e.target.value = ''; } catch {}
@@ -1277,7 +1277,7 @@ Alpine.data('createPost', () => withTrim({
         this.removeAllFiles();
         if (!this.recSupported) {
             this.rec.state = 'error';
-            this.rec.error = "Cet appareil ou ce navigateur ne permet pas l'enregistrement. Utilisez « Choisir un fichier ».";
+            this.rec.error = trad("Cet appareil ou ce navigateur ne permet pas l'enregistrement. Utilisez « Choisir un fichier ».");
             return;
         }
         await this.startStream();
@@ -1310,12 +1310,12 @@ Alpine.data('createPost', () => withTrim({
             this.rec.state = 'error';
             const n = e?.name || '';
             this.rec.error = n === 'NotAllowedError' || n === 'SecurityError'
-                ? (video ? "L'accès à la caméra et au micro est refusé. Autorisez-le dans les réglages du navigateur (icône à gauche de l'adresse), puis réessayez."
-                         : "L'accès au micro est refusé. Autorisez-le dans les réglages du navigateur, puis réessayez.")
+                ? (video ? trad("L'accès à la caméra et au micro est refusé. Autorisez-le dans les réglages du navigateur (icône à gauche de l'adresse), puis réessayez.")
+                         : trad("L'accès au micro est refusé. Autorisez-le dans les réglages du navigateur, puis réessayez."))
                 : n === 'NotFoundError' || n === 'OverconstrainedError'
-                    ? (video ? 'Aucune caméra ou aucun micro détecté sur cet appareil.' : 'Aucun micro détecté sur cet appareil.')
-                    : n === 'NotReadableError' ? 'La caméra ou le micro est déjà utilisé par une autre application.'
-                    : "Impossible de démarrer l'enregistrement (" + (e?.message || n || 'erreur inconnue') + ').';
+                    ? (video ? trad('Aucune caméra ou aucun micro détecté sur cet appareil.') : trad('Aucun micro détecté sur cet appareil.'))
+                    : n === 'NotReadableError' ? trad('La caméra ou le micro est déjà utilisé par une autre application.')
+                    : trad("Impossible de démarrer l'enregistrement (") + (e?.message || n || 'erreur inconnue') + ').';
         }
     },
 
@@ -1387,7 +1387,7 @@ Alpine.data('createPost', () => withTrim({
                 ...(video ? { videoBitsPerSecond: 1200000 } : {}),
             });
         } catch (e) {
-            this.rec.state = 'error'; this.rec.error = "Ce navigateur ne sait pas enregistrer dans ce format. Utilisez « Choisir un fichier »."; return;
+            this.rec.state = 'error'; this.rec.error = trad("Ce navigateur ne sait pas enregistrer dans ce format. Utilisez « Choisir un fichier »."); return;
         }
         this._mr.ondataavailable = ev => { if (ev.data && ev.data.size) this._chunks.push(ev.data); };
         this._mr.onstop = () => this.finishRec();
@@ -1414,7 +1414,7 @@ Alpine.data('createPost', () => withTrim({
         const blob = new Blob(this._chunks, { type: mime });
         this._chunks = [];
         this.stopStream();
-        if (!blob.size) { this.rec.state = 'error'; this.rec.error = "L'enregistrement est vide, recommencez."; return; }
+        if (!blob.size) { this.rec.state = 'error'; this.rec.error = trad("L'enregistrement est vide, recommencez."); return; }
         const d = new Date();
         const stamp = d.toISOString().slice(0, 19).replace(/[-:T]/g, '');
         const file = new File([blob], (video ? 'video-' : 'vocal-') + stamp + '.' + ext, { type: mime });
@@ -1472,7 +1472,7 @@ Alpine.data('createPost', () => withTrim({
                 for (const [name, value] of fd.entries()) parts.push({ name, value, filename: value instanceof File ? value.name : undefined });
                 await window.outbox.enqueue({ url: '/posts', method: 'POST', form: parts, kind: 'post',
                     label: 'Publication', meta: { preview: (this.content || '').slice(0, 60), files: this.files.length } });
-                window.toast('Hors ligne : votre publication partira dès le retour de la connexion.', 'info');
+                window.toast(trad('Hors ligne : votre publication partira dès le retour de la connexion.'), 'info');
                 this.close();
                 return;
             }
@@ -1485,9 +1485,9 @@ Alpine.data('createPost', () => withTrim({
                 // Accept: application/json ci-dessus => Laravel renvoie 422 + JSON
                 // au lieu d'une redirection 302 muette.
                 const err = await r.json().catch(() => ({}));
-                throw new Error(err.message || 'Erreur serveur');
+                throw new Error(err.message || trad('Erreur serveur'));
             }
-            window.toast(window.t('post_published') || 'Publication publiée !', 'success');
+            window.toast(window.t('post_published') || trad('Publication publiée !'), 'success');
             this.close();
             // Injecter en haut du feed si présent
             const feed = document.getElementById('feed-list');
@@ -1500,7 +1500,7 @@ Alpine.data('createPost', () => withTrim({
                 setTimeout(() => location.reload(), 500);
             }
         } catch (err) {
-            window.toast(err.message || 'Erreur lors de la publication', 'error');
+            window.toast(err.message || trad('Erreur lors de la publication'), 'error');
         } finally {
             this.loading = false;
         }
@@ -1564,12 +1564,12 @@ Alpine.data('followButton', (userId, following, followsMe, friends) => ({
     amis: friends,
     busy: false,
     get label() {
-        if (this.suivi) return this.amis ? 'Amis' : 'Abonné(e)';
-        return this.meSuit ? 'Suivre en retour' : "S'abonner";
+        if (this.suivi) return this.amis ? trad('Amis') : trad('Abonné(e)');
+        return this.meSuit ? trad('Suivre en retour') : trad("S'abonner");
     },
     async toggle() {
         if (this.busy) return;
-        if (this.suivi && !confirm(this.amis ? 'Vous ne serez plus amis. Continuer ?' : 'Se désabonner ?')) return;
+        if (this.suivi && !confirm(this.amis ? trad('Vous ne serez plus amis. Continuer ?') : trad('Se désabonner ?'))) return;
         this.busy = true;
         const avant = this.suivi;
         try {
@@ -1580,9 +1580,9 @@ Alpine.data('followButton', (userId, following, followsMe, friends) => ({
             // Met à jour le compteur affiché sur la page du profil, s'il y est
             const c = document.querySelector(`[data-followers-count="${userId}"]`);
             if (c && d.followers_count !== undefined) c.textContent = d.followers_count;
-            if (!avant) window.toast?.(d.friends ? 'Vous êtes maintenant amis' : 'Abonnement enregistré', 'success');
+            if (!avant) window.toast?.(d.friends ? trad('Vous êtes maintenant amis') : trad('Abonnement enregistré'), 'success');
         } catch (e) {
-            window.toast?.(e?.message || 'Action impossible', 'error');
+            window.toast?.(e?.message || trad('Action impossible'), 'error');
         }
         this.busy = false;
     },
@@ -1653,8 +1653,8 @@ Alpine.data('reactions', (postId, initialType, initialCount) => ({
             try {
                 await window.outbox.enqueue({ url: `/posts/${this.postId}/react`, method: 'POST', json: { type },
                     kind: 'reaction', label: 'Réaction', meta: { postId: this.postId, type: next }, replaceKey: `reaction:${this.postId}` });
-                window.toast?.('Hors ligne : votre réaction partira dès le retour de la connexion.', 'info');
-            } catch { this.myReaction = prev; window.toast?.('Réaction impossible', 'error'); }
+                window.toast?.(trad('Hors ligne : votre réaction partira dès le retour de la connexion.'), 'info');
+            } catch { this.myReaction = prev; window.toast?.(trad('Réaction impossible'), 'error'); }
             return;
         }
         try {
@@ -1668,7 +1668,7 @@ Alpine.data('reactions', (postId, initialType, initialCount) => ({
             this.pending = false;
             this.counts = { total: d.total ?? 0, ...(d.counts || {}) };
             this.$dispatch('reactions-changed', { postId: this.postId, total: d.total ?? 0 });
-        } catch { this.myReaction = prev; window.toast?.('Réaction impossible', 'error'); }
+        } catch { this.myReaction = prev; window.toast?.(trad('Réaction impossible'), 'error'); }
     },
 }));
 
@@ -1684,7 +1684,7 @@ window.richText = function(text) {
         .replace(/(^|[^\w&])#([\p{L}\p{N}_]{1,60})/gu, (m, pre, t) => `${pre}<a href="/hashtag/${t.toLowerCase()}" class="text-primary hover:underline">#${t}</a>`)
         .replace(/(^|[^\w@])@([A-Za-z0-9._]{3,50})/g, (m, pre, n) => {
             const nom = n.replace(/\.+$/, '');
-            if (window.MENTION_GROUPS.includes(nom.toLowerCase())) return `${pre}<span class="mention-group" title="Mention de groupe">@${nom}</span>${n.slice(nom.length)}`;
+            if (window.MENTION_GROUPS.includes(nom.toLowerCase())) return `${pre}<span class="mention-group" title=trad("Mention de groupe")>@${nom}</span>${n.slice(nom.length)}`;
             return `${pre}<a href="/${nom}" class="text-primary font-medium hover:underline">@${n}</a>`;
         })
     ).join('').replace(/\n/g, '<br>');
@@ -1788,7 +1788,7 @@ Alpine.data('commentThread', (postId, meId, total, canComment) => ({
                 this.items.unshift(this.pendingRow(content, 'pending-' + Date.now()));
                 this.text = ''; this.total++;
                 this.$dispatch('comments-changed', { postId: this.postId, total: this.total });
-                window.toast?.('Hors ligne : votre commentaire partira dès le retour de la connexion.', 'info');
+                window.toast?.(trad('Hors ligne : votre commentaire partira dès le retour de la connexion.'), 'info');
                 return;
             }
             const c = await window.act(`/posts/${this.postId}/comments`, 'POST', { content });
@@ -1854,7 +1854,7 @@ Alpine.data('commentThread', (postId, meId, total, canComment) => ({
     },
 
     async remove(c) {
-        if (!confirm('Supprimer ce commentaire ?')) return;
+        if (!confirm(trad('Supprimer ce commentaire ?'))) return;
         await window.act(`/comments/${c.id}`, 'DELETE');
         const f = this.find(c.id);
         if (!f) return;
@@ -1904,7 +1904,7 @@ Alpine.data('postManager', (init) => ({
     async saveEdit() {
         if (this.saving) return;
         if (this.privacy === 'custom' && !this.selLists.length && !this.selExcept.length) {
-            return window.toast('Choisissez au moins une liste pour une audience personnalisée', 'warning');
+            return window.toast(trad('Choisissez au moins une liste pour une audience personnalisée'), 'warning');
         }
         this.saving = true;
         try {
@@ -1917,7 +1917,7 @@ Alpine.data('postManager', (init) => ({
             this.editedAt = new Date().toISOString();
             this.editOpen = false;
             this.$dispatch('post-updated', { content: this.content, privacy: this.privacy, commentsDisabled: this.commentsDisabled, reactionsDisabled: this.reactionsDisabled });
-            window.toast('Publication modifiée', 'success');
+            window.toast(trad('Publication modifiée'), 'success');
         } finally { this.saving = false; }
     },
 
@@ -1927,7 +1927,7 @@ Alpine.data('postManager', (init) => ({
         try {
             await window.act(`/posts/${this.postId}/share`, 'POST', { message: this.shareText || null, privacy: this.sharePrivacy });
             this.shareOpen = false; this.shareText = '';
-            window.toast('Publication partagée sur votre profil', 'success');
+            window.toast(trad('Publication partagée sur votre profil'), 'success');
         } finally { this.saving = false; }
     },
 
@@ -1946,31 +1946,31 @@ Alpine.data('postManager', (init) => ({
                 headers: { Accept: 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]')?.content || '' },
             });
             const d = await r.json().catch(() => ({}));
-            if (!r.ok) throw new Error(d.message || "Le partage n'a pas abouti");
+            if (!r.ok) throw new Error(d.message || trad("Le partage n'a pas abouti"));
             this.showShareMenu = false;
-            window.toast('Partagée dans votre story', 'success');
+            window.toast(trad('Partagée dans votre story'), 'success');
         } catch (e) {
-            window.toast(e.message || 'Réseau indisponible', 'error');
+            window.toast(e.message || trad('Réseau indisponible'), 'error');
         } finally { this.saving = false; }
     },
 
     async remove() {
-        if (!confirm('Supprimer définitivement cette publication ?')) return;
+        if (!confirm(trad('Supprimer définitivement cette publication ?'))) return;
         await window.act(`/posts/${this.postId}`, 'DELETE');
         document.getElementById(`post-${this.postId}`)?.remove();
-        window.toast('Publication supprimée', 'success');
+        window.toast(trad('Publication supprimée'), 'success');
     },
 
     async toggleSave() {
         const d = await window.act(`/posts/${this.postId}/save`, this.saved ? 'DELETE' : 'POST');
         this.saved = !!d.saved;
-        window.toast(this.saved ? 'Ajoutée à vos favoris ⭐' : 'Retirée de vos favoris', 'success');
+        window.toast(this.saved ? trad('Ajoutée à vos favoris ⭐') : trad('Retirée de vos favoris'), 'success');
     },
 
     async hide() {
         await window.act(`/posts/${this.postId}/hide`, 'POST');
         document.getElementById(`post-${this.postId}`)?.remove();
-        window.toast('Publication masquée', 'success');
+        window.toast(trad('Publication masquée'), 'success');
     },
 }));
 
@@ -2047,7 +2047,7 @@ Alpine.data('messenger', (convId, meId, isGroup = false) => ({
         try {
             this._flux = await navigator.mediaDevices.getUserMedia({ audio: true });
         } catch (e) {
-            this.voc.erreur = "Micro indisponible : autorisez l'accès au micro dans votre navigateur.";
+            this.voc.erreur = trad("Micro indisponible : autorisez l'accès au micro dans votre navigateur.");
             window.toast?.(this.voc.erreur, 'error');
             return;
         }
@@ -2085,7 +2085,7 @@ Alpine.data('messenger', (convId, meId, isGroup = false) => ({
             const blob = new Blob(this._bouts, { type });
             this._bouts = [];
             this._vocFermer();
-            if (!blob.size || secondes < 1) { window.toast?.('Message vocal trop court.', 'error'); return; }
+            if (!blob.size || secondes < 1) { window.toast?.(trad('Message vocal trop court.'), 'error'); return; }
             const fichier = new File([blob], `vocal-${Date.now()}.${ext}`, { type });
             this.attachments = [fichier];
             await this.send({ duration: secondes, type: 'audio' });
@@ -2113,7 +2113,7 @@ Alpine.data('messenger', (convId, meId, isGroup = false) => ({
                 if (files[i]) fd.append('attachments[]', files[i]);
                 if (i === 0) Object.entries(extras).forEach(([k, v]) => fd.append(k, v));
                 const r = await fetch('/messages', { method: 'POST', headers: this.headers(false), body: fd });
-                if (!r.ok) { window.toast?.('Message non envoyé', 'error'); break; }
+                if (!r.ok) { window.toast?.(trad('Message non envoyé'), 'error'); break; }
                 this.push(await r.json());
             }
             this.newMessage = ''; this.attachments = []; this.replyTo = null;
@@ -2240,7 +2240,7 @@ Alpine.data('imageEditor', () => ({
     get scale() { return this.img ? Math.max(this.fw / this.iw, this.fh / this.ih) * this.zoom : 1; },
     show(d) {
         this.kind = d.kind; this.field = d.kind === 'cover' ? 'cover' : 'avatar';
-        this.title = d.title || (d.kind === 'cover' ? 'Photo de couverture' : 'Photo de profil');
+        this.title = d.title || (d.kind === 'cover' ? trad('Photo de couverture') : trad('Photo de profil'));
         this.url = d.url; this.removeUrl = d.removeUrl || ''; this.hasImage = !!d.hasImage;
         this.img = null; this.err = ''; this.zoom = 1; this.busy = false; this.open = true;
         this.$nextTick(() => this.measure());
@@ -2249,12 +2249,12 @@ Alpine.data('imageEditor', () => ({
     measure() { const f = this.$refs.frame; if (!f) return; this.fw = f.clientWidth; this.fh = Math.round(this.fw / this.aspect); },
     pick(e) {
         const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
-        if (!/^image\//.test(f.type)) { this.err = 'Choisissez une image (JPG, PNG ou WebP).'; return; }
-        if (f.size > 12 * 1024 * 1024) { this.err = 'Cette image dépasse 12 Mo.'; return; }
+        if (!/^image\//.test(f.type)) { this.err = trad('Choisissez une image (JPG, PNG ou WebP).'); return; }
+        if (f.size > 12 * 1024 * 1024) { this.err = trad('Cette image dépasse 12 Mo.'); return; }
         this.err = '';
         const im = new Image();
         im.onload = () => { this.measure(); this.iw = im.naturalWidth; this.ih = im.naturalHeight; this.img = im; this.zoom = 1; this.center(); };
-        im.onerror = () => { this.err = "Impossible de lire cette image."; };
+        im.onerror = () => { this.err = trad("Impossible de lire cette image."); };
         im.src = URL.createObjectURL(f);
     },
     center() { this.x = (this.fw - this.iw * this.scale) / 2; this.y = (this.fh - this.ih * this.scale) / 2; this.clamp(); },
@@ -2283,22 +2283,22 @@ Alpine.data('imageEditor', () => ({
             const fd = new FormData(); fd.append(this.field, blob, this.field + '.jpg');
             const r = await fetch(this.url, { method: 'POST', headers: { 'X-CSRF-TOKEN': window.csrfToken, 'Accept': 'application/json' }, body: fd });
             const d = await r.json().catch(() => ({}));
-            if (!r.ok) { this.err = d.message || (d.errors ? Object.values(d.errors)[0][0] : "L'envoi a échoué, réessayez."); this.busy = false; return; }
+            if (!r.ok) { this.err = d.message || (d.errors ? Object.values(d.errors)[0][0] : trad("L'envoi a échoué, réessayez.")); this.busy = false; return; }
             this.apply(d[this.isCover ? 'cover_url' : 'avatar_url']);
-            toast(this.isCover ? 'Photo de couverture mise à jour' : 'Photo de profil mise à jour', 'success');
+            toast(this.isCover ? trad('Photo de couverture mise à jour') : trad('Photo de profil mise à jour'), 'success');
             this.close();
-        } catch (e) { this.err = "L'envoi a échoué, réessayez."; }
+        } catch (e) { this.err = trad("L'envoi a échoué, réessayez."); }
         this.busy = false;
     },
     async remove() {
-        if (!this.removeUrl || this.busy || !confirm('Supprimer cette photo ?')) return;
+        if (!this.removeUrl || this.busy || !confirm(trad('Supprimer cette photo ?'))) return;
         this.busy = true;
         try {
             const r = await fetch(this.removeUrl, { method: 'DELETE', headers: { 'X-CSRF-TOKEN': window.csrfToken, 'Accept': 'application/json' } });
             const d = await r.json().catch(() => ({}));
-            if (!r.ok) { this.err = d.message || 'Suppression impossible.'; this.busy = false; return; }
-            this.apply(d[this.isCover ? 'cover_url' : 'avatar_url']); toast('Photo supprimée', 'success'); this.close();
-        } catch { this.err = 'Suppression impossible.'; }
+            if (!r.ok) { this.err = d.message || trad('Suppression impossible.'); this.busy = false; return; }
+            this.apply(d[this.isCover ? 'cover_url' : 'avatar_url']); toast(trad('Photo supprimée'), 'success'); this.close();
+        } catch { this.err = trad('Suppression impossible.'); }
         this.busy = false;
     },
     /** Met à jour toutes les images de la page qui montrent cette photo, sans recharger. */
@@ -2369,13 +2369,13 @@ Alpine.data('storyViewer', (stories) => ({
             body: JSON.stringify(emoji ? { emoji } : { content }),
         });
         if (r.ok) { this.replyText = ''; this.replySent = true; setTimeout(() => this.replySent = false, 1500); }
-        else window.toast?.('Réponse non envoyée', 'error');
+        else window.toast?.(trad('Réponse non envoyée'), 'error');
     },
 
     /** Ouvre une mise à la une (à la une du profil) dans le même lecteur. */
     async openHighlight(id) {
         const r = await fetch(`/highlights/${id}`, { headers: { 'Accept': 'application/json' } });
-        if (!r.ok) return window.toast?.('Contenu indisponible', 'error');
+        if (!r.ok) return window.toast?.(trad('Contenu indisponible'), 'error');
         const d = await r.json();
         this.stories = [{ user: d.user, stories: d.stories, is_highlight: true }];
         this.open(0, 0);
@@ -2554,7 +2554,7 @@ async function lkOpen({ url, token, stage, audioHost, onState, onRemote, onTrack
                 else av.textContent = (participant.name || '?').trim().charAt(0).toUpperCase();
                 t.appendChild(av);
                 const mic = document.createElement('span');
-                mic.className = 'lk-mic'; mic.setAttribute('aria-label', 'Micro coupé');
+                mic.className = 'lk-mic'; mic.setAttribute('aria-label', trad('Micro coupé'));
                 mic.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v1a7 7 0 0 1-14 0v-1M12 18v4"/><path d="M3 3l18 18"/></svg>';
                 t.appendChild(mic);
                 t.classList.add('lk-novideo');
@@ -2632,13 +2632,13 @@ async function lkOpen({ url, token, stage, audioHost, onState, onRemote, onTrack
 
 function lkErrorMessage(e) {
     const n = e?.name || '';
-    if (n === 'NotAllowedError' || n === 'PermissionDeniedError') return 'Autorisez la caméra et le micro dans votre navigateur.';
-    if (n === 'NotFoundError' || n === 'DevicesNotFoundError') return 'Aucune caméra ou aucun micro détecté.';
+    if (n === 'NotAllowedError' || n === 'PermissionDeniedError') return trad('Autorisez la caméra et le micro dans votre navigateur.');
+    if (n === 'NotFoundError' || n === 'DevicesNotFoundError') return trad('Aucune caméra ou aucun micro détecté.');
     const m = String(e?.message || '');
     if (/pc connection|ice|timeout|timed out|websocket|signal/i.test(m)) {
-        return 'Connexion vidéo impossible depuis ce réseau. Essayez en Wi-Fi ou avec un autre réseau mobile, puis réessayez.';
+        return trad('Connexion vidéo impossible depuis ce réseau. Essayez en Wi-Fi ou avec un autre réseau mobile, puis réessayez.');
     }
-    return m || 'Connexion impossible.';
+    return m || trad('Connexion impossible.');
 }
 
 /* Page d'un live : voir resources/js/live.js */
@@ -2719,7 +2719,7 @@ Alpine.data('callRoom', (cfg) => ({
         return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
     },
     get statusLabel() {
-        return { connecting: 'Connexion…', ringing: 'Ça sonne…', active: 'En communication ' + this.durationFormatted, ended: 'Appel terminé', error: 'Erreur' }[this.status] || '';
+        return { connecting: 'Connexion…', ringing: 'Ça sonne…', active: 'En communication ' + this.durationFormatted, ended: trad('Appel terminé'), error: 'Erreur' }[this.status] || '';
     },
 }));
 
@@ -2815,7 +2815,7 @@ Alpine.data('callManager', () => ({
         try {
             if (!('Notification' in window) || Notification.permission !== 'granted' || !document.hidden) return;
             this._notif = new Notification(`${call.initiator.name} vous appelle`, {
-                body: call.type === 'video' ? 'Appel vidéo' : 'Appel audio',
+                body: call.type === 'video' ? trad('Appel vidéo') : trad('Appel audio'),
                 icon: call.initiator.avatar || '/icons/icon-192.png',
                 tag: 'appel-' + call.id,
                 requireInteraction: true,
@@ -2835,7 +2835,7 @@ Alpine.data('callManager', () => ({
         const id = this.incoming.id;
         const { ok, data } = await postJson(`/calls/${id}/join`);
         this.stop();
-        if (ok) window.location.href = data.url; else window.toast?.(data.message || 'Appel terminé', 'error');
+        if (ok) window.location.href = data.url; else window.toast?.(data.message || trad('Appel terminé'), 'error');
     },
 
     async decline() {
@@ -2846,7 +2846,7 @@ Alpine.data('callManager', () => ({
     async start(detail) {
         await this.demanderNotifications();
         const { ok, data } = await postJson('/calls', { conversation_id: detail.conversation_id, type: detail.type });
-        if (ok) window.location.href = data.url; else window.toast?.(data.message || 'Appel impossible', 'error');
+        if (ok) window.location.href = data.url; else window.toast?.(data.message || trad('Appel impossible'), 'error');
     },
 }));
 
@@ -2897,9 +2897,9 @@ Alpine.data('shareLinks', (url, title, text) => ({
                 document.execCommand('copy');
                 zone.remove();
             }
-            window.toast?.('Lien copié !', 'success');
+            window.toast?.(trad('Lien copié !'), 'success');
         } catch {
-            window.toast?.('Impossible de copier le lien.', 'error');
+            window.toast?.(trad('Impossible de copier le lien.'), 'error');
         }
     },
 
@@ -2938,9 +2938,9 @@ Alpine.data('pollVote', (pollId, options, myVotes, multiple) => ({
                 body: JSON.stringify({ option_id: optId }),
             });
             const d = await r.json();
-            if (!r.ok) { window.toast?.(d.message || 'Vote impossible', 'error'); }
+            if (!r.ok) { window.toast?.(d.message || trad('Vote impossible'), 'error'); }
             else { this.options = d.options; this.mine = d.my_votes || []; }
-        } catch { window.toast?.('Réseau indisponible', 'error'); }
+        } catch { window.toast?.(trad('Réseau indisponible'), 'error'); }
         this.loading = false;
     },
 }));
@@ -2953,7 +2953,7 @@ window.act = async function(url, method = 'POST', body = null, opts = {}) {
     // Hors ligne : les actions marquées « file d'attente » sont gardées et envoyées au retour du réseau
     if (opts.queue && !navigator.onLine && window.outbox) {
         await window.outbox.enqueue({ url, method, json: body, kind: opts.queue.kind, label: opts.queue.label, meta: opts.queue.meta, replaceKey: opts.queue.replaceKey });
-        window.toast?.(opts.queue.toast || 'Hors ligne : ce sera envoyé dès le retour de la connexion.', 'info');
+        window.toast?.(opts.queue.toast || trad('Hors ligne : ce sera envoyé dès le retour de la connexion.'), 'info');
         return opts.queue.optimistic ?? { queued: true };
     }
     const r = await fetch(url, {
@@ -2964,7 +2964,7 @@ window.act = async function(url, method = 'POST', body = null, opts = {}) {
     let data = null;
     try { data = await r.json(); } catch (e) { /* réponse vide */ }
     if (!r.ok) {
-        const msg = data?.message || (data?.errors ? Object.values(data.errors).flat()[0] : null) || 'Action impossible';
+        const msg = data?.message || (data?.errors ? Object.values(data.errors).flat()[0] : null) || trad('Action impossible');
         if (!opts.silent) window.toast?.(msg, 'error');
         const err = new Error(msg);
         err.handled = true;   // déjà signalée à l'utilisateur par un toast : pas de bruit dans la console
@@ -2977,7 +2977,7 @@ window.addEventListener('unhandledrejection', (e) => { if (e.reason && e.reason.
 
 /* Signalement générique (profil, page, groupe, événement, annonce…) : petite boîte de dialogue sans dépendance. */
 window.reportContent = function(type, id) {
-    const reasons = { spam:'Spam ou contenu indésirable', nudity:'Nudité ou activité sexuelle', violence:'Violence ou automutilation', hate_speech:'Discours haineux', false_information:'Fausses informations', scam:'Arnaque ou fraude', harassment:'Harcèlement', suicide:'Suicide ou automutilation', other:'Autre raison' };
+    const reasons = { spam:trad('Spam ou contenu indésirable'), nudity:trad('Nudité ou activité sexuelle'), violence:trad('Violence ou automutilation'), hate_speech:trad('Discours haineux'), false_information:trad('Fausses informations'), scam:trad('Arnaque ou fraude'), harassment:'Harcèlement', suicide:trad('Suicide ou automutilation'), other:trad('Autre raison') };
     const wrap = document.createElement('div');
     wrap.className = 'modal-backdrop';
     wrap.innerHTML = '<div class="modal modal-sm p-5"><h3 class="font-bold text-lg mb-3">🚩 Signaler</h3><div class="space-y-1" data-reasons></div><textarea class="input mt-3 text-sm" rows="2" maxlength="1000" placeholder="Précisions (facultatif)"></textarea><button class="btn btn-ghost btn-full mt-3" data-cancel>Annuler</button></div>';
@@ -2989,7 +2989,7 @@ window.reportContent = function(type, id) {
         b.onclick = async () => {
             try {
                 await window.act('/reports', 'POST', { reportable_type: type, reportable_id: id, reason: k, description: wrap.querySelector('textarea').value || null });
-                window.toast('Merci pour votre signalement', 'success');
+                window.toast(trad('Merci pour votre signalement'), 'success');
             } catch (e) { /* toast déjà affiché */ }
             wrap.remove();
         };
@@ -3110,14 +3110,14 @@ Alpine.data('groupOnline', (url, online) => ({
 Alpine.data('postStats', () => ({
     show: false, loading: false, error: '', d: null, id: null, days: 7, metric: 'reach', view: 'hours', cumul: false, hover: null,
     G: { w: 320, h: 130, l: 24, r: 8, t: 8, b: 8 },
-    metrics: [{ key: 'reach', label: 'Portée' }, { key: 'impressions', label: 'Impressions' }, { key: 'interactions', label: 'Interactions' }],
+    metrics: [{ key: 'reach', label: trad('Portée') }, { key: 'impressions', label: trad('Impressions') }, { key: 'interactions', label: trad('Interactions') }],
     emoji: { like: '👍', love: '❤️', haha: '😂', wow: '😮', sad: '😢', angry: '😡', pray: '🙏' },
     open(id) { this.id = id; this.d = null; this.hover = null; this.view = 'hours'; this.show = true; this.load(this.days); },
     async load(days) {
         this.days = days; this.loading = true; this.error = ''; this.hover = null;
         try {
             const r = await fetch(`/posts/${this.id}/stats?days=${days}`, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
-            if (!r.ok) throw new Error((await r.json().catch(() => ({}))).message || 'Statistiques indisponibles.');
+            if (!r.ok) throw new Error((await r.json().catch(() => ({}))).message || trad('Statistiques indisponibles.'));
             this.d = await r.json();
         } catch (e) { this.error = e.message; } finally { this.loading = false; }
     },
@@ -3128,11 +3128,11 @@ Alpine.data('postStats', () => ({
         const a = this.d?.audience; if (!a) return [];
         const t = a.by_type;
         return [
-            { label: 'Impressions', f: a.impressions.followers, o: a.impressions.others },
+            { label: trad('Impressions'), f: a.impressions.followers, o: a.impressions.others },
             { label: 'Réactions', f: t.reactions.followers, o: t.reactions.others },
-            { label: 'Commentaires', f: t.comments.followers, o: t.comments.others },
+            { label: trad('Commentaires'), f: t.comments.followers, o: t.comments.others },
             { label: 'Partages', f: t.shares.followers, o: t.shares.others },
-            { label: 'Favoris', f: t.saves.followers, o: t.saves.others },
+            { label: trad('Favoris'), f: t.saves.followers, o: t.saves.others },
         ].filter((r) => r.f + r.o > 0);
     },
     reactionList() { return Object.entries(this.d?.interactions.reactions || {}).map(([type, count]) => ({ type, count, emoji: this.emoji[type] || '👍' })).sort((a, b) => b.count - a.count); },

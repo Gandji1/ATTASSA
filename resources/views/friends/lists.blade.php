@@ -4,14 +4,14 @@
 <div class="max-w-4xl mx-auto px-4 py-6"
      x-data="friendLists(@js($lists->map(fn($l)=>['id'=>$l->id,'name'=>$l->name,'is_default'=>(bool)$l->is_default,'members'=>$l->friends->pluck('id')->values()])->values()), @js($friends->map(fn($f)=>['id'=>$f->id,'name'=>$f->full_name,'avatar'=>$f->avatar_url])->values()))">
     <div class="flex items-center justify-between mb-2">
-        <h1 class="text-2xl font-bold">Listes d'amis</h1>
-        <a href="{{ route('friends.index') }}" class="btn-ghost text-sm">← Amis</a>
+        <h1 class="text-2xl font-bold">{{ __('Listes d\'amis') }}</h1>
+        <a href="{{ route('friends.index') }}" class="btn-ghost text-sm">{{ __('← Amis') }}</a>
     </div>
-    <p class="text-sm text-muted mb-6">Les listes servent à choisir qui voit une publication : « Amis proches », « Amis sauf… », audience personnalisée.</p>
+    <p class="text-sm text-muted mb-6">{{ __('Les listes servent à choisir qui voit une publication : « Amis proches », « Amis sauf… », audience personnalisée.') }}</p>
 
     <form @submit.prevent="create()" class="card card-body flex gap-2 mb-6">
-        <input x-model="newName" maxlength="60" placeholder="Nom de la nouvelle liste" class="input flex-1" required>
-        <button class="btn-primary">Créer</button>
+        <input x-model="newName" maxlength="60" placeholder="{{ __('Nom de la nouvelle liste') }}" class="input flex-1" required>
+        <button class="btn-primary">{{ __('Créer') }}</button>
     </form>
 
     <div class="space-y-4">
@@ -20,7 +20,7 @@
                 <div class="flex items-center gap-2 mb-3">
                     <input x-model="list.name" @change="rename(list)" maxlength="60" class="input font-semibold flex-1">
                     <span class="text-xs text-muted" x-text="list.members.length + ' ami(s)'"></span>
-                    <button @click="remove(list)" class="btn-ghost text-xs text-red-500">Supprimer</button>
+                    <button @click="remove(list)" class="btn-ghost text-xs text-red-500">{{ __('Supprimer') }}</button>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-1 max-h-64 overflow-y-auto">
                     <template x-for="f in friends" :key="f.id">
@@ -30,7 +30,7 @@
                             <span class="text-sm truncate" x-text="f.name"></span>
                         </label>
                     </template>
-                    <p x-show="!friends.length" class="text-sm text-muted col-span-2">Ajoutez d'abord des amis.</p>
+                    <p x-show="!friends.length" class="text-sm text-muted col-span-2">{{ __('Ajoutez d\'abord des amis.') }}</p>
                 </div>
             </div>
         </template>

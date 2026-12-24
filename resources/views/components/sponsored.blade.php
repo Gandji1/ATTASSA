@@ -6,10 +6,10 @@
 <div class="sponsored-item" data-ad-kind="{{ $kind }}" data-ad-id="{{ $id }}">
 @if($kind === 'boost')
     <div class="card !pb-0 overflow-hidden">
-        <p class="text-xs text-muted px-4 pt-3">Sponsorisé</p>
+        <p class="text-xs text-muted px-4 pt-3">{{ __('Sponsorisé') }}</p>
         @include('components.post-card', ['post' => $sponsored['post']])
         @if($sponsored['boost']->whatsapp_number)
-        <a href="{{ route('boosts.whatsapp', $sponsored['boost']) }}" target="_blank" rel="nofollow noopener" class="boost-whatsapp"><x-icon name="whatsapp" class="w-5 h-5" /> Écrire sur WhatsApp</a>
+        <a href="{{ route('boosts.whatsapp', $sponsored['boost']) }}" target="_blank" rel="nofollow noopener" class="boost-whatsapp"><x-icon name="whatsapp" class="w-5 h-5" /> {{ __('Écrire sur WhatsApp') }}</a>
         @endif
     </div>
 @else
@@ -22,7 +22,7 @@
     <article class="card overflow-hidden">
         <div class="flex items-center gap-3 mb-3">
             <img src="{{ $advertiser->avatar_url ?? asset('images/default-avatar.svg') }}" class="avatar avatar-md" alt="" loading="lazy">
-            <div><p class="font-semibold text-sm">{{ $advertiser->full_name }}</p><p class="text-xs text-muted">Sponsorisé</p></div>
+            <div><p class="font-semibold text-sm">{{ $advertiser->full_name }}</p><p class="text-xs text-muted">{{ __('Sponsorisé') }}</p></div>
         </div>
         @if($ad->body)<p class="text-sm mb-3">{{ $ad->body }}</p>@endif
         @if($media)

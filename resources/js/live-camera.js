@@ -11,7 +11,7 @@
  *  - dessin synchronisé sur les images de la caméra (`requestVideoFrameCallback`) pour éviter de redessiner pour rien.
  */
 export const FILTERS = {
-    none:    { label: 'Normal',   emoji: '🙂', css: '' },
+    none:    { label: trad('Normal'),   emoji: '🙂', css: '' },
     glow:    { label: 'Éclat',    emoji: '✨', css: 'brightness(1.08) contrast(.94) saturate(1.12) blur(.5px)' },
     warm:    { label: 'Chaud',    emoji: '🌅', css: 'sepia(.25) saturate(1.3) hue-rotate(-8deg) brightness(1.05)' },
     cool:    { label: 'Froid',    emoji: '🧊', css: 'saturate(1.1) hue-rotate(14deg) brightness(1.03) contrast(1.05)' },
@@ -78,14 +78,14 @@ export class FilteredCamera {
         for (const video of tries) {
             try {
                 const s = await md.getUserMedia({ video, audio: false });
-                if (strict && !this.matchesFacing(s, facing)) { s.getTracks().forEach(t => t.stop()); last = Object.assign(new Error('Caméra introuvable'), { name: 'NotFoundError' }); continue; }
+                if (strict && !this.matchesFacing(s, facing)) { s.getTracks().forEach(t => t.stop()); last = Object.assign(new Error(trad('Caméra introuvable')), { name: 'NotFoundError' }); continue; }
                 return s;
             } catch (e) {
                 if (e?.name === 'NotAllowedError' || e?.name === 'SecurityError') throw e;
                 last = e;
             }
         }
-        if (strict) throw last || Object.assign(new Error('Caméra introuvable'), { name: 'NotFoundError' });
+        if (strict) throw last || Object.assign(new Error(trad('Caméra introuvable')), { name: 'NotFoundError' });
         return await md.getUserMedia({ video: true, audio: false });   // repli (ouverture initiale seulement) : n'importe quelle caméra
     }
 

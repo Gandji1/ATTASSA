@@ -2,8 +2,8 @@
 @section('title','Normes communautaires')
 @section('content')
 <div class="max-w-3xl mx-auto px-4 py-8">
-    <h1 class="text-3xl font-bold mb-2">Normes communautaires</h1>
-    <p class="text-muted mb-8">Nos valeurs et règles pour une communauté saine et respectueuse.</p>
+    <h1 class="text-3xl font-bold mb-2">{{ __('Normes communautaires') }}</h1>
+    <p class="text-muted mb-8">{{ __('Nos valeurs et règles pour une communauté saine et respectueuse.') }}</p>
     @foreach([
         ['icon'=>'🤝','title'=>'Respect mutuel','content'=>'Traitez tous les membres avec respect. Les attaques personnelles, le harcèlement et la discrimination ne sont pas tolérés, quelles que soient les origines, l\'identité de genre, la religion ou l\'orientation sexuelle.'],
         ['icon'=>'✅','title'=>'Authenticité','content'=>'Soyez vous-même. Les faux comptes, l\'usurpation d\'identité et la désinformation délibérée sont interdits. Attasa est un espace de connexions authentiques.'],
@@ -21,7 +21,7 @@
     @endforeach
     <div class="card card-body bg-surface mt-6">
         <p class="text-sm text-muted text-center">Ces normes sont en vigueur depuis le 1er janvier 2024. Dernière mise à jour : {{ now()->format('d M Y') }}.</p>
-        <p class="text-sm text-muted text-center mt-2">Des questions ? <a href="mailto:support@attasabook.com" class="text-accent hover:underline">Contactez notre équipe</a></p>
+        <p class="text-sm text-muted text-center mt-2">{{ __('Des questions ?') }} <a href="mailto:support@attasabook.com" class="text-accent hover:underline">{{ __('Contactez notre équipe') }}</a></p>
     </div>
 </div>
 @endsection

@@ -72,8 +72,8 @@ window.uploadProfileImage = async function (input, kind) {
         if (!res.ok) {
             const first = data.errors ? Object.values(data.errors)[0]?.[0] : null;
             const msg = first || data.message
-                || (res.status === 413 ? 'Image trop lourde.'
-                : res.status === 419 ? 'Votre session a expiré : rechargez la page puis réessayez.'
+                || (res.status === 413 ? trad('Image trop lourde.')
+                : res.status === 419 ? trad('Votre session a expiré : rechargez la page puis réessayez.')
                 : res.status === 429 ? 'Trop d\'envois : patientez un instant puis réessayez.'
                 : 'Échec de l\'envoi (erreur ' + res.status + ').');
             throw new Error(msg);
@@ -88,7 +88,7 @@ window.uploadProfileImage = async function (input, kind) {
             // La photo de l'utilisateur apparaît à plusieurs endroits (profil, barre du haut, menus)
             document.querySelectorAll('[data-profile-avatar], [data-me-avatar]').forEach(img => { img.src = newUrl; });
         }
-        notify(kind === 'cover' ? 'Photo de couverture mise à jour' : 'Photo de profil mise à jour', 'success');
+        notify(kind === 'cover' ? trad('Photo de couverture mise à jour') : trad('Photo de profil mise à jour'), 'success');
     } catch (e) {
         notify(e.message || 'Impossible d\'envoyer l\'image.', 'error');
     } finally {
