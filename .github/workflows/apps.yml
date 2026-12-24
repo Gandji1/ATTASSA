@@ -101,7 +101,10 @@ jobs:
         include:
           - { os: ubuntu-latest,  label: Linux,   script: dist:linux }
           - { os: windows-latest, label: Windows, script: dist:win }
-          - { os: macos-latest,   label: macOS,   script: dist:mac }
+          # macos-latest (Apple Silicon) n'a pas été attribué deux fois de suite : la file attend
+          # 15 minutes puis GitHub annule. macos-13 (Intel) est plus facilement disponible et produit
+          # un .dmg qui tourne aussi sur les Mac Apple Silicon (Rosetta).
+          - { os: macos-13,       label: macOS,   script: dist:mac }
     defaults:
       run:
         working-directory: installers/desktop
