@@ -13,7 +13,7 @@
         </div>
         <div class="flex gap-1 mt-3 pt-3 border-t" style="border-color:var(--c-border)">
             @foreach([['tab'=>'photo','icon'=>'image','label'=>'Photo','color'=>'text-green-600'],['tab'=>'video','icon'=>'video','label'=>'Vidéo','color'=>'text-red-500'],['tab'=>'audio','icon'=>'music','label'=>'Audio','color'=>'text-purple-500'],['tab'=>'feeling','icon'=>'smile','label'=>'Humeur','color'=>'text-yellow-500'],['tab'=>'checkin','icon'=>'map-pin','label'=>'Lieu','color'=>'text-blue-500']] as $a)
-            <button @click="open_modal();choisirOnglet('{{ $a['tab'] }}')" class="flex items-center gap-1.5 flex-1 justify-center py-2 rounded-lg hover:bg-hover transition text-sm font-semibold {{ $a['color'] }}">
+            <button @click="open_modal();choisirOnglet('{{ $a['tab'] }}', true)" class="flex items-center gap-1.5 flex-1 justify-center py-2 rounded-lg hover:bg-hover transition text-sm font-semibold {{ $a['color'] }}">
                 <x-icon :name="$a['icon']" class="w-5 h-5" />
                 <span class="hidden sm:inline text-muted font-medium">{{ $a['label'] }}</span>
             </button>
@@ -129,6 +129,20 @@
                         <p class="text-xs text-muted mt-1">JPG · PNG · GIF · WebP · jusqu'à {{ \App\Services\MediaService::limits()['files'] }} fichiers</p>
                     </div>
                     <input x-ref="photoInput" type="file" accept="image/*" multiple class="hidden" @change="onFileChange($event)">
+                    <input x-ref="photoCapture" type="file" accept="image/*" capture="environment" class="hidden" @change="onFileChange($event)">
+                    {{-- La galerie s'ouvre toute seule depuis le raccourci du fil : l'appareil photo reste visible ici --}}
+                    <div x-show="!files.length" class="grid grid-cols-2 gap-2 mt-2">
+                        <button type="button" @click="$refs.photoCapture.click()" data-photo-camera
+                                class="rounded-xl border p-3 text-sm font-semibold flex items-center justify-center gap-2 hover:border-primary hover:bg-primary/5 transition"
+                                style="border-color:var(--c-border)">
+                            <x-icon name="camera" class="w-5 h-5 text-red-500" :stroke="1.5" /> Prendre une photo
+                        </button>
+                        <button type="button" @click="$refs.photoInput.click()"
+                                class="rounded-xl border p-3 text-sm font-semibold flex items-center justify-center gap-2 hover:border-primary hover:bg-primary/5 transition"
+                                style="border-color:var(--c-border)">
+                            <x-icon name="image" class="w-5 h-5 text-green-600" :stroke="1.5" /> Galerie
+                        </button>
+                    </div>
                     <div x-show="files.length && type==='photo'" class="mt-3 grid gap-2" :class="previews.length===1?'grid-cols-1':previews.length===2?'grid-cols-2':'grid-cols-3'" x-cloak>
                         <template x-for="(p,i) in previews" :key="i">
                             <div class="relative rounded-xl overflow-hidden" :class="previews.length===1?'aspect-16-9':'aspect-1-1'">
@@ -147,7 +161,7 @@
                     <input x-ref="videoInput" type="file" accept="video/*" multiple class="hidden" @change="onFileChange($event)">
 
                     {{-- Choix : enregistrer / fichier --}}
-                    <div x-show="rec.state==='idle' && !files.length" class="grid grid-cols-2 gap-2">
+                    <div x-show="rec.state==='idle' && !files.length" class="grid grid-cols-2 gap-2" data-video-choix>
                         <button type="button" @click="openRecorder('video')" class="rounded-xl border-2 border-dashed p-5 text-center hover:border-primary hover:bg-primary/5 transition" style="border-color:var(--c-border)">
                             <x-icon name="record" class="w-9 h-9 mx-auto mb-2 text-red-500" :stroke="1.5" />
                             <p class="font-semibold text-sm">Enregistrer</p>

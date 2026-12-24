@@ -1135,11 +1135,16 @@ Alpine.data('createPost', () => withTrim({
     /* Onglet choisi dans le composeur : pour Photo et Vidéo, la galerie de l'appareil s'ouvre
        tout de suite — le clic sur l'onglet est le geste que le navigateur attend pour cela.
        L'audio garde le gestionnaire de fichiers, comme demandé. */
-    choisirOnglet(t) {
+    /**
+     * Change d'onglet dans le composeur.
+     * `galerie` vrai = raccourci du fil (« Photo », « Vidéo ») : on ouvre tout de suite la galerie.
+     * Depuis les onglets du composeur on n'ouvre rien : la caméra (« Enregistrer ») doit rester visible.
+     */
+    choisirOnglet(t, galerie = false) {
         this.tab = t;
-        // Toucher Photo ou Vidéo ouvre la galerie, même si l'on est déjà sur l'onglet (on ajoute alors des fichiers)
+        if (! galerie) return;
         if (t === 'photo') this.$refs.photoInput?.click();
-        else if (t === 'video' && this.rec.state === 'idle') this.$refs.videoInput?.click();
+        else if (t === 'video' && this.rec.state === 'idle' && ! this.files.length) this.$refs.videoInput?.click();
     },
 
     /* Autocomplétion des @mentions : mots de groupe (@amis, @abonnes, @public) + membres */
