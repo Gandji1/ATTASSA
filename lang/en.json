@@ -830,6 +830,7 @@
     "Envoi automatique inactif : envoyez l'argent vous-même puis cliquez « Payé ». Pour l'activer, activez un prestataire qui envoie de l'argent (FedaPay, CinetPay, PayDunya) dans": "Automatic payout is off: send the money yourself then click « Paid ». To turn it on, enable a provider that sends money (FedaPay, CinetPay, PayDunya) in",
     "Envoi de la rediffusion…": "Sending the replay…",
     "Envoi depuis votre serveur (jeton secret)": "Sent from your server (secret token)",
+    "Envoi en cours": "Being sent",
     "Envoi…": "Sending…",
     "Envoyer": "Send",
     "Envoyer de l'argent": "Send money",

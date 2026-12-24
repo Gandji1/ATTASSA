@@ -6,7 +6,7 @@
     <div class="rounded-3xl p-6 text-white mb-6 shadow-lg relative overflow-hidden" style="background:linear-gradient(135deg,#F97316 0%,#EA580C 55%,#BE123C 100%)"><span class="absolute -right-8 -top-8 w-36 h-36 rounded-full bg-white/10"></span><span class="absolute right-10 -bottom-10 w-28 h-28 rounded-full bg-white/10"></span>
         <p class="text-sm opacity-90 mb-1 relative">{{ __('Solde disponible') }}</p>
         <p class="text-4xl font-bold">{{ number_format($wallet->balance,0,',',' ') }} <span class="text-xl">{{ __('XOF') }}</span></p>
-        <p class="text-sm opacity-70 mt-1">En attente : {{ number_format($wallet->pending_balance,0,',',' ') }} XOF</p>
+        <p class="text-sm opacity-70 mt-1">{{ __('En attente') }} : {{ number_format($wallet->pending_balance,0,',',' ') }} XOF</p>
     </div>
     @if(session('success'))<div class="mb-4 p-3 rounded-xl bg-green-50 text-green-800 text-sm">{{ session('success') }}</div>@endif
     @if(session('error'))<div class="mb-4 p-3 rounded-xl bg-red-50 text-red-800 text-sm">{{ session('error') }}</div>@endif
@@ -69,7 +69,7 @@
         @foreach($withdrawals as $w)
         <div class="flex justify-between text-sm py-1.5 border-b last:border-0" style="border-color:var(--c-border)">
             <span>{{ $w->created_at->format('d/m/Y') }} · {{ $w->reference }}</span>
-            <span>{{ number_format($w->amount,0,',',' ') }} XOF · {{ ['pending'=>'En attente','processing'=>'Envoi en cours','paid'=>'Payé','rejected'=>'Refusé'][$w->status] ?? $w->status }}</span>
+            <span>{{ number_format($w->amount,0,',',' ') }} XOF · {{ __(['pending'=>'En attente','processing'=>'Envoi en cours','paid'=>'Payé','rejected'=>'Refusé'][$w->status] ?? $w->status) }}</span>
         </div>
         @endforeach
         @endif
