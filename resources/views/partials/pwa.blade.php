@@ -4,11 +4,28 @@
     $liensInstall = [];
     foreach (array_keys(\App\Http\Controllers\InstallerController::available()) as $pf) $liensInstall[$pf] = route('installer.download', $pf);
 @endphp
-<div x-data x-cloak x-init="$store.pwa.setLinks(@js($liensInstall))">
+<div x-data x-cloak x-init="$store.pwa.setLinks(@js($liensInstall)); $store.pwa.setApp(@js(['package' => config('installers.android.package'), 'version' => config('installers.android.version_code')]))">
     <div x-show="$store.pwa.offline" x-transition x-effect="if($store.pwa.offline) $store.offline.refresh()" class="fixed top-0 inset-x-0 z-[90] bg-gray-900 text-white text-center text-xs font-semibold py-1.5" role="status">
         <span x-text="$store.offline.enabled
             ? ($store.offline.minutesLeft !== null ? 'Hors ligne — vous consultez le contenu enregistré (encore ' + ($store.offline.minutesLeft >= 1440 ? Math.floor($store.offline.minutesLeft / 1440) + ' j' : $store.offline.minutesLeft + ' min') + ' sur cette page).' : 'Hors ligne — vous consultez le contenu enregistré ; publier, aimer ou commenter nécessite une connexion.')
             : 'Vous êtes hors ligne — certaines fonctions sont indisponibles.'"></span>
+    </div>
+
+    {{-- Déjà l'application Android, mais une version plus récente est en ligne : on propose la mise à jour, rien d'autre. --}}
+    <div x-show="$store.pwa.updateAvailable" x-transition
+         class="js-invite-bas fixed z-[80] left-3 right-3 bottom-[calc(env(safe-area-inset-bottom)+4.5rem)] lg:left-auto lg:right-6 lg:bottom-6 lg:w-96 card shadow-2xl border border-orange-200"
+         role="dialog" aria-label="{{ __('Mise à jour disponible') }}">
+        <div class="p-4 flex gap-3 items-start">
+            <img src="/icons/favicon-48.png" alt="" width="48" height="48" loading="lazy" decoding="async" class="w-12 h-12 rounded-xl shrink-0">
+            <div class="min-w-0 flex-1">
+                <p class="font-bold leading-tight">{{ __('Mise à jour disponible') }}</p>
+                <p class="text-xs text-muted mt-0.5">{{ __('Une version plus récente de l\'application est prête. Le téléchargement est léger et vos données restent en place.') }}</p>
+                <div class="flex items-center gap-2 mt-3">
+                    <a :href="$store.pwa.links.android" class="btn-primary btn-sm" data-install-download data-no-progress>{{ __('Mettre à jour') }}</a>
+                    <button type="button" class="text-xs text-muted ml-auto hover:underline" @click="$store.pwa.plusTardMaj()">{{ __('Plus tard') }}</button>
+                </div>
+            </div>
+        </div>
     </div>
 
     <div x-show="$store.pwa.showBanner" x-transition

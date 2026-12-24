@@ -20,8 +20,11 @@ android {
         versionName = (findProperty('VERSION_NAME') ?: '1.0.0').toString()
 
         manifestPlaceholders = [
-            siteUrl : siteUrl,
-            siteHost: siteHost,
+            siteUrl   : siteUrl,
+            siteHost  : siteHost,
+            // La version voyage dans l'adresse de lancement : le site sait ainsi quelle version est
+            // installée sur le téléphone et ne propose la mise à jour que lorsqu'elle est en retard.
+            appVersion: (findProperty('VERSION_CODE') ?: '1').toString(),
         ]
         resValue 'string', 'app_name', (findProperty('APP_NAME') ?: 'Attasa').toString()
         resValue 'color', 'theme_color', (findProperty('THEME_COLOR') ?: '#F97316').toString()

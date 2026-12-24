@@ -93,14 +93,15 @@ class PostTest extends TestCase
             'scheduled_at' => now()->subHour()->format('Y-m-d H:i:s')], ['Accept' => 'application/json'])->assertStatus(422);
     }
 
-    public function test_le_mode_economie_de_donnees_s_active_et_coupe_le_demarrage_automatique(): void
+    public function test_le_mode_economie_de_donnees_s_active_et_allege_le_fil(): void
     {
         $u = $this->membre();
         $this->assertFalse((bool) $u->data_saver);
 
         $this->actingAs($u)->post('/parametres/economie-donnees', ['actif' => 1])->assertRedirect();
         $this->assertTrue($u->fresh()->data_saver);
-        // La page le dit au navigateur : c'est ce drapeau qui coupe la lecture automatique et le préchargement
+        // La page le dit au navigateur : c'est ce drapeau qui allège le fil (rien n'est téléchargé avant
+        // d'être vu). La lecture automatique des vidéos, elle, reste active : elle fait partie du service.
         $this->actingAs($u)->get('/')->assertOk()->assertSee('data-econo="1"', false);
 
         $this->actingAs($u)->post('/parametres/economie-donnees', ['actif' => 0])->assertRedirect();

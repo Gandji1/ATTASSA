@@ -41,6 +41,11 @@ return [
     // qui prouve à Android que l'application et le site appartiennent au même propriétaire (plein écran sans barre d'adresse).
     'android' => [
         'package'      => env('ANDROID_PACKAGE', 'com.attasabook.app'),
+        // Version de l'APK posé dans public/apps/ : le site s'en sert pour savoir si l'application
+        // installée sur le téléphone est en retard (et ne proposer la mise à jour qu'à ce moment-là).
+        // À augmenter à chaque nouvel APK, avec le VERSION_CODE utilisé pour le construire.
+        'version_code' => (int) env('ANDROID_VERSION_CODE', 28),
+        'version_name' => env('ANDROID_VERSION_NAME', '1.0.0'),
         // Empreinte du certificat qui signe l'APK publié (information publique : elle est faite pour être
         // affichée dans /.well-known/assetlinks.json). Une variable d'environnement peut en ajouter d'autres,
         // par exemple celle de la signature par Google Play.

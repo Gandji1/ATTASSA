@@ -9,21 +9,14 @@
  * Le son au premier lancement : les navigateurs refusent le son tant que la personne n'a pas touché l'écran.
  * On démarre alors sans le son et on le rend dès le premier contact (toucher, clic ou défilement tactile).
  *
+ * Le mode économie de données ne supprime pas la lecture automatique : il la rend seulement moins coûteuse
+ * (rien n'est téléchargé avant que la vidéo n'arrive à l'écran, `preload="none"`, et les images sont allégées).
+ *
  * Le fil (`data-video-frame`) démarre sans le son. L'environnement vidéo (`data-video-stage`) suit le même
  * réglage mais passe en plein écran, une vidéo par écran.
  */
 
 const CLE_SON = 'attasaVideoSon';
-
-/**
- * Pas de lecture automatique dans le fil quand la personne l'a demandé elle-même : mode économie de
- * données de son compte (posé sur <body>), ou économiseur de données activé dans son téléphone.
- * Une connexion simplement lente ne suffit pas : la lecture automatique fait partie de l'application.
- */
-const economie = () => {
-    if (document.body?.dataset.econo === '1') return true;
-    return !!(navigator.connection || {}).saveData;
-};
 
 // Le son est actif par défaut : on ne l'éteint que si la personne a appuyé sur le haut-parleur.
 const sonActif = () => {
@@ -59,6 +52,12 @@ const premierContact = () => {
 const retenirSon = (actif) => {
     try { localStorage.setItem(CLE_SON, actif ? '1' : '0'); } catch { /* navigation privée */ }
 };
+
+/**
+ * Les vidéos courtes tournent en boucle, comme sur TikTok : une vidéo de trois secondes ne doit pas
+ * se figer. Au-delà d'une minute, on laisse la vidéo se terminer (une boucle coûterait du forfait).
+ */
+const boucler = (v) => { if (v.duration && v.duration <= 60) v.loop = true; };
 
 /** Toutes les vidéos pilotées par ce module. */
 const videos = () => [...document.querySelectorAll('[data-video-frame] video, [data-video-stage] video')];
@@ -99,14 +98,6 @@ function piloter() {
      * Les autres s'arrêtent et retiennent qu'il faudra reprendre là où elles en étaient.
      */
     function elire() {
-        // Mode économie de données : rien ne démarre tout seul dans le fil. La personne touche la vidéo
-        // qu'elle veut voir, et seule celle-là consomme son forfait. Le plein écran, lui, reste automatique :
-        // on y est allé exprès.
-        if (economie() && !document.querySelector('[data-video-stage]')) {
-            videos().forEach((v) => { if (!v.paused && v.dataset.auto !== '0') { v.pause(); v.dataset.reprendre = '1'; } });
-            return;
-        }
-
         let gagnante = null, meilleure = 0;
         videos().forEach((v) => {
             if (v.dataset.auto === '0') return;          // mise en pause à la main : on la laisse tranquille
@@ -164,7 +155,8 @@ function piloter() {
             v.addEventListener('play', () => { v.dataset.auto = '1'; if (aTouche && sonActif()) v.muted = false; });
             v.addEventListener('timeupdate', () => noter(v));
             v.addEventListener('pause', () => noter(v));
-            v.addEventListener('loadedmetadata', () => reprendrePosition(v));
+            v.addEventListener('loadedmetadata', () => { reprendrePosition(v); boucler(v); });
+            boucler(v);
             v.addEventListener('ended', () => { const k = cle(v); if (k) positions.delete(k); });
             io.observe(v);
         });

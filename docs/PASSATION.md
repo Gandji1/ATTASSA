@@ -36,6 +36,28 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2027-02-03 (suite 3) — Lecture automatique rétablie, et l'installation proposée aux seuls non-équipés
+
+**Les vidéos ne démarraient plus du tout.** Cause : tous les comptes créés avant aujourd'hui ont
+`data_saver = true` (c'était la valeur posée à l'inscription), et `resources/js/video-feed.js` coupait
+toute lecture automatique en mode économie. Le mode économie n'agit plus sur la lecture automatique :
+il garde `preload="none"`, les images allégées et le fil plus court. Vérifié au navigateur avec un
+compte `data_saver = true` : la vidéo démarre seule, s'arrête et se tait quand on la dépasse, repart à
+la seconde près quand on revient. Les vidéos de moins d'une minute tournent désormais en boucle.
+
+**Invitation à installer** : plus jamais affichée à qui a déjà l'application.
+- Le manifeste déclare `related_applications` : dans un navigateur, `getInstalledRelatedApps()` signale
+  l'application installée et le bandeau ne s'affiche pas.
+- L'application Android ouvre le site avec `?appv=<versionCode>` (adresse de lancement, `AndroidManifest.xml`).
+  Le site compare ce numéro à `config('installers.android.version_code')` : égal ou supérieur, rien ne
+  s'affiche ; inférieur ou absent (ancienne version), un bandeau « Mise à jour disponible » propose l'APK,
+  repoussable trois jours.
+- `public/apps/Attasa.apk` est donc reconstruit en **versionCode 28** (126 ko, mêmes clé et paquet).
+
+**À chaque nouvel APK** : construire avec un `VERSION_CODE` plus grand, remplacer `public/apps/Attasa.apk`,
+et porter le même numéro dans `config/installers.php` (`android.version_code`), sinon la mise à jour
+n'est jamais proposée.
+
 ### 2027-02-03 (suite 2) — APK Android construit, signé et servi par le site
 
 - Clé de signature créée (RSA 4096, alias `attasa`) et remise au propriétaire ; **elle n'est pas dans le dépôt**.

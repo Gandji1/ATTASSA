@@ -102,6 +102,13 @@ class InstallerController extends Controller
             ],
             'launch_handler'   => ['client_mode' => ['navigate-existing', 'auto']],
             'prefer_related_applications' => false,
+            // Application Android correspondante : le navigateur peut alors dire au site qu'elle est déjà
+            // installée (getInstalledRelatedApps), ce qui évite de proposer l'installation à qui l'a déjà.
+            'related_applications' => [[
+                'platform' => 'play',
+                'id'       => config('installers.android.package'),
+                'url'      => url('/installer'),
+            ]],
         ];
         if (is_file(public_path('icons/screenshot-wide.png'))) {
             $data['screenshots'] = [

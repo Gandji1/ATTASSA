@@ -172,6 +172,19 @@ class InstallationApplicationTest extends TestCase
             ->assertJsonPath('0.target.sha256_cert_fingerprints.0', 'AA:BB')->assertJsonPath('0.relation.0', 'delegate_permission/common.handle_all_urls');
     }
 
+    public function test_le_site_annonce_l_application_android_et_sa_version(): void
+    {
+        // Le manifeste déclare l'application Android : le navigateur peut alors dire au site qu'elle est
+        // déjà installée, et on cesse de proposer l'installation à qui l'a déjà.
+        $this->get('/manifest.webmanifest')->assertOk()
+            ->assertJsonPath('related_applications.0.id', config('installers.android.package'))
+            ->assertJsonPath('prefer_related_applications', false);
+        // La version de l'APK posé sur le site : elle sert à ne proposer la mise à jour qu'aux retardataires.
+        $this->assertSame(28, config('installers.android.version_code'));
+        $this->actingAs(User::factory()->create())->get('/')->assertOk()
+            ->assertSee('setApp', false)->assertSee('Mise à jour disponible');
+    }
+
     public function test_le_lien_d_installation_apparait_dans_le_menu_d_un_membre(): void
     {
         $this->actingAs(User::factory()->create())->get('/')->assertOk()->assertSee(route('installer'), false);

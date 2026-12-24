@@ -22,9 +22,30 @@ export function registerPwa(Alpine) {
     const DISMISS_KEY = 'attasa_install_dismissed';
     const dismissedRecently = () => { const t = +localStorage.getItem(DISMISS_KEY) || 0; return Date.now() - t < 14 * 864e5; };
 
+    /* ── Qui a déjà l'application ? ───────────────────────────────────────────────────────────
+     * On ne propose jamais d'installer à quelqu'un qui a déjà l'application : on lui propose au plus
+     * la mise à jour, et seulement si sa version est en retard.
+     *  - l'application Android ouvre le site avec « ?appv=<version> » : on retient ce numéro ;
+     *  - une ancienne version n'envoie rien : elle est donc en retard, et on le lui dit ;
+     *  - dans un navigateur, getInstalledRelatedApps() signale que l'application est déjà installée.
+     */
+    const APPV_KEY = 'attasa_app_version';
+    const MAJ_KEY = 'attasa_maj_plus_tard';
+    try {
+        const v = new URLSearchParams(location.search).get('appv');
+        if (v && /^\d+$/.test(v)) localStorage.setItem(APPV_KEY, v);
+    } catch { /* navigation privée */ }
+    const versionInstallee = () => { try { return +localStorage.getItem(APPV_KEY) || 0; } catch { return 0; } };
+    const majRepousee = () => { try { return Date.now() - (+localStorage.getItem(MAJ_KEY) || 0) < 3 * 864e5; } catch { return false; } };
+
     Alpine.store('pwa', {
         standalone,                     // déjà utilisée comme application (PWA, APK ou ordinateur)
+        inAndroidApp,                   // ouverte depuis l'application Android installée
         installed: false,               // installée pendant cette visite
+        nativeInstalled: false,         // l'application Android est déjà installée sur l'appareil
+        updateAvailable: false,         // une version plus récente de l'application Android est en ligne
+        appVersion: 0,                  // version de l'application Android proposée par le site
+        package: '',
         canPrompt: false,               // le navigateur propose l'installation en un clic
         ios, safariIos, os,
         osLabel: OS_LABEL[os] || '',
@@ -35,6 +56,26 @@ export function registerPwa(Alpine) {
             this.links = links || {};
             this.dlUrl = this.links[os] || (os === 'linux' ? this.links.linux_deb : null) || null;
         },
+        /** Application Android proposée par le site : son identifiant et sa version. */
+        setApp(app) {
+            this.package = app?.package || '';
+            this.appVersion = +app?.version || 0;
+            // Dans l'application : on ne propose rien, sauf la mise à jour si la version installée est en retard.
+            if (inAndroidApp) {
+                this.updateAvailable = !!this.links.android && this.appVersion > versionInstallee() && !majRepousee();
+                return;
+            }
+            // Dans un navigateur : si l'application est déjà installée sur l'appareil, pas d'invitation du tout.
+            if (navigator.getInstalledRelatedApps && this.package) {
+                navigator.getInstalledRelatedApps().then((apps) => {
+                    if (!apps.some((a) => a.id === this.package)) return;
+                    this.nativeInstalled = true;
+                    this.showBanner = false;
+                }).catch(() => { /* navigateur sans cette fonction : on en reste là */ });
+            }
+        },
+        /** Mise à jour repoussée : on n'en reparle pas avant trois jours. */
+        plusTardMaj() { try { localStorage.setItem(MAJ_KEY, String(Date.now())); } catch {} this.updateAvailable = false; },
         offline: !navigator.onLine,
 
         async install() {
@@ -55,7 +96,7 @@ export function registerPwa(Alpine) {
         deferred = e;
         const s = store();
         s.canPrompt = true;
-        s.showBanner = bannerPage && !standalone && !dismissedRecently() && !document.body?.hasAttribute('data-no-install-banner');
+        s.showBanner = bannerPage && !standalone && !s.nativeInstalled && !dismissedRecently() && !document.body?.hasAttribute('data-no-install-banner');
     });
     window.addEventListener('appinstalled', () => { const s = store(); s.installed = true; s.canPrompt = false; s.showBanner = false; deferred = null; });
     window.addEventListener('online',  () => { store().offline = false; });
@@ -67,7 +108,7 @@ export function registerPwa(Alpine) {
         document.addEventListener('alpine:initialized', () => {
             setTimeout(() => {
                 const s = store();
-                if (bannerPage && !s.showBanner && !s.installed && !dismissedRecently() && !document.body.hasAttribute('data-no-install-banner')) s.showBanner = true;
+                if (bannerPage && !s.showBanner && !s.installed && !s.nativeInstalled && !dismissedRecently() && !document.body.hasAttribute('data-no-install-banner')) s.showBanner = true;
             }, 5000);
         });
     }
