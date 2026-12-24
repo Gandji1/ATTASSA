@@ -11,6 +11,11 @@ on:
   push:
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Étiquette à publier (ex. v1.0.0) : construit ce code et attache les fichiers à sa release. Vide = simple compilation de contrôle."
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -33,6 +38,7 @@ jobs:
         working-directory: installers/android
     steps:
       - uses: actions/checkout@v4
+        with: { ref: '${{ inputs.tag || github.ref }}' }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
       # Les images GitHub contiennent déjà le SDK Android : on s'assure seulement de la plateforme et des outils utilisés
@@ -70,7 +76,8 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           VC="${{ github.run_number }}"
-          VN="${GITHUB_REF_NAME#v}"; case "$GITHUB_REF" in refs/tags/v*) ;; *) VN="0.0.${{ github.run_number }}";; esac
+          ETQ="${{ inputs.tag }}"; [ -n "$ETQ" ] || case "$GITHUB_REF" in refs/tags/v*) ETQ="$GITHUB_REF_NAME";; esac
+          VN="${ETQ#v}"; [ -n "$VN" ] || VN="0.0.${{ github.run_number }}"
           gradle --no-daemon --console=plain -PSITE_URL="$SITE_URL" -PVERSION_CODE="$VC" -PVERSION_NAME="$VN" assembleRelease bundleRelease
           mkdir -p ../../out
           cp app/build/outputs/apk/release/app-release.apk ../../out/Attasa.apk
@@ -100,6 +107,7 @@ jobs:
         working-directory: installers/desktop
     steps:
       - uses: actions/checkout@v4
+        with: { ref: '${{ inputs.tag || github.ref }}' }
       - uses: actions/setup-node@v4
         with: { node-version: '22', cache: npm, cache-dependency-path: installers/desktop/package-lock.json }
       - run: npm ci --no-audit --no-fund
@@ -109,9 +117,17 @@ jobs:
         shell: bash
         run: npm pkg set attasa.url="$SITE_URL"
       - name: Version (étiquette)
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.tag != ''
         shell: bash
-        run: npm version --no-git-tag-version "${GITHUB_REF_NAME#v}"
+        run: |
+          ETQ="${{ inputs.tag }}"; [ -n "$ETQ" ] || ETQ="$GITHUB_REF_NAME"
+          V="${ETQ#v}"
+          # package.json porte déjà souvent le bon numéro : « npm version » échouerait alors (version inchangée).
+          if [ "$(node -p "require('./package.json').version")" = "$V" ]; then
+            echo "Version déjà $V : rien à changer."
+          else
+            npm version --no-git-tag-version "$V"
+          fi
       - name: Installateur
         shell: bash
         env:
@@ -136,7 +152,7 @@ jobs:
   release:
     name: Publication
     needs: [android, desktop]
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || inputs.tag != ''
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -146,6 +162,7 @@ jobs:
       - run: ls -la artefacts
       - uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ inputs.tag || github.ref_name }}
           files: artefacts/*
           generate_release_notes: true
           fail_on_unmatched_files: true
