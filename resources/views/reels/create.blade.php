@@ -220,7 +220,8 @@
                     <span class="flex items-center justify-center rounded-full" style="width:3.6rem;height:3.6rem;background:rgba(0,0,0,.55);color:#fff"><x-icon name="play" class="w-7 h-7" /></span>
                 </span>
             </div>
-            <div x-show="!isSeq">@include('partials.trim-bar')</div>
+            <p class="text-sm font-semibold mt-3 -mb-1" x-show="isSeq && picked?.type === 'video'" x-cloak data-trim-title>{{ __('Découper la vidéo') }} <span x-text="pick + 1"></span></p>
+            @include('partials.trim-bar')
             {{-- La suite : vidéos et photos dans l'ordre où elles passent --}}
             <div class="mt-3" data-sequence>
                 <p class="text-sm font-semibold mb-1.5" x-show="isSeq" x-cloak>{{ __('Vos vidéos et photos') }} (<span x-text="clips.length"></span>)</p>
@@ -234,14 +235,8 @@
                     </template>
                 </div>
                 <div class="mt-2 p-3 rounded-xl bg-surface space-y-2" x-show="isSeq && picked" x-cloak data-clip-tools>
-                    <template x-if="picked && picked.type === 'video'">
-                        <div class="grid grid-cols-2 gap-3">
-                            <div><label class="input-label">{{ __('Début') }} <b x-text="trimFmt(picked.start)"></b></label><input type="range" min="0" :max="picked.dur" step="0.1" :value="picked.start" @input="clipSet('start', $event.target.value)" class="w-full" data-clip-start></div>
-                            <div><label class="input-label">{{ __('Fin') }} <b x-text="trimFmt(picked.end)"></b></label><input type="range" min="0" :max="picked.dur" step="0.1" :value="picked.end" @input="clipSet('end', $event.target.value)" class="w-full" data-clip-end></div>
-                        </div>
-                    </template>
                     <template x-if="picked && picked.type === 'image'">
-                        <div><label class="input-label">{{ __('Temps à l\'écran :') }} <b x-text="clipLen(picked).toFixed(1).replace('.', ',') + ' s'"></b></label><input type="range" min="1" max="15" step="0.5" :value="picked.end" @input="clipSet('end', $event.target.value)" class="w-full" data-clip-secs></div>
+                        <div><label class="input-label">{{ __('Temps à l\'écran :') }} <b x-text="clipLen(picked).toFixed(1).replace('.', ',') + ' s'"></b></label><input type="range" min="1" max="15" step="0.5" :value="picked.end" @input="photoSecs($event.target.value)" class="w-full" data-clip-secs></div>
                     </template>
                     <div class="flex gap-2 text-sm flex-wrap">
                         <button type="button" class="btn btn-secondary btn-sm" :disabled="pick === 0" @click="clipMove(pick, -1)" data-clip-before>{{ __('◀ Avancer') }}</button>

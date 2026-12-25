@@ -387,6 +387,7 @@ const trimMixin = () => ({
     trimDown(e, which) {
         e.preventDefault(); e.stopPropagation();
         const bar = e.currentTarget.closest('[data-trimbar]'); if (!bar || !this.trim.dur) return;
+        this.trimGrab?.();
         this._trimBar = bar; this.trim.drag = which; this._trimEl?.pause();
         this.trimMove(e);
         this._tm = (ev) => this.trimMove(ev);
@@ -404,13 +405,14 @@ const trimMixin = () => ({
         else { at = Math.min(this.trim.end - 0.05, Math.max(this.trim.start, t)); }
         this.trim.cur = at;
         try { if (this._trimEl) this._trimEl.currentTime = Math.max(0, at); } catch {}
+        this.trimChanged?.();
     },
     trimUp() {
         window.removeEventListener('pointermove', this._tm); window.removeEventListener('pointerup', this._tu); window.removeEventListener('pointercancel', this._tu);
         const was = this.trim.drag; this.trim.drag = null;
         if (was === 'start' && this._trimEl) { this._trimEl.currentTime = this.trim.start; this.trim.cur = this.trim.start; }
     },
-    trimAll() { this.trim.start = 0; this.trim.end = this.trimMax ? Math.min(this.trim.dur, this.trimMax) : this.trim.dur; if (this._trimEl) this._trimEl.currentTime = 0; },
+    trimAll() { this.trim.start = 0; this.trim.end = this.trimMax ? Math.min(this.trim.dur, this.trimMax) : this.trim.dur; if (this._trimEl) this._trimEl.currentTime = 0; this.trimChanged?.(); },
 });
 /** Ajoute la barre de découpe aux données d'un composant Alpine (les accesseurs « get » sont copiés tels quels). */
 const withTrim = (obj) => Object.defineProperties(obj, Object.getOwnPropertyDescriptors(trimMixin()));
@@ -536,7 +538,7 @@ Alpine.data('reelStudio', (cfg) => withTrim({
     toSequence() {
         if (this.isSeq || !this.file) return;
         const d = this.trim.dur || this.duration || 1, p = this.$refs.prev;
-        this.clips = [{ id: ++this._cid, type: 'video', file: this.file, url: this.apercu, thumb: this.trim.frames[0] || '', w: p?.videoWidth || 0, h: p?.videoHeight || 0, dur: d,
+        this.clips = [{ id: ++this._cid, type: 'video', file: this.file, url: this.apercu, thumb: this.trim.frames[0] || '', frames: this.trim.frames.length === 10 ? this.trim.frames : null, w: p?.videoWidth || 0, h: p?.videoHeight || 0, dur: d,
             start: this.trim.dur ? this.trim.start : 0, end: this.trim.dur ? this.trim.end : d }];
         this.matchOrient(this.clips[0]);
         this.file = null; this.apercu = null; this.thumbBlob = null; this.trimReset();
@@ -570,13 +572,28 @@ Alpine.data('reelStudio', (cfg) => withTrim({
         if (!this.clips.length) { this.redo(); return; }
         this.$nextTick(() => this.seqShow(Math.min(i, this.clips.length - 1)));
     },
-    /** Début ou fin gardés d'une vidéo, durée d'une photo : l'aperçu montre l'image à l'endroit réglé. */
-    clipSet(champ, valeur) {
-        const c = this.picked; if (!c) return;
+    /** Durée d'une photo à l'écran. */
+    photoSecs(valeur) {
+        const c = this.picked; if (!c || c.type !== 'image') return;
         this.seqPause();
-        const v = Math.max(0, Math.min(c.dur, Number(valeur) || 0));
-        if (champ === 'start') c.start = Math.max(0, Math.min(v, c.end - 0.5)); else c.end = Math.min(c.dur, Math.max(v, c.start + 0.5));
-        this.seqShow(this.pick, champ === 'end' && c.type === 'video' ? Math.max(0, this.clipLen(c) - 0.1) : 0);
+        c.end = Math.max(1, Math.min(c.dur, Number(valeur) || 0));
+        this.seqShow(this.pick);
+    },
+    /** La barre de découpe (la même que pour une vidéo seule) porte sur la vidéo choisie dans la suite. */
+    clipBar(c) {
+        if (c.type !== 'video') { this.trimReset(); this.trim.playing = this.sq.run; return; }
+        if (this.trim.id === c.id) return;
+        this.trimReset();
+        this._trimEl = this.$refs.seqVid;
+        this.trim = { id: c.id, dur: c.dur, start: c.start, end: c.end, cur: c.start, frames: c.frames || [], playing: this.sq.run, drag: null };
+        if (!c.frames) this.trimFrames(c.url, c.dur).then(() => { if (this.trim.id === c.id && this.trim.frames.length === 10) c.frames = this.trim.frames; });
+    },
+    trimGrab() { if (this.isSeq) this.seqPause(); },
+    trimChanged() {
+        const c = this.isSeq ? this.picked : null; if (!c || c.id !== this.trim.id) return;
+        c.start = this.trim.start; c.end = this.trim.end;
+        this.sq.t = this.clipOffset(this.pick) + Math.max(0, Math.min(this.trim.cur, c.end) - c.start);
+        this.nowPct = this.seqSecs ? this.sq.t / this.seqSecs * 100 : 0;
     },
 
     // ── Lecture de la suite dans le studio : la musique joue d'un bout à l'autre pendant que les morceaux s'enchaînent ──
@@ -585,6 +602,7 @@ Alpine.data('reelStudio', (cfg) => withTrim({
         i = Math.max(0, Math.min(i, this.clips.length - 1));
         this.sq.i = i; this.pick = i; this.sq.t = this.clipOffset(i) + local; this.nowPct = this.seqSecs ? this.sq.t / this.seqSecs * 100 : 0;
         const c = this.clips[i], v = this.$refs.seqVid;
+        this.clipBar(c); if (c.type === 'video') this.trim.cur = c.start + local;
         if (!v) return;
         if (c.type !== 'video') { v.pause(); return; }
         const at = c.start + local;
@@ -617,6 +635,7 @@ Alpine.data('reelStudio', (cfg) => withTrim({
             if (this.sq.i + 1 >= this.clips.length) { this.seqPause(); this.seqShow(0); return; }
             this.seqShow(this.sq.i + 1); this.seqResume(); return;
         }
+        if (this.trim.id === c.id) this.trim.cur = c.start + Math.max(0, local);
         this.sq.t = debut + Math.max(0, local); this.nowPct = this.sq.t / this.seqSecs * 100;
     },
     seqPause() {
@@ -936,7 +955,7 @@ Alpine.data('reelStudio', (cfg) => withTrim({
     segmentDone() {
         if (!this.trim.dur) return;
         this.seg = { start: +this.trim.start.toFixed(2), end: +this.trim.end.toFixed(2) };
-        this._trimEl?.pause(); this.trimReset(); this.step = 'capture';
+        this._trimEl?.pause(); this.trimReset(); this.trimMax = 0; this.step = 'capture';
     },
 
     // ── Capture : caméra ──
@@ -1093,7 +1112,7 @@ Alpine.data('reelStudio', (cfg) => withTrim({
         this.clips = []; this.pick = 0; this.sq = { i: 0, t: 0, run: false }; const s = this.$refs.seqVid; if (s) { s.removeAttribute('src'); delete s.dataset.morceau; }
         this.trimReset(); this.step = 'capture'; this.cam.state = 'idle';
     },
-    back() { this.stopPreview(); this.step = 'segment'; this.trimReset(); },
+    back() { this.stopPreview(); this.step = 'segment'; this.trimMax = this.isStitch ? 5 : 0; this.trimReset(); },
 
     // ── Montage : lecture synchronisée (original / son avec la vidéo du membre) ──
     onPlay() {
