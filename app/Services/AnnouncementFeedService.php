@@ -26,8 +26,12 @@ class AnnouncementFeedService
      * Crée ou met à jour la publication du fil de cette annonce, et y attache les fichiers reçus.
      * Renvoie null si l'annonce n'est pas épinglée (elle reste alors un simple bandeau).
      */
+    /** Fichiers que le serveur n'a pas pu enregistrer lors du dernier sync() : on les dit à l'administrateur. */
+    public array $refuses = [];
+
     public function sync(SystemAnnouncement $a, array $fichiers = []): ?Post
     {
+        $this->refuses = [];
         Cache::forget(self::CLE_CACHE);
         if (! $a->pin_in_feed) return $a->feedPost()->first();   // on ne détruit rien : la publication existante est conservée
 
@@ -62,6 +66,7 @@ class AnnouncementFeedService
                 \Illuminate\Support\Facades\Log::warning('Annonce : fichier refusé', [
                     'announcement' => $a->id, 'fichier' => $fichier->getClientOriginalName(), 'erreur' => $e->getMessage(),
                 ]);
+                $this->refuses[] = $fichier->getClientOriginalName().' : '.$e->getMessage();
             }
         }
 

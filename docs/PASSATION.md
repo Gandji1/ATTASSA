@@ -36,6 +36,79 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2027-02-06 — Live : on entre en un appui, les places se voient, matchs à 2 et à 4 ; la photo d'annonce s'affiche
+
+**Live — adhésion simplifiée.** `LiveController::answerRequest` passe la personne acceptée directement en
+`joined` (avant : retour en `invited`, d'où une seconde acceptation à faire, et l'impression que rien ne se
+passait). Le client (`resources/js/live.js`) écoute `guest_joined` pour lui-même : il se reconnecte avec les
+droits de publication sans un clic de plus. L'invitation reçue est désormais une carte en plein écran
+(`.lv-invite-card`) avec la photo de l'hôte et un gros bouton « Accepter et rejoindre ».
+
+**Les petits carrés s'affichent enfin.** Dans `arrangeStage()`, la place libre n'était dessinée que s'il y
+avait déjà au moins un invité (`roster.length > 1`), et il n'y en avait qu'une. Maintenant : autant de carrés
+vides qu'il faut pour atteindre le nombre de places choisi (8 par défaut, réglable 4/6/8/12/20 dans la feuille
+« Affichage »), visibles dès que la caméra de l'hôte est allumée, pour l'hôte comme pour les spectateurs.
+Une personne qui entre occupe un carré avec sa photo et son nom, même avant que sa caméra ne démarre.
+
+**Nouveaux affichages** : `solo` (l'initiateur seul en plein écran), `stack` (haut et bas), `strip`
+(vedette + bande de carrés). Ajoutés à `Live::LAYOUTS` et au CSS.
+
+**Matchs à 2 et à 4.** Nouvelle table `live_battle_sides` (migration additive) : un camp par participant.
+`POST /live/{live}/battle` accepte `opponent_ids` (1 à 3 adversaires) ; `opponent_id` reste accepté.
+Les cadeaux vont au camp choisi (`to_side`), la barre du bandeau a un segment par camp, le gagnant est le
+camp qui a le plus gros total (égalité en tête = personne). Les colonnes `host_score`/`opponent_score`
+restent tenues à jour pour les duels à deux déjà enregistrés.
+
+**Cadeaux** : bande de progression sous le bouton Combo (temps restant de la rafale + total offert).
+
+**Annonces** : la publication épinglée est tout en haut du fil (avant la recherche) ; le bandeau reste
+affiché et porte maintenant lui aussi la photo (vignette réduite sur le fil quand la même annonce est juste
+en dessous). Le bandeau charge `feedPost.media`, clé de cache `announcements.active.v2` (à vider dans
+`AnnouncementController::oublier()`). L'administration résume ce qui est visible, permet de « Réafficher »
+une annonce masquée et prévient par une alerte si un fichier n'a pas pu être enregistré.
+
+**Match à l'écran** : pendant un match, seuls les participants sont montrés (côte à côte à 2, en carré à
+3 ou 4), sous la barre des scores, sans places libres. Si le temps réel manque le message d'acceptation, le
+rafraîchissement de secours (10 s) fait quand même monter la personne (`joinStage()`).
+
+**Notifications en double corrigées** : `$store.notifications.init()` était exécuté deux fois (Alpine appelle
+déjà `init()`), d'où deux écoutes, deux toasts et un compteur doublé. Gardé par `_pret`.
+
+**Bogue anglais corrigé** : `create-post-modal.blade.php` injectait « What's on your mind… » dans une
+expression Alpine entre apostrophes → `SyntaxError` et composer cassé pour toute l'interface en anglais.
+Corrigé avec `@js()`. À retenir : **jamais `'{{ __('…') }}'` dans un attribut Alpine, toujours `@js(__('…'))`**.
+
+Vérifié au navigateur (Playwright, 3 comptes) : hôte seul → 8 carrés dont 7 places libres ; demande acceptée
+→ la personne obtient un jeton `guest` sans second clic ; match à 3 camps avec barre segmentée ; cadeau
+envoyé au 2e camp → score 100 côté serveur, bande de rafale à 83 % et total ×1 ; annonce avec photo →
+photo dans le bandeau et dans la publication épinglée en tête du fil. Avec Reverb en local : demande acceptée
+et invitation acceptée en un appui sans rechargement ; match à 2 et à 3 à l'écran.
+
+**Pour vérifier le temps réel en local** : lancer `php artisan reverb:start --port=8081` et servir avec
+`BROADCAST_CONNECTION=reverb` (avec `log`, aucun événement n'arrive au navigateur).
+
+**Reste à faire (hors de cette session)** : `.dmg` macOS absent de la version v1.0.0 ; les 4 secrets GitHub de
+signature Android ne peuvent être saisis que par le propriétaire.
+
+### 2027-02-05 (3) — Annonces : la publication épinglée tout en haut + diagnostic en administration
+
+Edmond ne voyait toujours rien en ligne. Deux changements :
+
+- **La publication épinglée est désormais tout en haut du fil** (`feed/index.blade.php`), avant la
+  recherche, les lives et les stories : c'est la première chose qu'on voit en arrivant. Elle était
+  auparavant placée après le composeur, donc loin sous le pli sur un téléphone.
+- **Administration → Annonces dit ce qui se passe** : un encadré résume « X annonces visibles en ce
+  moment … dont Y épinglées », et compte celles qui sont programmées pour plus tard, terminées ou
+  désactivées. Chaque annonce porte son état, et, si des membres l'ont masquée avec la croix, un bouton
+  **Réafficher (n masquée)** supprime ces masquages (route `admin.announcements.unhide`). C'est la
+  cause la plus probable d'une annonce « disparue » : une fois la croix cliquée, le bandeau ne revenait
+  jamais pour cette personne.
+- Textes d'aide corrigés : bandeau **et** publication épinglée coexistent, l'un n'exclut pas l'autre.
+
+Rappel pour la suite : la production n'est pas joignable depuis le bac à sable (le domaine sslip est
+refusé par le proxy) et Coolify n'expose pas d'exécution de commande ; d'où le choix de mettre le
+diagnostic dans l'écran d'administration plutôt que de deviner.
+
 ### 2027-02-05 (suite) — Annonces : le bandeau revient, la publication épinglée se répare toute seule
 
 Retour d'Edmond après la mise en ligne : « l'annonce qui était là n'est plus disponible » et

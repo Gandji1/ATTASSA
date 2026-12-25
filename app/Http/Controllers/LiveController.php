@@ -368,9 +368,11 @@ class LiveController extends Controller
         $g = $live->guests()->where('user_id', $user->id)->where('status', 'requested')->first();
         abort_unless($g, 404, 'Cette demande n\'existe plus.');
         if ($data['action'] === 'accept') {
-            $g->update(['status' => 'invited']);
+            // La personne a déjà demandé à monter : accepter la fait entrer tout de suite,
+            // sans lui redemander d'accepter une invitation (c'était le double pas de trop).
+            $g->update(['status' => 'joined', 'joined_at' => $g->joined_at ?? now()]);
             $user->notify(new \App\Notifications\LiveInvited($live, $live->user));
-            broadcast(new LiveStateChanged($live, 'guest_invited', $user->id));
+            broadcast(new LiveStateChanged($live, 'guest_joined', $user->id));
         } else {
             $g->update(['status' => 'declined']);
             broadcast(new LiveStateChanged($live, 'guest_request_declined', $user->id));

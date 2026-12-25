@@ -129,7 +129,8 @@ Alpine.store('notifications', {
     loaded: false,
 
     async init() {
-        if (window.isGuest) return;   // visiteur : ni compteur ni temps réel
+        if (window.isGuest || this._pret) return;   // visiteur : ni compteur ni temps réel ; une seule écoute
+        this._pret = true;
         await this.fetchCount();
         // Écouter les nouvelles notifs en temps réel
         if (window.Echo && window.authUserId) {
@@ -145,8 +146,8 @@ Alpine.store('notifications', {
                         read_at:       null,
                     });
                     if (this.items.length > 20) this.items.pop();
-                    // Toast
-                    window.toast(notif.message || trad('Nouvelle notification'), 'info', notif.url);
+                    // Toast (inutile si l'on est déjà sur la page visée, par exemple le live de l'invitation)
+                    if (notif.url !== window.location.pathname) window.toast(notif.message || trad('Nouvelle notification'), 'info', notif.url);
                 });
         }
     },

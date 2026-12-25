@@ -373,6 +373,8 @@ class ModerationTest extends TestCase
         $vu = $this->actingAs($m)->get(route('feed.index'))->assertOk();
         $vu->assertSee('Meilleur membre du mois')->assertSee('Épinglé par Attasa', false);
         $this->assertSame(1, substr_count($vu->getContent(), 'id="post-'.$postId.'"'));
+        // La photo se voit aussi dans le bandeau, sur les autres pages
+        $this->actingAs($m)->get(route('lives.index'))->assertOk()->assertSee('data-announcement-media', false);
 
         // Un membre peut réagir et commenter comme sur n'importe quelle publication
         $this->actingAs($m)->postJson("/posts/{$postId}/react", ['type' => 'like'])->assertOk();
@@ -403,6 +405,9 @@ class ModerationTest extends TestCase
 
         // Affichée à tous les membres, sur toutes les pages
         $this->actingAs($m)->get(route('feed.index'))->assertOk()->assertSee('Maintenance samedi')->assertSee('Coupure de 2 h');
+        // Une nouvelle annonce se voit tout de suite, sans attendre l'expiration du cache
+        $this->actingAs($admin)->postJson('/admin/announcements', ['title' => 'Nouveauté du jour', 'content' => 'Y'])->assertCreated();
+        $this->actingAs($m)->get(route('feed.index'))->assertSee('Nouveauté du jour');
         // Masquage individuel ; l'annonce importante n'est pas masquable
         $this->actingAs($m)->postJson("/announcements/{$danger}/dismiss")->assertStatus(422);
         $this->actingAs($m)->postJson("/announcements/{$id}/dismiss")->assertOk();

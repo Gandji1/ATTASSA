@@ -44,10 +44,27 @@ class AnnouncementController extends Controller
 
     public function index()
     {
+        $annonces = SystemAnnouncement::with('creator', 'feedPost.media')->withCount('dismissals')->latest()->paginate(30);
+
         return view('admin.announcements.index', [
-            'announcements' => SystemAnnouncement::with('creator', 'feedPost.media')->latest()->paginate(30),
+            'announcements' => $annonces,
             'types'         => SystemAnnouncement::TYPES,
+            // Résumé : combien d'annonces s'affichent vraiment en ce moment, et pourquoi les autres non
+            'enCours'       => SystemAnnouncement::active()->count(),
+            'epinglees'     => SystemAnnouncement::active()->where('pin_in_feed', true)->count(),
+            'aVenir'        => SystemAnnouncement::where('is_active', true)->whereNotNull('starts_at')->where('starts_at', '>', now())->count(),
+            'terminees'     => SystemAnnouncement::where('is_active', true)->whereNotNull('ends_at')->where('ends_at', '<', now())->count(),
+            'eteintes'      => SystemAnnouncement::where('is_active', false)->count(),
         ]);
+    }
+
+    /** Remet l'annonce sous les yeux de ceux qui l'avaient masquée avec la croix. */
+    public function unhideForEveryone(SystemAnnouncement $announcement)
+    {
+        $n = AnnouncementDismissal::where('announcement_id', $announcement->id)->delete();
+        $this->oublier();
+        Audit::log('announcement_update', $announcement, ['reaffichee_pour' => $n]);
+        return response()->json(['ok' => true, 'rendue_visible_pour' => $n]);
     }
 
     public function store(Request $request)
@@ -67,14 +84,21 @@ class AnnouncementController extends Controller
         $a = SystemAnnouncement::create(collect($data)->except(['media', 'pin_in_feed'])->all()
             + ['type' => $data['type'] ?? 'info', 'is_active' => true, 'pin_in_feed' => $epingler, 'created_by' => $request->user()->id]);
 
-        $post = app(AnnouncementFeedService::class)->sync($a, $fichiers);
+        $service = app(AnnouncementFeedService::class);
+        $post = $service->sync($a, $fichiers);
         $this->oublier();
         Audit::log('announcement_create', $a, ['title' => $a->title, 'epinglee' => $epingler, 'medias' => count($fichiers)]);
+        $enregistres = $post ? $post->media()->count() : 0;
         return response()->json([
             'success' => true,
             'id'      => $a->id,
             'post_id' => $post?->id,
-            'medias'  => $post ? $post->media()->count() : 0,
+            'medias'  => $enregistres,
+            // L'administrateur doit savoir tout de suite si une photo n'a pas pu être enregistrée
+            'refuses' => $service->refuses,
+            'avertissement' => count($fichiers) && ! $enregistres
+                ? __('Aucun fichier n\'a pu être enregistré. :raisons', ['raisons' => implode(' — ', $service->refuses) ?: __('Vérifiez le format et la taille.')])
+                : null,
         ], 201);
     }
 
@@ -101,7 +125,7 @@ class AnnouncementController extends Controller
     /** Les deux caches de diffusion : le bandeau et la publication épinglée. */
     private function oublier(): void
     {
-        Cache::forget('announcements.active');
+        Cache::forget('announcements.active.v2');
         Cache::forget('announcements.pinned_post_id');
     }
 

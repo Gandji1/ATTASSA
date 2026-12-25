@@ -663,6 +663,7 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
         Route::post('/announcements', [Admin\AnnouncementController::class, 'store'])->name('announcements.store');
         Route::put('/announcements/{announcement}', [Admin\AnnouncementController::class, 'update'])->name('announcements.update');
         Route::delete('/announcements/{announcement}', [Admin\AnnouncementController::class, 'destroy'])->name('announcements.destroy');
+        Route::post('/announcements/{announcement}/reafficher', [Admin\AnnouncementController::class, 'unhideForEveryone'])->name('announcements.unhide');
         Route::get('/audit', [Admin\AuditController::class, 'index'])->middleware('role:super-admin|admin')->name('audit.index');
     });
 

@@ -226,17 +226,28 @@ class LiveModerationController extends Controller
         abort_unless($live->status === 'live', 409, 'Le live n\'est pas en cours.');
         $b = config('live.battle');
         $data = $request->validate([
-            'opponent_id' => 'required|integer|exists:users,id',
-            'duration'    => 'nullable|integer|min:'.$b['min'].'|max:'.$b['max'],
+            'opponent_id'   => 'required_without:opponent_ids|integer|exists:users,id',
+            'opponent_ids'  => 'required_without:opponent_id|array|min:1|max:3',   // match à 2 (1 adversaire) ou à 4 (3 adversaires)
+            'opponent_ids.*' => 'integer|exists:users,id',
+            'duration'      => 'nullable|integer|min:'.$b['min'].'|max:'.$b['max'],
         ]);
-        $opponent = User::findOrFail($data['opponent_id']);
-        abort_unless($live->isGuest($opponent), 422, 'Le duel se joue contre un invité présent sur scène.');
-        abort_if($live->activeBattle(), 409, 'Un duel est déjà en cours.');
+        $ids = collect($data['opponent_ids'] ?? [$data['opponent_id']])->map(fn ($i) => (int) $i)
+            ->unique()->reject(fn ($i) => $i === (int) $live->user_id)->values();
+        abort_if($ids->isEmpty(), 422, 'Choisissez au moins une personne sur scène.');
+        $adversaires = User::whereIn('id', $ids)->get();
+        foreach ($adversaires as $u) abort_unless($live->isGuest($u), 422, 'Le match se joue entre personnes présentes sur scène.');
+        abort_if($live->activeBattle(), 409, 'Un match est déjà en cours.');
         $duration = (int) ($data['duration'] ?? $b['default']);
+        $opponent = $adversaires->first();
         $battle = LiveBattle::create([
             'live_id' => $live->id, 'opponent_id' => $opponent->id, 'status' => 'active', 'duration_seconds' => $duration,
             'starts_at' => now(), 'ends_at' => now()->addSeconds($duration),
         ]);
+        // Un camp par participant : l'hôte d'abord, puis les adversaires (match à 2 ou à 4)
+        foreach (collect([$live->user_id])->merge($adversaires->pluck('id')) as $uid) {
+            \App\Models\LiveBattleSide::firstOrCreate(['battle_id' => $battle->id, 'user_id' => (int) $uid], ['score' => 0]);
+        }
+        $battle->load('sides.user');
         broadcast(new LiveSignal($live, 'battle', $battle->payload()));
         return response()->json($battle->payload(), 201);
     }

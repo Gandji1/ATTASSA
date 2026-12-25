@@ -75,10 +75,10 @@ class LiveDemandesDispositionsTest extends TestCase
         $this->actingAs($fan)->postJson("/live/{$live->id}/guest/request")->assertOk();
         $this->actingAs($fan)->postJson("/live/{$live->id}/guests/{$fan->id}/answer", ['action' => 'accept'])->assertForbidden();
         $this->actingAs($host)->postJson("/live/{$live->id}/guests/{$fan->id}/answer", ['action' => 'accept'])->assertOk();
-        $this->assertSame('invited', $live->guests()->value('status'));
-        Event::assertDispatched(LiveStateChanged::class, fn ($e) => $e->change === 'guest_invited' && $e->userId === $fan->id);
+        // Accepter la demande fait monter la personne tout de suite : plus de seconde acceptation de sa part
+        $this->assertSame('joined', $live->guests()->value('status'));
+        Event::assertDispatched(LiveStateChanged::class, fn ($e) => $e->change === 'guest_joined' && $e->userId === $fan->id);
         $this->assertSame(1, $fan->notifications()->where('data->type', 'live_invited')->count());
-        $this->actingAs($fan)->postJson("/live/{$live->id}/guest/accept")->assertOk();
         $this->actingAs($fan)->postJson("/live/{$live->id}/token")->assertOk()->assertJson(['role' => 'guest']);
     }
 
@@ -148,7 +148,7 @@ class LiveDemandesDispositionsTest extends TestCase
         $fans = User::factory()->count(6)->create();
         foreach ($fans as $f) { $this->actingAs($f)->postJson("/live/{$live->id}/guest/request")->assertOk(); }
         foreach ($fans as $f) { $this->actingAs($host)->postJson("/live/{$live->id}/guests/{$f->id}/answer", ['action' => 'accept'])->assertOk(); }
-        $this->assertSame(6, $live->guests()->where('status', 'invited')->count());
+        $this->assertSame(6, $live->guests()->where('status', 'joined')->count());
     }
 
     public function test_l_hote_choisit_la_disposition_et_la_vedette(): void

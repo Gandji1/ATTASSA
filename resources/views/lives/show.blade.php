@@ -87,9 +87,16 @@
 
     {{-- Duel --}}
     <div class="lv-battle" x-show="battle" x-cloak data-no-tap>
-        <div class="lv-battle-names"><span x-text="battle?.host.name"></span><span class="lv-battle-clock" x-text="battle?.status==='active' ? battleClock() : trad('VS')"></span><span x-text="battle?.opponent.name"></span></div>
-        <div class="lv-battle-bar"><i class="lv-b-host" :style="'width:'+battlePct()+'%'"></i><i class="lv-b-opp" :style="'width:'+(100-battlePct())+'%'"></i></div>
-        <div class="lv-battle-scores"><b x-text="fmt(battle?.host.score)"></b><b x-text="fmt(battle?.opponent.score)"></b></div>
+        <div class="lv-battle-clockline"><span class="lv-battle-clock" x-text="battle?.status==='active' ? battleClock() : trad('VS')"></span></div>
+        <div class="lv-battle-names">
+            <template x-for="c in battleSides" :key="c.id"><span class="lv-battle-who" x-text="c.name"></span></template>
+        </div>
+        <div class="lv-battle-bar" :data-n="battleSides.length">
+            <template x-for="(c,i) in battleSides" :key="c.id"><i :class="'lv-b-'+i" :style="'width:'+battleSidePct(c)+'%'"></i></template>
+        </div>
+        <div class="lv-battle-scores">
+            <template x-for="c in battleSides" :key="c.id"><b x-text="fmt(c.score)"></b></template>
+        </div>
         <div class="lv-battle-result" x-show="battle && battle.status==='ended'" x-text="battleWinnerName()"></div>
     </div>
 
@@ -99,11 +106,15 @@
         <button x-show="canModerate" @click.stop="unpin()" aria-label="{{ __('Détacher') }}"><svg class="lv-i lv-i-sm"><use href="#i-x"/></svg></button>
     </div>
 
-    {{-- Invitation à monter sur scène --}}
-    <div class="lv-invite" x-show="invite && invite.status==='invited' && !isHost" x-cloak data-no-tap>
-        <span><svg class="lv-i lv-i-sm"><use href="#i-mic"/></svg> {{ $live->user->first_name }} vous invite sur scène</span>
-        <button class="btn btn-primary btn-sm" @click.stop="acceptInvite()">{{ __('Rejoindre') }}</button>
-        <button class="btn btn-ghost btn-sm" @click.stop="declineInvite()">{{ __('Refuser') }}</button>
+    {{-- Invitation à monter sur scène : une seule alerte, bien visible, un seul appui pour entrer --}}
+    <div class="lv-invite-wrap" x-show="invite && invite.status==='invited' && !isHost" x-cloak data-no-tap data-no-swipe data-invite-alert>
+        <div class="lv-invite-card" @click.stop>
+            <img src="{{ $live->user->avatar_url }}" class="lv-invite-avatar" alt="">
+            <b class="lv-invite-title">{{ __(':name vous invite sur scène', ['name' => $live->user->full_name]) }}</b>
+            <p class="lv-invite-sub">{{ __('Un seul appui et vous prenez votre place dans le live. Votre caméra et votre micro vous seront demandés.') }}</p>
+            <button class="btn btn-primary w-full" @click.stop="acceptInvite()" data-invite-accept><svg class="lv-i"><use href="#i-mic"/></svg> {{ __('Accepter et rejoindre') }}</button>
+            <button class="btn btn-ghost w-full" @click.stop="declineInvite()">{{ __('Plus tard') }}</button>
+        </div>
     </div>
 
     {{-- ═══ Bas : cadeaux reçus + discussion ═══ --}}
@@ -145,9 +156,14 @@
     </div>
 
     {{-- Combo : renvoyer le même cadeau --}}
-    <button class="lv-combo" x-show="comboLeft>0 && lastGift && status==='live'" x-cloak data-no-tap @click.stop="resendGift()">
-        <span x-text="gifts[lastGift?.key]?.emoji"></span><small>×<span x-text="lastGift?.qty"></span></small><i>{{ __('Combo') }}</i>
-    </button>
+    <div class="lv-combo-wrap" x-show="comboLeft>0 && lastGift && status==='live'" x-cloak data-no-tap>
+        <button class="lv-combo" @click.stop="resendGift()" data-combo>
+            <span x-text="gifts[lastGift?.key]?.emoji"></span><small>×<span x-text="lastGift?.qty"></span></small><i>{{ __('Combo') }}</i>
+        </button>
+        {{-- Bande de progression : ce qui est déjà offert dans la rafale, et le temps qu'il reste pour continuer --}}
+        <div class="lv-combo-bar" data-combo-bar><i :style="'width:'+Math.round(comboLeft/6*100)+'%'"></i></div>
+        <b class="lv-combo-total" x-text="'×'+comboTotal"></b>
+    </div>
 
     {{-- ═══ Colonne d'actions (à droite, façon TikTok) ═══ --}}
     <div class="lv-rail" data-no-tap data-no-swipe x-show="status==='live'" x-cloak>
@@ -261,8 +277,9 @@
         </div>
         @endif
         <div class="lv-battle-to" x-show="!{{ $isHost ? 'true' : 'false' }} && battle && battle.status==='active'">
-            <button :class="{ on: giftTo==='host' }" @click="giftTo='host'" x-text="'Pour '+battle?.host.name"></button>
-            <button :class="{ on: giftTo==='opponent' }" @click="giftTo='opponent'" x-text="'Pour '+battle?.opponent.name"></button>
+            <template x-for="c in battleSides" :key="c.id">
+                <button :class="{ on: giftSide===c.id }" @click="giftSide=c.id; giftTo = c.id===battle?.host.id ? 'host' : 'opponent'" x-text="trad('Pour ')+c.name"></button>
+            </template>
         </div>
         <div class="lv-gift-grid">
             <template x-for="(g,k) in gifts" :key="k">
@@ -320,7 +337,7 @@
         <div class="lv-menu">
             @if($isHost)
             <button @click="openGuests()"><svg class="lv-i"><use href="#i-users"/></svg> {{ __('Inviter sur scène et disposition') }}</button>
-            <button x-show="guests.some(g=>g.status==='joined')" @click="panel='battle'"><svg class="lv-i"><use href="#i-swords"/></svg> {{ __('Lancer un duel de cadeaux') }}</button>
+            <button x-show="guests.some(g=>g.status==='joined')" @click="panel='battle'"><svg class="lv-i"><use href="#i-swords"/></svg> {{ __('Lancer un match de cadeaux (2 ou 4)') }}</button>
             <button @click="panel='settings'"><svg class="lv-i"><use href="#i-sliders"/></svg> {{ __('Réglages du live') }}</button>
             <button @click="panel='shop'; loadSellable()"><svg class="lv-i"><use href="#i-bag"/></svg> {{ __('Vendre un article pendant le live') }}</button>
             @endif
@@ -421,8 +438,14 @@
         <div class="lv-sheet-head"><b>{{ __('Affichage du live') }}</b></div>
         <div class="p-4 space-y-3">
             <div class="lv-layouts" data-layouts>
-                <template x-for="[k,l] in [['auto','Auto'],['grid',trad('Grille')],['spotlight','Vedette'],['side','Sur le côté'],['split','Côte à côte'],['float','Incrustation']]" :key="k"><button :class="{ on: layout===k }" @click="setLayout(k)"><i :class="'lv-lay lv-lay-'+k"></i><small x-text="l"></small></button></template>
+                <template x-for="[k,l] in [['auto','Auto'],['solo',trad('Moi seul')],['grid',trad('Grille')],['spotlight','Vedette'],['strip',trad('Vedette + bande')],['side','Sur le côté'],['split','Côte à côte'],['stack',trad('Haut et bas')],['float','Incrustation']]" :key="k"><button :class="{ on: layout===k }" @click="setLayout(k)"><i :class="'lv-lay lv-lay-'+k"></i><small x-text="l"></small></button></template>
             </div>
+            <p class="lv-sub !mb-1">{{ __('Nombre de places affichées') }}</p>
+            <div class="lv-seatpick" data-seatpick>
+                <template x-for="n in [4,6,8,12,20]" :key="n"><button type="button" :class="{ on: seatCount===n }" @click="setSeats(n)" x-text="n"></button></template>
+            </div>
+            <p class="text-xs opacity-70">{{ __('Les places libres sont dessinées dès que votre caméra est allumée : chaque personne qui entre en occupe une, avec sa photo et son prénom.') }}</p>
+
             <p class="lv-sub !mb-1">{{ __('Places') }} <small class="opacity-70">{{ __('· touchez une place puis une autre pour les échanger') }}</small></p>
             <div class="lv-mini" :data-layout="layout === 'auto' ? (stage.length === 2 ? 'split' : (stage.length > 4 ? 'grid' : 'spotlight')) : layout" :data-n="stage.length + 1" data-mini>
                 <template x-for="(p,i) in stage" :key="p.id">
@@ -463,16 +486,24 @@
 
     {{-- Duel --}}
     <div class="lv-sheet" x-show="panel==='battle'" x-cloak data-no-tap @click.stop>
-        <div class="lv-sheet-head"><b><svg class="lv-i lv-i-sm"><use href="#i-swords"/></svg> {{ __('Duel de cadeaux') }}</b></div>
+        <div class="lv-sheet-head"><b><svg class="lv-i lv-i-sm"><use href="#i-swords"/></svg> {{ __('Match de cadeaux') }}</b></div>
         <div class="p-4 space-y-3">
             <template x-if="battle && battle.status==='active'"><div><p class="text-sm mb-2">{{ __('Un duel est en cours (') }} <b x-text="battleClock()"></b> ).</p><button class="btn btn-danger w-full" @click="endBattle()">{{ __('Terminer le duel maintenant') }}</button></div></template>
             <template x-if="!battle || battle.status!=='active'">
                 <div class="space-y-3">
-                    <label class="block text-sm">{{ __('Adversaire (invité sur scène)') }}
-                        <select class="select w-full" x-model="battleForm.opponent"><option value="">{{ __('Choisir…') }}</option><template x-for="g in guests.filter(g=>g.status==='joined')" :key="g.id"><option :value="g.id" x-text="g.name"></option></template></select></label>
+                    <p class="text-sm">{{ __('Choisissez 1 personne pour un match à deux, ou 3 pour un match à quatre.') }}</p>
+                    <div class="lv-battle-pick" data-battle-pick>
+                        <template x-for="g in guests.filter(g=>g.status==='joined')" :key="g.id">
+                            <button type="button" class="lv-row lv-pick" :class="{ picked: battleForm.opponents.includes(g.id) }" @click="battlePick(g.id)">
+                                <span class="flex-1" x-text="g.name"></span>
+                                <span x-show="battleForm.opponents.includes(g.id)">✓</span>
+                            </button>
+                        </template>
+                        <p class="text-xs opacity-70" x-show="!guests.some(g=>g.status==='joined')">{{ __('Personne n\'est encore monté sur scène.') }}</p>
+                    </div>
                     <label class="block text-sm">{{ __('Durée') }}
                         <select class="select w-full" x-model="battleForm.duration"><option value="60">{{ __('1 minute') }}</option><option value="180">{{ __('3 minutes') }}</option><option value="300">{{ __('5 minutes') }}</option><option value="600">{{ __('10 minutes') }}</option></select></label>
-                    <button class="btn btn-primary w-full" @click="startBattle()">{{ __('Lancer le duel') }}</button>
+                    <button class="btn btn-primary w-full" @click="startBattle()" data-battle-start><span x-text="trad('Lancer le match à ')+(battleForm.opponents.length+1)"></span></button>
                 </div>
             </template>
         </div>

@@ -5,6 +5,25 @@
     <h1 class="text-2xl font-bold mb-6"><x-icon name="megaphone" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ __('Annonces système') }}</h1>
     <div class="card card-body mb-6">
         <h2 class="font-bold mb-3">{{ __('Nouvelle annonce') }}</h2>
+        {{-- Résumé : ce qui s'affiche vraiment en ce moment, et pourquoi le reste ne s'affiche pas --}}
+        <div class="alert {{ $enCours ? 'alert-success' : 'alert-warning' }} mb-4">
+            <div>
+                @if($enCours)
+                    <b>{{ trans_choice(':count annonce visible en ce moment|:count annonces visibles en ce moment', $enCours, ['count' => $enCours]) }}</b>
+                    — {{ __('en bandeau en haut de l\'écran pour tous les membres') }}@if($epinglees), {{ trans_choice('dont :count épinglée en première publication du fil|dont :count épinglées en première publication du fil', $epinglees, ['count' => $epinglees]) }}@endif.
+                @else
+                    <b>{{ __('Aucune annonce ne s\'affiche en ce moment.') }}</b>
+                @endif
+                @if($aVenir || $terminees || $eteintes)
+                <div class="text-sm mt-1">
+                    @if($aVenir){{ trans_choice(':count programmée pour plus tard|:count programmées pour plus tard', $aVenir, ['count' => $aVenir]) }}. @endif
+                    @if($terminees){{ trans_choice(':count dont la date de fin est passée|:count dont la date de fin est passée', $terminees, ['count' => $terminees]) }}. @endif
+                    @if($eteintes){{ trans_choice(':count désactivée|:count désactivées', $eteintes, ['count' => $eteintes]) }}. @endif
+                </div>
+                @endif
+            </div>
+        </div>
+
         <form class="space-y-3" x-on:submit.prevent="create($el)">
             <input name="title" class="input-field w-full" placeholder="{{ __('Titre') }}" maxlength="100" required>
             <textarea name="content" rows="3" class="input-field w-full" placeholder="{{ __('Message adressé à tous les membres') }}" maxlength="1000" required></textarea>
@@ -19,7 +38,7 @@
                 <span class="text-sm font-medium">{{ __('Photos et vidéos (facultatif)') }}</span>
                 <input type="file" name="media[]" accept="image/*,video/*" multiple class="input-field w-full mt-1"
                        x-on:change="fichiers = Array.from($event.target.files).map(f => f.name); if (fichiers.length) epingler = true">
-                <span class="text-xs text-muted">{{ __('Jusqu\'à :n fichiers. Avec une photo ou une vidéo, l\'annonce paraît dans le fil, pas en bandeau.', ['n' => \App\Services\MediaService::limits()['files']]) }}</span>
+                <span class="text-xs text-muted">{{ __('Jusqu\'à :n fichiers. Avec une photo ou une vidéo, l\'annonce paraît aussi comme première publication du fil.', ['n' => \App\Services\MediaService::limits()['files']]) }}</span>
             </label>
             <template x-if="fichiers.length"><p class="text-xs text-muted" x-text="fichiers.join(' · ')"></p></template>
 
@@ -27,12 +46,12 @@
                 <input type="checkbox" name="pin_in_feed" value="1" x-model="epingler" class="mt-1">
                 <span>
                     <b>{{ __('Épingler en première publication du fil') }}</b><br>
-                    <span class="text-xs text-muted">{{ __('L\'annonce devient la première publication de tout le monde et le reste pendant toute la période programmée. Elle défile avec le fil, et chacun peut réagir, commenter et partager. Décochez pour une simple information de service en bandeau en haut de l\'écran.') }}</span>
+                    <span class="text-xs text-muted">{{ __('L\'annonce devient la première publication de tout le monde et le reste pendant toute la période programmée : chacun peut réagir, commenter et partager. Le bandeau en haut de l\'écran, lui, s\'affiche dans tous les cas.') }}</span>
                 </span>
             </label>
 
             <p x-show="err" x-text="err" class="text-sm" style="color:#dc2626"></p>
-            <button class="btn-primary" x-bind:disabled="envoi" x-text="envoi ? '{{ __('Envoi en cours…') }}' : '{{ __('Diffuser') }}'">{{ __('Diffuser') }}</button>
+            <button class="btn-primary" x-bind:disabled="envoi" x-text="envoi ? @js(__('Envoi en cours…')) : @js(__('Diffuser'))">{{ __('Diffuser') }}</button>
         </form>
     </div>
     <div class="space-y-3">
@@ -76,7 +95,10 @@
                 @endif
             </div>
             <button class="btn btn-ghost btn-sm" x-on:click="toggle({{ $a->id }}, {{ $a->is_active ? 'false' : 'true' }})">{{ $a->is_active ? 'Désactiver' : 'Activer' }}</button>
-            <button class="btn btn-ghost btn-sm" x-on:click="epingle({{ $a->id }}, {{ $a->pin_in_feed ? 'false' : 'true' }})">{{ $a->pin_in_feed ? __('Remettre en bandeau') : __('Épingler dans le fil') }}</button>
+            <button class="btn btn-ghost btn-sm" x-on:click="epingle({{ $a->id }}, {{ $a->pin_in_feed ? 'false' : 'true' }})">{{ $a->pin_in_feed ? __('Ne plus épingler') : __('Épingler dans le fil') }}</button>
+            @if($a->dismissals_count)
+            <button class="btn btn-ghost btn-sm" x-on:click="reafficher({{ $a->id }})" title="{{ __('Remettre le bandeau sous les yeux de ceux qui l\'avaient masqué') }}">{{ __('Réafficher (:n masquée)', ['n' => $a->dismissals_count]) }}</button>
+            @endif
             <button class="btn btn-danger btn-sm" x-on:click="remove({{ $a->id }})">{{ __('Supprimer') }}</button>
         </div>
         @empty
@@ -99,11 +121,13 @@ function announcements(){
                     headers: { 'X-CSRF-TOKEN': window.csrfToken, Accept: 'application/json' } });
                 const j = await r.json().catch(() => ({}));
                 if (!r.ok) throw new Error(j.message || Object.values(j.errors || {}).flat()[0] || 'Envoi impossible');
+                if (j.avertissement) { alert(j.avertissement); }
                 location.reload();
             } catch(e){ this.err = e.message; this.envoi = false; }
         },
         async toggle(id, v){ await window.act(`/admin/announcements/${id}`,'PUT',{is_active:v}); location.reload(); },
         async epingle(id, v){ await window.act(`/admin/announcements/${id}`,'PUT',{pin_in_feed:v}); location.reload(); },
+        async reafficher(id){ await window.act(`/admin/announcements/${id}/reafficher`,'POST'); location.reload(); },
         async remove(id){ if(!confirm('Supprimer cette annonce ?')) return; await window.act(`/admin/announcements/${id}`,'DELETE'); location.reload(); },
     };
 }

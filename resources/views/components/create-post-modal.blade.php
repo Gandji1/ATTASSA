@@ -62,7 +62,7 @@
                 <div :class="bgColor ? 'rounded-xl p-4 text-white text-center text-lg font-bold min-h-24' : ''"
                      :style="bgColor ? `background:${bgColor}` : ''">
                     <textarea x-ref="textarea" x-model="content"
-                              :placeholder="tab==='poll' ? 'Question du sondage…' : '{{ __('feed.post_placeholder') }}'"
+                              :placeholder="tab==='poll' ? @js(__('Question du sondage…')) : @js(__('feed.post_placeholder'))"
                               :class="bgColor ? 'bg-transparent text-white placeholder-white/70 text-center' : ''"
                               class="w-full resize-none outline-none bg-transparent text-base min-h-[5rem] leading-relaxed"
                               @input="$el.style.height='auto';$el.style.height=$el.scrollHeight+'px'; detectMention($el)"

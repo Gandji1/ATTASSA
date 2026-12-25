@@ -18,7 +18,7 @@ const REACTION_EMOJI = { like: '👍', love: '❤️', haha: '😂', wow: '😮'
  * Renvoie { total, hidden } : places affichées sur la scène et places repliées.
  */
 export const SQUARES_VISIBLE = 8;
-export function arrangeStage(stage, { roster = [], hostId, layout = 'auto', focus = null, canAdd = false, onAdd = null, connected = true, showAll = false, manage = null, viewers = null, onViewer = null }) {
+export function arrangeStage(stage, { roster = [], hostId, layout = 'auto', focus = null, canAdd = false, onAdd = null, connected = true, showAll = false, manage = null, viewers = null, onViewer = null, seats = SQUARES_VISIBLE, battleIds = null }) {
     const none = { total: 0, hidden: 0, canExpand: false };
     if (!stage) return none;
     const real = new Set([...stage.querySelectorAll('.lk-tile:not(.lk-ph):not(.lk-viewer)')].map(t => t.dataset.identity));
@@ -37,14 +37,21 @@ export function arrangeStage(stage, { roster = [], hostId, layout = 'auto', focu
         }
         t.querySelector('.lk-ph-state').textContent = r.status === 'invited' ? 'Invité(e)…' : 'Connexion…';
     });
-    let add = stage.querySelector('.lk-ph[data-identity="add"]');
-    const showAdd = canAdd && real.size > 0 && roster.length > 1 && real.size + wanted.size < 20;
-    if (showAdd && !add) {
-        add = document.createElement('button'); add.type = 'button'; add.className = 'lk-tile lk-ph lk-add'; add.dataset.identity = 'add'; add.setAttribute('data-no-tap', ''); add.setAttribute('aria-label', 'Inviter quelqu\'un à cette place');
-        add.innerHTML = '<span class="lk-add-plus">+</span><span class="lk-label">Place libre</span>';
-        add.addEventListener('click', (e) => { e.stopPropagation(); onAdd?.(); });
-        stage.appendChild(add);
-    } else if (!showAdd && add) { add.remove(); add = null; }
+    // Places libres : on en dessine assez pour que les places annoncées (8 par défaut) soient TOUTES visibles,
+    // même quand l'hôte est encore seul. Chaque carré vide s'ouvre sur l'invitation (hôte) ou la demande (spectateur).
+    const occupied = real.size + wanted.size;
+    const cible = Math.max(1, Math.min(20, seats || SQUARES_VISIBLE));
+    const libres = !battleIds && canAdd && real.size > 0 && layout !== 'solo' && occupied < 20 ? Math.max(0, cible - occupied) : 0;
+    stage.querySelectorAll('.lk-ph.lk-add').forEach(t => { if (Number(String(t.dataset.identity).replace('free', '')) >= libres) t.remove(); });
+    for (let i = 0; i < libres; i++) {
+        if (stage.querySelector(`.lk-ph.lk-add[data-identity="free${i}"]`)) continue;
+        const t = document.createElement('button'); t.type = 'button'; t.className = 'lk-tile lk-ph lk-add';
+        t.dataset.identity = 'free' + i; t.setAttribute('data-no-tap', '');
+        t.setAttribute('aria-label', canAdd ? 'Inviter quelqu\'un à cette place' : 'Demander cette place');
+        t.innerHTML = '<span class="lk-add-plus">+</span><span class="lk-label">' + trad('Place libre') + '</span>';
+        t.addEventListener('click', (e) => { e.stopPropagation(); onAdd?.(); });
+        stage.appendChild(t);
+    }
 
     // Bouton « ⋯ » de gestion sur chaque carré d'une autre personne (hôte et modérateurs seulement)
     stage.querySelectorAll('.lk-tile:not(.lk-ph):not(.lk-viewer)').forEach(t => {
@@ -61,22 +68,38 @@ export function arrangeStage(stage, { roster = [], hostId, layout = 'auto', focu
 
     const tiles = [...stage.querySelectorAll('.lk-tile:not(.lk-viewer)')];
     if (!tiles.length) { stage.querySelectorAll('.lk-viewer, .lk-viewers-title').forEach(t => t.remove()); return none; }
-    const idx = (t) => { const id = t.dataset.identity; if (id === 'add') return 1000; const i = roster.findIndex(r => 'u' + r.id === id); return i < 0 ? 500 : i; };
+    // Match en cours : seuls les participants sont à l'écran (côte à côte à 2, en carré à 4), sans places libres
+    tiles.forEach(t => t.classList.remove('lk-camp-0', 'lk-camp-1', 'lk-camp-2', 'lk-camp-3'));
+    if (battleIds) {
+        stage.removeAttribute('data-sq'); stage.removeAttribute('data-all'); stage.style.removeProperty('--sc');
+        stage.querySelectorAll('.lk-viewer, .lk-viewers-title').forEach(t => t.remove());
+        let camps = 0;
+        tiles.forEach(t => {
+            const rang = battleIds.findIndex(id => 'u' + id === t.dataset.identity);
+            t.classList.remove('lk-focus', 'lk-big');
+            t.classList.toggle('lk-extra', rang < 0);
+            if (rang >= 0) { t.classList.add('lk-camp-' + rang); t.style.order = String(rang); camps++; }
+        });
+        return { total: camps, hidden: 0, canExpand: false };
+    }
+    const estLibre = (id) => id === 'add' || String(id).startsWith('free');
+    const idx = (t) => { const id = t.dataset.identity; if (estLibre(id)) return 1000 + Number(String(id).replace('free', '') || 0); const i = roster.findIndex(r => 'u' + r.id === id); return i < 0 ? 500 : i; };
     const ranked = tiles.map(t => ({ t, i: idx(t) })).sort((a, b) => a.i - b.i);
     const wantFocus = 'u' + (focus || roster[0]?.id || hostId);
-    const first = ranked.find(x => x.t.dataset.identity === wantFocus && x.t.dataset.identity !== 'add')?.t || ranked.find(x => x.t.dataset.identity !== 'add' && !x.t.classList.contains('lk-ph'))?.t || ranked[0].t;
+    const first = ranked.find(x => x.t.dataset.identity === wantFocus && !estLibre(x.t.dataset.identity))?.t || ranked.find(x => !estLibre(x.t.dataset.identity) && !x.t.classList.contains('lk-ph'))?.t || ranked[0].t;
 
     // Carrés : 8 personnes visibles tout de suite, le reste replié sous « Voir plus » (alors tout défile).
     // La place libre « + » n'est jamais comptée comme une personne : elle ne s'affiche que s'il reste de la place.
-    const people = ranked.filter(x => x.t.dataset.identity !== 'add');
-    const hasAdd = ranked.length > people.length;
+    const people = ranked.filter(x => !estLibre(x.t.dataset.identity));
+    const vides = ranked.filter(x => estLibre(x.t.dataset.identity));
     const shownPeople = showAll ? people.length : Math.min(people.length, SQUARES_VISIBLE);
-    const addShown = hasAdd && (showAll || people.length < SQUARES_VISIBLE);
-    const visible = shownPeople + (addShown ? 1 : 0);
+    const addShown = Math.max(0, Math.min(vides.length, Math.max(cible, SQUARES_VISIBLE) - shownPeople));
+    const visible = shownPeople + addShown;
     const total = tiles.length;
     // « Flottant » : la vedette plein écran + 3 petites fenêtres ; « Voir plus » montre alors tout le monde en carrés
     const floatMode = layout === 'float' && !showAll;
-    const sq = total > 1 && !floatMode;
+    const soloMode = layout === 'solo';   // l'hôte (ou la vedette) seul en plein écran
+    const sq = total > 1 && !floatMode && !soloMode;
     const eff = layout === 'float' ? 'grid' : layout === 'auto' ? (visible <= 2 ? 'split' : 'grid') : layout;
     const floatMax = 4;
     if (sq) { stage.setAttribute('data-sq', eff); stage.style.setProperty('--sc', String(eff === 'grid' ? (visible <= 4 ? 2 : visible <= 6 ? 3 : 4) : 4)); }
@@ -90,9 +113,10 @@ export function arrangeStage(stage, { roster = [], hostId, layout = 'auto', focu
     ranked.forEach(({ t }, pos) => {
         const f = t === first;
         t.classList.toggle('lk-focus', f);
-        const isAdd = t.dataset.identity === 'add';
+        const isAdd = estLibre(t.dataset.identity);
         const personPos = isAdd ? 9999 : people.findIndex(x => x.t === t);
-        t.classList.toggle('lk-extra', floatMode ? pos >= floatMax : (isAdd ? !addShown : personPos >= shownPeople));
+        const addPos = isAdd ? vides.findIndex(x => x.t === t) : 9999;
+        t.classList.toggle('lk-extra', soloMode ? !f : (floatMode ? pos >= floatMax : (isAdd ? addPos >= addShown : personPos >= shownPeople)));
         t.classList.toggle('lk-big', sq && ((eff === 'split' && pos < 2) || (eff === 'spotlight' && f) || (eff === 'side' && f)));
         t.style.order = f ? '0' : String(1 + k);
         if (f) t.style.removeProperty('--k'); else t.style.setProperty('--k', String(k++));
@@ -141,7 +165,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
         // ── temps réel ───────────────────────────────────────────────
         viewers: 0, likes: 0, favorites: 0, commentsCount: 0, isFavorite: !!cfg.favorite, giftsTotal: 0, goal: null, pinned: null, topGifters: [], battle: null, battleAt: 0, now: Date.now(),
         slowMode: 0, allowComments: true, allowReactions: true, muted: false, slowUntil: 0,
-        layout: 'auto', layoutFocus: null, railOpen: false, stage: [], slotN: 0, hiddenN: 0, showAll: false, viewersList: [], myLocks: { mic: false, cam: false }, pickSlot: null, slotBusy: false, folded: false, tileMenu: null, modIds: [], camBusy: false, micBusy: false, allowJoinRequests: true, invitables: [], invQuery: '', invLoading: false, _invT: null, reqBusy: false, invPicked: [], invSending: false,
+        layout: 'auto', layoutFocus: null, railOpen: false, stage: [], slotN: 0, hiddenN: 0, showAll: false, viewersList: [], myLocks: { mic: false, cam: false }, pickSlot: null, slotBusy: false, folded: false, tileMenu: null, modIds: [], camBusy: false, micBusy: false, allowJoinRequests: true, invitables: [], invQuery: '', invLoading: false, _invT: null, reqBusy: false, invPicked: [], invSending: false, seatCount: Number(localStorage.getItem('lv.seats') || 8),
         // ── chat ─────────────────────────────────────────────────────
         messages: [], chatInput: '', modTarget: null, uiHidden: false,
         // ── boutique en direct (article du Marketplace mis en avant par l'hôte) ──
@@ -155,7 +179,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
         summary: null, ended: false, filterKey: 'none', filters: FILTERS, filtersOk: filtersSupported(), facing: 'user', camPipeline: cameraPipelineSupported(),
         mirror: true, zoom: 1, zoomOpen: false, zoomFlash: false, flipping: false, _pinch: null, dual: false, dualBusy: false, canDual: false,
         recState: 'off', recorder: null, recMode: 'solo', _recBusy: false, _soloSince: 0, _remoteAudio: new Map(), _mixOk: true, _mixWarned: false,
-        cam: null, camTrack: null, countdown: 0, settingsForm: { goal_label: '', goal_amount: '', slow: 0 }, battleForm: { opponent: '', duration: 180 },
+        cam: null, camTrack: null, countdown: 0, settingsForm: { goal_label: '', goal_amount: '', slow: 0 }, battleForm: { opponents: [], duration: 180 }, comboTotal: 0, giftSide: null,
         // ── navigation ───────────────────────────────────────────────
         navLock: false, touch: null,
 
@@ -198,7 +222,8 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             this.pinned = s.pinned; this.topGifters = s.top_gifters || [];
             if (s.product !== undefined) this.product = s.product;
             if (s.me_guest !== undefined && !this.isHost) {
-                if (s.me_guest === 'requested' || s.me_guest === 'invited') { if (this.invite?.status !== s.me_guest) { if (s.me_guest === 'invited' && this.role === 'viewer') window.toast?.(`${this.hostName} vous invite sur scène`, 'success'); this.invite = { status: s.me_guest }; } }
+                if (s.me_guest === 'requested' || s.me_guest === 'invited') { if (this.invite?.status !== s.me_guest) this.invite = { status: s.me_guest }; }
+                else if (s.me_guest === 'joined') this.joinStage();   // temps réel manqué : ma demande a été acceptée
                 else if (!s.me_guest && this.invite && ['requested', 'invited'].includes(this.invite.status)) this.invite = null;
             }
             if (Array.isArray(s.guests) && this.canModerate) this.guests = s.guests;
@@ -224,7 +249,10 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             const stage = this.$refs.stage; if (!stage) return;
             const r = arrangeStage(stage, {
                 roster: this.stage, hostId: this.hostId, layout: this.layout, focus: this.layoutFocus, connected: this.tiles > 0,
-                canAdd: this.isHost && this.status === 'live', onAdd: () => this.openGuests(),
+                seats: this.seatCount,
+                battleIds: this.battle?.status === 'active' ? this.battleSides.map(c => c.id) : null,
+                // Les places libres sont visibles de tous : l'hôte et les modérateurs invitent d'un appui, un spectateur demande d'un appui.
+                canAdd: this.status === 'live', onAdd: () => this.seatAction(),
                 showAll: this.showAll, manage: this.isHost || this.canModerate ? { selfId: this.authId, onMenu: (identity, name) => this.openTileMenu(identity, name) } : null,
                 viewers: this.viewersList, onViewer: (v) => this.inviteViewer(v),
             });
@@ -279,6 +307,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
         setBattle(b) {
             const was = this.battle;
             this.battle = b; this.battleAt = Date.now();
+            this.$nextTick(() => this.applyLayout());
             if (b && b.status === 'ended' && (!was || was.status === 'active')) {
                 if (b.winner_id) confetti(this.$refs.fx, { count: 160, y: 0.3 });
                 clearTimeout(this._battleHide);
@@ -288,7 +317,11 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
         battleLeft() { return this.battle?.status === 'active' ? Math.max(0, this.battle.seconds_left - Math.floor((this.now - this.battleAt) / 1000)) : 0; },
         battleClock() { const s = this.battleLeft(); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); },
         battlePct() { const b = this.battle; if (!b) return 50; const t = b.host.score + b.opponent.score; return t ? Math.round((b.host.score / t) * 100) : 50; },
-        battleWinnerName() { const b = this.battle; if (!b?.winner_id) return 'Égalité !'; return (b.winner_id === b.host.id ? b.host.name : b.opponent.name) + trad(' remporte le duel !'); },
+        battleWinnerName() {
+            const b = this.battle; if (!b?.winner_id) return trad('Égalité !');
+            const nom = b.winner_name || (this.battleSides.find(c => c.id === b.winner_id)?.name) || '';
+            return nom + trad(' remporte le match !');
+        },
 
         goalPct() { return this.goal ? Math.round(Math.min(1, this.giftsTotal / this.goal.amount) * 100) : 0; },
 
@@ -313,6 +346,8 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
                     else if (e.change === 'guest_joined') {
                         const g = this.guests.find(x => x.id === e.user_id);
                         if (g) g.status = 'joined'; else this.guests.push({ id: e.user_id, name: e.user_name, status: 'joined' });
+                        // L'hôte vient d'accepter MA demande : je monte sur scène tout de suite, sans rien cliquer de plus.
+                        if (e.user_id == this.authId) await this.joinStage();
                     } else if (e.change === 'guest_requested') {
                         if (this.canModerate && e.user_id !== this.authId) {
                             const g = this.guests.find(x => x.id === e.user_id);
@@ -322,7 +357,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
                     } else if (e.change === 'guest_invited') {
                         const g = this.guests.find(x => x.id === e.user_id);
                         if (g) g.status = 'invited'; else if (this.canModerate) this.guests.push({ id: e.user_id, name: e.user_name, status: 'invited' });
-                        if (e.user_id == this.authId && !this.isHost) { this.invite = { status: 'invited' }; window.toast?.(`${this.hostName} vous invite sur scène`, 'success'); }
+                        if (e.user_id == this.authId && !this.isHost) this.invite = { status: 'invited' };
                     } else if (e.change === 'guest_request_declined') {
                         this.guests = this.guests.filter(g => g.id !== e.user_id);
                         if (e.user_id == this.authId) { this.invite = null; window.toast?.('L\'hôte ne peut pas vous accepter pour le moment.', 'info'); }
@@ -514,13 +549,14 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             if (this.isHost && !this.giftToUser) { window.toast?.(trad('Choisissez la personne à qui offrir ce cadeau.'), 'warning'); return; }
             this.sending = true;
             try {
-                const { ok, data } = await postJson(`/live/${this.id}/badges`, { badge_type: key, quantity: qty, to: this.battle?.status === 'active' ? this.giftTo : 'host', ...(this.isHost ? { to_user: this.giftToUser } : {}) });
+                const { ok, data } = await postJson(`/live/${this.id}/badges`, { badge_type: key, quantity: qty, to: this.battle?.status === 'active' ? this.giftTo : 'host', ...(this.battle?.status === 'active' && this.giftSide ? { to_side: this.giftSide } : {}), ...(this.isHost ? { to_user: this.giftToUser } : {}) });
                 if (!ok) {
                     window.toast?.(data.message || trad('Cadeau non envoyé'), 'error');
                     if (data.message === 'Solde insuffisant.') this.panel = 'topup';
                     return;
                 }
                 this.balance = data.balance; this.fanLevel = data.gift.sender.level;
+                this.comboTotal = (this.comboLeft > 0 && this.lastGift?.key === key ? this.comboTotal : 0) + qty;
                 this.lastGift = { key, qty }; this.comboLeft = 6;
                 this.onGift(data.gift, true);
                 this.panel = null;
@@ -891,9 +927,19 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             const next = !this[key === 'allow_comments' ? 'allowComments' : 'allowReactions'];
             try { const d = await window.act(`/live/${this.id}/settings`, 'PATCH', { [key]: next }); this.applySnapshot(d); } catch {}
         },
+        // Match en direct : 2 joueurs (l'hôte et un invité) ou 4 (l'hôte et trois invités)
+        battlePick(id) {
+            const i = this.battleForm.opponents.indexOf(id);
+            if (i >= 0) this.battleForm.opponents.splice(i, 1);
+            else if (this.battleForm.opponents.length < 3) this.battleForm.opponents.push(id);
+            else window.toast?.(trad('Un match se joue à 2 ou à 4 : trois adversaires au maximum.'), 'info');
+        },
+        get battleSides() { return this.battle?.sides?.length ? this.battle.sides : (this.battle ? [this.battle.host, this.battle.opponent] : []); },
+        battleSidePct(c) { const t = this.battleSides.reduce((n, s) => n + (s.score || 0), 0); return t ? Math.round((c.score || 0) / t * 100) : Math.round(100 / Math.max(1, this.battleSides.length)); },
+        battleLeader() { const s = [...this.battleSides].sort((a, b) => (b.score || 0) - (a.score || 0)); return s[0] && s[0].score > (s[1]?.score || 0) ? s[0] : null; },
         async startBattle() {
-            if (!this.battleForm.opponent) { window.toast?.(trad('Choisissez un invité sur scène.'), 'warning'); return; }
-            try { const b = await window.act(`/live/${this.id}/battle`, 'POST', { opponent_id: Number(this.battleForm.opponent), duration: Number(this.battleForm.duration) }); this.setBattle(b); this.panel = null; } catch {}
+            if (!this.battleForm.opponents.length) { window.toast?.(trad('Choisissez au moins une personne sur scène.'), 'warning'); return; }
+            try { const b = await window.act(`/live/${this.id}/battle`, 'POST', { opponent_ids: this.battleForm.opponents.map(Number), duration: Number(this.battleForm.duration) }); this.setBattle(b); this.panel = null; } catch {}
         },
         async endBattle() { try { const b = await window.act(`/live/${this.id}/battle/end`, 'POST'); this.setBattle(b); this.panel = null; } catch {} },
 
@@ -904,6 +950,13 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             else window.toast?.(data.message || trad('Invitation impossible'), 'error');
         },
         async removeGuest(userId) { const { ok } = await postJson(`/live/${this.id}/guests/${userId}/remove`); if (ok) this.guests = this.guests.filter(g => g.id !== userId); },
+        /** Ma demande vient d'être acceptée : je monte sur scène tout de suite, sans rien cliquer de plus. */
+        async joinStage() {
+            if (this.isHost || this.role === 'guest' || this.invite?.status !== 'requested') return;
+            this.invite = { status: 'joined' };
+            window.toast?.(trad('Vous êtes sur scène'), 'success');
+            await this.reconnect();
+        },
         async acceptInvite() {
             const { ok, data } = await postJson(`/live/${this.id}/guest/accept`);
             if (!ok) { this.error = data.message || trad('Invitation expirée.'); return; }
@@ -930,8 +983,22 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
         async answerRequest(userId, action) {
             const { ok, data } = await postJson(`/live/${this.id}/guests/${userId}/answer`, { action });
             if (!ok) { window.toast?.(data.message || trad('Action impossible'), 'error'); if (data.message) this.guests = this.guests.filter(g => g.id !== userId); return; }
-            if (action === 'accept') { const g = this.guests.find(x => x.id === userId); if (g) g.status = 'invited'; window.toast?.(trad('Invitation envoyée'), 'success'); }
+            if (action === 'accept') { const g = this.guests.find(x => x.id === userId); if (g) g.status = 'joined'; window.toast?.(trad('La personne monte sur scène'), 'success'); }
             else this.guests = this.guests.filter(g => g.id !== userId);
+        },
+        // Appui sur une place libre : l'hôte (ou un modérateur) ouvre la liste d'invitation, un spectateur demande à monter.
+        seatAction() {
+            if (this.isHost || this.canModerate) return this.openGuests();
+            if (this.canAskToJoin) return this.askToJoin();
+            if (this.invite?.status === 'invited') return this.acceptInvite();
+            if (this.role === 'guest') return window.toast?.(trad('C\'est l\'hôte qui invite les autres participants.'), 'info');
+            if (this.invite?.status === 'requested') return window.toast?.(trad('Votre demande est partie : attendez la réponse de l\'hôte.'), 'info');
+            window.toast?.(trad('L\'hôte n\'accepte pas de demande pour le moment.'), 'info');
+        },
+        setSeats(n) {
+            this.seatCount = Math.max(1, Math.min(20, Number(n) || 8));
+            try { localStorage.setItem('lv.seats', String(this.seatCount)); } catch (e) { /* stockage indisponible */ }
+            this.$nextTick(() => this.arrange());
         },
         async loadInvitables() {
             this.invLoading = true;

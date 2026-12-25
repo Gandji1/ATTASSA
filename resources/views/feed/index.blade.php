@@ -4,6 +4,14 @@
 
 <div class="max-w-[42rem] mx-auto px-3 py-4">
 
+    {{-- Annonce de la plateforme épinglée : tout en haut, c'est la première chose qu'on voit
+         en arrivant, et elle y reste pendant toute la période programmée. --}}
+    @if(! empty($epingle))
+    <div class="mb-4">
+        @include('components.post-card', ['post' => $epingle])
+    </div>
+    @endif
+
     {{-- Recherche par mot-clé : publications, personnes, pages, groupes --}}
     <form action="{{ route('search.index') }}" method="GET" role="search" class="relative mb-4">
         <input type="hidden" name="type" value="posts">
@@ -92,13 +100,6 @@
         @foreach($sujets as $cle => $nom)
         <a href="/?view={{ $view ?? 'algo' }}&sujet={{ $cle }}" class="quick-ask {{ ($sujet ?? null) === $cle ? 'is-on' : '' }}" style="flex:none">{{ __($nom) }}</a>
         @endforeach
-    </div>
-    @endif
-
-    {{-- Annonce de la plateforme : première publication du fil, elle défile avec le reste --}}
-    @if(! empty($epingle))
-    <div class="mb-4">
-        @include('components.post-card', ['post' => $epingle])
     </div>
     @endif
 

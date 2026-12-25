@@ -39,6 +39,7 @@ class LiveBadgeController extends Controller
             'badge_type' => ['required', Rule::in(array_keys($gifts))],
             'quantity'   => 'nullable|integer|min:1|max:'.(int) config('live.max_gift_quantity'),
             'to'         => 'nullable|in:host,opponent',
+            'to_side'    => 'nullable|integer|exists:users,id',   // match à plusieurs : le camp que l'on soutient
             'to_user'    => 'nullable|integer|exists:users,id',   // l'hôte offre un cadeau à un spectateur
         ]);
 
@@ -56,8 +57,12 @@ class LiveBadgeController extends Controller
             $battle = null; $toOpponent = false;
         } else {
             $battle = $live->activeBattle();
-            $toOpponent = $battle && ($data['to'] ?? 'host') === 'opponent';
-            $recipient = $toOpponent ? $battle->opponent : $live->user;
+            // Match à 2 ou à 4 : le cadeau va au camp choisi ; sinon, ancien fonctionnement (hôte ou adversaire).
+            $camp = $battle && ! empty($data['to_side'])
+                ? $battle->sides()->where('user_id', (int) $data['to_side'])->with('user')->first()
+                : null;
+            $toOpponent = $battle && ! $camp && ($data['to'] ?? 'host') === 'opponent';
+            $recipient = $camp?->user ?: ($toOpponent ? $battle->opponent : $live->user);
             abort_if($recipient->id === $me->id, 422, 'Vous ne pouvez pas vous offrir un cadeau.');
         }
 
@@ -82,7 +87,10 @@ class LiveBadgeController extends Controller
             $goalBefore = (float) $live->fresh()->gifts_total;
             if (! $hostGives) Live::whereKey($live->id)->update(['gifts_total' => DB::raw('gifts_total + '.$total)]);
             if ($battle) {
-                LiveBattle::whereKey($battle->id)->where('status', 'active')->increment($toOpponent ? 'opponent_score' : 'host_score', (int) $total);
+                \App\Models\LiveBattleSide::where('battle_id', $battle->id)->where('user_id', $recipient->id)->increment('score', (int) $total);
+                // Les colonnes d'origine restent justes pour les duels à deux (et pour les matchs enregistrés avant cette version)
+                if ($recipient->id === $live->user_id) LiveBattle::whereKey($battle->id)->where('status', 'active')->increment('host_score', (int) $total);
+                elseif ($recipient->id === $battle->opponent_id) LiveBattle::whereKey($battle->id)->where('status', 'active')->increment('opponent_score', (int) $total);
             }
             return [$lb, $wallet->refresh(), $avant, $goalBefore];
         });

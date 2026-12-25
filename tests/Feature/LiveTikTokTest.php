@@ -173,6 +173,27 @@ class LiveTikTokTest extends TestCase
             ->assertJsonPath('gift.recipient_id', $host->id);
     }
 
+    public function test_match_a_quatre_chaque_camp_a_son_score_et_le_plus_gros_total_gagne(): void
+    {
+        $host = $this->riche(0); $a = $this->riche(0); $b = $this->riche(0); $c = $this->riche(0); $fan = $this->riche(); $live = $this->live($host);
+        foreach ([$a, $b, $c] as $u) $this->invite($live, $u);
+
+        $this->actingAs($host)->postJson("/live/{$live->id}/battle", ['opponent_ids' => [$a->id, $b->id, $c->id, $fan->id]])->assertStatus(422);
+        $r = $this->actingAs($host)->postJson("/live/{$live->id}/battle", ['opponent_ids' => [$a->id, $b->id, $c->id], 'duration' => 60])
+            ->assertCreated()->assertJsonPath('status', 'active')->json();
+        $this->assertSame([$host->id, $a->id, $b->id, $c->id], array_column($r['sides'], 'id'), 'L\'hôte puis les trois adversaires');
+
+        $this->actingAs($fan)->postJson("/live/{$live->id}/badges", ['badge_type' => 'crown', 'to_side' => $b->id])->assertOk()
+            ->assertJsonPath('gift.recipient_id', $b->id);
+        $this->actingAs($fan)->postJson("/live/{$live->id}/badges", ['badge_type' => 'star', 'to_side' => $a->id])->assertOk();
+        $scores = collect($this->actingAs($fan)->getJson("/live/{$live->id}/snapshot")->json('battle.sides'))->pluck('score', 'id');
+        $this->assertSame([0, 250, 1000, 0], [$scores[$host->id], $scores[$a->id], $scores[$b->id], $scores[$c->id]]);
+
+        $this->travel(61)->seconds();
+        $this->actingAs($fan)->getJson("/live/{$live->id}/snapshot")->assertOk();
+        $this->assertSame($b->id, LiveBattle::first()->winner_id, 'Le camp qui a reçu le plus de cadeaux gagne');
+    }
+
     public function test_duel_arrete_quand_l_invite_quitte_la_scene_et_fin_manuelle(): void
     {
         $host = $this->riche(0); $guest = $this->riche(0); $live = $this->live($host);
