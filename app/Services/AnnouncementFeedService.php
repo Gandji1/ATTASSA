@@ -48,14 +48,21 @@ class AnnouncementFeedService
                 'postable_id'     => $auteur->id,
                 'attachable_type' => SystemAnnouncement::class,
                 'attachable_id'   => $a->id,
-                'published_at'    => $a->starts_at && $a->starts_at->isFuture() ? $a->starts_at : now(),
+                'published_at'    => now(),
             ]);
         }
 
         $ordre = (int) $post->media()->max('sort_order');
         foreach ($fichiers as $fichier) {
             if (! $fichier instanceof UploadedFile) continue;
-            app(MediaService::class)->attachToPost($post, $fichier, ++$ordre);
+            try {
+                app(MediaService::class)->attachToPost($post, $fichier, ++$ordre);
+            } catch (\Throwable $e) {
+                // Un fichier illisible ne doit pas faire perdre l'annonce : on le note et on continue.
+                \Illuminate\Support\Facades\Log::warning('Annonce : fichier refusé', [
+                    'announcement' => $a->id, 'fichier' => $fichier->getClientOriginalName(), 'erreur' => $e->getMessage(),
+                ]);
+            }
         }
 
         // Le type suit ce que l'annonce porte vraiment : une vidéo joue, une photo s'affiche en grand.
@@ -75,15 +82,29 @@ class AnnouncementFeedService
     /**
      * La publication épinglée à montrer en tête du fil, ou null.
      * Une seule à la fois : la plus récente des annonces épinglées en cours.
+     *
+     * Si l'annonce est épinglée mais n'a pas encore de publication (annonce créée avant cette
+     * fonction, téléversement interrompu, publication supprimée à la main), elle est créée ici :
+     * une annonce épinglée et en cours doit toujours se voir, quoi qu'il se soit passé avant.
      */
     public function pinned(?User $viewer = null): ?Post
     {
-        $id = Cache::remember(self::CLE_CACHE, 60, function () {
-            return (int) Post::query()
+        $id = (int) Cache::get(self::CLE_CACHE);
+        if (! $id) {
+            $id = (int) Post::query()
                 ->where('posts.attachable_type', SystemAnnouncement::class)
                 ->whereIn('posts.attachable_id', SystemAnnouncement::active()->where('pin_in_feed', true)->select('id'))
                 ->orderByDesc('posts.id')->value('posts.id');
-        });
+
+            if (! $id) {
+                $orpheline = SystemAnnouncement::active()->where('pin_in_feed', true)
+                    ->whereNotNull('created_by')->latest('id')->first();
+                $id = $orpheline ? (int) optional($this->sync($orpheline))->id : 0;
+            }
+            // On ne garde en mémoire que les réponses utiles : une absence se revérifie à chaque fois,
+            // sinon une annonce tout juste diffusée resterait invisible une minute.
+            if ($id) Cache::put(self::CLE_CACHE, $id, 60);
+        }
         if (! $id) return null;
 
         // Celui qui a masqué cette publication ne la revoit pas : une annonce n'est pas une punition.

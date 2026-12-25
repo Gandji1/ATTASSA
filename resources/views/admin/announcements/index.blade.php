@@ -43,12 +43,26 @@
                     @if($a->is_active && (!$a->ends_at || $a->ends_at->isFuture()) && (!$a->starts_at || $a->starts_at->isPast()))<span class="badge badge-success">{{ __('En ligne') }}</span>@else<span class="badge badge-muted">{{ __('Inactive') }}</span>@endif</p>
                 <p class="text-sm text-muted">{{ $a->content }}</p>
                 <p class="text-xs text-muted">{{ $a->creator?->full_name }} · {{ $a->created_at->diffForHumans() }}@if($a->ends_at) · jusqu'au {{ $a->ends_at->format('d/m/Y H:i') }}@endif</p>
-                @if($a->pin_in_feed)
-                <p class="text-xs mt-1"><span class="badge badge-success">{{ __('Première publication du fil') }}</span>
-                    @if($a->feedPost)<a href="/posts/{{ $a->feedPost->id }}" class="text-primary hover:underline">{{ __('voir la publication') }}</a>@endif</p>
-                @else
-                <p class="text-xs text-muted mt-1">{{ __('Bandeau en haut de l\'écran') }}</p>
-                @endif
+                @php
+                    $etat = ! $a->is_active ? __('Désactivée')
+                        : (($a->starts_at && $a->starts_at->isFuture()) ? __('Programmée pour le :date', ['date' => $a->starts_at->format('d/m/Y H:i')])
+                        : (($a->ends_at && $a->ends_at->isPast()) ? __('Terminée le :date', ['date' => $a->ends_at->format('d/m/Y H:i')])
+                        : __('Visible en ce moment')));
+                    $enCours = $a->is_active && ! ($a->starts_at && $a->starts_at->isFuture()) && ! ($a->ends_at && $a->ends_at->isPast());
+                @endphp
+                <p class="text-xs mt-1">
+                    <span class="badge {{ $enCours ? 'badge-success' : 'badge-muted' }}">{{ $etat }}</span>
+                    @if($a->pin_in_feed)
+                        <span class="badge badge-info">{{ __('Première publication du fil') }}</span>
+                        @if($a->feedPost)
+                            <a href="/posts/{{ $a->feedPost->id }}" class="text-primary hover:underline">{{ __('voir la publication') }}</a>
+                        @else
+                            <span class="text-muted">{{ __('publication créée à la première ouverture du fil') }}</span>
+                        @endif
+                    @else
+                        <span class="text-muted">{{ __('Bandeau en haut de l\'écran') }}</span>
+                    @endif
+                </p>
                 @if($a->feedPost && $a->feedPost->media->count())
                 <div class="flex gap-1.5 mt-2">
                     @foreach($a->feedPost->media->take(6) as $m)

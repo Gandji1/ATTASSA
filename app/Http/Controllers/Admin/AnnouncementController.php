@@ -30,7 +30,15 @@ class AnnouncementController extends Controller
             // Épinglée en première publication du fil, avec ses photos et ses vidéos
             'pin_in_feed' => 'nullable|boolean',
             'media'       => 'nullable|array|max:'.MediaService::limits()['files'],
-            'media.*'     => 'file|mimetypes:image/jpeg,image/png,image/gif,image/webp,video/mp4,video/quicktime,video/webm,video/x-matroska,video/3gpp|max:'.(MediaService::limits()['video'] * 1024),
+            // Photos et vidéos de téléphone, tous formats (y compris HEIC et 3GP) : le même filtre
+            // que pour une publication ordinaire, au lieu d'une liste qui refuserait un fichier banal.
+            'media.*'     => ['file', 'max:'.(MediaService::limits()['video'] * 1024), function ($attribut, $valeur, $erreur) {
+                $mime = (string) $valeur->getMimeType();
+                $ext  = strtolower($valeur->getClientOriginalExtension());
+                $ok = str_starts_with($mime, 'image/') || str_starts_with($mime, 'video/')
+                    || in_array($ext, ['heic', 'heif', 'jpg', 'jpeg', 'png', 'gif', 'webp', 'mp4', 'mov', 'm4v', '3gp', 'mkv', 'webm', 'avi'], true);
+                if (! $ok) $erreur(__('Ce fichier n\'est ni une photo ni une vidéo.'));
+            }],
         ];
     }
 
@@ -44,6 +52,12 @@ class AnnouncementController extends Controller
 
     public function store(Request $request)
     {
+        // Au-delà de post_max_size, PHP vide la requête : sans ce garde-fou, l'administrateur
+        // ne verrait qu'un « titre obligatoire » incompréhensible.
+        if ($request->isMethod('post') && $request->header('Content-Length') > 0 && ! $request->has('title')) {
+            return response()->json(['message' => __('Fichiers trop lourds pour le serveur : réduisez la vidéo ou envoyez-en moins.')], 422);
+        }
+
         $data = $request->validate($this->rules());
         $fichiers = $request->file('media', []);
         // Une annonce qui porte des photos ou des vidéos est faite pour être vue dans le fil :
@@ -56,7 +70,12 @@ class AnnouncementController extends Controller
         $post = app(AnnouncementFeedService::class)->sync($a, $fichiers);
         $this->oublier();
         Audit::log('announcement_create', $a, ['title' => $a->title, 'epinglee' => $epingler, 'medias' => count($fichiers)]);
-        return response()->json(['success' => true, 'id' => $a->id, 'post_id' => $post?->id], 201);
+        return response()->json([
+            'success' => true,
+            'id'      => $a->id,
+            'post_id' => $post?->id,
+            'medias'  => $post ? $post->media()->count() : 0,
+        ], 201);
     }
 
     public function update(Request $request, SystemAnnouncement $announcement)

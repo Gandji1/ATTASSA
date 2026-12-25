@@ -36,6 +36,32 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2027-02-05 (suite) — Annonces : le bandeau revient, la publication épinglée se répare toute seule
+
+Retour d'Edmond après la mise en ligne : « l'annonce qui était là n'est plus disponible » et
+« quand j'ai publié, ça ne s'affiche pas sur la file d'actualité ». Trois corrections :
+
+1. **Le bandeau reste** : `partials/announcements.blade.php` ne filtrait plus que les annonces non
+   épinglées, donc une annonce épinglée disparaissait du haut de l'écran. Toutes les annonces en cours
+   reviennent dans le bandeau, épinglées ou non ; l'épinglage **ajoute** la publication du fil, il ne
+   remplace rien.
+2. **La publication épinglée se crée toute seule si elle manque** : `AnnouncementFeedService::pinned()`
+   cherche la publication ; s'il n'y en a pas alors qu'une annonce épinglée est en cours (annonce
+   d'avant la fonctionnalité, téléversement interrompu, publication supprimée à la main), elle est créée
+   à la volée. Le cache ne retient plus une absence (sinon une annonce toute neuve restait invisible une
+   minute) ; `published_at` vaut toujours `now()` (la période est déjà gérée par `scopeActive`).
+3. **Diagnostic visible en administration** : chaque annonce affiche son état réel — « Visible en ce
+   moment », « Programmée pour le … », « Terminée le … », « Désactivée » — et, si elle est épinglée, le
+   lien vers sa publication. Une annonce invisible s'explique donc d'un coup d'œil (le plus souvent une
+   date de début au futur ou une date de fin passée).
+
+Aussi : les photos et vidéos de téléphone sont acceptées largement (tout `image/*`, `video/*` plus
+HEIC/HEIF/3GP par extension) au lieu d'une liste stricte qui refusait une photo d'iPhone ; un envoi
+trop lourd pour PHP (`post_max_size`) renvoie « Fichiers trop lourds pour le serveur » au lieu d'un
+« titre obligatoire » incompréhensible ; un fichier illisible est journalisé sans faire perdre l'annonce.
+Test étendu : `ModerationTest::test_une_annonce_avec_photo_devient_la_premiere_publication_du_fil`
+(publication supprimée → recréée à l'ouverture du fil).
+
 ### 2027-02-05 — Annonces de la plateforme avec photos/vidéos, épinglées en première publication du fil
 
 Les annonces système ne savaient afficher que du texte, en bandeau en haut de l'écran. Il fallait

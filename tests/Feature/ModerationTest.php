@@ -367,15 +367,22 @@ class ModerationTest extends TestCase
         $this->assertNotNull($postId);
         $this->assertTrue(SystemAnnouncement::find($r->json('id'))->pin_in_feed);
 
-        // Une publication avec la photo, épinglée, et pas de bandeau en double
+        // Une publication avec la photo, épinglée, et une seule fois dans le fil
         $this->assertSame(1, Post::where('id', $postId)->whereHas('media')->count());
         Cache::flush();
         $vu = $this->actingAs($m)->get(route('feed.index'))->assertOk();
         $vu->assertSee('Meilleur membre du mois')->assertSee('Épinglé par Attasa', false);
-        $this->assertSame(1, substr_count($vu->getContent(), 'Bravo à notre membre le plus actif'));
+        $this->assertSame(1, substr_count($vu->getContent(), 'id="post-'.$postId.'"'));
 
         // Un membre peut réagir et commenter comme sur n'importe quelle publication
         $this->actingAs($m)->postJson("/posts/{$postId}/react", ['type' => 'like'])->assertOk();
+
+        // La publication du fil manque (annonce d'avant, envoi interrompu) : elle est recréée toute seule
+        Post::whereKey($postId)->delete();
+        Cache::flush();
+        $this->actingAs($m)->get(route('feed.index'))->assertOk()->assertSee('Meilleur membre du mois');
+        $this->assertSame(1, Post::where('attachable_type', SystemAnnouncement::class)->count());
+        $postId = (int) Post::where('attachable_type', SystemAnnouncement::class)->value('id');
 
         // La période terminée, elle quitte la tête du fil (la publication, elle, reste accessible)
         $this->actingAs($admin)->putJson('/admin/announcements/'.$r->json('id'), ['is_active' => false])->assertOk();

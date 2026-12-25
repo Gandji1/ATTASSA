@@ -1,6 +1,6 @@
 @auth
 @php
-    $__annonces = \Illuminate\Support\Facades\Cache::remember('announcements.active', 60, fn () => \App\Models\SystemAnnouncement::active()->where('pin_in_feed', false)->latest()->limit(5)->get(['id', 'title', 'content', 'type'])->all());
+    $__annonces = \Illuminate\Support\Facades\Cache::remember('announcements.active', 60, fn () => \App\Models\SystemAnnouncement::active()->latest()->limit(5)->get(['id', 'title', 'content', 'type'])->all());
     if ($__annonces) {
         $__masquees = \App\Models\AnnouncementDismissal::where('user_id', auth()->id())->whereIn('announcement_id', collect($__annonces)->pluck('id'))->pluck('announcement_id')->all();
         $__annonces = array_values(array_filter($__annonces, fn ($a) => !in_array($a->id, $__masquees, true)));

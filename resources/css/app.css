@@ -847,6 +847,7 @@
 .badge-warning { background: #FEF3C7; color: #92400E; }
 .badge-danger  { background: #FEE2E2; color: #991B1B; }
 .badge-muted   { background: var(--c-hover); color: var(--c-muted); }
+.badge-info    { background: #DBEAFE; color: #1E40AF; }
 .badge-verified { background: var(--c-accent); color: white; font-size: 0.75rem; }
 
 /* ── DROPDOWN ── */
