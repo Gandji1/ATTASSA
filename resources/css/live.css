@@ -565,3 +565,6 @@ button.lv-viewers, button.lv-stat { cursor:pointer; border:0; color:inherit; fon
 .lv-watcher img { width:2rem; height:2rem; border-radius:50%; object-fit:cover; flex:none; }
 .lv-watcher span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .lv-watchers-note { font-size:.72rem; opacity:.7; text-align:center; padding:.4rem; }
+
+/* Invité sur scène : sa barre a une ligne de plus (micro, caméra, quitter), la discussion se place au-dessus */
+.lv-root:has(.lv-stage-tools:not([style*="display: none"])) .lv-bottom-left { bottom:calc(env(safe-area-inset-bottom) + 7.4rem + var(--kb, 0px)); }
