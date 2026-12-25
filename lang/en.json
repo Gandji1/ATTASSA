@@ -2629,7 +2629,6 @@
     "Audio": "Audio",
     "Durée d'écoute (audio)": "Listening time (audio)",
     "Durée de visionnage (vidéo)": "Watch time (video)",
-    "Les durées sont mesurées depuis le :date ; les vues, depuis toujours.": "Durations have been measured since :date; views since the beginning.",
     "Liste indisponible.": "List unavailable.",
     "Mon espace créateur": "My creator space",
     "Qui a regardé": "Who watched",
@@ -2648,5 +2647,6 @@
     "temps total écouté": "total listening time",
     "vues de vidéos": "video views",
     "Écoutes": "Listens",
-    "écoutes": "listens"
+    "écoutes": "listens",
+    "Les durées et les écoutes sont mesurées depuis le :date ; les vues, depuis toujours.": "Durations and listens have been measured since :date; views since the beginning."
 }

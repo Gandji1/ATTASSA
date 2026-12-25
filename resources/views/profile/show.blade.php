@@ -62,11 +62,12 @@
                             <div class="font-bold">{{ __('Audios') }}</div>
                             <div><b class="text-lg">{{ $nb($t['audio_minutes']) }}</b> <span class="text-muted">{{ __('minutes d\'écoute') }}</span></div>
                             <div><b class="text-lg">{{ $nb($t['audio_plays']) }}</b> <span class="text-muted">{{ __('écoutes') }}</span></div>
+                            <div><b class="text-lg">{{ $nb($t['audio_views']) }}</b> <span class="text-muted">{{ __('vues') }}</span></div>
                         </div>
                     </div>
                     <p class="text-xs text-muted mt-1">
                         {{ __('Vos propres lectures ne sont jamais comptées.') }}
-                        @if($t['since']) {{ __('Les durées sont mesurées depuis le :date ; les vues, depuis toujours.', ['date' => $t['since']]) }} @endif
+                        @if($t['since']) {{ __('Les durées et les écoutes sont mesurées depuis le :date ; les vues, depuis toujours.', ['date' => $t['since']]) }} @endif
                         <a href="{{ route('creator.dashboard') }}" class="text-primary font-semibold">{{ __('Mon espace créateur') }}</a>
                     </p>
                 </div>
