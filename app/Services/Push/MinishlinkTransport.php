@@ -9,11 +9,13 @@ class MinishlinkTransport implements PushTransport
 {
     public function send(array $subscriptions, string $payload): array
     {
+        // Un appel réveille le téléphone tout de suite et ne sert plus à rien une minute plus tard
+        $appel = str_contains($payload, '"kind":"appel');
         $webPush = new WebPush(['VAPID' => [
             'subject'    => config('webpush.subject'),
             'publicKey'  => config('webpush.public_key'),
             'privateKey' => config('webpush.private_key'),
-        ]], ['TTL' => (int) config('webpush.ttl'), 'urgency' => 'normal'], 20);
+        ]], ['TTL' => $appel ? \App\Services\Calls\CallService::RING_SECONDS : (int) config('webpush.ttl'), 'urgency' => $appel ? 'high' : 'normal'], 20);
 
         foreach ($subscriptions as $s) {
             $webPush->queueNotification(Subscription::create([

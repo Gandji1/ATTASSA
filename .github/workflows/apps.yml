@@ -75,7 +75,7 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          VC="${{ github.run_number }}"
+          VC="$(( ${{ github.run_number }} + 100 ))"   # toujours au-dessus de l'APK déjà servi par le site (29)
           ETQ="${{ inputs.tag }}"; [ -n "$ETQ" ] || case "$GITHUB_REF" in refs/tags/v*) ETQ="$GITHUB_REF_NAME";; esac
           VN="${ETQ#v}"; [ -n "$VN" ] || VN="0.0.${{ github.run_number }}"
           gradle --no-daemon --console=plain -PSITE_URL="$SITE_URL" -PVERSION_CODE="$VC" -PVERSION_NAME="$VN" assembleRelease bundleRelease

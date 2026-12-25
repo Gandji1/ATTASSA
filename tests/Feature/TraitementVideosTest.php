@@ -222,6 +222,8 @@ class TraitementVideosTest extends TestCase
     {
         $this->assertGreaterThan((int) config('media.video.timeout'), (int) config('queue.connections.redis.retry_after'), 'retry_after doit dépasser la durée max d\'une vidéo, sinon la tâche serait relancée en double');
         $this->assertStringContainsString('ffmpeg', file_get_contents(base_path('Dockerfile')));
-        $this->assertStringContainsString('default,media', file_get_contents(base_path('docker/entrypoint.sh')));
+        // Les vidéos ont leur propre processus : elles ne retardent ni les appels ni les notifications
+        $this->assertStringContainsString('--queue=media', file_get_contents(base_path('docker/supervisord-queue.conf')));
+        $this->assertStringContainsString('$0 != "media"', file_get_contents(base_path('docker/entrypoint.sh')));
     }
 }

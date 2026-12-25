@@ -34,7 +34,8 @@ class PushService
             'url'   => $this->path($data['url'] ?? '/'),
             'tag'   => $data['tag'] ?? null,
             'icon'  => $data['icon'] ?? '/favicon.svg',
-        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            // Appels : type, liens « Décrocher » / « Refuser » et libellés des boutons
+        ] + array_intersect_key($data, array_flip(['kind', 'answer', 'refuse', 'actions'])), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
         try {
             $expired = $this->transport->send(

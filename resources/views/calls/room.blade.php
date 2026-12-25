@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('title','Appel')
 @section('content')
-<div class="min-h-screen flex items-center justify-center bg-black" x-data="callRoom({ id: {{ $call->id }}, type: '{{ $call->type }}', roomToken: @js($roomToken) })">
+<div class="min-h-screen flex items-center justify-center bg-black" x-data="callRoom({ id: {{ $call->id }}, type: '{{ $call->type }}', roomToken: @js($roomToken), initiator: @js(! $isRoom && $call->initiator_id === auth()->id() && $call->status === 'ringing'), answer: @js($repondre ?? false) })">
     <div class="w-full max-w-5xl mx-auto p-4">
         <div class="text-center mb-4">
             <p class="text-white text-sm opacity-80" x-text="statusLabel"></p>
@@ -29,7 +29,7 @@
 
         <div x-show="status==='ended' || status==='error'" x-cloak class="text-center mt-6">
             <p class="text-white text-xl mb-4" x-show="status==='ended'">
-                <span x-text="endReason==='declined' ? 'Appel refusé' : (endReason==='missed' ? 'Pas de réponse' : trad('Appel terminé'))"></span>
+                <span x-text="endReason==='declined' ? trad('Appel refusé') : (endReason==='missed' ? trad('Pas de réponse') : trad('Appel terminé'))"></span>
                 <template x-if="duration>0"><span> • <span x-text="durationFormatted"></span></span></template>
             </p>
             <a href="{{ $call->conversation_id ? route('messages.show', $call->conversation_id) : '/' }}" class="btn btn-primary">{{ __('Retour') }}</a>

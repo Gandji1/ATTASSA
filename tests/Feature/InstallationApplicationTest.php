@@ -180,7 +180,7 @@ class InstallationApplicationTest extends TestCase
             ->assertJsonPath('related_applications.0.id', config('installers.android.package'))
             ->assertJsonPath('prefer_related_applications', false);
         // La version de l'APK posé sur le site : elle sert à ne proposer la mise à jour qu'aux retardataires.
-        $this->assertSame(28, config('installers.android.version_code'));
+        $this->assertSame(29, config('installers.android.version_code'));
         $this->actingAs(User::factory()->create())->get('/')->assertOk()
             ->assertSee('setApp', false)->assertSee('Mise à jour disponible');
     }

@@ -60,6 +60,9 @@ Route::get('/i18n/{locale}.js', function (string $locale) {
 /* Image à la taille affichée (fabriquée une fois, puis servie comme un fichier normal) : voir media_apercu(). */
 Route::get('/apercu/{taille}/{chemin}', \App\Http\Controllers\MediaApercuController::class)
     ->where('chemin', '.*')->whereIn('taille', ['avatar', 'vignette', 'moyen'])->name('media.apercu');
+// Bouton « Refuser » de la notification d'appel (pas de session : la signature fait foi)
+Route::post('/calls/{call}/refuser-lien', [CallController::class, 'refuseFromNotification'])->whereNumber('call')
+    ->middleware(['signed:relative', 'throttle:30,1'])->name('calls.refuser-lien');
 Route::get('/.well-known/assetlinks.json', [\App\Http\Controllers\InstallerController::class, 'assetLinks'])->name('pwa.assetlinks');
 Route::get('/offline', [\App\Http\Controllers\InstallerController::class, 'offline'])->name('pwa.offline');
 Route::view('/community-standards', 'legal.community-standards')->name('community-standards');
@@ -282,6 +285,7 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::post('/calls/{call}/decline', [CallController::class, 'decline'])->name('calls.decline');
     Route::post('/calls/{call}/join', [CallController::class, 'join'])->name('calls.join');
     Route::post('/calls/{call}/end', [CallController::class, 'end'])->name('calls.end');
+    Route::get('/calls/{call}/status', [CallController::class, 'status'])->whereNumber('call')->name('calls.status');
     Route::post('/rooms', [CallController::class, 'createRoom'])->name('rooms.create');
     Route::get('/rooms/{token}', [CallController::class, 'joinRoom'])->name('rooms.join');
 

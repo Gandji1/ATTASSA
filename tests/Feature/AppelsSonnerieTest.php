@@ -2,12 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Jobs\SendPushNotificationJob;
 use App\Models\Call;
 use App\Models\Conversation;
 use App\Models\User;
 use App\Services\Calls\CallService;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Bus;
 use Tests\TestCase;
 
 /**
@@ -143,5 +145,51 @@ class AppelsSonnerieTest extends TestCase
             ->assertStatus(503);
 
         $this->assertSame(0, Call::count(), 'Aucun appel ne doit rester en base quand le service est indisponible.');
+    }
+
+    public function test_le_telephone_sonne_par_une_notification_dappel_avec_decrocher_et_refuser(): void
+    {
+        [$appelant, $appele, $conv] = $this->conversation();
+        $appele->forceFill(['language' => 'fr'])->save();
+        Bus::fake([SendPushNotificationJob::class]);
+
+        $appel = app(CallService::class)->initiate($appelant, $conv, 'audio');
+
+        $push = Bus::dispatchedAfterResponse(SendPushNotificationJob::class)->sole();   // sans file d'attente : immédiat
+        $this->assertSame($appele->id, $push->userId);
+        $this->assertSame(['appel', 'attasa-appel-'.$appel->id, '/calls/'.$appel->id.'?repondre=1'], [$push->data['kind'], $push->data['tag'], $push->data['answer']]);
+        $this->assertSame(['decrocher', 'refuser'], array_column($push->data['actions'], 'action'));
+
+        // « Refuser » depuis la notification : sans session, la signature fait foi
+        $this->postJson(str_replace('u='.$appele->id, 'u='.$appelant->id, $push->data['refuse']))->assertForbidden();
+        $this->postJson($push->data['refuse'])->assertOk();
+        $this->assertSame('declined', $appel->fresh()->status);
+        $this->actingAs($appelant)->getJson("/calls/{$appel->id}/status")->assertJsonPath('status', 'declined');
+        $this->actingAs($this->membre())->getJson("/calls/{$appel->id}/status")->assertForbidden();
+    }
+
+    public function test_un_appel_sans_reponse_coupe_la_sonnerie_et_annonce_lappel_manque(): void
+    {
+        [$appelant, $appele, $conv] = $this->conversation();
+        $appel = app(CallService::class)->initiate($appelant, $conv, 'video');
+        $appel->forceFill(['created_at' => now()->subSeconds(CallService::RING_SECONDS + 5)])->save();
+        Bus::fake([SendPushNotificationJob::class]);
+
+        app(CallService::class)->expireRinging();
+
+        $push = Bus::dispatchedAfterResponse(SendPushNotificationJob::class)->sole();
+        $this->assertSame([$appele->id, 'appel-manque', 'attasa-appel-'.$appel->id], [$push->userId, $push->data['kind'], $push->data['tag']]);
+        $this->assertArrayNotHasKey('actions', $push->data);
+    }
+
+    public function test_la_page_dappel_decroche_directement_depuis_la_notification(): void
+    {
+        [$appelant, $appele, $conv] = $this->conversation();
+        $appel = app(CallService::class)->initiate($appelant, $conv, 'audio');
+
+        $this->actingAs($appele)->get("/calls/{$appel->id}?repondre=1")->assertOk()->assertSee('answer: true', false);
+        $this->actingAs($appelant)->get("/calls/{$appel->id}?repondre=1")->assertOk()->assertSee('answer: false', false)->assertSee('initiator: true', false);
+        $this->assertFileExists(public_path('sounds/sonnerie.mp3'));
+        $this->assertFileExists(public_path('sounds/retour.mp3'));
     }
 }

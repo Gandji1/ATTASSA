@@ -4,6 +4,7 @@ namespace App\Services\Calls;
 
 use App\Events\CallStarted;
 use App\Events\CallStatusChanged;
+use App\Jobs\SendPushNotificationJob;
 use App\Models\Call;
 use App\Models\Conversation;
 use App\Models\User;
@@ -11,6 +12,8 @@ use App\Models\UserBlock;
 use App\Notifications\CallMissed;
 use App\Services\LiveKit\LiveKitService;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\URL;
+use Throwable;
 
 /**
  * Cycle de vie d'un appel : sonnerie → décroché → terminé / manqué / refusé.
@@ -54,7 +57,8 @@ class CallService
             return $call;
         });
 
-        broadcast(new CallStarted($call->load('initiator'), $others));
+        $this->diffuser(new CallStarted($call->load('initiator'), $others));
+        $this->sonner($call, $others);
 
         return $call;
     }
@@ -145,6 +149,7 @@ class CallService
         foreach ($invites as $p) {
             $p->user?->notify(new CallMissed($call));
         }
+        $this->sonnerieTerminee($call, $invites->pluck('user_id')->all());
         $this->notifyStatus($call);
     }
 
@@ -160,7 +165,54 @@ class CallService
     {
         $ids = $call->participants()->pluck('user_id')->all();
         if ($ids) {
-            broadcast(new CallStatusChanged($call->fresh(), $ids));
+            $this->diffuser(new CallStatusChanged($call->fresh(), $ids));
+        }
+    }
+
+    /** Envoi immédiat (sans file d'attente : un appel ne patiente pas) ; une panne du temps réel ne doit pas faire échouer l'appel. */
+    private function diffuser(object $evenement): void
+    {
+        try {
+            broadcast($evenement);
+        } catch (Throwable $e) {
+            report($e);
+        }
+    }
+
+    /**
+     * Fait sonner les téléphones, même site fermé : notification « appel entrant » avec Décrocher / Refuser.
+     * Envoyée juste après la réponse, sans passer par la file d'attente.
+     */
+    private function sonner(Call $call, array $ids): void
+    {
+        foreach (User::whereIn('id', $ids)->get(['id', 'language']) as $u) {
+            $l = $u->language ?: 'fr';
+            SendPushNotificationJob::dispatchAfterResponse($u->id, [
+                'kind'    => 'appel',
+                'title'   => $call->initiator->full_name,
+                'body'    => __($call->type === 'video' ? 'Appel vidéo entrant…' : 'Appel audio entrant…', [], $l),
+                'icon'    => $call->initiator->avatar_url,
+                'tag'     => 'attasa-appel-'.$call->id,
+                'url'     => '/messages/'.$call->conversation_id,
+                'answer'  => '/calls/'.$call->id.'?repondre=1',
+                'refuse'  => URL::temporarySignedRoute('calls.refuser-lien', now()->addSeconds(self::RING_SECONDS + 30), ['call' => $call->id, 'u' => $u->id], false),
+                'actions' => [['action' => 'decrocher', 'title' => __('Décrocher', [], $l)], ['action' => 'refuser', 'title' => __('Refuser', [], $l)]],
+            ]);
+        }
+    }
+
+    /** La sonnerie est coupée et remplacée par « Appel manqué » sur les téléphones restés sans réponse. */
+    private function sonnerieTerminee(Call $call, array $ids): void
+    {
+        foreach (User::whereIn('id', $ids)->get(['id', 'language']) as $u) {
+            SendPushNotificationJob::dispatchAfterResponse($u->id, [
+                'kind'  => 'appel-manque',
+                'title' => $call->initiator->full_name,
+                'body'  => __('Appel manqué', [], $u->language ?: 'fr'),
+                'icon'  => $call->initiator->avatar_url,
+                'tag'   => 'attasa-appel-'.$call->id,
+                'url'   => '/messages/'.$call->conversation_id,
+            ]);
         }
     }
 }

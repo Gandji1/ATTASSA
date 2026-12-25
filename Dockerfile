@@ -47,6 +47,7 @@ COPY docker/php.ini /usr/local/etc/php/conf.d/zz-attasa.ini
 COPY docker/php-fpm.conf /usr/local/etc/php-fpm.d/zzz-attasa.conf
 COPY docker/nginx.conf /etc/nginx/nginx.conf
 COPY docker/supervisord.conf /etc/supervisor/conf.d/attasa.conf
+COPY docker/supervisord-queue.conf /etc/supervisor/conf.d/attasa-queue.conf
 COPY docker/entrypoint.sh /usr/local/bin/attasa-entrypoint
 RUN chmod +x /usr/local/bin/attasa-entrypoint
 

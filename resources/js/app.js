@@ -2648,30 +2648,111 @@ function lkErrorMessage(e) {
 registerLive(Alpine, { postJson, lkOpen, lkErrorMessage });
 
 /* ─────────────────────────────────────────────────────────────
+   SONS D'APPEL : « sonnerie » chez la personne appelée, « retour » chez celle qui appelle.
+   Les navigateurs interdisent le son avant tout contact avec la page : les deux sons sont
+   préparés au premier toucher, et rejoués au toucher suivant s'ils avaient été refusés.
+───────────────────────────────────────────────────────────── */
+const sons = {
+    _els: {}, _voulu: new Set(), _pret: false,
+    el(nom) {
+        if (!this._els[nom]) { const a = new Audio(`/sounds/${nom}.mp3`); a.loop = true; a.preload = 'auto'; this._els[nom] = a; }
+        return this._els[nom];
+    },
+    /** Vrai si le son est parti, faux si le navigateur l'a refusé (il partira au prochain toucher). */
+    async jouer(nom) {
+        this._voulu.add(nom);
+        const a = this.el(nom);
+        if (!a.paused && !a.muted) return true;
+        try {
+            a.muted = false; await a.play();
+            if (!this._voulu.has(nom)) a.pause();
+            return true;
+        } catch { return false; }
+    },
+    arreter(nom) {
+        this._voulu.delete(nom);
+        const a = this._els[nom];
+        if (a) { a.pause(); try { a.currentTime = 0; } catch {} }
+    },
+    /** Appelé à chaque toucher ou touche du clavier. */
+    debloquer() {
+        this._voulu.forEach((nom) => { const a = this.el(nom); if (a.paused) { a.muted = false; a.play().catch(() => {}); } });
+        if (this._pret) return;
+        this._pret = true;
+        ['sonnerie', 'retour'].forEach((nom) => {
+            if (this._voulu.has(nom)) return;
+            const a = this.el(nom); a.muted = true;
+            a.play().then(() => { if (!this._voulu.has(nom)) { a.pause(); a.currentTime = 0; } a.muted = false; }).catch(() => { a.muted = false; this._pret = false; });
+        });
+    },
+};
+
+/** Ferme la notification « appel entrant » de cet appareil (elle cesse alors de sonner). */
+async function fermerNotificationAppel(id) {
+    try {
+        const reg = await navigator.serviceWorker?.getRegistration();
+        (await reg?.getNotifications({ tag: `attasa-appel-${id}` }))?.forEach(n => n.close());
+    } catch { /* facultatif */ }
+}
+
+/* ─────────────────────────────────────────────────────────────
    COMPOSANT : PAGE D'APPEL (1:1, groupe, salon ouvert) — LiveKit
 ───────────────────────────────────────────────────────────── */
 Alpine.data('callRoom', (cfg) => ({
     id: cfg.id, type: cfg.type, roomToken: cfg.roomToken, status: 'connecting', error: '', endReason: '',
     room: null, muted: false, videoOff: false, sharing: false, duration: 0, _timer: null, remote: 0, audioBlocked: false,
+    _delai: null, _suivi: null,
 
     async init() {
         if (window.Echo && window.authUserId) {
             window.Echo.private(`user.${window.authUserId}`).listen('.CallStatusChanged', async (e) => {
                 if (e.call_id !== this.id) return;
                 if (['ended', 'missed', 'declined'].includes(e.status)) await this.finish(e.status);
-                else if (e.status === 'active' && this.status === 'ringing') this.status = 'active';
+                else if (e.status === 'active' && this.status === 'ringing') { this.silence(); this.status = 'connecting'; }
             });
         }
         window.addEventListener('pagehide', () => {
             const fd = new FormData(); fd.append('_token', window.csrfToken);
             navigator.sendBeacon(`/calls/${this.id}/end`, fd);
         });
+        ['pointerdown', 'keydown'].forEach(ev => window.addEventListener(ev, () => sons.debloquer(), { passive: true }));
+
+        if (cfg.answer) {   // arrivée par le bouton « Décrocher » de la notification
+            fermerNotificationAppel(this.id);
+            const { ok, data } = await postJson(`/calls/${this.id}/join`);
+            if (!ok) { this.status = 'error'; this.error = data.message || trad('Appel terminé'); return; }
+        }
+        if (cfg.initiator) this.attendre();
         await this.connect();
+    },
+
+    /** Celui qui appelle entend que ça sonne ; au bout de 45 s sans réponse, l'appel s'arrête. */
+    attendre() {
+        sons.jouer('retour');
+        this._delai = setTimeout(async () => {
+            if (this.remote > 0 || this.status === 'ended') return;
+            await postJson(`/calls/${this.id}/end`);
+            await this.finish('missed');
+        }, 45000);
+        // Filet de sécurité sans temps réel : apprendre quand même que l'appel a été refusé
+        this._suivi = setInterval(async () => {
+            try {
+                const r = await fetch(`/calls/${this.id}/status`, { headers: { Accept: 'application/json' } });
+                const d = r.ok ? await r.json() : null;
+                if (d && ['ended', 'missed', 'declined'].includes(d.status)) await this.finish(d.status);
+            } catch { /* hors ligne : on réessaiera */ }
+        }, 3000);
+    },
+
+    silence() {
+        sons.arreter('retour');
+        clearTimeout(this._delai); clearInterval(this._suivi);
+        this._delai = this._suivi = null;
     },
 
     async connect() {
         const { ok, data } = await postJson(`/calls/${this.id}/token`, this.roomToken ? { room: this.roomToken } : {});
-        if (!ok) { this.status = 'error'; this.error = data.message || 'Impossible de rejoindre l\'appel.'; return; }
+        if (!ok) { this.silence(); this.status = 'error'; this.error = data.message || 'Impossible de rejoindre l\'appel.'; return; }
         try {
             this.room = await lkOpen({
                 tuning: 'call',
@@ -2681,10 +2762,12 @@ Alpine.data('callRoom', (cfg) => ({
             });
             await this.room.localParticipant.setMicrophoneEnabled(true);
             if (this.type === 'video') await this.room.localParticipant.setCameraEnabled(true); else this.videoOff = true;
+            if (!this.room) return;   // l'appel a été refusé ou coupé pendant la connexion
             this.remote = this.room.remoteParticipants.size;
-            this.status = this.remote > 0 ? 'active' : 'ringing';
+            if (cfg.initiator && this.remote === 0) { this.status = 'ringing'; sons.jouer('retour'); }   // le micro autorisé permet désormais le son
             this.refreshStatus();
         } catch (e) {
+            this.silence();
             this.status = 'error'; this.error = lkErrorMessage(e);
             await this.room?.disconnect().catch(() => {});
         }
@@ -2692,6 +2775,7 @@ Alpine.data('callRoom', (cfg) => ({
 
     refreshStatus() {
         if (this.remote > 0 && this.status !== 'ended') {
+            this.silence();
             this.status = 'active';
             if (!this._timer) this._timer = setInterval(() => this.duration++, 1000);
         }
@@ -2706,13 +2790,14 @@ Alpine.data('callRoom', (cfg) => ({
     enableAudio() { this.room?.startAudio(); this.audioBlocked = false; },
 
     async finish(reason) {
+        this.silence();
         clearInterval(this._timer); this._timer = null;
         const r = this.room; this.room = null;
-        this.status = 'ended'; this.endReason = reason;
+        if (this.status !== 'ended') { this.status = 'ended'; this.endReason = reason; }
         if (r) { try { await r.disconnect(); } catch {} }
     },
     async hangup() {
-        const was = this.status;
+        this.silence();
         await postJson(`/calls/${this.id}/end`);
         await this.finish('ended');
     },
@@ -2722,7 +2807,7 @@ Alpine.data('callRoom', (cfg) => ({
         return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
     },
     get statusLabel() {
-        return { connecting: 'Connexion…', ringing: 'Ça sonne…', active: 'En communication ' + this.durationFormatted, ended: trad('Appel terminé'), error: 'Erreur' }[this.status] || '';
+        return { connecting: trad('Connexion…'), ringing: trad('Ça sonne…'), active: trad('En communication') + ' ' + this.durationFormatted, ended: trad('Appel terminé'), error: trad('Erreur') }[this.status] || '';
     },
 }));
 
@@ -2730,7 +2815,7 @@ Alpine.data('callRoom', (cfg) => ({
    COMPOSANT : GESTIONNAIRE D'APPELS (global) — appel entrant + lancement
 ───────────────────────────────────────────────────────────── */
 Alpine.data('callManager', () => ({
-    incoming: null, _ring: null, _dismiss: null, _poll: null, _ctx: null, _busy: false,
+    incoming: null, muet: false, _ring: null, _suivi: null, _dismiss: null, _poll: null, _busy: false, _notif: null,
 
     init() {
         // 1) Temps réel : l'appel arrive immédiatement quand Reverb est joignable.
@@ -2749,83 +2834,93 @@ Alpine.data('callManager', () => ({
         const periode = window.Echo ? (ecoA ? 60000 : 30000) : (ecoA ? 10000 : 4000);
         this.check();
         this._poll = setInterval(() => { if (!document.hidden) this.check(); }, periode);
-        document.addEventListener('visibilitychange', () => { if (!document.hidden) this.check(); });
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) return;
+            if (this.incoming) this.sonnerie(); else this.check();
+        });
 
-        // 3) Le son est bloqué tant que la personne n'a pas interagi avec la page :
-        //    on prépare le contexte audio au premier clic, pour que la sonnerie
-        //    suivante soit réellement audible.
-        const debloquer = () => {
-            try {
-                this._ctx = this._ctx || new (window.AudioContext || window.webkitAudioContext)();
-                if (this._ctx.state === 'suspended') this._ctx.resume();
-            } catch { /* pas de son disponible : la fenêtre et la vibration restent */ }
-        };
-        ['pointerdown', 'keydown'].forEach(ev => window.addEventListener(ev, debloquer, { once: true, passive: true }));
+        // 3) Le son est préparé au premier toucher, pour que la sonnerie suivante soit audible
+        ['pointerdown', 'keydown'].forEach(ev => window.addEventListener(ev, () => { sons.debloquer(); if (this.incoming) this.muet = false; }, { passive: true }));
     },
 
     destroy() { clearInterval(this._poll); this.stop(); },
+
+    async enAttente() {
+        const r = await fetch('/calls/pending', { headers: { Accept: 'application/json' } });
+        return r.ok ? (await r.json()).call : undefined;
+    },
 
     async check() {
         if (this.incoming || this._busy) return;
         this._busy = true;
         try {
-            const r = await fetch('/calls/pending', { headers: { Accept: 'application/json' } });
-            if (!r.ok) return;
-            const d = await r.json();
-            if (d.call) this.ring(d.call);
+            const call = await this.enAttente();
+            if (call) this.ring(call);
         } catch { /* hors ligne : on réessaiera au prochain passage */ }
         finally { this._busy = false; }
     },
 
     ring(call) {
-        if (this.incoming) return;
+        if (this.incoming || location.pathname === `/calls/${call.id}`) return;
         this.incoming = call;
         this.sonnerie();
-        this._ring = setInterval(() => this.sonnerie(), 3000);
+        this._ring = setInterval(() => this.vibrer(), 2000);
+        // L'appelant a raccroché et le temps réel n'est pas là : la sonnerie doit quand même se taire
+        this._suivi = setInterval(async () => {
+            try {
+                const c = await this.enAttente();
+                if (c !== undefined && this.incoming && c?.id !== this.incoming.id) this.stop();
+            } catch {}
+        }, 3000);
         this._dismiss = setTimeout(() => this.stop(), 45000);
-        this.alerter(call);
     },
 
+    /** Le téléphone recevra la notification d'appel (et sonnera par elle) : la page reste muette en arrière-plan. */
+    async pushActif() {
+        try {
+            if (!('Notification' in window) || Notification.permission !== 'granted') return false;
+            const reg = await navigator.serviceWorker?.getRegistration();
+            return !! await reg?.pushManager.getSubscription();
+        } catch { return false; }
+    },
+
+    async sonnerie() {
+        const id = this.incoming?.id;
+        if (document.hidden) {
+            if (await this.pushActif()) return;
+            if (this.incoming?.id !== id) return;
+            this.alerter(this.incoming);
+        }
+        const parti = await sons.jouer('sonnerie');
+        if (this.incoming?.id !== id) { sons.arreter('sonnerie'); return; }
+        this.muet = !parti;
+        this.vibrer();
+    },
+
+    vibrer() { try { if (!document.hidden) navigator.vibrate?.([700, 300, 700]); } catch {} },
+
     stop() {
-        this.incoming = null;
-        clearInterval(this._ring); clearTimeout(this._dismiss);
-        this._ring = this._dismiss = null;
+        if (this.incoming) fermerNotificationAppel(this.incoming.id);
+        this.incoming = null; this.muet = false;
+        sons.arreter('sonnerie');
+        clearInterval(this._ring); clearInterval(this._suivi); clearTimeout(this._dismiss);
+        this._ring = this._suivi = this._dismiss = null;
         try { navigator.vibrate?.(0); } catch {}
         this._notif?.close?.(); this._notif = null;
     },
 
-    /** Deux brèves bouffées de son, comme une sonnerie de téléphone. */
-    sonnerie() {
-        try {
-            this._ctx = this._ctx || new (window.AudioContext || window.webkitAudioContext)();
-            if (this._ctx.state === 'suspended') this._ctx.resume();
-            const t0 = this._ctx.currentTime;
-            [0, 0.5].forEach((retard) => {
-                const o = this._ctx.createOscillator(), g = this._ctx.createGain();
-                o.type = 'sine'; o.frequency.value = 480;
-                // enveloppe douce : sans elle, le démarrage brutal « claque »
-                g.gain.setValueAtTime(0.0001, t0 + retard);
-                g.gain.exponentialRampToValueAtTime(0.18, t0 + retard + 0.05);
-                g.gain.exponentialRampToValueAtTime(0.0001, t0 + retard + 0.4);
-                o.connect(g); g.connect(this._ctx.destination);
-                o.start(t0 + retard); o.stop(t0 + retard + 0.45);
-            });
-        } catch { /* son indisponible : la fenêtre, la notification et la vibration restent */ }
-        try { navigator.vibrate?.([400, 200, 400, 1000]); } catch {}
-    },
-
-    /** Notification du système : indispensable quand l'onglet est en arrière-plan. */
+    /** Notification du système pour un ordinateur sans abonnement push, onglet en arrière-plan. */
     alerter(call) {
         try {
-            if (!('Notification' in window) || Notification.permission !== 'granted' || !document.hidden) return;
-            this._notif = new Notification(`${call.initiator.name} vous appelle`, {
-                body: call.type === 'video' ? trad('Appel vidéo') : trad('Appel audio'),
+            if (!('Notification' in window) || Notification.permission !== 'granted') return;
+            this._notif = new Notification(call.initiator.name, {
+                body: call.type === 'video' ? trad('Appel vidéo entrant…') : trad('Appel audio entrant…'),
                 icon: call.initiator.avatar || '/icons/icon-192.png',
-                tag: 'appel-' + call.id,
+                tag: 'attasa-appel-' + call.id,
                 requireInteraction: true,
             });
             this._notif.onclick = () => { window.focus(); this._notif?.close?.(); };
-        } catch { /* notifications refusées */ }
+        } catch { /* Android n'autorise pas cette forme : la notification push s'en charge */ }
     },
 
     /** Demandée au moment où la personne lance un appel : c'est là qu'elle en comprend l'intérêt. */
@@ -2848,6 +2943,7 @@ Alpine.data('callManager', () => ({
     },
 
     async start(detail) {
+        sons.debloquer();
         await this.demanderNotifications();
         const { ok, data } = await postJson('/calls', { conversation_id: detail.conversation_id, type: detail.type });
         if (ok) window.location.href = data.url; else window.toast?.(data.message || trad('Appel impossible'), 'error');

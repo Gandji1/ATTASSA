@@ -380,6 +380,7 @@ self.addEventListener('message', (event) => {
 self.addEventListener('push', (event) => {
   let d = {};
   try { d = event.data ? event.data.json() : {}; } catch (e) { d = { body: event.data ? event.data.text() : '' }; }
+  if (d.kind === 'appel' || d.kind === 'appel-manque') { event.waitUntil(notifierAppel(d)); return; }
   // Si le site est ouvert et visible, l'information arrive déjà en temps réel : pas de notification en double
   event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
     if (list.some((c) => c.visibilityState === 'visible' && c.focused)) return;
@@ -394,10 +395,37 @@ self.addEventListener('push', (event) => {
   }));
 });
 
+/* Appel entrant : la notification reste à l'écran, vibre longuement et propose Décrocher / Refuser.
+ * Le site déjà sous les yeux sonne de lui-même : pas de notification en plus. */
+async function notifierAppel(d) {
+  (await self.registration.getNotifications({ tag: d.tag })).forEach((n) => n.close());
+  const fenetres = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  if (fenetres.some((c) => c.visibilityState === 'visible' && c.focused)) return;
+  const sonne = d.kind === 'appel';
+  return self.registration.showNotification(d.title || 'Attasa', {
+    body: d.body || '',
+    icon: d.icon || '/icons/icon-192.png',
+    badge: '/icons/badge-96.png',
+    tag: d.tag,
+    renotify: sonne,
+    requireInteraction: sonne,
+    vibrate: sonne ? [800, 400, 800, 400, 800, 400, 800, 400, 800, 400, 800] : [200],
+    actions: sonne ? d.actions || [] : [],
+    data: { url: d.url || '/', answer: d.answer, refuse: d.refuse },
+  });
+}
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
+  const donnees = event.notification.data || {};
+  // « Refuser » : on répond au serveur sans ouvrir l'application
+  if (event.action === 'refuser' && donnees.refuse) {
+    const lien = new URL(donnees.refuse, self.location.origin);
+    if (lien.origin === self.location.origin) event.waitUntil(fetch(lien.href, { method: 'POST', headers: { Accept: 'application/json' } }).catch(() => {}));
+    return;
+  }
   // Seules les pages de ce site sont ouvertes
-  let url = (event.notification.data && event.notification.data.url) || '/';
+  let url = (event.action === 'decrocher' && donnees.answer) || donnees.url || '/';
   try { const u = new URL(url, self.location.origin); url = u.origin === self.location.origin ? u.pathname + u.search + u.hash : '/'; } catch (e) { url = '/'; }
   event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
     for (const c of list) { if ('focus' in c) { c.navigate(url).catch(() => {}); return c.focus(); } }

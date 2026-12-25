@@ -60,5 +60,6 @@ return [
         // Garder à part (jamais diffusée) la vidéo en qualité d'origine, sans métadonnées : permet de revenir en arrière
         'keep_original'    => filter_var(env('VIDEO_KEEP_ORIGINAL', true), FILTER_VALIDATE_BOOL),
         'timeout'     => (int) env('VIDEO_TIMEOUT', 1800),   // secondes, par vidéo
+        'threads'     => (int) env('VIDEO_THREADS', 2),      // cœurs laissés à ffmpeg (0 : tous)
     ],
 ];

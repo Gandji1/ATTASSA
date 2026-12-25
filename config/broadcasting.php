@@ -13,6 +13,7 @@ return [
                 'port'   => env('REVERB_PORT', 8080),
                 'scheme' => env('REVERB_SCHEME', 'http'),
                 'useTLS' => env('REVERB_SCHEME', 'http') === 'https',
+                'timeout' => (int) env('REVERB_TIMEOUT', 4),     // un Reverb muet ne doit pas bloquer une page
             ],
             'client_options' => [],
             // Adresse que le NAVIGATEUR utilise pour se connecter. Par défaut, la même que celle

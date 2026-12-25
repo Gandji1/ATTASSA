@@ -2608,5 +2608,15 @@
     "✗ Me retirer": "✗ Withdraw",
     "✗ Refuser": "✗ Refuse",
     "⬆️ en bas de l'écran.": "⬆️ at the bottom of the screen.",
-    "⬇️ Installer maintenant": "⬇️ Install now"
+    "⬇️ Installer maintenant": "⬇️ Install now",
+    "Appel vidéo entrant…": "Incoming video call…",
+    "Appel audio entrant…": "Incoming audio call…",
+    "Appel manqué": "Missed call",
+    "Touchez l'écran pour entendre la sonnerie": "Tap the screen to hear the ringtone",
+    "Connexion…": "Connecting…",
+    "Ça sonne…": "Ringing…",
+    "En communication": "In call",
+    "Erreur": "Error",
+    "Appel refusé": "Call declined",
+    "Pas de réponse": "No answer"
 }

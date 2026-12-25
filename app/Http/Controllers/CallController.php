@@ -3,6 +3,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Call;
 use App\Models\Conversation;
+use App\Models\User;
 use App\Services\Calls\CallService;
 use App\Services\LiveKit\LiveKitService;
 use Illuminate\Http\Request;
@@ -61,12 +62,27 @@ class CallController extends Controller
         ]]);
     }
 
-    /** Page d'appel (appelant ou appelé). */
-    public function show(Call $call)
+    /** Page d'appel (appelant ou appelé). « ?repondre=1 » : arrivée par le bouton Décrocher de la notification. */
+    public function show(Request $request, Call $call)
     {
         abort_unless($this->isParticipant($call), 403);
         abort_if($call->is_room, 404);
-        return view('calls.room', ['call' => $call, 'isRoom' => false, 'roomToken' => null]);
+        $repondre = $request->boolean('repondre') && $call->participants()->where('user_id', Auth::id())->where('status', 'invited')->exists();
+        return view('calls.room', ['call' => $call, 'isRoom' => false, 'roomToken' => null, 'repondre' => $repondre]);
+    }
+
+    /** État de l'appel : l'appelant le consulte pendant la sonnerie, au cas où le temps réel serait coupé. */
+    public function status(Call $call)
+    {
+        abort_unless($this->isParticipant($call), 403);
+        return response()->json(['status' => $call->status]);
+    }
+
+    /** Bouton « Refuser » de la notification : lien signé, propre à une personne et à un appel, valable le temps de la sonnerie. */
+    public function refuseFromNotification(Request $request, Call $call)
+    {
+        $this->calls->decline($call, User::findOrFail($request->integer('u')));
+        return response()->json(['declined' => true]);
     }
 
     /** Jeton LiveKit pour rejoindre l'appel (publication audio/vidéo autorisée aux participants uniquement). */

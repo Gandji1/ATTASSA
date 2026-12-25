@@ -32,7 +32,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // Apple renvoie l'utilisateur par un POST « form_post » inter-sites (protégé par le nonce lié au navigateur).
         // Le prestataire de paiement et le client qui revient de sa page n'ont pas de jeton CSRF :
         // ces deux adresses ne modifient rien sans re-vérifier le paiement auprès du prestataire.
-        $middleware->validateCsrfTokens(except: ['webhooks/*', 'wallet/topup/return', 'auth/apple/callback', 'px/*']);
+        $middleware->validateCsrfTokens(except: ['webhooks/*', 'wallet/topup/return', 'auth/apple/callback', 'px/*', 'calls/*/refuser-lien']);
 
         $middleware->web(append: [
             \App\Http\Middleware\RequestTiming::class,

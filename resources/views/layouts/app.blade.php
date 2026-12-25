@@ -465,7 +465,8 @@ $navLinks = [
             <div class="modal-body space-y-3 py-6">
                 <img :src="incoming?.initiator?.avatar || '/images/default-avatar.svg'" class="avatar avatar-xl mx-auto" alt="">
                 <div class="text-lg font-bold" x-text="incoming?.initiator?.name"></div>
-                <div class="text-sm text-muted" x-text="incoming?.type==='video' ? 'Appel vidéo entrant…' : 'Appel audio entrant…'"></div>
+                <div class="text-sm text-muted" x-text="incoming?.type==='video' ? trad('Appel vidéo entrant…') : trad('Appel audio entrant…')"></div>
+                <div class="text-xs font-semibold text-primary" x-show="muet" x-cloak>{{ __("Touchez l'écran pour entendre la sonnerie") }}</div>
                 <div class="flex gap-3 justify-center pt-2">
                     <button class="btn btn-danger" @click="decline()">{{ __('Refuser') }}</button>
                     <button class="btn btn-primary" @click="accept()">{{ __('Décrocher') }}</button>

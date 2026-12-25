@@ -109,11 +109,12 @@ case "$ROLE" in
         prepare_cache
         # La file par défaut de l'application est REDIS_QUEUE (ex. « attasa_queue ») : le worker DOIT l'écouter,
         # sinon toutes les notifications, e-mails et push mis en file ne partent jamais.
-        QUEUES="${QUEUE_NAMES:-${REDIS_QUEUE:-default},default,media}"
-        QUEUES="$(printf '%s' "$QUEUES" | tr ',' '\n' | awk 'NF && !vu[$0]++' | paste -sd, -)"
-        log "démarrage du worker (files : ${QUEUES})"
-        exec runuser -u www-data -- php artisan queue:work "${QUEUE_CONNECTION:-redis}" \
-            --queue="${QUEUES}" --sleep=3 --tries=3 --max-time=3600 --no-interaction
+        # Les vidéos ont leur propre processus : « media » est retirée de la liste des tâches rapides.
+        QUEUES="${QUEUE_NAMES:-${REDIS_QUEUE:-default},default}"
+        QUEUES="$(printf '%s' "$QUEUES" | tr ',' '\n' | awk 'NF && $0 != "media" && !vu[$0]++' | paste -sd, -)"
+        export ATTASA_QUEUES_RAPIDES="${QUEUES:-default}" ATTASA_QUEUE_CONNECTION="${QUEUE_CONNECTION:-redis}"
+        log "démarrage des deux workers (tâches : ${ATTASA_QUEUES_RAPIDES} ; vidéos : media)"
+        exec /usr/bin/supervisord -c /etc/supervisor/conf.d/attasa-queue.conf
         ;;
     scheduler)
         prepare_cache

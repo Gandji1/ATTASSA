@@ -222,6 +222,11 @@ class VideoProcessor
     /** Exécute une commande ; renvoie la sortie standard (null en cas d'échec si $throw est faux). */
     private function run(array $cmd, int $timeout, bool $throw = true): ?string
     {
+        // Recodage en priorité basse et sur peu de cœurs : le même serveur héberge les appels et les lives
+        if ($cmd[0] === config('media.video.ffmpeg')) {
+            $fils = (int) config('media.video.threads');
+            if ($fils > 0) array_splice($cmd, -1, 0, ['-threads', (string) $fils]);
+        }
         try {
             $p = new Process($cmd);
             $p->setTimeout($timeout);
