@@ -689,23 +689,31 @@ class ReelsDuoCollageSonTest extends TestCase
         $this->assertTrue($this->estMagenta($this->couleurZone($path, 2.0, 0.4, 0.4, 0.2, 0.1)), 'Ensuite il est pleinement visible.');
     }
 
+    /** La qualité choisie au montage reste dans l'original conservé ; c'est une copie légère qui est diffusée. */
+    private function original(Reel $reel): string
+    {
+        return \App\Models\PostMedia::where('post_id', $reel->post_id)->where('type', 'video')->value('path_origine') ?? $reel->video_path;
+    }
+
     public function test_full_hd_garde_1080_et_hd_reduit_a_720(): void
     {
         $membre = $this->membre();
         $grand = fn () => $this->clip(2, '1080x1920');
         // Full HD sans effet : publié tel quel, 1080 px de haut
         $fhd = $this->monter($membre, ['duration' => 2, 'quality' => 'fhd'], $grand())->assertCreated();
-        $this->assertSame(1080, $this->probe(Reel::findOrFail($fhd->json('reel_id'))->video_path)['height']);
+        $reel = Reel::findOrFail($fhd->json('reel_id'));
+        $this->assertSame(1920, $this->probe($this->original($reel))['height'], 'Le fichier envoyé est conservé tel quel.');
+        $this->assertSame(854, $this->probe($reel->video_path)['height'], 'La version diffusée est toujours allégée.');
         // HD : une vidéo plus grande passe par le montage et sort en 720
         $hd = $this->monter($membre, ['duration' => 2, 'quality' => 'hd'], $grand())->assertStatus(202);
         $draft = ReelDraft::findOrFail($hd->json('draft_id'));
         $this->assertSame('done', $draft->status, (string) $draft->error);
-        $this->assertSame(720, $this->probe($draft->reel->fresh()->video_path)['height']);
+        $this->assertSame(720, $this->probe($this->original($draft->reel->fresh()))['height']);
         // Full HD avec un effet : le montage garde 1080
         $fx = $this->monter($membre, ['duration' => 2, 'quality' => 'fhd', 'filter' => 'cinema'], $grand())->assertStatus(202);
         $draft = ReelDraft::findOrFail($fx->json('draft_id'));
         $this->assertSame('done', $draft->status, (string) $draft->error);
-        $this->assertSame(1080, $this->probe($draft->reel->fresh()->video_path)['height']);
+        $this->assertSame(1080, $this->probe($this->original($draft->reel->fresh()))['height']);
     }
 
     public function test_la_toile_d_un_duo_suit_la_qualite(): void
@@ -715,7 +723,7 @@ class ReelsDuoCollageSonTest extends TestCase
         $r = $this->monter($membre, ['mode' => 'duet', 'original_reel_id' => $orig->id, 'layout' => 'pip', 'quality' => 'fhd'], $this->clip(3))->assertStatus(202);
         $draft = ReelDraft::findOrFail($r->json('draft_id'));
         $this->assertSame('done', $draft->status, (string) $draft->error);
-        $info = $this->probe($draft->reel->fresh()->video_path);
+        $info = $this->probe($this->original($draft->reel->fresh()));
         $this->assertSame([606, 1080], [$info['width'], $info['height']]);
     }
 
@@ -728,19 +736,19 @@ class ReelsDuoCollageSonTest extends TestCase
             $r = $this->monter($membre, ['mode' => 'duet', 'original_reel_id' => $orig->id, 'layout' => $layout, 'orientation' => 'landscape', 'duration' => 3], $this->clip(3, '568x320'))->assertStatus(202);
             $draft = ReelDraft::findOrFail($r->json('draft_id'));
             $this->assertSame('done', $draft->status, (string) $draft->error);
-            $info = $this->probe($draft->reel->fresh()->video_path);
+            $info = $this->probe($this->original($draft->reel->fresh()));
             $this->assertSame([1280, 720], [$info['width'], $info['height']], 'duo '.$layout);
         }
         $r = $this->monter($membre, ['mode' => 'duet', 'original_reel_id' => $orig->id, 'layout' => 'side', 'orientation' => 'landscape', 'quality' => 'fhd'], $this->clip(3, '568x320'))->assertStatus(202);
         $draft = ReelDraft::findOrFail($r->json('draft_id'));
         $this->assertSame('done', $draft->status, (string) $draft->error);
-        $this->assertSame([1920, 1080], array_values(array_intersect_key($this->probe($draft->reel->fresh()->video_path), ['width' => 1, 'height' => 1])));
+        $this->assertSame([1920, 1080], array_values(array_intersect_key($this->probe($this->original($draft->reel->fresh())), ['width' => 1, 'height' => 1])));
 
         // Collage en paysage
         $r = $this->monter($membre, ['mode' => 'stitch', 'original_reel_id' => $orig->id, 'stitch_start' => 0, 'stitch_end' => 2, 'orientation' => 'landscape'], $this->clip(3, '568x320'))->assertStatus(202);
         $draft = ReelDraft::findOrFail($r->json('draft_id'));
         $this->assertSame('done', $draft->status, (string) $draft->error);
-        $info = $this->probe($draft->reel->fresh()->video_path);
+        $info = $this->probe($this->original($draft->reel->fresh()));
         $this->assertSame([1280, 720], [$info['width'], $info['height']]);
 
         // Sans choix, ou en portrait : la toile reste 9:16
