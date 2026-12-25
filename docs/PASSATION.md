@@ -36,6 +36,22 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2026-12-25 — Bouton « Match », manches relancées, duo / collage / son à partir des audios (commit e42cc9c)
+
+**Match en live.** Bouton « Match » (« Gérer le match » ensuite) pour l'animateur dès qu'un invité est sur scène. Case
+« Relancer automatiquement » cochée par défaut : après chaque manche, 8 s de pause (vainqueur affiché) puis la suivante,
+sans limite, jusqu'à « Arrêter le match » ou le départ de l'adversaire. Manches gagnées : « ★n » à côté du nom.
+La manche suivante est créée par `Live::activeBattle()` (appelé par les sondages et les cadeaux), colonnes
+`auto_repeat` / `round` / `series_id` (migration `2027_02_09`), pause `config('live.battle.pause')`.
+
+**Audios publiés.** Toute publication audio (anciennes comprises) a « Créer une vidéo » : duo, collage, utiliser ce son.
+À la première demande, `ReelService::adoptAudio` convertit le son (10 min au plus) et fabrique une image fixe 720×1280
+(pochette, sinon photo de la publication ou de l'auteur, et onde) dans `reels/audio/` : quelques secondes d'attente la
+première fois (18 s ici pour 10 min). Réservé aux audios dont l'auteur autorise le téléchargement, comme les vidéos.
+
+**Vérifié** : 1114 tests (1 ignoré) ; en navigateur : duo à partir d'un MP3 jusqu'à la publication, manche 1 puis manche 2
+lancée seule ; montages collage / son / dispositions du duo. **Non vérifié** : sur un vrai téléphone ; match à quatre relancé.
+
 ### 2026-12-25 — Live « animateur en haut », liste des spectateurs, clavier, statistiques
 
 **Live.** Disposition n°1 (par défaut) : l'animateur occupe la moitié haute, les invités en dessous. Aucun cadre vide :
