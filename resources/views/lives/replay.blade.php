@@ -18,7 +18,7 @@
     <a href="{{ route('lives.index') }}" class="text-sm text-primary">{{ __('← Lives') }}</a>
 
     <video class="lv-replay-video mt-3" controls playsinline preload="metadata" src="{{ $live->replay_url }}" @if($live->replay_thumb_url) poster="{{ $live->replay_thumb_url }}" @endif
-        @unless($canDownload) controlsList="nodownload noremoteplayback" disablepictureinpicture oncontextmenu="return false" @endunless data-replay-video></video>
+        @unless($canDownload) controlsList="nodownload noremoteplayback" disablepictureinpicture oncontextmenu="return false" @endunless data-replay-video data-watch-live="{{ $live->id }}"></video>
 
     <div class="flex items-start gap-3 mt-4">
         <a href="{{ route('profile.show', $live->user->username) }}"><img src="{{ $live->user->avatar_url }}" class="w-11 h-11 rounded-full object-cover" alt=""></a>
@@ -36,6 +36,10 @@
             </p>
         </div>
     </div>
+    @if($isHost)
+    @php $vu = app(\App\Services\WatchTimeService::class)->forLive($live->id); @endphp
+    <p class="text-sm mt-2 font-semibold" data-replay-watch>{{ __(':min de visionnage · :n lectures', ['min' => \App\Services\WatchTimeService::humain($vu['seconds']), 'n' => number_format($vu['plays'], 0, ',', ' ')]) }}</p>
+    @endif
     @if($live->description)<p class="mt-3 text-sm whitespace-pre-line">{{ $live->description }}</p>@endif
 
     <div class="flex flex-wrap gap-2 mt-4">

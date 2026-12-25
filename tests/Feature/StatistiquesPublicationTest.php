@@ -72,6 +72,43 @@ class StatistiquesPublicationTest extends TestCase
         $this->assertSame('3 min', $j['watch_time']['lisible']);
     }
 
+    /** L'auteur voit ses totaux (rediffusions de lives comprises), l'audio à part, et la liste de qui a regardé ; lui seul. */
+    public function test_l_auteur_voit_ses_totaux_et_qui_a_regarde(): void
+    {
+        $auteur = $this->membre(); $a = $this->membre();
+        $video = $this->publication($auteur, ['type' => 'video']);
+        $video->media()->create(['type' => 'video', 'path' => 'videos/a.mp4', 'sort_order' => 0]);
+        $audio = $this->publication($auteur, ['type' => 'audio']);
+        $audio->media()->create(['type' => 'audio', 'path' => 'audios/a.mp3', 'sort_order' => 0]);
+        $live = $auteur->lives()->create(['title' => 'Hier', 'privacy' => 'public', 'status' => 'ended', 'stream_key' => 'cle-hier',
+            'liveable_type' => User::class, 'liveable_id' => $auteur->id, 'started_at' => now()->subHour(), 'ended_at' => now()]);
+        $live->forceFill(['replay_status' => 'ready', 'recording_path' => 'lives/replays/x.mp4', 'replay_views' => 2])->save();
+
+        $envoi = ['temps' => [
+            ['post_id' => $video->id, 'seconds' => 60, 'debut' => true],
+            ['post_id' => $audio->id, 'seconds' => 120, 'debut' => true],
+            ['live_id' => $live->id, 'seconds' => 180, 'debut' => true],
+        ]];
+        $this->actingAs($a)->postJson('/temps-de-lecture', $envoi)->assertOk()->assertJson(['secondes' => 360]);
+        $this->actingAs($auteur)->postJson('/temps-de-lecture', $envoi)->assertOk()->assertJson(['secondes' => 0]);
+        $this->actingAs($a)->postJson('/posts/views', ['ids' => [$video->id]])->assertOk();
+
+        $t = app(\App\Services\WatchTimeService::class)->totals($auteur->id);
+        $this->assertSame(4, $t['video_minutes']);    // 1 min de vidéo + 3 min de rediffusion
+        $this->assertSame(2, $t['audio_minutes']);
+        $this->assertSame(1, $t['audio_plays']);
+        $this->assertSame(3, $t['video_views']);      // 1 vue de la publication + 2 de la rediffusion
+        $this->assertSame(6, $t['member_minutes']);
+
+        $this->actingAs($auteur)->get(route('profile.show', $auteur->username ?: $auteur->id))->assertOk()
+            ->assertSee('data-profile-stats', false)->assertSee('data-watch-summary', false);
+        $this->actingAs($a)->get(route('profile.show', $auteur->username ?: $auteur->id))->assertOk()
+            ->assertDontSee('data-profile-stats', false)->assertDontSee('data-watch-summary', false);
+
+        $this->actingAs($auteur)->getJson("/posts/{$video->id}/viewers")->assertOk()->assertJsonPath('viewers.0.id', $a->id);
+        $this->actingAs($a)->getJson("/posts/{$video->id}/viewers")->assertForbidden();
+    }
+
     public function test_les_visiteurs_sans_compte_comptent_dans_la_portee(): void
     {
         $auteur = $this->membre();

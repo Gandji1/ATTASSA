@@ -44,7 +44,7 @@
             <button class="lv-follow" @click.stop="$store.login.ask('suivre {{ addslashes($live->user->first_name) }}')">{{ __('Suivre') }}</button>
         </div>
         <div class="lv-top-right">
-            <span class="lv-viewers" title="{{ __('Spectateurs') }}"><svg class="lv-i lv-i-sm"><use href="#i-eye"/></svg> <span x-text="fmt(viewers)"></span></span>
+            <button type="button" class="lv-viewers" title="{{ __('Voir qui regarde') }}" data-no-tap @click.stop="$store.login.ask(@js(__('voir qui regarde')))"><svg class="lv-i lv-i-sm"><use href="#i-eye"/></svg> <span x-text="fmt(viewers)"></span></button>
             <a href="{{ route('lives.index') }}" class="lv-icon-btn" aria-label="{{ __('Fermer') }}"><svg class="lv-i"><use href="#i-x"/></svg></a>
         </div>
     </div>

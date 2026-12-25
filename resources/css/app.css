@@ -1692,3 +1692,14 @@ input[type=file]:not(.sr-only)::file-selector-button { margin-right:.75rem; padd
 .btn-retour .ico { flex-shrink: 0; }
 /* Sur téléphone, la flèche seule suffit : le mot « Retour » n'encombre pas l'écran. */
 @media (max-width: 420px) { .btn-retour span { display: none; } .btn-retour { padding: 0.45rem; } }
+
+/* « Qui a regardé » : colonne à droite, ouverte et refermée par l'œil d'une publication */
+.vu-par { position:fixed; right:.4rem; width:min(15rem, 62vw); z-index:9980;
+    display:flex; flex-direction:column; border-radius:1rem; border:1px solid var(--c-border); background:var(--c-card, #fff); box-shadow:0 12px 40px rgba(0,0,0,.25); overflow:hidden; }
+.vu-par header { display:flex; align-items:center; justify-content:space-between; padding:.6rem .75rem; border-bottom:1px solid var(--c-border); }
+.vu-par header button { width:2rem; height:2rem; border-radius:999px; }
+.vu-par-liste { overflow-y:auto; padding:.35rem; flex:1; }
+.vu-par-ligne { display:flex; align-items:center; gap:.5rem; padding:.4rem; border-radius:.6rem; font-size:.875rem; }
+.vu-par-ligne img { width:2rem; height:2rem; border-radius:999px; object-fit:cover; flex:none; }
+.vu-par-ligne span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.vu-par-note { padding:.5rem; font-size:.8rem; opacity:.7; }

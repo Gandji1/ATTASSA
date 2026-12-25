@@ -10,51 +10,34 @@ import { FILTERS, PUBLISH_VIDEO, cameraPipelineSupported, filtersSupported, Filt
 const REACTION_EMOJI = { like: '👍', love: '❤️', haha: '😂', wow: '😮', sad: '😢', angry: '😡' };
 
 /**
- * Disposition commune (hôte, invités, visiteurs) : des petits CARRÉS, un par personne de la scène. Les 8 premiers s'affichent
- * tout de suite, les suivants restent en bas jusqu'à « Voir plus » (alors tout défile). Chaque invité a sa place, même s'il n'est
- * pas encore connecté (carré « réservé » avec sa photo) ; l'hôte voit en plus une place libre « + ». Les carrés sont rangés dans
- * l'ordre choisi par l'hôte, le premier est la vedette. L'hôte et les modérateurs ont un bouton « ⋯ » sur chaque carré
- * (couper micro / caméra, retirer…) et, une fois « Voir plus » ouvert, les spectateurs apparaissent aussi.
- * Renvoie { total, hidden } : places affichées sur la scène et places repliées.
+ * Disposition commune (hôte, invités, visiteurs). Un cadre n'est dessiné que pour une personne réellement montée sur scène :
+ * aucune place vide. Disposition n°1 (par défaut) : la personne en vedette (l'animateur au départ) occupe la moitié haute,
+ * les autres se partagent le bas, en lignes qui remplissent toute la largeur. Les 8 premières personnes s'affichent, les
+ * suivantes sous « Voir plus » (alors le bas défile). L'animateur met quelqu'un en vedette d'un toucher ; lui et ses
+ * modérateurs ont un bouton « ⋯ » sur chaque cadre (couper micro / caméra, retirer…).
+ * Renvoie { total, hidden, canExpand } : personnes sur la scène et personnes repliées.
  */
 export const SQUARES_VISIBLE = 8;
-export function arrangeStage(stage, { roster = [], hostId, layout = 'auto', focus = null, canAdd = false, onAdd = null, connected = true, showAll = false, manage = null, viewers = null, onViewer = null, seats = SQUARES_VISIBLE, battleIds = null }) {
+export function arrangeStage(stage, { roster = [], hostId, layout = 'auto', focus = null, connected = true, showAll = false, manage = null, battleIds = null }) {
     const none = { total: 0, hidden: 0, canExpand: false };
     if (!stage) return none;
-    const real = new Set([...stage.querySelectorAll('.lk-tile:not(.lk-ph):not(.lk-viewer)')].map(t => t.dataset.identity));
-    const wanted = new Map(connected && real.size ? roster.filter(r => r.id !== hostId).map(r => ['u' + r.id, r]) : []);
-    stage.querySelectorAll('.lk-ph:not([data-identity="add"]):not(.lk-viewer)').forEach(t => { if (real.has(t.dataset.identity) || !wanted.has(t.dataset.identity)) t.remove(); });
+    const real = new Set([...stage.querySelectorAll('.lk-tile:not(.lk-ph)')].map(t => t.dataset.identity));
+    // Quelqu'un qui vient d'accepter a tout de suite son cadre (photo), avant même que son image n'arrive.
+    // Une simple invitation sans réponse ne dessine rien.
+    const wanted = new Map(connected && real.size ? roster.filter(r => r.id !== hostId && r.status === 'joined').map(r => ['u' + r.id, r]) : []);
+    stage.querySelectorAll('.lk-ph').forEach(t => { if (real.has(t.dataset.identity) || !wanted.has(t.dataset.identity)) t.remove(); });
     wanted.forEach((r, id) => {
-        if (real.has(id)) return;
-        let t = stage.querySelector(`.lk-ph[data-identity="${id}"]`);
-        if (!t) {
-            t = document.createElement('div'); t.className = 'lk-tile lk-ph lk-novideo'; t.dataset.identity = id; t.dataset.ph = ''; t.dataset.name = r.name;
-            const av = document.createElement('div'); av.className = 'lk-avatar';
-            if (r.avatar) { const img = document.createElement('img'); img.src = r.avatar; img.alt = ''; av.appendChild(img); } else av.textContent = (r.name || '?').trim().charAt(0).toUpperCase();
-            const label = document.createElement('span'); label.className = 'lk-label'; label.textContent = r.name;
-            const st = document.createElement('span'); st.className = 'lk-ph-state';
-            t.append(av, label, st); stage.appendChild(t);
-        }
-        t.querySelector('.lk-ph-state').textContent = r.status === 'invited' ? 'Invité(e)…' : 'Connexion…';
+        if (real.has(id) || stage.querySelector(`.lk-ph[data-identity="${id}"]`)) return;
+        const t = document.createElement('div'); t.className = 'lk-tile lk-ph lk-novideo'; t.dataset.identity = id; t.dataset.ph = ''; t.dataset.name = r.name;
+        const av = document.createElement('div'); av.className = 'lk-avatar';
+        if (r.avatar) { const img = document.createElement('img'); img.src = r.avatar; img.alt = ''; av.appendChild(img); } else av.textContent = (r.name || '?').trim().charAt(0).toUpperCase();
+        const label = document.createElement('span'); label.className = 'lk-label'; label.textContent = r.name;
+        const st = document.createElement('span'); st.className = 'lk-ph-state'; st.textContent = trad('Connexion…');
+        t.append(av, label, st); stage.appendChild(t);
     });
-    // Places libres : on en dessine assez pour que les places annoncées (8 par défaut) soient TOUTES visibles,
-    // même quand l'hôte est encore seul. Chaque carré vide s'ouvre sur l'invitation (hôte) ou la demande (spectateur).
-    const occupied = real.size + wanted.size;
-    const cible = Math.max(1, Math.min(20, seats || SQUARES_VISIBLE));
-    const libres = !battleIds && canAdd && real.size > 0 && layout !== 'solo' && occupied < 20 ? Math.max(0, cible - occupied) : 0;
-    stage.querySelectorAll('.lk-ph.lk-add').forEach(t => { if (Number(String(t.dataset.identity).replace('free', '')) >= libres) t.remove(); });
-    for (let i = 0; i < libres; i++) {
-        if (stage.querySelector(`.lk-ph.lk-add[data-identity="free${i}"]`)) continue;
-        const t = document.createElement('button'); t.type = 'button'; t.className = 'lk-tile lk-ph lk-add';
-        t.dataset.identity = 'free' + i; t.setAttribute('data-no-tap', '');
-        t.setAttribute('aria-label', canAdd ? 'Inviter quelqu\'un à cette place' : 'Demander cette place');
-        t.innerHTML = '<span class="lk-add-plus">+</span><span class="lk-label">' + trad('Place libre') + '</span>';
-        t.addEventListener('click', (e) => { e.stopPropagation(); onAdd?.(); });
-        stage.appendChild(t);
-    }
 
-    // Bouton « ⋯ » de gestion sur chaque carré d'une autre personne (hôte et modérateurs seulement)
-    stage.querySelectorAll('.lk-tile:not(.lk-ph):not(.lk-viewer)').forEach(t => {
+    // Bouton « ⋯ » de gestion sur chaque cadre d'une autre personne (hôte et modérateurs seulement)
+    stage.querySelectorAll('.lk-tile:not(.lk-ph)').forEach(t => {
         const id = Number(String(t.dataset.identity).replace(/^u/, ''));
         const ok = manage && id && id !== manage.selfId && id !== hostId;
         let b = t.querySelector(':scope > .lk-more');
@@ -66,13 +49,12 @@ export function arrangeStage(stage, { roster = [], hostId, layout = 'auto', focu
         } else if (!ok && b) b.remove();
     });
 
-    const tiles = [...stage.querySelectorAll('.lk-tile:not(.lk-viewer)')];
-    if (!tiles.length) { stage.querySelectorAll('.lk-viewer, .lk-viewers-title').forEach(t => t.remove()); return none; }
-    // Match en cours : seuls les participants sont à l'écran (côte à côte à 2, en carré à 4), sans places libres
+    const tiles = [...stage.querySelectorAll('.lk-tile')];
+    if (!tiles.length) return none;
+    // Match en cours : seuls les participants sont à l'écran (côte à côte à 2, en carré à 4)
     tiles.forEach(t => t.classList.remove('lk-camp-0', 'lk-camp-1', 'lk-camp-2', 'lk-camp-3'));
     if (battleIds) {
         stage.removeAttribute('data-sq'); stage.removeAttribute('data-all'); stage.style.removeProperty('--sc');
-        stage.querySelectorAll('.lk-viewer, .lk-viewers-title').forEach(t => t.remove());
         let camps = 0;
         tiles.forEach(t => {
             const rang = battleIds.findIndex(id => 'u' + id === t.dataset.identity);
@@ -82,67 +64,45 @@ export function arrangeStage(stage, { roster = [], hostId, layout = 'auto', focu
         });
         return { total: camps, hidden: 0, canExpand: false };
     }
-    const estLibre = (id) => id === 'add' || String(id).startsWith('free');
-    const idx = (t) => { const id = t.dataset.identity; if (estLibre(id)) return 1000 + Number(String(id).replace('free', '') || 0); const i = roster.findIndex(r => 'u' + r.id === id); return i < 0 ? 500 : i; };
+    const idx = (t) => { const i = roster.findIndex(r => 'u' + r.id === t.dataset.identity); return i < 0 ? 500 : i; };
     const ranked = tiles.map(t => ({ t, i: idx(t) })).sort((a, b) => a.i - b.i);
     const wantFocus = 'u' + (focus || roster[0]?.id || hostId);
-    const first = ranked.find(x => x.t.dataset.identity === wantFocus && !estLibre(x.t.dataset.identity))?.t || ranked.find(x => !estLibre(x.t.dataset.identity) && !x.t.classList.contains('lk-ph'))?.t || ranked[0].t;
+    const first = ranked.find(x => x.t.dataset.identity === wantFocus)?.t || ranked.find(x => x.t.dataset.identity === 'u' + hostId)?.t || ranked[0].t;
 
-    // Carrés : 8 personnes visibles tout de suite, le reste replié sous « Voir plus » (alors tout défile).
-    // La place libre « + » n'est jamais comptée comme une personne : elle ne s'affiche que s'il reste de la place.
-    const people = ranked.filter(x => !estLibre(x.t.dataset.identity));
-    const vides = ranked.filter(x => estLibre(x.t.dataset.identity));
-    const shownPeople = showAll ? people.length : Math.min(people.length, SQUARES_VISIBLE);
-    const addShown = Math.max(0, Math.min(vides.length, Math.max(cible, SQUARES_VISIBLE) - shownPeople));
-    const visible = shownPeople + addShown;
     const total = tiles.length;
-    // « Flottant » : la vedette plein écran + 3 petites fenêtres ; « Voir plus » montre alors tout le monde en carrés
+    const floatMax = 4;
+    // « Flottant » : la vedette plein écran + 3 petites fenêtres ; « Voir plus » montre alors tout le monde en cadres
     const floatMode = layout === 'float' && !showAll;
     const soloMode = layout === 'solo';   // l'hôte (ou la vedette) seul en plein écran
     const sq = total > 1 && !floatMode && !soloMode;
-    const eff = layout === 'float' ? 'grid' : layout === 'auto' ? (visible <= 2 ? 'split' : 'grid') : layout;
-    const floatMax = 4;
-    if (sq) { stage.setAttribute('data-sq', eff); stage.style.setProperty('--sc', String(eff === 'grid' ? (visible <= 4 ? 2 : visible <= 6 ? 3 : 4) : 4)); }
-    else { stage.removeAttribute('data-sq'); stage.style.removeProperty('--sc'); }
-    stage.toggleAttribute('data-all', !!showAll && people.length > SQUARES_VISIBLE);
+    const shown = showAll ? total : Math.min(total, SQUARES_VISIBLE);
+    const eff = layout === 'float' ? 'grid' : layout === 'auto' ? 'stage' : layout;
+    if (sq) {
+        stage.setAttribute('data-sq', eff);
+        if (eff === 'stage') {
+            const n = shown - 1;   // les personnes sous la vedette
+            const cols = n <= 3 ? n : n === 4 ? 2 : n <= 6 ? 3 : 4;
+            stage.style.setProperty('--sc', String(cols));
+            stage.style.setProperty('--sr', String(Math.min(2, Math.ceil(n / cols))));
+        } else stage.style.setProperty('--sc', String(eff === 'grid' ? (shown <= 4 ? 2 : shown <= 6 ? 3 : 4) : 4));
+    } else { stage.removeAttribute('data-sq'); stage.style.removeProperty('--sc'); }
+    stage.toggleAttribute('data-all', !!showAll && total > SQUARES_VISIBLE);
     const others = Math.max(0, total - 1);
     const oc = layout === 'side' ? Math.max(1, Math.ceil(others / 6)) : Math.max(1, Math.min(5, others));
     stage.style.setProperty('--oc', String(oc));
     stage.style.setProperty('--orows', String(Math.max(1, Math.ceil(others / oc))));
-    let k = 0;
+    let k = 0, rang = 0;
     ranked.forEach(({ t }, pos) => {
         const f = t === first;
+        // La vedette est toujours affichée ; les autres dans l'ordre choisi, jusqu'à la limite
+        const visible = f || (++rang < shown);
         t.classList.toggle('lk-focus', f);
-        const isAdd = estLibre(t.dataset.identity);
-        const personPos = isAdd ? 9999 : people.findIndex(x => x.t === t);
-        const addPos = isAdd ? vides.findIndex(x => x.t === t) : 9999;
-        t.classList.toggle('lk-extra', soloMode ? !f : (floatMode ? pos >= floatMax : (isAdd ? addPos >= addShown : personPos >= shownPeople)));
+        t.classList.toggle('lk-extra', soloMode ? !f : (floatMode ? !(f || rang < floatMax) : !visible));
         t.classList.toggle('lk-big', sq && ((eff === 'split' && pos < 2) || (eff === 'spotlight' && f) || (eff === 'side' && f)));
         t.style.order = f ? '0' : String(1 + k);
         if (f) t.style.removeProperty('--k'); else t.style.setProperty('--k', String(k++));
     });
-
-    // Spectateurs connectés (hôte et modérateurs, « Voir plus » ouvert) : un petit carré chacun, sous les personnes de la scène
-    const onStageIds = new Set(roster.map(r => 'u' + r.id));
-    const wantV = showAll && Array.isArray(viewers) ? viewers.filter(v => !onStageIds.has('u' + v.id)) : [];
-    stage.querySelectorAll('.lk-viewer').forEach(t => { if (!wantV.some(v => 'v' + v.id === t.dataset.identity)) t.remove(); });
-    let title = stage.querySelector('.lk-viewers-title');
-    if (wantV.length) {
-        if (!title) { title = document.createElement('div'); title.className = 'lk-viewers-title'; stage.appendChild(title); }
-        title.textContent = trad('Spectateurs connectés (') + wantV.length + ')'; title.style.order = '1999';
-        wantV.forEach((v, n) => {
-            let t = stage.querySelector(`.lk-viewer[data-identity="v${v.id}"]`);
-            if (!t) {
-                t = document.createElement('button'); t.type = 'button'; t.className = 'lk-tile lk-ph lk-viewer'; t.dataset.identity = 'v' + v.id; t.setAttribute('data-no-tap', '');
-                const av = document.createElement('div'); av.className = 'lk-avatar';
-                if (v.avatar) { const img = document.createElement('img'); img.src = v.avatar; img.alt = ''; av.appendChild(img); } else av.textContent = (v.name || '?').trim().charAt(0).toUpperCase();
-                const label = document.createElement('span'); label.className = 'lk-label'; label.textContent = v.name;
-                t.append(av, label); t.addEventListener('click', (e) => { e.stopPropagation(); onViewer?.(v); }); stage.appendChild(t);
-            }
-            t.style.order = String(2000 + n);
-        });
-    } else title?.remove();
-    return { total, hidden: floatMode ? Math.max(0, total - floatMax) : Math.max(0, people.length - shownPeople), canExpand: people.length > SQUARES_VISIBLE || (layout === 'float' && total > floatMax) };
+    return { total, hidden: floatMode ? Math.max(0, total - floatMax) : Math.max(0, total - shown), canExpand: total > SQUARES_VISIBLE || (layout === 'float' && total > floatMax) };
 }
 
 export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
@@ -165,13 +125,13 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
         // ── temps réel ───────────────────────────────────────────────
         viewers: 0, likes: 0, favorites: 0, commentsCount: 0, isFavorite: !!cfg.favorite, giftsTotal: 0, goal: null, pinned: null, topGifters: [], battle: null, battleAt: 0, now: Date.now(),
         slowMode: 0, allowComments: true, allowReactions: true, muted: false, slowUntil: 0,
-        layout: 'auto', layoutFocus: null, railOpen: false, stage: [], slotN: 0, hiddenN: 0, showAll: false, viewersList: [], myLocks: { mic: false, cam: false }, pickSlot: null, slotBusy: false, folded: false, tileMenu: null, modIds: [], camBusy: false, micBusy: false, allowJoinRequests: true, invitables: [], invQuery: '', invLoading: false, _invT: null, reqBusy: false, invPicked: [], invSending: false, seatCount: Number(localStorage.getItem('lv.seats') || 8),
+        layout: 'auto', layoutFocus: null, railOpen: false, stage: [], slotN: 0, hiddenN: 0, showAll: false, myLocks: { mic: false, cam: false }, pickSlot: null, slotBusy: false, folded: false, tileMenu: null, modIds: [], camBusy: false, micBusy: false, allowJoinRequests: true, invitables: [], invQuery: '', invLoading: false, _invT: null, reqBusy: false, invPicked: [], invSending: false,
         // ── chat ─────────────────────────────────────────────────────
         messages: [], chatInput: '', modTarget: null, uiHidden: false,
         // ── boutique en direct (article du Marketplace mis en avant par l'hôte) ──
         product: null, sellable: [], sellableLoaded: false, productBusy: false, productHidden: false,
         // ── cadeaux ──────────────────────────────────────────────────
-        gifts: cfg.gifts || {}, balance: cfg.balance || 0, panel: null, selGift: null, qty: 1, giftTo: 'host', sending: false, audience: [], giftToUser: null,
+        gifts: cfg.gifts || {}, balance: cfg.balance || 0, panel: null, selGift: null, qty: 1, giftTo: 'host', sending: false, audience: [], giftToUser: null, spectateurs: null, _suiviSpectateurs: null,
         cards: [], big: null, bigQueue: [], lastGift: null, comboLeft: 0, fanLevel: cfg.fanLevel || 0,
         // ── cœurs ────────────────────────────────────────────────────
         pendingLikes: 0, _likeTimer: null, _lastTap: 0, _hold: null, _burstTimer: null, _holdTimer: null, _suppressClick: false,
@@ -249,25 +209,33 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             const stage = this.$refs.stage; if (!stage) return;
             const r = arrangeStage(stage, {
                 roster: this.stage, hostId: this.hostId, layout: this.layout, focus: this.layoutFocus, connected: this.tiles > 0,
-                seats: this.seatCount,
                 battleIds: this.battle?.status === 'active' ? this.battleSides.map(c => c.id) : null,
-                // Les places libres sont visibles de tous : l'hôte et les modérateurs invitent d'un appui, un spectateur demande d'un appui.
-                canAdd: this.status === 'live', onAdd: () => this.seatAction(),
                 showAll: this.showAll, manage: this.isHost || this.canModerate ? { selfId: this.authId, onMenu: (identity, name) => this.openTileMenu(identity, name) } : null,
-                viewers: this.viewersList, onViewer: (v) => this.inviteViewer(v),
             });
             this.slotN = r.total; this.hiddenN = r.hidden;
             if (!r.hidden && this.showAll && !r.canExpand) this.showAll = false;
         },
-        /** « Voir plus » : tous les carrés défilent ; l'hôte et les modérateurs voient aussi les spectateurs connectés. */
-        async toggleAll() {
+        /** « Voir plus » : toutes les personnes de la scène, le bas défile. */
+        toggleAll() {
             this.showAll = !this.showAll;
-            if (this.showAll && (this.isHost || this.canModerate)) { const { ok, data } = await api(`/live/${this.id}/audience`); if (ok) this.viewersList = Array.isArray(data) ? data : []; }
-            else if (!this.showAll) this.viewersList = [];
             this.$nextTick(() => { this.applyLayout(); if (!this.showAll && this.$refs.stage) this.$refs.stage.scrollTop = 0; });
         },
-        async inviteViewer(v) {
-            if (!window.confirm(`Inviter ${v.name} sur scène ?`)) return;
+        /** L'œil : la liste des personnes qui regardent s'ouvre à droite ; un second toucher la referme. */
+        async basculerSpectateurs() {
+            if (this.spectateurs !== null) { this.spectateurs = null; clearInterval(this._suiviSpectateurs); return; }
+            this.spectateurs = [];
+            const charger = async () => {
+                const { ok, data } = await api(`/live/${this.id}/audience`);
+                if (this.spectateurs !== null && ok && Array.isArray(data)) this.spectateurs = data;
+            };
+            await charger();
+            clearInterval(this._suiviSpectateurs);
+            if (this.spectateurs !== null) this._suiviSpectateurs = setInterval(charger, 8000);
+        },
+        async inviterSpectateur(v) {
+            if (!this.isHost && !this.canModerate) return;
+            if (this.stage.some(p => p.id === v.id)) return;
+            if (!window.confirm(trad('Inviter sur scène ?') + ' ' + v.name)) return;
             await this.inviteUser({ id: v.id, name: v.name });
         },
         lockOf(id, kind) { return !!this.stage.find(p => p.id === id)?.locks?.[kind]; },
@@ -297,9 +265,11 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
         async makeLead(i) { if (i < 1 || this.slotBusy) return; const next = [...this.stage]; next.unshift(next.splice(i, 1)[0]); this.pickSlot = null; await this.saveSlots(next); },
         async saveSlots(list) {
             this.slotBusy = true;
-            const before = this.stage; this.stage = list; this.$nextTick(() => this.applyLayout());
+            const before = this.stage, focusAvant = this.layoutFocus;
+            this.stage = list; this.layoutFocus = list[0]?.id !== this.hostId ? list[0]?.id : null;   // à l'écran tout de suite, sans attendre le serveur
+            this.$nextTick(() => this.applyLayout());
             try { const d = await window.act(`/live/${this.id}/slots`, 'PUT', { slots: list.map(p => p.id) }); this.applySnapshot(d); }
-            catch { this.stage = before; this.$nextTick(() => this.applyLayout()); window.toast?.(trad('Impossible de changer les places.'), 'error'); }
+            catch { this.stage = before; this.layoutFocus = focusAvant; this.$nextTick(() => this.applyLayout()); window.toast?.(trad('Impossible de changer les places.'), 'error'); }
             this.slotBusy = false;
         },
         async refresh() { const { ok, data } = await api(`/live/${this.id}/snapshot`); if (ok) this.applySnapshot(data); },
@@ -445,13 +415,25 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
         tap(e) {
             if (this._suppressClick) { this._suppressClick = false; return; }   // la rafale (appui prolongé) a déjà tout envoyé
             if (this._pinch) return;
-            if (e.target.closest('[data-no-tap]') && !e.target.closest('[data-hold-like]')) return;
             if (this.touch && this.touch.moved) return;
+            if (this.mettreEnVedette(e.target)) return;
+            if (e.target.closest('[data-no-tap]') && !e.target.closest('[data-hold-like]')) return;
             const layer = this.$refs.hearts; if (!layer) return;
             const r = layer.getBoundingClientRect();
             const btn = e.target.closest('[data-hold-like]');
             if (btn) { const b = btn.getBoundingClientRect(); this.like(b.left + b.width / 2 - r.left, b.top - r.top); return; }
             this.like(e.clientX - r.left, e.clientY - r.top);
+        },
+        /** L'animateur touche le cadre d'une personne (ou le sien) : il passe en grand chez tout le monde. */
+        mettreEnVedette(cible) {
+            if (!this.isHost || this.status !== 'live' || this.panel || this.battle?.status === 'active') return false;
+            if (cible.closest('button, a, input, textarea')) return false;
+            const tile = cible.closest('.lk-stage .lk-tile');
+            if (!tile || tile.classList.contains('lk-focus') || this.tiles < 2) return false;
+            const id = Number(String(tile.dataset.identity).replace(/^u/, ''));
+            if (!id) return false;
+            this.setFocus(id);
+            return true;
         },
         /** Appui prolongé sur l'écran (ou sur le cœur) : une rafale de « J'aime » tant que le doigt reste posé. */
         holdStart(e) {
@@ -987,19 +969,6 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             else this.guests = this.guests.filter(g => g.id !== userId);
         },
         // Appui sur une place libre : l'hôte (ou un modérateur) ouvre la liste d'invitation, un spectateur demande à monter.
-        seatAction() {
-            if (this.isHost || this.canModerate) return this.openGuests();
-            if (this.canAskToJoin) return this.askToJoin();
-            if (this.invite?.status === 'invited') return this.acceptInvite();
-            if (this.role === 'guest') return window.toast?.(trad('C\'est l\'hôte qui invite les autres participants.'), 'info');
-            if (this.invite?.status === 'requested') return window.toast?.(trad('Votre demande est partie : attendez la réponse de l\'hôte.'), 'info');
-            window.toast?.(trad('L\'hôte n\'accepte pas de demande pour le moment.'), 'info');
-        },
-        setSeats(n) {
-            this.seatCount = Math.max(1, Math.min(20, Number(n) || 8));
-            try { localStorage.setItem('lv.seats', String(this.seatCount)); } catch (e) { /* stockage indisponible */ }
-            this.$nextTick(() => this.arrange());
-        },
         async loadInvitables() {
             this.invLoading = true;
             const { ok, data } = await api(`/live/${this.id}/invitables?q=${encodeURIComponent(this.invQuery)}`);

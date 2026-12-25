@@ -138,6 +138,7 @@ Route::middleware('throttle:global')->group(function () {
     Route::post('/posts/impressions', [PostStatsController::class, 'impressions'])->middleware('throttle:60,1')->name('posts.impressions');
     Route::post('/posts/{post}/view', [PostViewController::class, 'store'])->whereNumber('post')->middleware('throttle:120,1')->name('posts.view');
     // Temps réellement regardé / écouté, envoyé par paquets pendant la lecture (visiteurs compris)
+    Route::get('/posts/{post}/viewers', [\App\Http\Controllers\PostStatsController::class, 'viewers'])->whereNumber('post')->middleware('throttle:60,1')->name('posts.viewers');
     Route::post('/temps-de-lecture', [\App\Http\Controllers\WatchTimeController::class, 'store'])->middleware('throttle:120,1')->name('watch-time.store');
     Route::get('/live/{live}/rediffusion', [\App\Http\Controllers\LiveReplayController::class, 'show'])->whereNumber('live')->name('lives.replay');
     Route::post('/live/{live}/visiteur', [LiveController::class, 'visitorToken'])->whereNumber('live')->middleware('throttle:calls')->name('lives.visitor.token');

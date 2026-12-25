@@ -488,7 +488,7 @@ $navLinks = [
 @include('partials.pwa')
 @auth @include('partials.push-prompt') @endauth
 @auth @include('partials.economie-prompt') @endauth
-@auth @include('partials.post-stats-modal') @endauth
+@auth @include('partials.post-stats-modal') @include('partials.viewers-panel') @endauth
 
 {{-- Stacks globaux --}}
 @stack('modals')

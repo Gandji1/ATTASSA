@@ -18,6 +18,7 @@ import { registerLive } from './live.js';
 import { registerLiveFeed } from './live-feed.js';
 import { registerVideoFeed } from './video-feed.js';
 import { registerWatchTime } from './watch-time.js';
+import { registerClavier } from './clavier.js';
 import { registerBoostModal } from './boost-modal.js';
 import { registerPwa } from './pwa.js';
 import './profile-images.js';
@@ -1748,7 +1749,10 @@ Alpine.data('commentThread', (postId, meId, total, canComment) => ({
         this.mention.open = false;
     },
 
-    async open() { if (!this.loaded) await this.load(); },
+    async open() {
+        if (!this.loaded) await this.load();
+        if (window._commenter === this.postId) { window._commenter = null; window.attasaVoirCommentaire?.(this.$root); }
+    },
 
     async load(more = false) {
         if (this.loading) return;
@@ -3356,6 +3360,7 @@ registerPwa(Alpine);
 registerLiveFeed();
 registerVideoFeed();
 registerWatchTime();
+registerClavier();
 
 // Flèche de retour : revenir à l'écran précédent sans recharger, quand on vient bien du site.
 // Sinon on laisse le lien faire son travail (page parente), y compris sans JavaScript.

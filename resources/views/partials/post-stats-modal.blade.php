@@ -44,18 +44,31 @@
                         </section>
 
                         {{-- Temps de visionnage / d'écoute : la durée réellement jouée, pas le simple passage devant --}}
-                        <section x-show="d.watch_time && (d.watch_time.seconds > 0 || d.watch_time.plays > 0)" x-cloak>
-                            <div class="text-xs font-semibold text-muted uppercase tracking-wide mb-1">{{ __('Durée de visionnage') }}</div>
+                        <section x-show="d.media_kind" x-cloak data-stats-watch>
+                            <div class="text-xs font-semibold text-muted uppercase tracking-wide mb-1" x-text="d.media_kind === 'audio' ? @js(__('Durée d\'écoute (audio)')) : @js(__('Durée de visionnage (vidéo)'))"></div>
                             <div class="grid grid-cols-3 gap-2 text-center">
-                                <div class="card card-body py-3"><div class="text-2xl font-black" x-text="d.watch_time.lisible"></div><div class="text-[11px] text-muted">{{ __('temps total regardé') }}</div></div>
+                                <div class="card card-body py-3"><div class="text-2xl font-black" x-text="d.watch_time.lisible"></div><div class="text-[11px] text-muted" x-text="d.media_kind === 'audio' ? @js(__('temps total écouté')) : @js(__('temps total regardé'))">{{ __('temps total regardé') }}</div></div>
                                 <div class="card card-body py-3"><div class="text-2xl font-black" x-text="n(d.watch_time.minutes)"></div><div class="text-[11px] text-muted">{{ __('minutes') }}</div></div>
                                 <div class="card card-body py-3"><div class="text-2xl font-black" x-text="d.watch_time.moyenne_lisible"></div><div class="text-[11px] text-muted">{{ __('par lecture') }}</div></div>
                             </div>
                             <div class="grid grid-cols-2 gap-2 mt-2 text-sm">
-                                <div class="flex justify-between border rounded-lg px-3 py-1.5" style="border-color:var(--c-border)"><span class="text-muted">{{ __('Lectures') }}</span><b x-text="n(d.watch_time.plays)"></b></div>
+                                <div class="flex justify-between border rounded-lg px-3 py-1.5" style="border-color:var(--c-border)"><span class="text-muted" x-text="d.media_kind === 'audio' ? @js(__('Écoutes')) : @js(__('Lectures'))">{{ __('Lectures') }}</span><b x-text="n(d.watch_time.plays)"></b></div>
                                 <div class="flex justify-between border rounded-lg px-3 py-1.5" style="border-color:var(--c-border)"><span class="text-muted">{{ __('Minutes des membres') }}</span><b x-text="n(Math.round(d.watch_time.member_seconds/60))"></b></div>
                             </div>
                             <div class="text-[11px] text-muted mt-1">{{ __('Seules les minutes des membres connectés comptent pour la rémunération.') }}</div>
+                        </section>
+
+                        {{-- Total de tous ses contenus : réservé à l'auteur --}}
+                        <section x-show="d.global" x-cloak data-stats-global>
+                            <div class="text-xs font-semibold text-muted uppercase tracking-wide mb-1">{{ __('Total de tous vos contenus') }}</div>
+                            <template x-if="d.global">
+                                <div class="grid grid-cols-2 gap-2 text-center">
+                                    <div class="card card-body py-3"><div class="text-2xl font-black" x-text="n(d.global.video_minutes)"></div><div class="text-[11px] text-muted">{{ __('minutes de vidéos') }}</div></div>
+                                    <div class="card card-body py-3"><div class="text-2xl font-black" x-text="n(d.global.video_views)"></div><div class="text-[11px] text-muted">{{ __('vues de vidéos') }}</div></div>
+                                    <div class="card card-body py-3"><div class="text-2xl font-black" x-text="n(d.global.audio_minutes)"></div><div class="text-[11px] text-muted">{{ __('minutes d\'audios') }}</div></div>
+                                    <div class="card card-body py-3"><div class="text-2xl font-black" x-text="n(d.global.audio_plays)"></div><div class="text-[11px] text-muted">{{ __('écoutes') }}</div></div>
+                                </div>
+                            </template>
                         </section>
 
                         {{-- Audience : abonnés / non-abonnés --}}

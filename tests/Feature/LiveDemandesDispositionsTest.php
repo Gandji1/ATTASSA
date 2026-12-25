@@ -244,10 +244,10 @@ class LiveDemandesDispositionsTest extends TestCase
         // Une nouvelle invitation repart de zéro : le verrou d'avant ne suit pas
         $live->guests()->where('user_id', $a2->id)->first()->update(['status' => 'invited']);
         $this->assertFalse((bool) $live->guests()->where('user_id', $a2->id)->value('mic_locked'));
-        // La liste des spectateurs connectés est aussi ouverte aux modérateurs (« Voir plus »), pas aux autres
+        // La liste des spectateurs connectés (l'œil) est ouverte aux modérateurs comme aux autres spectateurs
         $this->regarde($live, $fan);
         $this->actingAs($mod)->getJson("/live/{$live->id}/audience")->assertOk()->assertJsonFragment(['id' => $fan->id]);
-        $this->actingAs($fan)->getJson("/live/{$live->id}/audience")->assertForbidden();
+        $this->actingAs($fan)->getJson("/live/{$live->id}/audience")->assertOk();
     }
 
     public function test_quand_la_vedette_quitte_la_scene_l_ecran_revient_a_l_hote(): void

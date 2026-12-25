@@ -376,11 +376,38 @@ $isSaved = $me && $isModel
     <div class="post-stats px-4 py-1">
         <span class="text-sm text-muted"><span x-show="rxnTotal > 0">👍❤️ <span x-text="rxnTotal">{{ $rxnCount }}</span></span></span>
         <div class="flex gap-4 text-sm text-muted">
+            @if($isMine && $isModel)
+            {{-- L'auteur : toucher l'œil affiche à droite la liste de ceux qui ont regardé --}}
+            <button type="button" class="inline-flex items-center gap-1 hover:underline" data-views @click="$dispatch('qui-a-vu', { id: {{ $postId }}, oeil: $el })" title="{{ __('Voir qui regarde') }}"><x-icon name="eye" class="inline-block w-[1.1em] h-[1.1em]" /> <span x-text="window.compactNumber(views)">{{ number_format($viewCount, 0, ',', ' ') }}</span> <span class="sr-only">{{ __('vues') }}</span></button>
+            @else
             <span class="inline-flex items-center gap-1" data-views title="{{ __('Nombre de vues') }}"><x-icon name="eye" class="inline-block w-[1.1em] h-[1.1em]" /> <span x-text="window.compactNumber(views)">{{ number_format($viewCount, 0, ',', ' ') }}</span> <span class="sr-only">{{ __('vues') }}</span></span>
+            @endif
             <button x-show="cmtTotal > 0" @click="{{ $me ? 'showComments=!showComments' : "\$store.login.ask('lire les commentaires')" }}" class="hover:underline"><span x-text="cmtTotal">{{ $cmtCount }}</span> {{ __('commentaire') }}<span x-show="cmtTotal > 1">s</span></button>
             <span x-show="shares > 0"><span x-text="shares">{{ $shCount }}</span> {{ __('partage') }}<span x-show="shares > 1">s</span></span>
         </div>
     </div>
+
+    {{-- Ses propres publications vidéo ou audio : durée réellement jouée par les autres, et le total de tous ses contenus --}}
+    @php
+        $contientVideo = collect($mediaArr)->contains(fn ($mm) => data_get($mm, 'type') === 'video');
+        $contientAudio = collect($mediaArr)->contains(fn ($mm) => data_get($mm, 'type') === 'audio');
+    @endphp
+    @if($isMine && $isModel && ($contientVideo || $contientAudio))
+    @php
+        $cartes = app(\App\Services\WatchTimeService::class)->pourCartes($me->id);
+        $ici = $cartes['posts'][$postId] ?? ['seconds' => 0, 'plays' => 0];
+        $tous = $cartes['totaux'];
+    @endphp
+    <p class="px-4 pb-1 text-xs text-muted" data-watch-summary>
+        @if($contientVideo)
+            <b>{{ __('Vidéo') }}</b> · {{ \App\Services\WatchTimeService::humain($ici['seconds']) }} {{ __('de visionnage') }} · {{ number_format($ici['plays'], 0, ',', ' ') }} {{ __('lectures') }}
+            <span class="block">{{ __('Total de toutes vos vidéos') }} : <b>{{ number_format($tous['video_minutes'], 0, ',', ' ') }}</b> {{ __('minutes de visionnage') }} · <b>{{ number_format($tous['video_views'], 0, ',', ' ') }}</b> {{ __('vues') }}</span>
+        @else
+            <b>{{ __('Audio') }}</b> · {{ number_format($ici['plays'], 0, ',', ' ') }} {{ __('écoutes') }} · {{ \App\Services\WatchTimeService::humain($ici['seconds']) }} {{ __('d\'écoute') }}
+            <span class="block">{{ __('Total de tous vos audios') }} : <b>{{ number_format($tous['audio_minutes'], 0, ',', ' ') }}</b> {{ __('minutes d\'écoute') }} · <b>{{ number_format($tous['audio_plays'], 0, ',', ' ') }}</b> {{ __('écoutes') }}</span>
+        @endif
+    </p>
+    @endif
 
     {{-- Actions --}}
     <div class="post-footer">
@@ -457,7 +484,7 @@ $isSaved = $me && $isModel
 
             {{-- Commentaire --}}
             @if(! $commentsOff)
-            <button class="post-action-btn flex-1" @click="showComments=!showComments">
+            <button class="post-action-btn flex-1" data-commenter @click="showComments=!showComments; window._commenter = showComments ? {{ $postId }} : null">
                 <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg>
                 {{ __('Commenter') }}
             </button>
@@ -614,7 +641,7 @@ $isSaved = $me && $isModel
             <div x-show="canComment" class="flex gap-2 items-start mb-3">
                 <img src="{{ auth()->user()->avatar_url }}" class="avatar avatar-sm flex-shrink-0 mt-0.5" alt="">
                 <div class="flex-1 relative">
-                    <input type="text" x-model="text" maxlength="8000" placeholder="Écrire un commentaire… (@ pour mentionner)" class="input pr-16 text-sm" style="border-radius:var(--r-full)" @input="detectMention($el, 'text')" @keydown="mentionKey($event)" @keydown.enter.prevent="mention.open || submit()" @blur="setTimeout(() => mention.open = false, 150)" data-comment-input>
+                    <input type="text" data-comment-input x-model="text" maxlength="8000" placeholder="Écrire un commentaire… (@ pour mentionner)" class="input pr-16 text-sm" style="border-radius:var(--r-full)" @input="detectMention($el, 'text')" @keydown="mentionKey($event)" @keydown.enter.prevent="mention.open || submit()" @blur="setTimeout(() => mention.open = false, 150)" data-comment-input>
                     <div x-show="mention.open && mention.field === 'text'" x-cloak class="absolute left-0 right-0 mt-1 rounded-xl border shadow-lg overflow-hidden text-left text-sm z-20" style="background:var(--c-card);border-color:var(--c-border)">
                         <template x-for="(it, i) in mention.items" :key="it.word">
                             <button type="button" class="w-full flex items-center gap-2 px-3 py-2 text-left hover:bg-hover" :class="i === mention.idx ? 'bg-primary/10' : ''" @mousedown.prevent="pickMention(it)">

@@ -177,6 +177,9 @@ class PostStatsController extends Controller
         $tempsVu = app(\App\Services\WatchTimeService::class)->forPost($post->id);
         $tempsVu['lisible'] = \App\Services\WatchTimeService::humain((int) $tempsVu['seconds']);
         $tempsVu['moyenne_lisible'] = \App\Services\WatchTimeService::humain((int) $tempsVu['avg_seconds']);
+        $genre = $post->media()->where('type', 'audio')->exists() ? 'audio' : ($post->media()->where('type', 'video')->exists() ? 'video' : null);
+        // Le total de tous ses contenus : réservé à l'auteur lui-même
+        $global = Auth::id() === $post->user_id ? app(\App\Services\WatchTimeService::class)->totals($post->user_id) : null;
 
         return response()->json([
             'post_id' => $post->id, 'days' => $days, 'type' => $post->type, 'published_at' => $post->published_at ?? $post->created_at,
@@ -191,6 +194,8 @@ class PostStatsController extends Controller
                 'guests' => $reachVisiteurs, 'members' => $reachMembres,
             ],
             'watch_time' => $tempsVu,
+            'media_kind' => $genre,
+            'global' => $global,
             'boost' => $boost,
             'interactions' => [
                 'total' => $interactions, 'reactions' => $reactions, 'reactions_total' => array_sum($reactions),
@@ -200,6 +205,22 @@ class PostStatsController extends Controller
             'audience' => $audience,
             'hourly' => $hourlyOut,
             'timeline' => $timeline,
+        ]);
+    }
+
+    /** La liste des membres qui ont vu une publication : pour son auteur (l'œil sous la publication). */
+    public function viewers(Post $post)
+    {
+        $me = Auth::user();
+        abort_unless($me && ($me->id === $post->user_id || $me->hasRole(['super-admin', 'admin'])), 403, 'Seul l\'auteur voit qui a regardé.');
+
+        $vus = DB::table('content_views')->where('viewable_type', 'post')->where('viewable_id', $post->id)
+            ->selectRaw('user_id, MAX(view_date) as jour')->groupBy('user_id')->orderByDesc('jour')->limit(200)->pluck('jour', 'user_id');
+        $membres = User::whereIn('id', $vus->keys())->get()->sortBy(fn ($u) => array_search($u->id, $vus->keys()->all()));
+
+        return response()->json([
+            'viewers' => $membres->values()->map(fn ($u) => ['id' => $u->id, 'name' => $u->full_name, 'avatar' => $u->avatar_url, 'url' => route('profile.show', $u->username ?: $u->id)]),
+            'guests' => (int) $post->guest_views_count,
         ]);
     }
 

@@ -36,6 +36,27 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2026-12-25 — Live « animateur en haut », liste des spectateurs, clavier, statistiques
+
+**Live.** Disposition n°1 (par défaut) : l'animateur occupe la moitié haute, les invités en dessous. Aucun cadre vide :
+un cadre n'apparaît que lorsque quelqu'un monte réellement sur scène (`arrangeStage`, `resources/js/live.js`).
+L'animateur touche un cadre pour le mettre en grand (le sien aussi). Le réglage « nombre de places » est retiré.
+
+**Qui regarde.** En live, toucher l'œil affiche la liste à droite (second toucher : masquée). Sous SA publication,
+même chose (`/posts/{post}/viewers`, réservé à l'auteur et aux administrateurs).
+
+**Clavier.** `resources/js/clavier.js` : la barre du live remonte au-dessus du clavier (variable `--kb`), et
+« Commenter » amène le champ au milieu de l'écran.
+
+**Statistiques.** La mesure des durées ne date que du 2026-12-25 : les minutes d'avant n'ont jamais été enregistrées
+(on n'en invente pas, elles comptent pour la rémunération). Les vues, elles, existent depuis le début. Ajouté : mesure
+sur les rediffusions de lives (`live_watch_stats`, qui compte aussi pour le seuil de minutes du programme),
+durée + total sous les publications de l'auteur, bloc sur son profil, total dans le panneau Statistiques, vidéos et
+audios séparés. Les lectures de l'auteur ne sont jamais comptées.
+
+**Reste.** Retour du propriétaire sur un vrai téléphone (clavier iPhone non testable ici). Question ouverte : veut-il
+les écrans « LIVE Shop / tirage au sort » vus dans ses images ?
+
 ### 2027-02-07 — Vidéos légères, les appels sonnent, son clair
 
 **Vidéos (données mobiles).** Cause du poids : un MP4 de téléphone, déjà « compatible », était recopié tel quel.

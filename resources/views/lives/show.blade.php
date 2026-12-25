@@ -56,7 +56,7 @@
                 <template x-for="(g,i) in topGifters" :key="g.id"><img :src="g.avatar" :class="'lv-gifter lv-gifter-'+i" alt=""></template>
             </button>
             @if($isHost)<span class="lv-rec-chip" :class="{ warn: recState==='warn' }" x-show="recState==='rec' || recState==='warn'" x-cloak :title="recState==='warn' ? 'Réseau lent : l\'envoi de l\'enregistrement prend du retard' : 'Ce live est enregistré pour la rediffusion'"><i></i>{{ __('REC') }}</span>@endif
-            <span class="lv-viewers" title="{{ __('Spectateurs') }}"><svg class="lv-i lv-i-sm"><use href="#i-eye"/></svg> <span x-text="fmt(viewers)"></span></span>
+            <button type="button" class="lv-viewers" title="{{ __('Voir qui regarde') }}" data-no-tap @click.stop="basculerSpectateurs()" data-eye><svg class="lv-i lv-i-sm"><use href="#i-eye"/></svg> <span x-text="fmt(viewers)"></span></button>
             @if($isHost)
             <button class="lv-end-pill" x-show="status==='live'" x-cloak @click.stop="end()" aria-label="{{ __('Terminer le live') }}"><i></i>{{ __('Terminer') }}</button>
             <a href="{{ route('lives.index') }}" class="lv-icon-btn" x-show="status!=='live'" aria-label="{{ __('Fermer') }}"><svg class="lv-i"><use href="#i-x"/></svg></a>
@@ -71,7 +71,7 @@
     @else
     {{-- Statistiques en direct (hôte) --}}
     <div class="lv-stats" data-no-tap data-no-swipe x-show="status==='live'" x-cloak>
-        <span class="lv-stat" title="{{ __('Spectateurs') }}"><svg class="lv-i lv-i-sm"><use href="#i-eye"/></svg><b x-text="fmt(viewers)"></b><i>{{ __('Vues') }}</i></span>
+        <button type="button" class="lv-stat" title="{{ __('Voir qui regarde') }}" @click.stop="basculerSpectateurs()" data-eye><svg class="lv-i lv-i-sm"><use href="#i-eye"/></svg><b x-text="fmt(viewers)"></b><i>{{ __('Vues') }}</i></button>
         <span class="lv-stat" title="{{ __('J\'aime') }}"><svg class="lv-i lv-i-sm lv-i-fill lv-c-heart"><use href="#i-heart"/></svg><b x-text="fmt(likes)"></b><i>{{ __('J\'aime') }}</i></span>
         <span class="lv-stat" title="{{ __('Commentaires') }}"><svg class="lv-i lv-i-sm"><use href="#i-message"/></svg><b x-text="fmt(commentsCount)"></b><i>{{ __('Messages') }}</i></span>
         <span class="lv-stat" title="{{ __('Favoris') }}"><svg class="lv-i lv-i-sm lv-i-fill lv-c-star"><use href="#i-star"/></svg><b x-text="fmt(favorites)"></b><i>{{ __('Favoris') }}</i></span>
@@ -245,6 +245,20 @@
         <div class="lv-big-rays"></div>
         <div class="lv-big-emoji" x-text="big?.emoji"></div>
         <div class="lv-big-banner"><img :src="big?.sender.avatar" alt=""><span><b x-text="big?.sender.name"></b> {{ __('offre') }} <b x-text="big?.label"></b><template x-if="big && big.quantity>1"><span x-text="' ×'+big.quantity"></span></template></span></div>
+    </div>
+
+    {{-- Qui regarde : liste verticale à droite, ouverte et refermée par l'œil --}}
+    <div class="lv-watchers" x-show="spectateurs !== null" x-cloak x-transition data-no-tap data-no-swipe @click.stop data-watchers>
+        <div class="lv-watchers-head"><b>{{ __('Spectateurs') }}</b><button type="button" @click="basculerSpectateurs()" aria-label="{{ __('Fermer') }}">×</button></div>
+        <div class="lv-watchers-list">
+            <template x-for="v in (spectateurs || [])" :key="v.id">
+                <button type="button" class="lv-watcher" @click="inviterSpectateur(v)">
+                    <img :src="v.avatar" alt=""><span x-text="v.name"></span>
+                </button>
+            </template>
+            <p class="lv-watchers-note" x-show="spectateurs && !spectateurs.length">{{ __('Personne pour le moment') }}</p>
+            <p class="lv-watchers-note" x-show="spectateurs && spectateurs.length && viewers > spectateurs.length" x-text="'+ ' + (viewers - (spectateurs || []).length)"></p>
+        </div>
     </div>
 
     {{-- Fin du live (spectateurs) --}}
@@ -438,16 +452,11 @@
         <div class="lv-sheet-head"><b>{{ __('Affichage du live') }}</b></div>
         <div class="p-4 space-y-3">
             <div class="lv-layouts" data-layouts>
-                <template x-for="[k,l] in [['auto','Auto'],['solo',trad('Moi seul')],['grid',trad('Grille')],['spotlight','Vedette'],['strip',trad('Vedette + bande')],['side','Sur le côté'],['split','Côte à côte'],['stack',trad('Haut et bas')],['float','Incrustation']]" :key="k"><button :class="{ on: layout===k }" @click="setLayout(k)"><i :class="'lv-lay lv-lay-'+k"></i><small x-text="l"></small></button></template>
+                <template x-for="[k,l] in [['auto',trad('Animateur en haut')],['solo',trad('Moi seul')],['grid',trad('Grille')],['spotlight','Vedette'],['strip',trad('Vedette + bande')],['side','Sur le côté'],['split','Côte à côte'],['stack',trad('Haut et bas')],['float','Incrustation']]" :key="k"><button :class="{ on: layout===k }" @click="setLayout(k)"><i :class="'lv-lay lv-lay-'+k"></i><small x-text="l"></small></button></template>
             </div>
-            <p class="lv-sub !mb-1">{{ __('Nombre de places affichées') }}</p>
-            <div class="lv-seatpick" data-seatpick>
-                <template x-for="n in [4,6,8,12,20]" :key="n"><button type="button" :class="{ on: seatCount===n }" @click="setSeats(n)" x-text="n"></button></template>
-            </div>
-            <p class="text-xs opacity-70">{{ __('Les places libres sont dessinées dès que votre caméra est allumée : chaque personne qui entre en occupe une, avec sa photo et son prénom.') }}</p>
-
+            <p class="text-xs opacity-70">{{ __('Un cadre apparaît seulement quand quelqu\'un monte sur scène. Pendant le live, touchez un cadre pour le mettre en grand (le vôtre aussi).') }}</p>
             <p class="lv-sub !mb-1">{{ __('Places') }} <small class="opacity-70">{{ __('· touchez une place puis une autre pour les échanger') }}</small></p>
-            <div class="lv-mini" :data-layout="layout === 'auto' ? (stage.length === 2 ? 'split' : (stage.length > 4 ? 'grid' : 'spotlight')) : layout" :data-n="stage.length + 1" data-mini>
+            <div class="lv-mini" :data-layout="layout === 'auto' ? 'spotlight' : layout" :data-n="stage.length + 1" data-mini>
                 <template x-for="(p,i) in stage" :key="p.id">
                     <button type="button" class="lv-mini-cell" :class="{ sel: pickSlot===i, lead: i===0 }" :style="'--i:'+i" @click="swapSlot(i)" data-slot>
                         <b x-text="i+1"></b>

@@ -24,7 +24,8 @@ class LiveBadgeController extends Controller
     /** Spectateurs présents dans le live (l'hôte et les modérateurs choisissent à qui offrir un cadeau). */
     public function audience(Live $live)
     {
-        abort_unless($live->canModerate(Auth::user()), 403);
+        // Toute personne qui peut regarder ce live peut voir qui le regarde (les arrivées sont déjà annoncées dans la discussion)
+        abort_unless($live->canModerate(Auth::user()) || $live->canBeWatchedBy(Auth::user()), 403);
         $rows = \App\Models\LiveViewer::where('live_id', $live->id)->whereNull('left_at')->where('user_id', '!=', $live->user_id)
             ->with('user:id,first_name,last_name,username,avatar')->orderByDesc('joined_at')->limit(100)->get();
         return response()->json($rows->filter(fn ($r) => $r->user)->map(fn ($r) => [

@@ -150,9 +150,11 @@ class CadeauxFinancesTest extends TestCase
         $live = $this->live($host);
         $this->entrer($fan, $live);
 
-        // L'audience n'est visible que de l'hôte, et ne contient que les présents
+        // L'audience (l'œil) est visible de ceux qui peuvent regarder ce live, et ne contient que les présents
         $this->actingAs($host)->getJson("/live/{$live->id}/audience")->assertOk()->assertJsonCount(1)->assertJsonPath('0.id', $fan->id);
-        $this->actingAs($fan)->getJson("/live/{$live->id}/audience")->assertForbidden();
+        $this->actingAs($fan)->getJson("/live/{$live->id}/audience")->assertOk()->assertJsonCount(1);
+        \App\Models\UserBlock::create(['blocker_id' => $host->id, 'blocked_id' => $autre->id]);
+        $this->actingAs($autre)->getJson("/live/{$live->id}/audience")->assertForbidden();
 
         $r = $this->actingAs($host)->postJson("/live/{$live->id}/badges", ['badge_type' => 'rose', 'quantity' => 2, 'to_user' => $fan->id])->assertOk()
             ->assertJsonPath('gift.from_host', true)->assertJsonPath('gift.recipient_id', $fan->id);

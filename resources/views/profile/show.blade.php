@@ -48,15 +48,28 @@
                     </a>
                     @if($mutual_friends->count())<span class="text-muted">· {{ $mutual_friends->count() }} ami{{ $mutual_friends->count()>1?'s':'' }} en commun</span>@endif
                 </p>
-                {{-- Durée de visionnage : visible par le titulaire du compte seulement, avec le détail dans l'espace créateur --}}
+                {{-- Statistiques de tous ses contenus : visibles par le titulaire du compte seulement --}}
                 @if(auth()->id() === $profile->id)
-                @php $tempsProfil = app(\App\Services\WatchTimeService::class)->totals($profile->id); @endphp
-                <p class="text-sm mt-1 text-muted">
-                    <a href="{{ route('creator.dashboard') }}" class="hover:underline">
-                        <b>{{ number_format($tempsProfil['minutes'], 0, ',', ' ') }}</b> {{ __('minutes de visionnage') }}
-                        <span>({{ number_format($tempsProfil['video_minutes'], 0, ',', ' ') }} {{ __('min de vidéos') }} · {{ number_format($tempsProfil['audio_minutes'], 0, ',', ' ') }} {{ __('min d\'audios') }})</span>
-                    </a>
-                </p>
+                @php $t = app(\App\Services\WatchTimeService::class)->totals($profile->id); $nb = fn ($v) => number_format($v, 0, ',', ' '); @endphp
+                <div class="mt-3 text-sm" data-profile-stats>
+                    <div class="grid sm:grid-cols-2 gap-2">
+                        <div class="border rounded-xl px-3 py-2" style="border-color:var(--c-border)">
+                            <div class="font-bold">{{ __('Vidéos, reels et lives republiés') }}</div>
+                            <div><b class="text-lg">{{ $nb($t['video_minutes']) }}</b> <span class="text-muted">{{ __('minutes de visionnage') }}</span></div>
+                            <div><b class="text-lg">{{ $nb($t['video_views']) }}</b> <span class="text-muted">{{ __('vues') }}</span></div>
+                        </div>
+                        <div class="border rounded-xl px-3 py-2" style="border-color:var(--c-border)">
+                            <div class="font-bold">{{ __('Audios') }}</div>
+                            <div><b class="text-lg">{{ $nb($t['audio_minutes']) }}</b> <span class="text-muted">{{ __('minutes d\'écoute') }}</span></div>
+                            <div><b class="text-lg">{{ $nb($t['audio_plays']) }}</b> <span class="text-muted">{{ __('écoutes') }}</span></div>
+                        </div>
+                    </div>
+                    <p class="text-xs text-muted mt-1">
+                        {{ __('Vos propres lectures ne sont jamais comptées.') }}
+                        @if($t['since']) {{ __('Les durées sont mesurées depuis le :date ; les vues, depuis toujours.', ['date' => $t['since']]) }} @endif
+                        <a href="{{ route('creator.dashboard') }}" class="text-primary font-semibold">{{ __('Mon espace créateur') }}</a>
+                    </p>
+                </div>
                 @endif
                 {{-- Avatars amis communs --}}
                 @if(isset($mutual_friends) && $mutual_friends->count())

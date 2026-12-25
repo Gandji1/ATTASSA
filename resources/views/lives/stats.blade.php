@@ -44,6 +44,7 @@
                         {{ ['live'=>'En direct','ended'=>'Terminé','scheduled'=>'Programmé'][$live->status] ?? $live->status }}</span></td>
                     <td class="p-3 whitespace-nowrap">
                         @if($live->hasReplay())<a href="{{ route('lives.replay', $live) }}" class="text-primary font-semibold">Voir · {{ number_format($live->replay_views) }} vue{{ $live->replay_views > 1 ? 's' : '' }}</a>
+                            <span class="block text-xs text-muted">{{ \App\Services\WatchTimeService::humain(app(\App\Services\WatchTimeService::class)->forLive($live->id)['seconds']) }} {{ __('de visionnage') }}</span>
                         @elseif(in_array($live->replay_status, ['recording', 'processing'], true))<span class="text-muted">{{ __('En préparation…') }}</span>
                         @elseif($live->replay_status === 'failed')<span class="text-muted">{{ __('Échec de l\'assemblage') }}</span>
                         @elseif(in_array($live->replay_status, ['deleted', 'expired'], true))<span class="text-muted">{{ $live->replay_status === 'deleted' ? 'Supprimée' : 'Expirée' }}</span>
