@@ -2648,5 +2648,6 @@
     "vues de vidéos": "video views",
     "Écoutes": "Listens",
     "écoutes": "listens",
-    "Les durées et les écoutes sont mesurées depuis le :date ; les vues, depuis toujours.": "Durations and listens have been measured since :date; views since the beginning."
+    "Les durées et les écoutes sont mesurées depuis le :date ; les vues, depuis toujours.": "Durations and listens have been measured since :date; views since the beginning.",
+    "À la fin du téléchargement, touchez « Ouvrir » puis « Mettre à jour ». La première fois, Android peut demander d'autoriser l'installation : acceptez. Ne désinstallez pas l'application.": "When the download finishes, tap “Open”, then “Update”. The first time, Android may ask you to allow the installation: accept. Do not uninstall the app."
 }

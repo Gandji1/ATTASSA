@@ -19,9 +19,10 @@
             <img src="/icons/favicon-48.png" alt="" width="48" height="48" loading="lazy" decoding="async" class="w-12 h-12 rounded-xl shrink-0">
             <div class="min-w-0 flex-1">
                 <p class="font-bold leading-tight">{{ __('Mise à jour disponible') }}</p>
-                <p class="text-xs text-muted mt-0.5">{{ __('Une version plus récente de l\'application est prête. Le téléchargement est léger et vos données restent en place.') }}</p>
+                <p class="text-xs text-muted mt-0.5" x-show="! $store.pwa.majLancee">{{ __('Une version plus récente de l\'application est prête. Le téléchargement est léger et vos données restent en place.') }}</p>
+                <p class="text-xs text-muted mt-0.5" x-show="$store.pwa.majLancee" x-cloak data-maj-suite>{{ __('À la fin du téléchargement, touchez « Ouvrir » puis « Mettre à jour ». La première fois, Android peut demander d\'autoriser l\'installation : acceptez. Ne désinstallez pas l\'application.') }}</p>
                 <div class="flex items-center gap-2 mt-3">
-                    <a :href="$store.pwa.links.android" class="btn-primary btn-sm" data-install-download data-no-progress>{{ __('Mettre à jour') }}</a>
+                    <a :href="$store.pwa.links.android" class="btn-primary btn-sm" @click="$store.pwa.majLancee = true" data-maj-app data-install-download data-no-progress>{{ __('Mettre à jour') }}</a>
                     <button type="button" class="text-xs text-muted ml-auto hover:underline" @click="$store.pwa.plusTardMaj()">{{ __('Plus tard') }}</button>
                 </div>
             </div>

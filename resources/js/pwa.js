@@ -10,8 +10,17 @@ export function registerPwa(Alpine) {
     registerOutbox(Alpine);
     const ua = navigator.userAgent || '';
     const inDesktopApp = /AttasaDesktop\//.test(ua);
-    const inAndroidApp = (document.referrer || '').startsWith('android-app://');
-    const standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true || inDesktopApp || inAndroidApp;
+    // Ouverte depuis NOTRE application Android : son adresse de lancement porte « source=twa » (toutes les versions).
+    // Ni l'un ni l'autre ne survit au changement de page : on le retient pour l'onglet, sinon la mise à jour
+    // ne serait proposée que sur le tout premier écran. Un lien ouvert depuis une autre application ne compte pas.
+    const lancement = new URLSearchParams(location.search).get('source') === 'twa'
+        || (document.referrer || '').startsWith('android-app://com.attasabook.app');
+    try { if (lancement) sessionStorage.setItem('attasa_dans_app', '1'); } catch { /* navigation privée */ }
+    let retenu = false;
+    try { retenu = sessionStorage.getItem('attasa_dans_app') === '1'; } catch { /* idem */ }
+    const inAndroidApp = lancement || retenu;
+    const standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true || inDesktopApp || inAndroidApp
+        || (document.referrer || '').startsWith('android-app://');
     const ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
     const safariIos = ios && /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS/.test(ua);
     const os = ios ? 'ios' : /Android/i.test(ua) ? 'android' : /Windows/i.test(ua) ? 'windows' : /Mac/i.test(ua) ? 'macos' : /Linux|X11/i.test(ua) ? 'linux' : 'other';
@@ -44,6 +53,7 @@ export function registerPwa(Alpine) {
         installed: false,               // installée pendant cette visite
         nativeInstalled: false,         // l'application Android est déjà installée sur l'appareil
         updateAvailable: false,         // une version plus récente de l'application Android est en ligne
+        majLancee: false,               // « Mettre à jour » a été touché : on explique la suite
         appVersion: 0,                  // version de l'application Android proposée par le site
         package: '',
         canPrompt: false,               // le navigateur propose l'installation en un clic

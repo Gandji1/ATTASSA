@@ -54,6 +54,13 @@ sur les rediffusions de lives (`live_watch_stats`, qui compte aussi pour le seui
 durée + total sous les publications de l'auteur, bloc sur son profil, total dans le panneau Statistiques, vidéos et
 audios séparés. Les lectures de l'auteur ne sont jamais comptées.
 
+**Mise à jour de l'application Android : depuis l'application elle-même.** Exigence du propriétaire : on ne renvoie
+jamais les gens vers la page d'installation. L'ancienne application affiche « Mise à jour disponible → Mettre à jour »
+(`resources/js/pwa.js`, `partials/pwa.blade.php`). Corrigé : la bannière ne restait que sur le premier écran, et elle
+recouvrait le choix des cookies. À CHAQUE nouvel APK : même clé de signature, augmenter `VERSION_CODE` ET
+`config/installers.php` (`version_code`). Android demande toujours une confirmation ; une mise à jour sans aucun
+geste n'existe que par Google Play (compte développeur du propriétaire à créer).
+
 **Reste.** Retour du propriétaire sur un vrai téléphone (clavier iPhone non testable ici). Question ouverte : veut-il
 les écrans « LIVE Shop / tirage au sort » vus dans ses images ?
 

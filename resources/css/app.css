@@ -1703,3 +1703,6 @@ input[type=file]:not(.sr-only)::file-selector-button { margin-right:.75rem; padd
 .vu-par-ligne img { width:2rem; height:2rem; border-radius:999px; object-fit:cover; flex:none; }
 .vu-par-ligne span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .vu-par-note { padding:.5rem; font-size:.8rem; opacity:.7; }
+
+/* Tant que le choix des cookies est affiché, les invitations (installer, mettre à jour) attendent : elles le recouvraient */
+body:has([data-cookie-banner]:not([style*="display: none"])) .js-invite-bas { display:none !important; }
