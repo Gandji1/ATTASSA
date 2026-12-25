@@ -36,6 +36,37 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2027-02-07 — Vidéos légères, les appels sonnent, son clair
+
+**Vidéos (données mobiles).** Cause du poids : un MP4 de téléphone, déjà « compatible », était recopié tel quel.
+Désormais TOUTE vidéo diffusée est recodée : petit côté 480 px, débit plafonné d'après la durée (≈ 1 Mo pour une
+vidéo courte, 2,5 Mo pour 60 s), AAC 64 kbit/s (`VideoProcessor`, réglages `media.video.light_*`). Mesuré :
+3,3 → 0,43 Mo (10 s), 9,8 → 1,27 Mo (30 s), 19,6 → 2,55 Mo (60 s). Les anciennes vidéos sont rattrapées
+3 toutes les 5 minutes (`videos:alleger`, `post_media.allegee_at`). La qualité d'origine est gardée à part
+(`post_media.path_origine`, jamais diffusée ; `VIDEO_KEEP_ORIGINAL=false` pour ne plus la garder).
+Caméra du studio : débit d'envoi divisé par deux (HD 2 Mbit/s, Full HD 4 Mbit/s).
+
+**File d'attente.** Le conteneur « queue » lance maintenant DEUX workers (`docker/supervisord-queue.conf`) :
+les tâches rapides, et les vidéos (priorité basse, ffmpeg sur 2 cœurs). Avant, un recodage retardait tout.
+
+**Sonnerie.** Retour de sonnerie chez l'appelant, sonnerie en boucle chez l'appelé (`public/sounds/`,
+synthétisées), notification push « appel » avec Décrocher / Refuser même site fermé (`CallService::sonner`,
+`sw.js`), « Appel manqué » ensuite. Événements d'appel en `ShouldBroadcastNow`.
+**APK 29 (1.1.0)** dans `public/apps/` : `AppelService` affiche les notifications du site et fait sonner les appels
+avec **la sonnerie du téléphone** (canal « Appels entrants »). Signé avec la même clé. **Pas essayé sur un vrai
+téléphone** (pas d'émulateur ici) : à vérifier par le propriétaire ; Android 13+ peut redemander l'autorisation
+des notifications après la mise à jour.
+
+**Son et latence.** Filtre de bruit neuronal RNNoise sur l'appareil (`resources/js/call-audio.js`, MIT) : bruit de
+fond reçu −56 → −80 dB en test navigateur, micro ordinaire en secours (et sur iPhone). Image 640×360, 500 kbit/s,
+une seule couche à deux, voix prioritaire. Page d'appel en plein écran (les bandeaux et la barre du bas
+recouvraient les boutons sur téléphone).
+**Reste côté latence :** les journaux LiveKit montrent 125 à 300 ms d'aller-retour entre les membres et le
+serveur : c'est la distance. Un serveur (au moins LiveKit) plus proche de l'Afrique de l'Ouest est le levier restant.
+
+**En attente (demandé le 25/12, pas encore fait à cette étape)** : disposition du live, liste des spectateurs,
+champ de commentaire au-dessus du clavier, statistiques de visionnage et d'écoute.
+
 ### 2027-02-06 — Live : on entre en un appui, les places se voient, matchs à 2 et à 4 ; la photo d'annonce s'affiche
 
 **Déployé** : commit `5cbb63a`, CI 4/4 verte, web/queue/scheduler/reverb `running:healthy`, migration

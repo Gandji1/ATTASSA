@@ -1,8 +1,11 @@
 @extends('layouts.app')
 @section('title','Appel')
+{{-- Pendant un appel, rien ne doit recouvrir les boutons micro / raccrocher / caméra --}}
+@section('no_bottom_nav', '1')
+@push('head')<style>.js-invite-bas,[data-economie-prompt]{display:none!important}</style>@endpush
 @section('content')
-<div class="min-h-screen flex items-center justify-center bg-black" x-data="callRoom({ id: {{ $call->id }}, type: '{{ $call->type }}', roomToken: @js($roomToken), initiator: @js(! $isRoom && $call->initiator_id === auth()->id() && $call->status === 'ringing'), answer: @js($repondre ?? false) })">
-    <div class="w-full max-w-5xl mx-auto p-4">
+<div class="fixed inset-0 z-[500] overflow-y-auto flex flex-col bg-black" x-data="callRoom({ id: {{ $call->id }}, type: '{{ $call->type }}', roomToken: @js($roomToken), duo: @js(! $isRoom && $call->conversation?->type === 'private'), initiator: @js(! $isRoom && $call->initiator_id === auth()->id() && $call->status === 'ringing'), answer: @js($repondre ?? false) })">
+    <div class="w-full max-w-5xl m-auto p-4">
         <div class="text-center mb-4">
             <p class="text-white text-sm opacity-80" x-text="statusLabel"></p>
             <p x-show="error" x-cloak class="text-sm mt-2" style="color:#fca5a5" x-text="error"></p>

@@ -2479,12 +2479,13 @@ function noReactive(obj) { Object.defineProperty(obj, '__v_skip', { value: true,
 window.noReactive = noReactive;
 
 /** Connexion à une salle LiveKit + gestion des tuiles vidéo/audio dans `stage`. */
-async function lkOpen({ url, token, stage, audioHost, onState, onRemote, onTrack, hostIdentity, tuning, frames, onHold, canHold }) {
+async function lkOpen({ url, token, stage, audioHost, onState, onRemote, onTrack, hostIdentity, tuning, duo, frames, onHold, canHold }) {
     const { Room, RoomEvent, Track, AudioPresets, VideoPresets } = await import('livekit-client');
 
     // Les réglages « conversation » ne valent que pour un appel : une voix, le plus vite
     // possible. Un live peut diffuser de la musique et mérite sa pleine qualité, il garde
     // donc les réglages d'origine.
+    const eco = !!window.attasaEconomie?.();
     const conversation = tuning === 'call' ? {
         // Sans suppression d'écho, chacun s'entend revenir par le haut-parleur de l'autre.
         // Ces réglages sont demandés au micro lui-même : c'est le matériel ou le système
@@ -2493,16 +2494,22 @@ async function lkOpen({ url, token, stage, audioHost, onState, onRemote, onTrack
             echoCancellation: true,
             noiseSuppression: true,
             autoGainControl: true,
+            voiceIsolation: true,   // isolement de la voix, sur les appareils qui le proposent
             channelCount: 1,
         },
-        // 540p suffit pour un appel et se négocie plus vite que du 720p sur un réseau mobile.
-        videoCaptureDefaults: { resolution: VideoPresets.h540.resolution },
+        // Une image modeste part et arrive vite : c'est l'envoi trop lourd qui crée le retard sur un réseau mobile.
+        videoCaptureDefaults: { resolution: { width: 640, height: 360, frameRate: 24 } },
         publishDefaults: {
             // dtx : rien n'est émis pendant les silences ; red : les paquets de voix sont
             // envoyés en double, ce qui évite les coupures quand le réseau en perd.
             dtx: true,
             red: true,
-            audioPreset: AudioPresets.speech,
+            // La voix passe avant l'image quand le réseau faiblit
+            audioPreset: { ...AudioPresets.speech, priority: 'high' },
+            videoEncoding: { maxBitrate: eco ? 300_000 : 500_000, maxFramerate: 24 },
+            degradationPreference: 'balanced',
+            // À deux, une seule version de l'image est envoyée (les copies réduites servent aux groupes)
+            simulcast: !duo,
         },
     } : {};
 
@@ -2701,7 +2708,7 @@ async function fermerNotificationAppel(id) {
 Alpine.data('callRoom', (cfg) => ({
     id: cfg.id, type: cfg.type, roomToken: cfg.roomToken, status: 'connecting', error: '', endReason: '',
     room: null, muted: false, videoOff: false, sharing: false, duration: 0, _timer: null, remote: 0, audioBlocked: false,
-    _delai: null, _suivi: null,
+    _delai: null, _suivi: null, _micro: null,
 
     async init() {
         if (window.Echo && window.authUserId) {
@@ -2755,13 +2762,13 @@ Alpine.data('callRoom', (cfg) => ({
         if (!ok) { this.silence(); this.status = 'error'; this.error = data.message || 'Impossible de rejoindre l\'appel.'; return; }
         try {
             this.room = await lkOpen({
-                tuning: 'call',
+                tuning: 'call', duo: cfg.duo,
                 url: data.url, token: data.token, stage: this.$refs.stage, audioHost: this.$refs.audio,
                 onState: (k, v) => { if (k === 'audio') this.audioBlocked = !v; if (k === 'connection' && v === 'disconnected' && this.status !== 'ended') this.finish('ended'); },
                 onRemote: () => { this.remote = this.room ? this.room.remoteParticipants.size : 0; this.refreshStatus(); },
             });
-            await this.room.localParticipant.setMicrophoneEnabled(true);
-            if (this.type === 'video') await this.room.localParticipant.setCameraEnabled(true); else this.videoOff = true;
+            await this.ouvrirMicro();
+            if (this.type === 'video') await this.room?.localParticipant.setCameraEnabled(true); else this.videoOff = true;
             if (!this.room) return;   // l'appel a été refusé ou coupé pendant la connexion
             this.remote = this.room.remoteParticipants.size;
             if (cfg.initiator && this.remote === 0) { this.status = 'ringing'; sons.jouer('retour'); }   // le micro autorisé permet désormais le son
@@ -2771,6 +2778,36 @@ Alpine.data('callRoom', (cfg) => ({
             this.status = 'error'; this.error = lkErrorMessage(e);
             await this.room?.disconnect().catch(() => {});
         }
+    },
+
+    /** Micro avec filtre de bruit ; le micro ordinaire si l'appareil ne le permet pas (ou sur iPhone, qui filtre déjà). */
+    async ouvrirMicro() {
+        const salle = this.room;
+        if (!salle) return;
+        if (window.AudioWorkletNode && !/iPad|iPhone|iPod/.test(navigator.userAgent)) {
+            let micro;
+            try {
+                micro = await (await import('./call-audio')).microFiltre();
+                if (this.room !== salle) { micro.fermer(); return; }
+                const { Track } = await import('livekit-client');
+                const pub = await salle.localParticipant.publishTrack(micro.piste, { source: Track.Source.Microphone });
+                this._micro = micro;
+                micro.ctx.onstatechange = async () => {
+                    if (micro.ctx.state === 'running' || micro.ctx.state === 'closed') return;
+                    await micro.ctx.resume().catch(() => {});
+                    setTimeout(async () => {
+                        if (micro.ctx.state === 'running' || this._micro !== micro) return;
+                        try { await pub.track?.replaceTrack(await micro.secours(), true); } catch (e) { console.warn('Micro de secours impossible', e); }
+                    }, 800);
+                };
+                return;
+            } catch (e) {
+                micro?.fermer();
+                if (e?.name === 'NotAllowedError' || e?.name === 'NotFoundError') throw e;
+                console.warn('Filtre de bruit indisponible', e);
+            }
+        }
+        await salle.localParticipant.setMicrophoneEnabled(true);
     },
 
     refreshStatus() {
@@ -2795,6 +2832,7 @@ Alpine.data('callRoom', (cfg) => ({
         const r = this.room; this.room = null;
         if (this.status !== 'ended') { this.status = 'ended'; this.endReason = reason; }
         if (r) { try { await r.disconnect(); } catch {} }
+        this._micro?.fermer(); this._micro = null;
     },
     async hangup() {
         this.silence();
@@ -2864,6 +2902,8 @@ Alpine.data('callManager', () => ({
         if (this.incoming || location.pathname === `/calls/${call.id}`) return;
         this.incoming = call;
         this.sonnerie();
+        import('livekit-client').catch(() => {});
+        import('./call-audio').then((m) => m.preparerFiltre()).catch(() => {});
         this._ring = setInterval(() => this.vibrer(), 2000);
         // L'appelant a raccroché et le temps réel n'est pas là : la sonnerie doit quand même se taire
         this._suivi = setInterval(async () => {
