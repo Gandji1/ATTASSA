@@ -38,6 +38,11 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ### 2027-02-06 — Live : on entre en un appui, les places se voient, matchs à 2 et à 4 ; la photo d'annonce s'affiche
 
+**Déployé** : commit `5cbb63a`, CI 4/4 verte, web/queue/scheduler/reverb `running:healthy`, migration
+`2027_02_06_090000_matchs_live_a_plusieurs` passée en production. La production n'est pas consultable depuis
+une session distante : l'affichage sur le site reste à contrôler par le propriétaire. Une annonce ancienne
+restée sans photo est à supprimer puis republier avec le fichier.
+
 **Live — adhésion simplifiée.** `LiveController::answerRequest` passe la personne acceptée directement en
 `joined` (avant : retour en `invited`, d'où une seconde acceptation à faire, et l'impression que rien ne se
 passait). Le client (`resources/js/live.js`) écoute `guest_joined` pour lui-même : il se reconnecte avec les
