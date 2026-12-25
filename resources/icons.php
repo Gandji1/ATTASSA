@@ -1,6 +1,7 @@
 <?php
 // Jeu d'icônes SVG (trait uniforme 24×24, style « Lucide » : ISC) — utilisé par <x-icon name="..." />.
 return [
+    'arrow-left' => '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
     'image' => '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/>',
     'video' => '<path d="m16 13 5.2 3.5a.5.5 0 0 0 .8-.4V7.9a.5.5 0 0 0-.8-.4L16 11"/><rect x="2" y="6" width="14" height="12" rx="2"/>',
     'video-off' => '<path d="M10.66 6H14a2 2 0 0 1 2 2v2.5l5.25-3.5a.5.5 0 0 1 .75.4v9.2"/><path d="M16 16a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h1"/><path d="m2 2 20 20"/>',

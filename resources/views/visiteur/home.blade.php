@@ -56,6 +56,10 @@
         <x-empty icon="📰" :title="__('Rien à afficher pour l\'instant')" :text="__('Les premières publications publiques apparaîtront ici.')" href="{{ route('auth.register') }}" action="Créer un compte" />
     @else
     <div id="feed-list" class="space-y-4">
+        @if(! empty($epingle))
+            {{-- Annonce de la plateforme : première publication, elle défile avec le reste --}}
+            @include('components.post-card', ['post' => $epingle])
+        @endif
         @foreach($posts as $post)
             @include('components.post-card', ['post' => $post])
         @endforeach

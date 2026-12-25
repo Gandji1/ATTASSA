@@ -1,4 +1,5 @@
 @extends('layouts.app')
+@section('no_back', true)
 @section('title','Reels')
 @section('content')
 <div class="max-w-xl mx-auto px-4 py-6">

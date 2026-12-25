@@ -36,6 +36,55 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2027-02-05 — Annonces de la plateforme avec photos/vidéos, épinglées en première publication du fil
+
+Les annonces système ne savaient afficher que du texte, en bandeau en haut de l'écran. Il fallait
+pouvoir **féliciter publiquement un membre** (meilleur membre du mois, bon contenu) avec sa photo ou
+sa vidéo, et que ce message soit **la première publication du fil** pendant toute la période programmée.
+
+**Comment c'est fait**
+
+- Migration additive `2027_02_05_090000_annonces_epinglees_dans_le_fil` : colonne `system_announcements.pin_in_feed`
+  (booléen, défaut `false`, garde `Schema::hasColumn`, `down()` vide).
+- `app/Services/AnnouncementFeedService.php` : `sync()` crée (ou met à jour) une **vraie publication**
+  (auteur = l'administrateur qui diffuse, `attachable` = l'annonce, confidentialité publique) et y attache les
+  fichiers via `MediaService::attachToPost` ; le type de la publication suit les médias (vidéo > photo > audio > texte).
+  `pinned()` renvoie la publication épinglée à montrer (cache 60 s, clé `announcements.pinned_post_id`, respecte
+  `hidden_posts`). `retract()` ne s'exécute qu'à la **suppression** de l'annonce : désactiver une annonce ne détruit
+  jamais les réactions et les commentaires.
+- Administration (`Admin/AnnouncementController`) : champ `media[]` (images + vidéos, limites de `MediaService::limits()`)
+  et case « Épingler en première publication du fil ». Une annonce avec un média est épinglée d'office, sauf décision
+  contraire. Le formulaire Alpine envoie désormais un `FormData` (plus du JSON). La liste montre les vignettes, l'état
+  (« Première publication du fil » / « Bandeau en haut de l'écran ») et un bouton pour basculer.
+- Fil : `FeedService::candidates()` et `VisiteurController::posts()` **excluent** les publications d'annonce, pour
+  qu'elles n'apparaissent jamais deux fois ni plus bas ; `FeedController::index` et `VisiteurController::home` passent
+  `$epingle`, affiché en tête de `feed/index.blade.php` et de `visiteur/home.blade.php`. Les visiteurs sans compte la
+  voient aussi.
+- `components/post-card.blade.php` : mention **« Épinglé par Attasa »** dans l'en-tête, à côté de « Sponsorisé ».
+- `partials/announcements.blade.php` : le bandeau ne montre plus que les annonces **non épinglées** (informations de
+  service), donc aucun doublon.
+- 12 clés anglaises ajoutées ; 1 test ajouté dans `tests/Feature/ModerationTest.php`
+  (`test_une_annonce_avec_photo_devient_la_premiere_publication_du_fil`).
+
+**Vérifié dans un vrai navigateur** : l'administrateur diffuse « Meilleur membre du mois » avec une photo → la case
+« épingler » se coche seule, la liste admin affiche la vignette et « Première publication du fil » ; le fil d'un membre
+montre la carte en premier, une seule fois, avec la photo, la mention « Épinglé par Attasa » et les boutons habituels
+(J'aime, Commenter, Partager).
+
+**À savoir** : la période terminée (ou l'annonce désactivée), la publication quitte la tête du fil mais reste
+accessible par son lien ; elle n'est supprimée que si l'annonce est supprimée.
+
+**Flèche de retour sur toutes les pages** (même session) : `resources/views/partials/retour.blade.php`, inclus par
+`layouts/app.blade.php` juste avant le contenu. Bouton rond, opaque, avec l'icône `arrow-left` (ajoutée à
+`resources/icons.php`) et le mot « Retour » (masqué sous 420 px). Il n'apparaît pas sur les 5 onglets principaux
+(fil, reels, lives, marketplace, amis) ni sur les écrans immersifs qui ont déjà leur propre retour
+(`watch/fil`, `watch/show`, `reels/index`, `reels/create`, `lives/*`, `stories/create`, `messages/show`) :
+ces vues déclarent `@section('no_back', true)`. Avec JavaScript (`resources/js/app.js`, délégation sur `[data-back]`),
+le clic revient à l'écran précédent comme le bouton du téléphone ; sans JavaScript, le lien mène à la page d'origine
+(en-tête `Referer`, **jamais** `url()->previous()` que les appels d'arrière-plan `/calls/pending` et
+`/notifications/count` faussent) ou, à défaut, au niveau au-dessus dans l'adresse. Styles : `.page-retour` et
+`.btn-retour` dans `resources/css/app.css`. Test : `InterfaceSoigneeTest::test_une_fleche_de_retour_sur_les_pages_interieures`.
+
 ### 2027-02-04 — Durée de visionnage mesurée + rémunération par abonné (réglable en administration)
 
 Les statistiques comptaient les **vues** mais aucune **durée**. Il manquait la base d'une monétisation

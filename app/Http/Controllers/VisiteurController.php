@@ -26,6 +26,8 @@ class VisiteurController extends Controller
 
         return view('visiteur.home', [
             'posts'    => $posts,
+            // Annonce de la plateforme épinglée : les visiteurs la voient aussi, en premier
+            'epingle'  => app(\App\Services\AnnouncementFeedService::class)->pinned(),
             'listings' => $this->listings(null, 6),
             'tags'     => Hashtag::orderByDesc('posts_count')->limit(8)->get(),
         ]);
@@ -108,6 +110,8 @@ class VisiteurController extends Controller
     private function posts(int $page, string $q = '', ?int $userId = null, bool $videos = false)
     {
         $query = Post::publicToAll()
+            // L'annonce épinglée est servie à part, en tête : elle ne doit pas réapparaître dans la liste
+            ->where(fn ($w) => $w->whereNull('posts.attachable_type')->orWhere('posts.attachable_type', '!=', \App\Models\SystemAnnouncement::class))
             ->select('posts.*')->withCount(['reactions', 'allComments'])
             ->with(['user', 'media', 'poll.options', 'postable', 'sharedPost.user', 'sharedPost.media'])
             ->when($userId, fn ($w) => $w->where('posts.user_id', $userId)->where('posts.postable_type', User::class))

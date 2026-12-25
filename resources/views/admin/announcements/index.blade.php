@@ -7,14 +7,32 @@
         <h2 class="font-bold mb-3">{{ __('Nouvelle annonce') }}</h2>
         <form class="space-y-3" x-on:submit.prevent="create($el)">
             <input name="title" class="input-field w-full" placeholder="{{ __('Titre') }}" maxlength="100" required>
-            <textarea name="content" rows="3" class="input-field w-full" placeholder="{{ __('Message affiché en bandeau à tous les membres') }}" maxlength="1000" required></textarea>
+            <textarea name="content" rows="3" class="input-field w-full" placeholder="{{ __('Message adressé à tous les membres') }}" maxlength="1000" required></textarea>
             <div class="grid grid-cols-3 gap-3">
                 <select name="type" class="input-field">@foreach($types as $k=>$l)<option value="{{ $k }}">{{ __($l) }}</option>@endforeach</select>
                 <input type="datetime-local" name="starts_at" class="input-field" title="{{ __('Début (optionnel)') }}">
                 <input type="datetime-local" name="ends_at" class="input-field" title="{{ __('Fin (optionnel)') }}">
             </div>
+
+            {{-- Photos et vidéos : féliciter le meilleur membre du mois, mettre un contenu en avant… --}}
+            <label class="block">
+                <span class="text-sm font-medium">{{ __('Photos et vidéos (facultatif)') }}</span>
+                <input type="file" name="media[]" accept="image/*,video/*" multiple class="input-field w-full mt-1"
+                       x-on:change="fichiers = Array.from($event.target.files).map(f => f.name); if (fichiers.length) epingler = true">
+                <span class="text-xs text-muted">{{ __('Jusqu\'à :n fichiers. Avec une photo ou une vidéo, l\'annonce paraît dans le fil, pas en bandeau.', ['n' => \App\Services\MediaService::limits()['files']]) }}</span>
+            </label>
+            <template x-if="fichiers.length"><p class="text-xs text-muted" x-text="fichiers.join(' · ')"></p></template>
+
+            <label class="flex items-start gap-2 text-sm">
+                <input type="checkbox" name="pin_in_feed" value="1" x-model="epingler" class="mt-1">
+                <span>
+                    <b>{{ __('Épingler en première publication du fil') }}</b><br>
+                    <span class="text-xs text-muted">{{ __('L\'annonce devient la première publication de tout le monde et le reste pendant toute la période programmée. Elle défile avec le fil, et chacun peut réagir, commenter et partager. Décochez pour une simple information de service en bandeau en haut de l\'écran.') }}</span>
+                </span>
+            </label>
+
             <p x-show="err" x-text="err" class="text-sm" style="color:#dc2626"></p>
-            <button class="btn-primary">{{ __('Diffuser') }}</button>
+            <button class="btn-primary" x-bind:disabled="envoi" x-text="envoi ? '{{ __('Envoi en cours…') }}' : '{{ __('Diffuser') }}'">{{ __('Diffuser') }}</button>
         </form>
     </div>
     <div class="space-y-3">
@@ -25,8 +43,26 @@
                     @if($a->is_active && (!$a->ends_at || $a->ends_at->isFuture()) && (!$a->starts_at || $a->starts_at->isPast()))<span class="badge badge-success">{{ __('En ligne') }}</span>@else<span class="badge badge-muted">{{ __('Inactive') }}</span>@endif</p>
                 <p class="text-sm text-muted">{{ $a->content }}</p>
                 <p class="text-xs text-muted">{{ $a->creator?->full_name }} · {{ $a->created_at->diffForHumans() }}@if($a->ends_at) · jusqu'au {{ $a->ends_at->format('d/m/Y H:i') }}@endif</p>
+                @if($a->pin_in_feed)
+                <p class="text-xs mt-1"><span class="badge badge-success">{{ __('Première publication du fil') }}</span>
+                    @if($a->feedPost)<a href="/posts/{{ $a->feedPost->id }}" class="text-primary hover:underline">{{ __('voir la publication') }}</a>@endif</p>
+                @else
+                <p class="text-xs text-muted mt-1">{{ __('Bandeau en haut de l\'écran') }}</p>
+                @endif
+                @if($a->feedPost && $a->feedPost->media->count())
+                <div class="flex gap-1.5 mt-2">
+                    @foreach($a->feedPost->media->take(6) as $m)
+                    <span class="w-14 h-14 rounded-lg overflow-hidden bg-surface flex items-center justify-center">
+                        @if($m->type === 'image')<img src="{{ $m->thumbnail_url ?: $m->url }}" alt="" class="w-full h-full object-cover" loading="lazy">
+                        @elseif($m->type === 'video' && $m->thumbnail_url)<img src="{{ $m->thumbnail_url }}" alt="" class="w-full h-full object-cover" loading="lazy">
+                        @else<x-icon name="{{ $m->type === 'video' ? 'play' : 'image' }}" class="w-6 h-6 text-muted" />@endif
+                    </span>
+                    @endforeach
+                </div>
+                @endif
             </div>
             <button class="btn btn-ghost btn-sm" x-on:click="toggle({{ $a->id }}, {{ $a->is_active ? 'false' : 'true' }})">{{ $a->is_active ? 'Désactiver' : 'Activer' }}</button>
+            <button class="btn btn-ghost btn-sm" x-on:click="epingle({{ $a->id }}, {{ $a->pin_in_feed ? 'false' : 'true' }})">{{ $a->pin_in_feed ? __('Remettre en bandeau') : __('Épingler dans le fil') }}</button>
             <button class="btn btn-danger btn-sm" x-on:click="remove({{ $a->id }})">{{ __('Supprimer') }}</button>
         </div>
         @empty
@@ -38,10 +74,22 @@
 @push('scripts')
 <script>
 function announcements(){
-    return {err:'',
-        async create(form){ this.err=''; const b = Object.fromEntries(new FormData(form).entries()); Object.keys(b).forEach(k=>{ if(b[k]==='') b[k]=null; });
-            try { await window.act('{{ route('admin.announcements.store') }}','POST',b,{silent:true}); location.reload(); } catch(e){ this.err=e.message; } },
+    return {err:'', envoi:false, epingler:false, fichiers:[],
+        // Envoi en FormData : une annonce peut porter des photos et des vidéos
+        async create(form){
+            this.err=''; this.envoi=true;
+            const fd = new FormData(form);
+            for (const [k, v] of [...fd.entries()]) { if (v === '') fd.delete(k); }
+            try {
+                const r = await fetch('{{ route('admin.announcements.store') }}', { method:'POST', body: fd,
+                    headers: { 'X-CSRF-TOKEN': window.csrfToken, Accept: 'application/json' } });
+                const j = await r.json().catch(() => ({}));
+                if (!r.ok) throw new Error(j.message || Object.values(j.errors || {}).flat()[0] || 'Envoi impossible');
+                location.reload();
+            } catch(e){ this.err = e.message; this.envoi = false; }
+        },
         async toggle(id, v){ await window.act(`/admin/announcements/${id}`,'PUT',{is_active:v}); location.reload(); },
+        async epingle(id, v){ await window.act(`/admin/announcements/${id}`,'PUT',{pin_in_feed:v}); location.reload(); },
         async remove(id){ if(!confirm('Supprimer cette annonce ?')) return; await window.act(`/admin/announcements/${id}`,'DELETE'); location.reload(); },
     };
 }

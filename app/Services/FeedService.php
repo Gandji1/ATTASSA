@@ -54,6 +54,9 @@ class FeedService
         $freshSince = now()->subHours((int) config('feed.fresh_hours', 24));
         $discoverySince = now()->subDays((int) config('feed.discovery_days', 3));
         return Post::visibleTo($user)->forViewer($user)
+            // L'annonce épinglée par la plateforme est servie à part, toujours en première position :
+            // on l'écarte du classement pour qu'elle n'apparaisse pas deux fois.
+            ->where(fn ($q) => $q->whereNull('posts.attachable_type')->orWhere('posts.attachable_type', '!=', \App\Models\SystemAnnouncement::class))
             ->whereNotIn('posts.id', fn ($q) => $q->select('post_id')->from('hidden_posts')->where('user_id', $id))
             ->whereNotIn('posts.user_id', fn ($q) => $q->select('muted_user_id')->from('muted_users')->where('user_id', $id))
             ->where(function ($q) use ($id, $freshSince, $discoverySince) {

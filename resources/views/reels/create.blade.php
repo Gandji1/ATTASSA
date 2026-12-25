@@ -1,4 +1,5 @@
 @extends('layouts.app')
+@section('no_back', true)
 @php
     $titres = ['duet' => __('Duo'), 'stitch' => __('Collage'), 'sound' => __('Utiliser ce son'), 'normal' => $reply ? __('Répondre par une vidéo') : ($remixOf ? __('Remixer un reel') : __('Créer un reel'))];
     $cfg = [

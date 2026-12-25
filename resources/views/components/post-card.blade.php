@@ -25,6 +25,8 @@ $bgColor   = data_get($post, 'background_color');
 $mediaArr  = is_array($media) ? $media : (is_object($media) ? $media->toArray() : []);
 $mCount    = count($mediaArr);
 $isSponsored = (bool) data_get($post, 'is_sponsored');
+// Annonce de la plateforme : la carte le dit clairement, personne ne la prend pour une publicité
+$estAnnonce  = data_get($post, 'attachable_type') === \App\Models\SystemAnnouncement::class;
 // Contenu réservé aux adultes : seuls l'auteur et ceux qui l'ont activé arrivent jusqu'ici ; l'aperçu reste
 // masqué tant que la personne n'a pas touché la publication.
 $estAdulte = (bool) data_get($post, 'is_sensitive');
@@ -108,6 +110,7 @@ $isSaved = $me && $isModel
             </div>
             <div class="flex items-center gap-1.5 text-xs text-muted">
                 @if($isSponsored)<span class="ad-label">{{ __('Sponsorisé') }}</span><span>·</span>@endif
+                @if($estAnnonce)<span class="badge badge-success" style="padding:.1rem .45rem"><x-icon name="megaphone" class="inline-block w-3 h-3 align-[-0.1em]" /> {{ __('Épinglé par Attasa') }}</span><span>·</span>@endif
                 @php $sujetCle = data_get($post, 'category'); $sujetNom = $sujetCle ? (config('targeting.interests.'.$sujetCle)[0] ?? null) : null; @endphp
                 @if($sujetNom)
                 {{-- Sujet choisi par l'auteur : un toucher ouvre le fil de ce sujet --}}

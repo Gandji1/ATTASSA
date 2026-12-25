@@ -1,4 +1,5 @@
 @extends('layouts.app')
+@section('no_back', true)
 @section('title', ($live->title ?: 'Live').' – '.$live->user->full_name)
 @section('description', ($live->title ?: 'Live de '.$live->user->full_name).' : regardez le direct sur '.config('app.name').' sans compte.')
 @section('no_bottom_nav', '1')

@@ -1,4 +1,5 @@
 @extends('layouts.app')
+@section('no_back', true)
 @section('title', 'Vidéos')
 @section('content')
 {{-- Environnement vidéo : plein écran, une vidéo par écran, on déroule et il n'y a que des vidéos. --}}

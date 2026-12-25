@@ -1665,3 +1665,29 @@ input[type=file]:not(.sr-only)::file-selector-button { margin-right:.75rem; padd
 /* Textes longs : repli à 4 lignes avec « Lire plus » (déploiement sur place) */
 .post-clamp { display:-webkit-box; -webkit-line-clamp:4; -webkit-box-orient:vertical; overflow:hidden; white-space:pre-wrap; }
 .post-clamp.post-open { display:block; -webkit-line-clamp:unset; overflow:visible; }
+
+/* ---------------------------------------------------------------------------
+   Flèche de retour (partials/retour.blade.php)
+   Discrète mais bien lisible : fond plein, bordure nette, ombre légère.
+   Elle se place en haut du contenu et ne couvre jamais le texte de la page.
+--------------------------------------------------------------------------- */
+.page-retour { padding: 0.75rem 1rem 0; }
+@media (min-width: 1024px) { .page-retour { padding-left: 0; padding-right: 0; } }
+
+.btn-retour {
+  display: inline-flex; align-items: center; gap: 0.4rem;
+  padding: 0.4rem 0.85rem 0.4rem 0.6rem;
+  font-size: 0.875rem; font-weight: 600; line-height: 1;
+  color: var(--c-text);
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  border-radius: 999px;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.06);
+  text-decoration: none;
+  transition: background var(--t-base), transform var(--t-base), box-shadow var(--t-base);
+}
+.btn-retour:hover { background: var(--c-hover); box-shadow: 0 2px 6px rgb(0 0 0 / 0.10); }
+.btn-retour:active { transform: translateX(-2px); }
+.btn-retour .ico { flex-shrink: 0; }
+/* Sur téléphone, la flèche seule suffit : le mot « Retour » n'encombre pas l'écran. */
+@media (max-width: 420px) { .btn-retour span { display: none; } .btn-retour { padding: 0.45rem; } }

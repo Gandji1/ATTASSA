@@ -1,4 +1,5 @@
 @extends('layouts.app')
+@section('no_back', true)
 @section('title','Passer en direct')
 @section('no_bottom_nav', '1')
 @section('content')

@@ -1,4 +1,5 @@
 @extends('layouts.app')
+@section('no_back', true)
 @section('title','Créer une story')
 @section('content')
 {{-- Créer une story : toucher Photo ou Vidéo ouvre directement la galerie de l'appareil,

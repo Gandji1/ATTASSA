@@ -95,6 +95,13 @@
     </div>
     @endif
 
+    {{-- Annonce de la plateforme : première publication du fil, elle défile avec le reste --}}
+    @if(! empty($epingle))
+    <div class="mb-4">
+        @include('components.post-card', ['post' => $epingle])
+    </div>
+    @endif
+
     {{-- Fil des publications --}}
     <div id="feed-list" class="space-y-4">
         @forelse($posts as $post)

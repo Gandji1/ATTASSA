@@ -23,8 +23,13 @@ class FeedController extends Controller
         $sujet = isset(config('targeting.interests')[$sujet]) ? $sujet : null;
         $posts = $this->feedService->getFeedPosts($user, 1, $view, $sujet);
 
+        // Annonce de la plateforme épinglée : première publication du fil pendant toute sa période
+        $epingle = app(\App\Services\AnnouncementFeedService::class)->pinned($user);
+        if ($epingle) $epingle = $this->feedService->decorateCollection(collect([$epingle]), $user)->first();
+
         return view('feed.index', [
             'posts'          => $posts,
+            'epingle'        => $epingle,
             'view'           => $view,
             'sujet'          => $sujet,
             'sujets'         => collect(config('targeting.interests'))->map(fn ($v) => $v[0])->all(),

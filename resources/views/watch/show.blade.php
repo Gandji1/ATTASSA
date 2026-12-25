@@ -1,4 +1,5 @@
 @extends('layouts.app')
+@section('no_back', true)
 @section('title', ($post->content ? \Illuminate\Support\Str::limit($post->content, 50) : 'Vidéo').' – Watch')
 @section('content')
 @php $m = $post->media->first(); $qs = $playlist ? '?list='.$playlist->id : ''; @endphp

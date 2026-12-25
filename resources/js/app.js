@@ -3219,6 +3219,18 @@ registerPwa(Alpine);
 registerLiveFeed();
 registerVideoFeed();
 registerWatchTime();
+
+// Flèche de retour : revenir à l'écran précédent sans recharger, quand on vient bien du site.
+// Sinon on laisse le lien faire son travail (page parente), y compris sans JavaScript.
+document.addEventListener('click', (e) => {
+    const lien = e.target.closest('[data-back]');
+    if (!lien || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+    try {
+        const venuDuSite = document.referrer && new URL(document.referrer).origin === location.origin
+            && document.referrer !== location.href;
+        if (venuDuSite && window.history.length > 1) { e.preventDefault(); window.history.back(); }
+    } catch (_) { /* référent illisible : le lien suffit */ }
+});
 registerBoostModal();
 Alpine.start();
 

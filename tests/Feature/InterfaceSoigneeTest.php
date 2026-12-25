@@ -56,6 +56,24 @@ class InterfaceSoigneeTest extends TestCase
         $this->actingAs($moi)->get('/profile')->assertRedirect('/moi.meme');
     }
 
+    /** Flèche de retour : sur les pages intérieures, jamais sur les onglets principaux ni les écrans immersifs. */
+    public function test_une_fleche_de_retour_sur_les_pages_interieures(): void
+    {
+        $moi = $this->membre();
+
+        foreach (['/settings', '/events', '/groups', '/notifications', '/wallet'] as $page) {
+            $this->actingAs($moi)->get($page)->assertOk()->assertSee('data-back', false);
+        }
+        foreach (['/', '/reels', '/marketplace'] as $onglet) {
+            $this->actingAs($moi)->get($onglet)->assertOk()->assertDontSee('data-back', false);
+        }
+
+        // Ouverte directement, la flèche remonte d'un cran dans l'adresse ; en venant du site, à la page d'origine.
+        $this->actingAs($moi)->get('/settings')->assertSee('href="'.url('/').'" class="btn-retour"', false);
+        $this->actingAs($moi)->get('/settings', ['referer' => url('/events')])
+            ->assertSee('href="'.url('/events').'" class="btn-retour"', false);
+    }
+
     public function test_la_page_jeux_ne_charge_aucune_image_externe(): void
     {
         $html = $this->actingAs($this->membre())->get('/games')->assertOk()->getContent();

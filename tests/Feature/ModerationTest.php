@@ -21,7 +21,9 @@ use App\Notifications\UserWarning;
 use Database\Seeders\RolesSeeder;
 use Database\Seeders\SettingsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
@@ -347,6 +349,39 @@ class ModerationTest extends TestCase
         $this->actingAs($m)->postJson('/appeals', ['type' => 'account_restriction', 'reason' => 'Mon message a été mal compris.'])->assertCreated();
         $this->actingAs($m)->postJson('/appeals', ['type' => 'account_restriction', 'reason' => 'Mon message a été mal compris.'])->assertStatus(422);
         $this->actingAs($m)->postJson('/appeals', ['type' => 'ban', 'reason' => 'Type réservé aux suspendus'])->assertStatus(422);
+    }
+
+    /** Annonce avec photo : première publication du fil, pour tout le monde, pendant toute sa période. */
+    public function test_une_annonce_avec_photo_devient_la_premiere_publication_du_fil(): void
+    {
+        Storage::fake('public');
+        $admin = $this->staff('admin'); $m = $this->membre();
+
+        $r = $this->actingAs($admin)->post('/admin/announcements', [
+            'title'   => 'Meilleur membre du mois',
+            'content' => 'Bravo à notre membre le plus actif !',
+            'type'    => 'success',
+            'media'   => [UploadedFile::fake()->image('bravo.jpg')],
+        ], ['Accept' => 'application/json'])->assertCreated();
+        $postId = $r->json('post_id');
+        $this->assertNotNull($postId);
+        $this->assertTrue(SystemAnnouncement::find($r->json('id'))->pin_in_feed);
+
+        // Une publication avec la photo, épinglée, et pas de bandeau en double
+        $this->assertSame(1, Post::where('id', $postId)->whereHas('media')->count());
+        Cache::flush();
+        $vu = $this->actingAs($m)->get(route('feed.index'))->assertOk();
+        $vu->assertSee('Meilleur membre du mois')->assertSee('Épinglé par Attasa', false);
+        $this->assertSame(1, substr_count($vu->getContent(), 'Bravo à notre membre le plus actif'));
+
+        // Un membre peut réagir et commenter comme sur n'importe quelle publication
+        $this->actingAs($m)->postJson("/posts/{$postId}/react", ['type' => 'like'])->assertOk();
+
+        // La période terminée, elle quitte la tête du fil (la publication, elle, reste accessible)
+        $this->actingAs($admin)->putJson('/admin/announcements/'.$r->json('id'), ['is_active' => false])->assertOk();
+        Cache::flush();
+        $this->actingAs($m)->get(route('feed.index'))->assertDontSee('Meilleur membre du mois');
+        $this->actingAs($m)->get('/posts/'.$postId)->assertOk()->assertSee('Meilleur membre du mois');
     }
 
     public function test_annonces_systeme_affichage_masquage_et_gestion(): void

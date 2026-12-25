@@ -434,6 +434,8 @@ $navLinks = [
 
         @include('partials.announcements')
 
+        @include('partials.retour')
+
         @yield('content')
     </main>
 
