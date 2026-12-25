@@ -41,11 +41,13 @@ class MessagerieGroupesTest extends TestCase
 
     public function test_les_amis_sont_proposes_sans_les_bloques_ni_les_suspendus(): void
     {
-        $moi = $this->membre();
-        $ami = $this->membre(['first_name' => 'Awa']);
-        $bloque = $this->membre(['first_name' => 'Bob']);
-        $banni = $this->membre(['first_name' => 'Cyril', 'is_banned' => true]);
-        $inconnu = $this->membre(['first_name' => 'Zoe']);
+        // Noms et identifiants fixés : la recherche porte sur prénom, nom ET identifiant, et un nom
+        // tiré au hasard par Faker pourrait contenir « Zoe » ou « Bob » et fausser le test.
+        $moi = $this->membre(['first_name' => 'Moi', 'last_name' => 'Testeur', 'username' => 'moi_test']);
+        $ami = $this->membre(['first_name' => 'Awadji', 'last_name' => 'Testeur', 'username' => 'awadji_test']);
+        $bloque = $this->membre(['first_name' => 'Bobodji', 'last_name' => 'Testeur', 'username' => 'bobodji_test']);
+        $banni = $this->membre(['first_name' => 'Cyrildji', 'last_name' => 'Testeur', 'username' => 'cyrildji_test', 'is_banned' => true]);
+        $inconnu = $this->membre(['first_name' => 'Zoedji', 'last_name' => 'Testeur', 'username' => 'zoedji_test']);
         foreach ([$ami, $bloque, $banni] as $f) {
             Friendship::create(['sender_id' => $moi->id, 'receiver_id' => $f->id, 'status' => 'accepted']);
         }
@@ -55,10 +57,10 @@ class MessagerieGroupesTest extends TestCase
         $this->assertSame([$ami->id], $ids->all());
 
         // La recherche trouve aussi les non-amis, jamais les bloqués ni soi-même.
-        $res = collect($this->actingAs($moi)->getJson('/conversations/contacts?q=Zoe')->assertOk()->json());
+        $res = collect($this->actingAs($moi)->getJson('/conversations/contacts?q=Zoedji')->assertOk()->json());
         $this->assertSame([$inconnu->id], $res->pluck('id')->all());
         $this->assertFalse($res->first()['is_friend']);
-        $this->assertCount(0, $this->actingAs($moi)->getJson('/conversations/contacts?q=Bob')->json());
+        $this->assertCount(0, $this->actingAs($moi)->getJson('/conversations/contacts?q=Bobodji')->json());
     }
 
     public function test_la_conversation_privee_est_unique_par_paire_et_rouvre_l_archive(): void

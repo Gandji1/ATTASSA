@@ -69,6 +69,10 @@ Stockés dans `finance.rates` via `FinanceRates`, donc modifiables à tout momen
 
 Tests : 2 ajoutés dans des fichiers existants (`StatistiquesPublicationTest`, `PubliciteEtGainsTest`).
 
+Au passage : `MessagerieGroupesTest::test_les_amis_sont_proposes_sans_les_bloques_ni_les_suspendus` tombait
+de temps en temps en CI (une fois sur PostgreSQL le 2026-12-25). Cause : la recherche porte aussi sur le nom
+et l'identifiant, et Faker pouvait tirer un nom contenant « Zoe ». Les noms du test sont maintenant fixés.
+
 ### 2027-02-03 (suite 4) — Les statuts sont publics par défaut et vus de tous
 
 Un statut partait en « Mes amis » (valeur par défaut de `StoryController@store` et du formulaire), et le
