@@ -48,6 +48,16 @@
                     </a>
                     @if($mutual_friends->count())<span class="text-muted">· {{ $mutual_friends->count() }} ami{{ $mutual_friends->count()>1?'s':'' }} en commun</span>@endif
                 </p>
+                {{-- Durée de visionnage : visible par le titulaire du compte seulement, avec le détail dans l'espace créateur --}}
+                @if(auth()->id() === $profile->id)
+                @php $tempsProfil = app(\App\Services\WatchTimeService::class)->totals($profile->id); @endphp
+                <p class="text-sm mt-1 text-muted">
+                    <a href="{{ route('creator.dashboard') }}" class="hover:underline">
+                        <b>{{ number_format($tempsProfil['minutes'], 0, ',', ' ') }}</b> {{ __('minutes de visionnage') }}
+                        <span>({{ number_format($tempsProfil['video_minutes'], 0, ',', ' ') }} {{ __('min de vidéos') }} · {{ number_format($tempsProfil['audio_minutes'], 0, ',', ' ') }} {{ __('min d\'audios') }})</span>
+                    </a>
+                </p>
+                @endif
                 {{-- Avatars amis communs --}}
                 @if(isset($mutual_friends) && $mutual_friends->count())
                 <div class="flex -space-x-2 mt-2">

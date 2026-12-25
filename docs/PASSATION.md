@@ -36,6 +36,39 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2027-02-04 — Durée de visionnage mesurée + rémunération par abonné (réglable en administration)
+
+Les statistiques comptaient les **vues** mais aucune **durée**. Il manquait la base d'une monétisation
+« à l'audience réelle ». Les deux sont en place.
+
+**Mesure.** Nouveau module `resources/js/watch-time.js` : il suit tout lecteur portant
+`data-watch-post="<id>"` (carte de publication, lecteur audio, environnement vidéo `/videos/{post}`,
+page Watch) et n'additionne que le temps **réellement joué** — pas en pause, pas onglet caché, pas le
+simple défilement. Envoi par paquets toutes les 20 s et au départ de la page (`sendBeacon`).
+`POST /temps-de-lecture` (visiteurs compris) → `App\Services\WatchTimeService` agrège dans la nouvelle
+table `media_watch_stats` (une ligne par publication et par jour : `seconds`, `member_seconds`, `plays`,
+`kind` video/audio). Garde-fous : le temps de l'auteur sur son propre contenu n'est **jamais** compté,
+au plus 2 h par personne/publication/jour, et le temps des visiteurs sans compte est enregistré mais
+**exclu** de la rémunération.
+
+**Affichage.** Modale de statistiques d'une publication : bloc « Durée de visionnage » (temps total,
+minutes, moyenne par lecture, lectures, minutes des membres). Espace créateur `/creator` : minutes de
+vidéos, minutes d'audios, vidéos publiées. Profil : ligne « X minutes de visionnage » visible du
+**titulaire du compte seulement**, qui renvoie vers l'espace créateur.
+
+**Rémunération par abonné.** `CreatorEarningsService::accrueFollowers` verse `rate_per_follower` XOF par
+abonné **nouveau** (`creator_programs.followers_paid` ne recule jamais : un abonné qui revient n'est pas
+payé deux fois), et seulement quand **les deux seuils** sont atteints : abonnés ≥ `follower_min` ET
+minutes des membres ≥ `follower_min_minutes`. Versement sur le portefeuille (source `followers`),
+inscrit en charge plateforme `gains_createurs` comme les gains de vues. Tourne avec `creator:accrue`
+(scheduler, 03 h 30).
+
+**Réglages (Administration → Finances → « Taux », appliqués sans redéploiement)** : gain pour 1000 vues,
+**gain par abonné** (1 XOF), **abonnés minimum** (1 000), **minutes de visionnage minimum** (1 000).
+Stockés dans `finance.rates` via `FinanceRates`, donc modifiables à tout moment.
+
+Tests : 2 ajoutés dans des fichiers existants (`StatistiquesPublicationTest`, `PubliciteEtGainsTest`).
+
 ### 2027-02-03 (suite 4) — Les statuts sont publics par défaut et vus de tous
 
 Un statut partait en « Mes amis » (valeur par défaut de `StoryController@store` et du formulaire), et le

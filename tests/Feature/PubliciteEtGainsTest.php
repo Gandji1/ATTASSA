@@ -344,6 +344,33 @@ class PubliciteEtGainsTest extends TestCase
         $this->assertSame(2, (int) $reel->fresh()->views_count);
     }
 
+    /** Rémunération par abonné : les deux seuils (abonnés ET minutes de visionnage) commandent le versement. */
+    public function test_les_abonnes_sont_payes_une_fois_les_deux_seuils_atteints(): void
+    {
+        config(['monetization.creator.rate_per_follower' => 1, 'monetization.creator.follower_min' => 3,
+                'monetization.creator.follower_min_minutes' => 2]);
+        [$c, $p] = $this->createur();
+        $svc = app(CreatorEarningsService::class);
+
+        // Trois abonnés, mais aucune minute regardée : rien n'est versé
+        for ($i = 0; $i < 3; $i++) \DB::table('follows')->insert(['follower_id' => $this->membre()->id, 'following_id' => $c->id, 'created_at' => now(), 'updated_at' => now()]);
+        $this->assertEquals(0, $svc->accrue($p->fresh()));
+        $this->assertEquals(0, $this->solde($c));
+
+        // Un membre regarde 3 minutes une vidéo du créateur : les seuils sont franchis
+        $video = Post::factory()->create(['user_id' => $c->id, 'type' => 'video', 'privacy' => 'public']);
+        $this->actingAs($this->membre())->postJson('/temps-de-lecture', ['temps' => [['post_id' => $video->id, 'seconds' => 180, 'debut' => true]]])
+            ->assertOk()->assertJson(['secondes' => 180]);
+
+        $this->assertEquals(3, $svc->accrue($p->fresh()));      // 3 abonnés × 1 XOF
+        $this->assertEquals(3, $this->solde($c));
+        $this->assertEquals(0, $svc->accrue($p->fresh()));      // aucun nouvel abonné : pas de doublon
+
+        \DB::table('follows')->insert(['follower_id' => $this->membre()->id, 'following_id' => $c->id, 'created_at' => now(), 'updated_at' => now()]);
+        $this->assertEquals(1, $svc->accrue($p->fresh()));      // le quatrième abonné seulement
+        $this->assertEquals(4, $this->solde($c));
+    }
+
     public function test_versement_des_gains_une_fois_sans_doublon(): void
     {
         [$c, $p, $reel] = $this->createur(5000);   // 5000 vues acquises après l'inscription

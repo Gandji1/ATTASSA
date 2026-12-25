@@ -17,6 +17,7 @@ import './bootstrap.js';
 import { registerLive } from './live.js';
 import { registerLiveFeed } from './live-feed.js';
 import { registerVideoFeed } from './video-feed.js';
+import { registerWatchTime } from './watch-time.js';
 import { registerBoostModal } from './boost-modal.js';
 import { registerPwa } from './pwa.js';
 import './profile-images.js';
@@ -3217,6 +3218,7 @@ window.Alpine = Alpine;
 registerPwa(Alpine);
 registerLiveFeed();
 registerVideoFeed();
+registerWatchTime();
 registerBoostModal();
 Alpine.start();
 

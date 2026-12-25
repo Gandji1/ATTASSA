@@ -227,7 +227,7 @@ $isSaved = $me && $isModel
                 $vStyle = 'max-height:34rem;aspect-ratio:'.number_format($vr, 4, '.', '').';object-fit:contain;'.($vr < 1 ? 'width:min(100%,'.number_format(34 * $vr, 2, '.', '').'rem);margin:0 auto;display:block;' : 'min-height:12rem;');
             @endphp
             <div x-data="{ played: false }" class="relative {{ $mCount === 1 && $vr < 1 ? 'bg-black' : '' }}" data-video-frame data-video-ratio="{{ number_format($vr, 3, '.', '') }}">
-                <video x-ref="vid" src="{{ $url }}" poster="{{ $thumb !== $url ? $thumb : '' }}" class="{{ $vr < 1 && $mCount === 1 ? '' : 'w-full' }} {{ $mCount === 1 ? 'bg-black' : 'h-full object-cover' }}" @if($mCount === 1) style="{{ $vStyle }}" @endif controls playsinline preload="{{ $thumb !== $url ? 'none' : (auth()->check() && auth()->user()->data_saver ? 'none' : 'metadata') }}"
+                <video x-ref="vid" data-watch-post="{{ $postId }}" src="{{ $url }}" poster="{{ $thumb !== $url ? $thumb : '' }}" class="{{ $vr < 1 && $mCount === 1 ? '' : 'w-full' }} {{ $mCount === 1 ? 'bg-black' : 'h-full object-cover' }}" @if($mCount === 1) style="{{ $vStyle }}" @endif controls playsinline preload="{{ $thumb !== $url ? 'none' : (auth()->check() && auth()->user()->data_saver ? 'none' : 'metadata') }}"
                        @unless($allowDl) controlsList="nodownload noremoteplayback" disablepictureinpicture oncontextmenu="return false" @endunless
                        x-on:play="played = true" x-on:ended="played = false"
                        x-on:play.once="fetch('/posts/{{ $postId }}/view',{method:'POST',headers:{'X-CSRF-TOKEN':window.csrfToken,'Accept':'application/json'}}).catch(()=>{})"></video>

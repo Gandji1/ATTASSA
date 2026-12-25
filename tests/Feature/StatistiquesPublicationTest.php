@@ -49,6 +49,29 @@ class StatistiquesPublicationTest extends TestCase
         $this->assertSame(3, (int) DB::table('post_impressions')->where('post_id', $p->id)->sum('hits'));
     }
 
+    /** Durée de visionnage : comptée pour les autres, jamais pour l'auteur, et visible dans les statistiques. */
+    public function test_la_duree_de_visionnage_est_comptee_et_affichee(): void
+    {
+        $auteur = $this->membre(); $a = $this->membre();
+        $p = $this->publication($auteur, ['type' => 'video']);
+
+        // Un visiteur sans compte : compté dans la durée totale, pas dans les minutes qui rémunèrent
+        $this->withServerVariables(['REMOTE_ADDR' => '41.85.2.2', 'HTTP_USER_AGENT' => 'Nokia'])
+            ->postJson('/temps-de-lecture', ['temps' => [['post_id' => $p->id, 'seconds' => 60]]])->assertOk();
+
+        $this->actingAs($a)->postJson('/temps-de-lecture', ['temps' => [['post_id' => $p->id, 'seconds' => 90, 'debut' => true]]])
+            ->assertOk()->assertJson(['secondes' => 90]);
+        $this->actingAs($a)->postJson('/temps-de-lecture', ['temps' => [['post_id' => $p->id, 'seconds' => 30]]])->assertOk();
+        $this->actingAs($auteur)->postJson('/temps-de-lecture', ['temps' => [['post_id' => $p->id, 'seconds' => 600, 'debut' => true]]])
+            ->assertOk()->assertJson(['secondes' => 0]);   // l'auteur ne gonfle pas ses propres minutes
+
+        $j = $this->actingAs($auteur)->getJson("/posts/{$p->id}/stats")->assertOk()->json();
+        $this->assertSame(180, $j['watch_time']['seconds']);
+        $this->assertSame(120, $j['watch_time']['member_seconds']);
+        $this->assertSame(1, $j['watch_time']['plays']);
+        $this->assertSame('3 min', $j['watch_time']['lisible']);
+    }
+
     public function test_les_visiteurs_sans_compte_comptent_dans_la_portee(): void
     {
         $auteur = $this->membre();

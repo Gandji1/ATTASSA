@@ -173,6 +173,11 @@ class PostStatsController extends Controller
             $hourlyOut[] = ['label' => $c->translatedFormat('j M H\h'), 'hour' => (int) $c->format('H'), 'followers' => $v['f'], 'others' => $v['o'], 'total' => $v['f'] + $v['o']];
         }
 
+        // Temps réellement regardé (vidéo) ou écouté (audio)
+        $tempsVu = app(\App\Services\WatchTimeService::class)->forPost($post->id);
+        $tempsVu['lisible'] = \App\Services\WatchTimeService::humain((int) $tempsVu['seconds']);
+        $tempsVu['moyenne_lisible'] = \App\Services\WatchTimeService::humain((int) $tempsVu['avg_seconds']);
+
         return response()->json([
             'post_id' => $post->id, 'days' => $days, 'type' => $post->type, 'published_at' => $post->published_at ?? $post->created_at,
             'reach' => [
@@ -185,6 +190,7 @@ class PostStatsController extends Controller
                 'video_views_guests' => (int) $post->guest_views_count,
                 'guests' => $reachVisiteurs, 'members' => $reachMembres,
             ],
+            'watch_time' => $tempsVu,
             'boost' => $boost,
             'interactions' => [
                 'total' => $interactions, 'reactions' => $reactions, 'reactions_total' => array_sum($reactions),

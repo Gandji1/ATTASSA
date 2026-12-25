@@ -31,6 +31,6 @@
         <div class="flex justify-between text-xs tabular-nums mt-1"><span x-text="fmt(current)">0:00</span><span x-text="fmt(duration)">0:00</span></div>
     </div>
 
-    <audio x-ref="a" src="{{ $src }}" preload="metadata" class="hidden" @unless($download) controlsList="nodownload noremoteplayback" @endunless
+    <audio x-ref="a" @if($postId) data-watch-post="{{ $postId }}" @endif src="{{ $src }}" preload="metadata" class="hidden" @unless($download) controlsList="nodownload noremoteplayback" @endunless
            @if($postId) x-on:play.once="fetch('/posts/{{ $postId }}/view',{method:'POST',headers:{'X-CSRF-TOKEN':window.csrfToken,'Accept':'application/json'}}).catch(()=>{})" @endif></audio>
 </div>

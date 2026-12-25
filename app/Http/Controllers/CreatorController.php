@@ -20,6 +20,7 @@ class CreatorController extends Controller
         $earnings = [
             'reels'  => \App\Models\CreatorEarning::where('user_id', $user->id)->where('source', 'reels')->sum('amount'),
             'watch'  => \App\Models\CreatorEarning::where('user_id', $user->id)->where('source', 'watch')->sum('amount'),
+            'followers' => \App\Models\CreatorEarning::where('user_id', $user->id)->where('source', 'followers')->sum('amount'),
             'badges' => LiveBadge::where('receiver_id', $user->id)->sum('amount'),
             'tips'   => Tip::where('receiver_id', $user->id)->sum('amount'),
             'stars'  => Star::where('receiver_id', $user->id)->sum('total_price'),
@@ -29,16 +30,27 @@ class CreatorController extends Controller
         $pin_defined = (bool) $user->wallet?->pin_hash;
         $methods = $user->paymentMethods()->whereIn('type', ['mobile_money', 'bank', 'paypal'])->get();
 
+        // Temps réellement regardé / écouté, et où en est la rémunération par abonné
+        $temps     = app(\App\Services\WatchTimeService::class)->totals($user->id);
+        $followers = $user->followers()->count();
+        $abonnes   = app(\App\Services\CreatorEarningsService::class)->followerProgress($user->id, $followers);
+
         $stats = [
             'reel_views'     => Reel::where('user_id', $user->id)->sum('views_count'),
             'watch_views'    => Post::where('user_id', $user->id)->where('type', 'video')->sum('views_count'),
-            'followers'      => $user->followers()->count(),
+            'followers'      => $followers,
+            'watch_minutes'  => $temps['minutes'],
+            'video_minutes'  => $temps['video_minutes'],
+            'audio_minutes'  => $temps['audio_minutes'],
+            'watch_lisible'  => \App\Services\WatchTimeService::humain($temps['seconds']),
+            'videos'         => $temps['videos'],
+            'audios'         => $temps['audios'],
             'engagement_rate'=> $this->calculateEngagementRate($user),
             'stars_received' => Star::where('receiver_id', $user->id)->sum('amount'),
             'stars_value'    => Star::where('receiver_id', $user->id)->sum('total_price'),
         ];
 
-        return view('creator.dashboard', compact('program', 'earnings', 'balance', 'stats', 'pin_defined', 'methods'));
+        return view('creator.dashboard', compact('program', 'earnings', 'balance', 'stats', 'pin_defined', 'methods', 'abonnes'));
     }
 
     public function apply()

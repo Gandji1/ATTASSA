@@ -24,7 +24,7 @@
     @if($video)
     <section class="video-stage-item" id="video-{{ $v->id }}" data-view-post="{{ $v->id }}"
              @if($v->user_id === auth()->id()) data-mine="1" @endif>
-        <video src="{{ $video->url }}" poster="{{ $video->thumbnail_url ?? '' }}" playsinline loop preload="metadata"
+        <video data-watch-post="{{ $v->id }}" src="{{ $video->url }}" poster="{{ $video->thumbnail_url ?? '' }}" playsinline loop preload="metadata"
                x-on:play.once="fetch('/posts/{{ $v->id }}/view',{method:'POST',headers:{'X-CSRF-TOKEN':window.csrfToken,'Accept':'application/json'}}).catch(()=>{})"></video>
 
         <div class="video-stage-infos">

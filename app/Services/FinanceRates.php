@@ -55,6 +55,11 @@ class FinanceRates
             $d['marketplace_min_fee'] = (int) config('monetization.marketplace.min_fee');
             $d['marketplace_release_hours'] = (int) config('monetization.marketplace.auto_release_hours');
             $d['boost_auto'] = config('monetization.ads.boost_auto_approve') ? 1 : 0;
+            // Programme créateur : vues, abonnés et seuils
+            $d['creator_rate_1000_views']  = (float) config('monetization.creator.rate_per_1000_views');
+            $d['creator_rate_follower']    = (float) config('monetization.creator.rate_per_follower');
+            $d['creator_follower_min']     = (int) config('monetization.creator.follower_min');
+            $d['creator_watch_minutes']    = (int) config('monetization.creator.follower_min_minutes');
             self::$defaults = $d;
         }
         return self::$defaults;
@@ -86,6 +91,10 @@ class FinanceRates
                 'monetization.marketplace.min_fee' => (int) $r['marketplace_min_fee'],
                 'monetization.marketplace.auto_release_hours' => (int) $r['marketplace_release_hours'],
                 'monetization.ads.boost_auto_approve' => (bool) $r['boost_auto'],
+                'monetization.creator.rate_per_1000_views' => (float) $r['creator_rate_1000_views'],
+                'monetization.creator.rate_per_follower'   => (float) $r['creator_rate_follower'],
+                'monetization.creator.follower_min'        => (int) $r['creator_follower_min'],
+                'monetization.creator.follower_min_minutes' => (int) $r['creator_watch_minutes'],
             ]);
         } catch (\Throwable $e) {
             // Base indisponible au démarrage (migrations en cours, build) : on garde les valeurs par défaut.
@@ -110,6 +119,9 @@ class FinanceRates
         $rules += ['ads_cpm' => 'sometimes|numeric|min:50|max:50000', 'ads_cpc' => 'sometimes|numeric|min:1|max:5000', 'ads_min_budget' => 'sometimes|integer|min:100|max:100000',
                    'boost_min' => 'sometimes|integer|min:10|max:100000', 'boost_auto' => 'sometimes|in:0,1',
                    'marketplace_fee' => 'sometimes|numeric|min:0|max:'.self::MAX_COMMISSION, 'marketplace_min_fee' => 'sometimes|integer|min:0|max:10000', 'marketplace_release_hours' => 'sometimes|integer|min:24|max:720'];
+        // Programme créateur : montant par 1000 vues, montant par abonné, et les deux seuils d'accès
+        $rules += ['creator_rate_1000_views' => 'sometimes|numeric|min:0|max:100000', 'creator_rate_follower' => 'sometimes|numeric|min:0|max:10000',
+                   'creator_follower_min' => 'sometimes|integer|min:1|max:10000000', 'creator_watch_minutes' => 'sometimes|integer|min:0|max:10000000'];
         foreach (array_keys(self::COMMISSIONS) as $k) $rules[$k] = 'required|numeric|min:0|max:'.self::MAX_COMMISSION;
         return $rules;
     }
