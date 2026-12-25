@@ -36,6 +36,18 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2026-12-25 — Studio : barre de découpe rétablie (commit 8154725)
+
+Régression de l'entrée précédente : avec plusieurs morceaux, `partials/trim-bar` était masquée et remplacée par deux
+curseurs. La même barre porte maintenant sur la vidéo choisie (`clipBar()` / `trimChanged()` dans `app.js`).
+Corrigé aussi, plus ancien : en collage, `trimMax = 5` limitait la vidéo du membre à 5 s.
+
+**Règle** : une nouvelle fonction du studio ne retire aucun réglage existant ; vérifier la barre de découpe avec une
+vidéo, avec plusieurs, en collage et dans la publication ordinaire.
+
+**Vérifié** : glissement des poignées au doigt (émulé) et à la souris, durées des vidéos publiées, 1115 tests
+(1 ignoré). **Non vérifié** : sur un vrai téléphone.
+
 ### 2026-12-25 — Studio : plusieurs vidéos et photos enchaînées (commit 8de71f2)
 
 Dans `/reels/create` (les quatre modes), le membre choisit plusieurs vidéos et photos à la fois, en ajoute, réordonne,
