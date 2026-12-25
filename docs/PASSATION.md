@@ -36,6 +36,21 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2026-12-25 — Studio : plusieurs vidéos et photos enchaînées (commit 8de71f2)
+
+Dans `/reels/create` (les quatre modes), le membre choisit plusieurs vidéos et photos à la fois, en ajoute, réordonne,
+coupe, et peut « Filmer la suite ». Avec une seule vidéo, rien ne change (ancienne découpe, champ `video`). Sinon le
+navigateur envoie `clips[]` + `clip_start[]` / `clip_end[]`, et `ReelComposer::sequence()` les met bout à bout (entiers
+sur fond flouté) avant le montage habituel. Limites : `MAX_CLIPS` 20, 3 min, 300 Mo ; `docker/php.ini`
+`max_file_uploads = 60` (sinon PHP coupe en silence à 20 fichiers).
+
+**Piège corrigé** : `video-feed.js` mettait en pause tous les `<audio>` au moindre défilement, musique du studio
+comprise. Les sons du studio portent `data-studio-audio`.
+
+**Vérifié** : 1115 tests (1 ignoré) ; en navigateur : 3 vidéos + 2 photos avec un son jusqu'au reel publié, photos
+seules, vidéo + prise caméra, duo, collage. **Non vérifié** : sur un vrai téléphone (iPhone surtout : lecture enchaînée
+et son dans l'aperçu) ; durée de montage en production pour 3 minutes en Full HD.
+
 ### 2026-12-25 — Bouton « Match », manches relancées, duo / collage / son à partir des audios (commit e42cc9c)
 
 **Match en live.** Bouton « Match » (« Gérer le match » ensuite) pour l'animateur dès qu'un invité est sur scène. Case
