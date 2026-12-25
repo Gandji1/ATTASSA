@@ -212,11 +212,18 @@ class ReelController extends Controller
     {
         $me = Auth::user();
         $mode = in_array($request->input('mode'), ['duet', 'stitch', 'sound'], true) ? $request->input('mode') : 'normal';
-        $plain = $mode === 'normal' && ! $request->filled('sound_id') && ! $this->hasEffects($request);
+        // Plusieurs vidéos et photos à enchaîner : toujours un montage
+        $suite = $request->hasFile('clips');
+        $plain = ! $suite && $mode === 'normal' && ! $request->filled('sound_id') && ! $this->hasEffects($request);
         // (une réponse par vidéo ordinaire sans effet reste une publication directe)
 
         $data = $request->validate([
-            'video'            => 'required|file|mimes:mp4,mov,webm|max:204800', // 200 Mo
+            'video'            => 'required_without:clips|file|mimes:mp4,mov,webm|max:204800', // 200 Mo
+            // Plusieurs vidéos et photos, dans l'ordre où elles s'enchaînent ; extrait gardé (vidéo) ou temps d'affichage (photo)
+            'clips'            => 'nullable|array|max:'.ReelComposer::MAX_CLIPS,
+            'clips.*'          => 'file|mimes:mp4,mov,webm,jpg,jpeg,png,webp|max:204800',
+            'clip_start'       => 'nullable|array', 'clip_start.*' => 'numeric|min:0|max:86400',
+            'clip_end'         => 'nullable|array', 'clip_end.*'   => 'numeric|min:0|max:86400',
             'thumbnail'        => 'nullable|image|max:2048',
             'content'          => 'nullable|string|max:2000',
             'audio_name'       => 'nullable|string|max:255',
@@ -304,7 +311,19 @@ class ReelController extends Controller
         }
 
         // Montage : la vidéo envoyée est mise de côté, l'assemblage se fait en file « media »
-        $clip = $request->file('video')->store('reel-drafts/'.date('Y/m'), media_disk());
+        $sequence = [];
+        if ($suite) {
+            $fichiers = $request->file('clips');
+            abort_if(array_sum(array_map(fn ($f) => $f->getSize(), $fichiers)) > 300 * 1024 * 1024, 422, 'L\'ensemble dépasse 300 Mo : retirez une vidéo ou raccourcissez-la.');
+            foreach ($fichiers as $i => $f) {
+                $photo = str_starts_with((string) $f->getMimeType(), 'image/');
+                // Les photos sont redressées (orientation du téléphone), réduites et débarrassées de leurs métadonnées
+                $chemin = $photo ? app(\App\Services\ImageProcessor::class)->storePath($f, 'reel-drafts/'.date('Y/m')) : $f->store('reel-drafts/'.date('Y/m'), media_disk());
+                $sequence[] = ['path' => $chemin, 'photo' => $photo,
+                    'start' => isset($data['clip_start'][$i]) ? (float) $data['clip_start'][$i] : null, 'end' => isset($data['clip_end'][$i]) ? (float) $data['clip_end'][$i] : null];
+            }
+        }
+        $clip = $sequence ? $sequence[0]['path'] : $request->file('video')->store('reel-drafts/'.date('Y/m'), media_disk());
         $overlays = [];
         foreach (array_values($request->file('ov_img', [])) as $i => $img) {
             $a = (float) ($data['ov_start'][$i] ?? 0);
@@ -322,7 +341,7 @@ class ReelController extends Controller
                 'layout' => $data['layout'] ?? 'side', 'filter' => $data['filter'] ?? 'none', 'speed' => (float) ($data['speed'] ?? 1), 'mirror' => $request->boolean('mirror'),
                 'vol_own' => ($data['vol_own'] ?? 100) / 100, 'vol_other' => ($data['vol_other'] ?? 100) / 100,
                 'stitch_start' => $data['stitch_start'] ?? null, 'stitch_end' => $data['stitch_end'] ?? null, 'sound_start' => $data['sound_start'] ?? 0,
-                'overlays' => $overlays, 'reply_comment_id' => $replyTo?->id,
+                'overlays' => $overlays, 'reply_comment_id' => $replyTo?->id, 'sequence' => $sequence,
                 'quality' => $data['quality'] ?? 'hd', 'orientation' => $data['orientation'] ?? 'portrait', 'motion' => $data['motion'] ?? 'none', 'voice' => $data['voice'] ?? 'none', 'transition' => $data['transition'] ?? 'none', 'fade_io' => $request->boolean('fade_io'), 'kenburns' => $request->boolean('kenburns'),
             ],
         ]);

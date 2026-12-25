@@ -342,6 +342,35 @@ class ReelsDuoCollageSonTest extends TestCase
     // ── Texte et autocollants ───────────────────────────────────
 
     /** PNG plein cadre d'une couleur unie (le « texte » du test). */
+    public function test_plusieurs_videos_et_photos_s_enchainent_sous_le_meme_son(): void
+    {
+        $auteur = $this->membre(); $membre = $this->membre();
+        $son = $this->reelAvecSon($auteur)->sound;
+        // Une vidéo paysage gardée de 0,5 s à 2,5 s, une photo 1,5 s, puis une vidéo sans son : 2 + 1,5 + 1 = 4,5 s, dans cet ordre
+        $suite = ['clips' => [$this->clip(3, '568x320'), $this->png(255, 0, 255), $this->clip(1, '320x568', false)],
+            'clip_start' => [0.5, 0, 0], 'clip_end' => [2.5, 1.5, 1], 'orientation' => 'portrait'];
+        $r = $this->actingAs($membre)->post('/reels', $suite + ['mode' => 'sound', 'sound_id' => $son->id, 'content' => 'Ma suite', 'privacy' => 'public'], ['Accept' => 'application/json'])->assertStatus(202);
+        $draft = ReelDraft::findOrFail($r->json('draft_id'));
+        $this->assertSame('done', $draft->status, (string) $draft->error);
+        $info = $this->probe($draft->reel->video_path);
+        $this->assertEqualsWithDelta(4.5, $info['duration_f'], 0.25);
+        $this->assertNotNull($info['audio_codec']);
+        $this->assertGreaterThan($info['width'], $info['height']);
+        $this->assertTrue($this->estMagenta($this->couleur($draft->reel->video_path, 2.6)), 'La photo passe entre les deux vidéos.');
+        foreach ($draft->params['sequence'] as $c) Storage::disk('s3')->assertMissing($c['path']);
+
+        // Des photos seules, sans musique : pas de piste son, donc pas de « son original » muet
+        $r = $this->actingAs($membre)->post('/reels', ['clips' => [$this->png(), $this->png(0, 255, 0)], 'clip_start' => [0, 0], 'clip_end' => [1, 1], 'privacy' => 'public'], ['Accept' => 'application/json'])->assertStatus(202);
+        $reel = ReelDraft::findOrFail($r->json('draft_id'))->reel->fresh();
+        $this->assertNull($this->probe($reel->video_path)['audio_codec']);
+        $this->assertNull($reel->sound_id);
+
+        // Plus de trois minutes, ou trop de morceaux : refusé
+        $r = $this->actingAs($membre)->post('/reels', ['clips' => array_fill(0, 13, $this->png()), 'clip_start' => array_fill(0, 13, 0), 'clip_end' => array_fill(0, 13, 15)], ['Accept' => 'application/json'])->assertStatus(202);
+        $this->assertStringContainsString('3 minutes', ReelDraft::findOrFail($r->json('draft_id'))->error);
+        $this->actingAs($membre)->post('/reels', ['clips' => array_fill(0, ReelComposer::MAX_CLIPS + 1, $this->png())], ['Accept' => 'application/json'])->assertStatus(422);
+    }
+
     private function png(int $r = 255, int $g = 0, int $b = 255, int $w = 100, int $h = 178): UploadedFile
     {
         $im = imagecreatetruecolor($w, $h); imagealphablending($im, false); imagesavealpha($im, true);

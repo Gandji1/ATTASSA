@@ -15,8 +15,8 @@
 @section('content')
 <div class="max-w-xl mx-auto px-4 py-6" x-data="reelStudio(@js($cfg))" x-on:beforeunload.window="stopStream()">
     @if(in_array($mode, ['normal', 'sound'], true) && ! $remixOf && ! $reply)
-    <audio x-ref="snd" :src="cfg.soundUrl || null" preload="auto" class="hidden"></audio>
-    <audio x-ref="pickAudio" class="hidden"></audio>
+    <audio x-ref="snd" :src="cfg.soundUrl || null" preload="auto" class="hidden" data-studio-audio></audio>
+    <audio x-ref="pickAudio" class="hidden" data-studio-audio></audio>
     {{-- Choisir une musique --}}
     <div x-show="picker.open" x-cloak class="fixed inset-0 flex items-end sm:items-center justify-center" style="z-index:120;background:rgba(0,0,0,.6)" x-on:keydown.escape.window="picker.open && closePicker()" data-music-picker>
         <div class="w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl overflow-hidden flex flex-col" style="background:var(--c-card,#fff);max-height:85vh" x-on:click.outside="closePicker()">
@@ -109,6 +109,10 @@
 
     {{-- ÉTAPE : filmer ou importer --}}
     <div class="card card-body mb-3" x-show="step==='capture'" x-cloak>
+        <div class="flex items-center justify-between gap-2 mb-3 p-2 rounded-xl bg-surface text-sm" x-show="isSeq" x-cloak data-seq-banner>
+            <span><b x-text="clips.length"></b> {{ __('déjà prête(s). La nouvelle prise s\'ajoute à la suite.') }}</span>
+            <button type="button" class="btn btn-secondary btn-sm shrink-0" @click="toEdit()">{{ __('Revenir au montage') }}</button>
+        </div>
         @if($mode === 'stitch')<p class="font-semibold mb-2">{{ __('2. Votre partie (') }} <span x-text="trimFmt(seg.end-seg.start)"></span> {{ __('de l\'original gardées )') }} <button type="button" class="text-primary text-sm ml-1" @click="back()">{{ __('modifier l\'extrait') }}</button></p>
         @elseif($mode === 'duet')<p class="font-semibold mb-2">{{ __('Filmez-vous pendant que la vidéo d\'origine joue') }}</p>
         @elseif($mode === 'sound')<p class="font-semibold mb-2">{{ __('Filmez-vous : le son choisi sera joué pendant l\'enregistrement') }}</p>
@@ -190,20 +194,25 @@
 
         <div class="flex flex-col sm:flex-row gap-2 mt-3" x-show="cam.state==='idle' || cam.state==='error'">
             <button type="button" class="btn btn-primary flex-1" @click="openCamera()"><x-icon name="camera" class="w-4 h-4" /> {{ __('Filmer') }}</button>
-            <button type="button" class="btn btn-secondary flex-1" @click="$refs.file.click()"><x-icon name="upload" class="w-4 h-4" /> {{ __('Importer une vidéo') }}</button>
-            <input type="file" x-ref="file" accept="video/mp4,video/quicktime,video/webm" class="hidden" @change="pickFile($event)">
+            <button type="button" class="btn btn-secondary flex-1" @click="$refs.file.click()" data-import><x-icon name="upload" class="w-4 h-4" /> {{ __('Importer vidéos et photos') }}</button>
         </div>
-        <p class="text-xs text-muted mt-2" x-show="cam.state==='idle' || cam.state==='error'">MP4, MOV ou WebM — 200 Mo et 3 minutes au maximum.@if($mode === 'duet') La vidéo d'origine commence en même temps que la vôtre.@endif</p>
+        <input type="file" x-ref="file" multiple accept="video/mp4,video/quicktime,video/webm,image/jpeg,image/png,image/webp" class="hidden" @change="pickFiles($event)">
+        <p class="text-xs text-muted mt-2" x-show="cam.state==='idle' || cam.state==='error'">{{ __('Choisissez une ou plusieurs vidéos et photos : elles s\'enchaînent dans l\'ordre. 3 minutes au maximum.') }}@if($mode === 'duet') {{ __('La vidéo d\'origine commence en même temps que la vôtre.') }}@endif</p>
+        <p x-show="adding" x-cloak class="text-sm mt-2 text-muted">{{ __('Préparation de vos fichiers…') }}</p>
         <p x-show="err" x-cloak x-text="err" class="text-sm mt-2" style="color:#dc2626"></p>
     </div>
 
     {{-- ÉTAPE : montage et publication --}}
     <form class="space-y-3" enctype="multipart/form-data" x-show="step==='edit'" x-cloak x-on:submit.prevent="submit($el)">
         <div class="card card-body">
-            <div x-ref="stage" class="relative mx-auto bg-black rounded-lg overflow-hidden" :style="stageStyle()" @click="trimToggle()">
+            <div x-ref="stage" class="relative mx-auto bg-black rounded-lg overflow-hidden" :style="stageStyle()" @click="toggleStage()">
                 @if($mode === 'duet')<video x-ref="prevOrig" src="{{ $original->video_url }}" playsinline preload="auto" :style="box('orig')"></video>@endif
-                <video x-ref="prev" :src="apercu" playsinline preload="metadata" :style="prevStyle()"
-                       @loadedmetadata="vidAspect = $el.videoWidth / ($el.videoHeight || 1); trimInit($el); applyVolumes()" @timeupdate="onTick($el)" @play="onPlay()" @pause="onPause()" @ended="onPause()"></video>
+                <video x-ref="prev" x-show="!isSeq" :src="apercu" playsinline preload="metadata" :style="prevStyle()"
+                       @loadedmetadata="if (!isSeq) { vidAspect = $el.videoWidth / ($el.videoHeight || 1); trimInit($el); applyVolumes() }" @timeupdate="isSeq || onTick($el)" @play="isSeq || onPlay()" @pause="isSeq || onPause()" @ended="isSeq || onPause()"></video>
+                {{-- Plusieurs vidéos et photos : le morceau en cours, entier, sur sa propre image floutée --}}
+                <img x-show="isSeq && curClip && curClip.thumb" :src="curClip?.thumb || ''" alt="" :style="seqBackStyle()">
+                <video x-ref="seqVid" x-show="isSeq && curClip?.type === 'video'" playsinline preload="auto" :style="seqStyle()" data-seq-video></video>
+                <img x-show="isSeq && curClip?.type === 'image'" :src="curClip?.type === 'image' ? curClip.url : ''" alt="" :style="seqStyle()" data-seq-photo>
                 <template x-for="o in overlays" :key="o.id">
                     <div x-show="ovShown(o)" :style="ovStyle(o)" @click.stop @pointerdown="ovDown($event, o)" @pointermove="ovMove($event, o)" @pointerup="ovUp($event)" @pointercancel="ovUp($event)" :class="o.text ? '' : 'opacity-60'"><span class="block" :class="o.pin || ''"><span :class="o.ploop || ''" :style="o.kind === 'bubble' ? 'display:flex;align-items:flex-start;gap:.55em' : 'display:block'"><img x-show="o.kind === 'bubble' && o.avatar && !o.avatarBad" :src="o.avatar" alt="" x-on:error="o.avatarBad = true" style="width:1.9em;height:1.9em;border-radius:9999px;object-fit:cover;flex:none"><span x-show="o.kind === 'bubble' && (!o.avatar || o.avatarBad)" x-text="o.initial" style="width:1.9em;height:1.9em;border-radius:9999px;background:#f97316;color:#fff;flex:none;display:flex;align-items:center;justify-content:center;font-weight:700"></span><span class="block min-w-0"><span x-show="o.kind === 'bubble'" x-text="o.label" class="block" style="font-size:.72em;font-weight:700;color:#6b7280"></span><span x-text="o.text || 'Votre texte'"></span></span></span></span></div>
                 </template>
@@ -211,7 +220,47 @@
                     <span class="flex items-center justify-center rounded-full" style="width:3.6rem;height:3.6rem;background:rgba(0,0,0,.55);color:#fff"><x-icon name="play" class="w-7 h-7" /></span>
                 </span>
             </div>
-            @include('partials.trim-bar')
+            <div x-show="!isSeq">@include('partials.trim-bar')</div>
+            {{-- La suite : vidéos et photos dans l'ordre où elles passent --}}
+            <div class="mt-3" data-sequence>
+                <p class="text-sm font-semibold mb-1.5" x-show="isSeq" x-cloak>{{ __('Vos vidéos et photos') }} (<span x-text="clips.length"></span>)</p>
+                <div class="flex gap-2 overflow-x-auto pb-1" x-show="isSeq" x-cloak>
+                    <template x-for="(c, i) in clips" :key="c.id">
+                        <button type="button" class="relative shrink-0 rounded-lg overflow-hidden bg-black" style="width:3.8rem;height:5.2rem" :style="{ outline: pick === i ? '3px solid #f97316' : 'none', outlineOffset: '-3px' }" @click="seqPause(); seqShow(i)" :aria-label="(i + 1) + ' / ' + clips.length" data-clip>
+                            <img :src="c.thumb" alt="" class="w-full h-full object-cover">
+                            <span class="absolute top-0.5 left-0.5 px-1.5 rounded bg-black/70 text-white text-xs font-bold" x-text="i + 1"></span>
+                            <span class="absolute bottom-0.5 right-0.5 px-1 rounded bg-black/70 text-white" style="font-size:.65rem" x-text="(c.type === 'image' ? '🖼 ' : '') + trimFmt(clipLen(c))"></span>
+                        </button>
+                    </template>
+                </div>
+                <div class="mt-2 p-3 rounded-xl bg-surface space-y-2" x-show="isSeq && picked" x-cloak data-clip-tools>
+                    <template x-if="picked && picked.type === 'video'">
+                        <div class="grid grid-cols-2 gap-3">
+                            <div><label class="input-label">{{ __('Début') }} <b x-text="trimFmt(picked.start)"></b></label><input type="range" min="0" :max="picked.dur" step="0.1" :value="picked.start" @input="clipSet('start', $event.target.value)" class="w-full" data-clip-start></div>
+                            <div><label class="input-label">{{ __('Fin') }} <b x-text="trimFmt(picked.end)"></b></label><input type="range" min="0" :max="picked.dur" step="0.1" :value="picked.end" @input="clipSet('end', $event.target.value)" class="w-full" data-clip-end></div>
+                        </div>
+                    </template>
+                    <template x-if="picked && picked.type === 'image'">
+                        <div><label class="input-label">{{ __('Temps à l\'écran :') }} <b x-text="clipLen(picked).toFixed(1).replace('.', ',') + ' s'"></b></label><input type="range" min="1" max="15" step="0.5" :value="picked.end" @input="clipSet('end', $event.target.value)" class="w-full" data-clip-secs></div>
+                    </template>
+                    <div class="flex gap-2 text-sm flex-wrap">
+                        <button type="button" class="btn btn-secondary btn-sm" :disabled="pick === 0" @click="clipMove(pick, -1)" data-clip-before>{{ __('◀ Avancer') }}</button>
+                        <button type="button" class="btn btn-secondary btn-sm" :disabled="pick >= clips.length - 1" @click="clipMove(pick, 1)" data-clip-after>{{ __('Reculer ▶') }}</button>
+                        <button type="button" class="btn btn-secondary btn-sm ml-auto" style="color:#dc2626" @click="clipRemove(pick)" data-clip-remove><x-icon name="trash" class="w-4 h-4" /> {{ __('Retirer') }}</button>
+                    </div>
+                </div>
+                <div class="flex gap-2 mt-2 flex-wrap">
+                    <button type="button" class="btn btn-primary btn-sm flex-1" :disabled="adding" @click="stopPreview(); $refs.file.click()" data-add-clips><x-icon name="upload" class="w-4 h-4" /> <span x-text="adding ? trad('Préparation…') : trad('Ajouter vidéos ou photos')">{{ __('Ajouter vidéos ou photos') }}</span></button>
+                    <button type="button" class="btn btn-secondary btn-sm" x-show="recSupported" :disabled="adding" @click="recordMore()" data-record-more><x-icon name="camera" class="w-4 h-4" /> {{ __('Filmer la suite') }}</button>
+                </div>
+                <p class="text-xs mt-2" style="color:#b45309" x-show="musicLeft > 1 && finalSecs < 179" x-cloak data-music-left>{{ __('La musique continue encore') }} <b x-text="musicLeft"></b> {{ __('s après la fin : ajoutez des vidéos ou des photos pour en profiter.') }}</p>
+                <div class="flex gap-2 mt-2 text-sm items-center" x-show="isSeq && !fixedCanvas" x-cloak data-seq-format>
+                    <span class="text-xs text-muted">{{ __('Format') }}</span>
+                    <button type="button" class="px-3 py-1 rounded-full border" :class="!isLand ? 'bg-primary text-white border-primary' : ''" @click="setOrient('portrait')">{{ __('Portrait') }}</button>
+                    <button type="button" class="px-3 py-1 rounded-full border" :class="isLand ? 'bg-primary text-white border-primary' : ''" @click="setOrient('landscape')">{{ __('Paysage') }}</button>
+                </div>
+                <p x-show="err" x-cloak x-text="err" class="text-sm mt-2" style="color:#dc2626"></p>
+            </div>
             <p class="text-xs text-muted mt-1">{{ __('Durée du reel :') }} <b x-text="trimFmt(finalSecs)"></b>@if($mode === 'stitch') (dont <span x-text="trimFmt(seg.end-seg.start)"></span> de l'original)@endif</p>
 
             {{-- Barre d'outils du studio : un clic mène à l'outil --}}

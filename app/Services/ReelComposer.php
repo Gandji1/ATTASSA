@@ -21,6 +21,9 @@ class ReelComposer
     /** Fichiers « vidéo » fabriqués à partir d'un audio publié (voir audioCard). */
     public const AUDIO_CARD_DIR = 'reels/audio/';
     public const MAX_OVERLAYS = 10;
+    /** Vidéos et photos enchaînées dans un même montage, et durée maximale d'une photo à l'écran (secondes). */
+    public const MAX_CLIPS = 20;
+    public const PHOTO_MAX = 15.0;
     /** Qualités proposées : hauteur de l'image finale. */
     public const QUALITIES = ['hd' => 720, 'fhd' => 1080];
     /** Hauteur (px) de la toile sur laquelle le navigateur dessine les textes : sert à régler la taille des images posées. */
@@ -86,9 +89,7 @@ class ReelComposer
         $tmp = $spec['tmp'];
         $mode = $spec['mode'];
         $q = $this->quality($o);
-        $this->ch = self::QUALITIES[$q];
-        $this->land = ($o['orientation'] ?? 'portrait') === 'landscape';
-        $this->cw = $this->land ? (int) (round($this->ch * 16 / 9 / 2) * 2) : ($this->ch === self::H ? self::W : (int) (round($this->ch * self::W / self::H / 2) * 2));
+        $this->canvas($o);
         $volOwn = $this->vol($o['vol_own'] ?? 1);
         $volOther = $this->vol($o['vol_other'] ?? 1);
 
@@ -164,6 +165,83 @@ class ReelComposer
         $final = $this->ff->probe($spec['out']);
         if (($final['duration_f'] ?? 0) > self::MAX_SECONDS + 1) throw new RuntimeException('Le reel dépasse 3 minutes : raccourcissez la vidéo.');
         return ['duration' => (float) ($final['duration_f'] ?? $d)];
+    }
+
+    /** Toile du montage d'après la qualité et le format choisis. */
+    private function canvas(array $o): void
+    {
+        $this->ch = self::QUALITIES[$this->quality($o)];
+        $this->land = ($o['orientation'] ?? 'portrait') === 'landscape';
+        $this->cw = $this->land ? (int) (round($this->ch * 16 / 9 / 2) * 2) : ($this->ch === self::H ? self::W : (int) (round($this->ch * self::W / self::H / 2) * 2));
+    }
+
+    /**
+     * Enchaîne des vidéos et des photos, dans l'ordre choisi par le membre, en une seule vidéo au format de la toile. Ce qui n'a
+     * pas la même forme est posé entier sur sa propre image floutée. Chaque morceau est fabriqué seul (la mémoire ne grandit pas
+     * avec leur nombre), puis mis bout à bout ; le son reste non compressé jusque-là pour qu'aucun blanc ne s'entende entre deux.
+     * @param array<int,array{file:string,photo:bool,start?:mixed,end?:mixed}> $items  start/end : extrait gardé d'une vidéo, temps d'affichage d'une photo
+     * @return bool au moins une vidéo apporte du son
+     */
+    public function sequence(array $items, array $o, string $tmp, string $out): bool
+    {
+        if (! $items) throw new RuntimeException('Aucune vidéo ni photo à assembler.');
+        $this->canvas($o);
+        $W = $this->cw; $H = $this->ch;
+        $bw = (int) round($W / 8) * 2; $bh = (int) round($H / 8) * 2;          // le fond flouté est calculé en petit : bien plus rapide
+        $total = 0.0; $sonore = false; $liste = '';
+
+        foreach (array_values($items) as $i => $it) {
+            $file = $it['file'];
+            $start = max(0.0, (float) ($it['start'] ?? 0));
+            $end = $this->num($it['end'] ?? null);
+            if (! empty($it['photo'])) {
+                $len = max(0.5, min(self::PHOTO_MAX, $end !== null ? $end - $start : 3.0));
+                $in = ['-loop', '1', '-framerate', '30', '-t', $this->t($len), '-i', $file];
+                $hasAudio = false;
+            } else {
+                $hasAudio = $this->ff->probe($file)['audio_codec'] !== null;
+                $duree = $this->ff->duration($file);
+                if (! $duree) {
+                    // Enregistrement de navigateur (WebM) sans durée écrite : une simple recopie la calcule
+                    $copie = $tmp.'/copie'.$i.'.mkv';
+                    $this->ff->ffmpeg(['-i', $file, '-map', '0:v:0', '-map', '0:a:0?', '-c', 'copy', $copie]);
+                    $file = $copie; $duree = $this->ff->duration($file);
+                }
+                if (! $duree) throw new RuntimeException('La durée d\'une des vidéos est illisible.');
+                $len = min($end ?? $duree, $duree) - $start;
+                $in = [...($start > 0 ? ['-ss', $this->t($start)] : []), '-i', $file];
+                $sonore = $sonore || $hasAudio;
+            }
+            $len = floor($len * 30 + 0.001) / 30;
+            if ($len < 0.2) throw new RuntimeException('Un des morceaux gardés est trop court.');
+            $total += $len;
+            if ($total > self::MAX_SECONDS + 0.5) throw new RuntimeException('Le reel dépasse 3 minutes : raccourcissez la vidéo.');
+            if (! $hasAudio) array_push($in, '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo');
+
+            $g = "[0:v]scale=w='trunc(iw*sar/2)*2':h='trunc(ih/2)*2':out_range=tv,format=yuv420p,setsar=1,split[a][b];"
+               ."[a]scale={$bw}:{$bh}:force_original_aspect_ratio=increase,crop={$bw}:{$bh},boxblur=6:2,scale={$W}:{$H},eq=brightness=-0.12[bg];"
+               ."[b]scale={$W}:{$H}:force_original_aspect_ratio=decrease:force_divisible_by=2[fg];"
+               .'[bg][fg]overlay=(W-w)/2:(H-h)/2,setsar=1,fps=30,tpad=stop_mode=clone:stop_duration='.$this->t($len).',format=yuv420p,'
+               .'setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709[v];'
+               .'['.($hasAudio ? 0 : 1).':a]aresample=48000:async=1:first_pts=0,aformat=sample_fmts=s16:channel_layouts=stereo,apad[s]';
+            $part = $tmp.'/part'.$i.'.mov';
+            $this->ff->ffmpeg([...$in, '-filter_complex', $g, '-map', '[v]', '-map', '[s]', '-t', $this->t($len), '-map_metadata', '-1',
+                '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p', '-g', '60', '-video_track_timescale', '15360',
+                '-c:a', 'pcm_s16le', $part]);
+            $liste .= "file '".$part."'\n";
+        }
+
+        file_put_contents($tmp.'/liste.txt', $liste);
+        $this->ff->ffmpeg(['-f', 'concat', '-safe', '0', '-i', $tmp.'/liste.txt', '-map', '0:v:0', '-map', '0:a:0', '-map_metadata', '-1',
+            '-c:v', 'copy', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', $out]);
+        foreach (glob($tmp.'/part*.mov') ?: [] as $f) @unlink($f);
+        return $sonore;
+    }
+
+    /** Retire la piste son (suite de photos sans musique : un silence ne doit pas devenir un « son original » réutilisable). */
+    public function dropAudio(string $in, string $out): void
+    {
+        $this->ff->ffmpeg(['-i', $in, '-map', '0:v:0', '-c', 'copy', '-an', '-movflags', '+faststart', $out]);
     }
 
     /**

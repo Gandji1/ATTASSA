@@ -51,7 +51,20 @@ class ComposeReelJob implements ShouldQueue
             if (! $ff->available()) throw new RuntimeException('Le montage vidéo est momentanément indisponible, réessayez plus tard.');
             $p = (array) $draft->params;
 
-            $clip = $this->fetch($disk, $draft->clip_path, $tmp.'/clip');
+            // Plusieurs vidéos et photos : elles sont d'abord mises bout à bout, puis le montage s'applique à l'ensemble
+            $sequence = array_slice((array) ($p['sequence'] ?? []), 0, ReelComposer::MAX_CLIPS);
+            $sonore = true;
+            if ($sequence) {
+                $morceaux = [];
+                foreach ($sequence as $i => $c) {
+                    $morceaux[] = ['file' => $this->fetch($disk, $c['path'], $tmp.'/clip'.$i), 'photo' => ! empty($c['photo']), 'start' => $c['start'] ?? null, 'end' => $c['end'] ?? null];
+                }
+                $clip = $tmp.'/sequence.mp4';
+                $sonore = $composer->sequence($morceaux, $p, $tmp, $clip);
+                $p['trim_start'] = $p['trim_end'] = null;
+            } else {
+                $clip = $this->fetch($disk, $draft->clip_path, $tmp.'/clip');
+            }
             $orig = $sound = null;
             if (in_array($draft->mode, ['duet', 'stitch'], true)) {
                 if (! $draft->originalReel) throw new RuntimeException('La vidéo d\'origine a été supprimée.');
@@ -70,6 +83,7 @@ class ComposeReelJob implements ShouldQueue
 
             $out = $tmp.'/final.mp4';
             $res = $composer->compose(['mode' => $draft->mode, 'clip' => $clip, 'orig' => $orig, 'sound' => $sound, 'out' => $out, 'tmp' => $tmp, 'opts' => $p]);
+            if (! $sonore && $draft->mode === 'normal') { $composer->dropAudio($out, $tmp.'/muet.mp4'); $out = $tmp.'/muet.mp4'; }
 
             $type = in_array($draft->mode, ['duet', 'stitch', 'sound'], true) ? $draft->mode : null;
             // Réponse par vidéo : si le commentaire a été supprimé entre-temps, le reel est publié tel quel, sans lien avec l'original
@@ -91,6 +105,7 @@ class ComposeReelJob implements ShouldQueue
             $draft->update(['status' => 'failed', 'error' => $e instanceof RuntimeException ? Str::limit($e->getMessage(), 200, '') : 'la vidéo n\'a pas pu être assemblée.']);
         } finally {
             try { $disk->delete($draft->clip_path); } catch (Throwable) {}
+            foreach ((array) ($draft->params['sequence'] ?? []) as $c) { try { $disk->delete($c['path'] ?? ''); } catch (Throwable) {} }
             foreach ((array) ($draft->params['overlays'] ?? []) as $ov) { try { $disk->delete($ov['path'] ?? ''); } catch (Throwable) {} }
             foreach (glob($tmp.'/*') ?: [] as $f) @unlink($f);
             @rmdir($tmp);

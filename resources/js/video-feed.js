@@ -76,10 +76,13 @@ function appliquerSon(actif) {
 }
 window.attasaVideoSon = { actif: sonActif, basculer: () => appliquerSon(!sonActif()) };
 
+/** Les sons du fil (la musique du studio a ses propres commandes : un défilement ne doit pas la couper). */
+const sons = () => document.querySelectorAll('audio:not([data-studio-audio])');
+
 /** Arrête toutes les autres : une seule vidéo joue à la fois. */
 function seule(video) {
     videos().forEach((v) => { if (v !== video && !v.paused) { v.pause(); v.dataset.reprendre = '1'; } });
-    document.querySelectorAll('audio').forEach((a) => { if (!a.paused) a.pause(); });
+    sons().forEach((a) => { if (!a.paused) a.pause(); });
 }
 
 function piloter() {
@@ -109,7 +112,7 @@ function piloter() {
             if (v === gagnante) return;
             if (!v.paused) { noter(v); v.pause(); v.dataset.reprendre = '1'; }
         });
-        document.querySelectorAll('audio').forEach((a) => { if (!a.paused) a.pause(); });
+        sons().forEach((a) => { if (!a.paused) a.pause(); });
 
         if (!gagnante || !gagnante.paused) return;
         reprendrePosition(gagnante);

@@ -457,6 +457,45 @@ const REEL_TEXT_COLORS = ['#ffffff', '#111111', '#ffd60a', '#ff453a', '#ff2d92',
 const REEL_STICKERS = ['😂','🤣','😍','🥰','😎','🤩','😭','😱','🥳','🤔','😴','😡','🙏','👏','👍','🔥','❤️','💔','✨','💯','🎉','🎶','🎵','💃','🕺','🙌','💪','👀','🤝','😅','😉','🥺','🤪','😇','🤗','🙈','💥','⭐','🌟','🌈','☀️','🌙','🌹','🍕','🍔','🍺','☕','⚽','🏀','🚗','✈️','📍','💰','🎁','👑','💎','📸','🎬','🇧🇯','🇨🇮','🇸🇳','🇹🇬','🇨🇲','🇧🇫','🇲🇱','🇨🇩','🇬🇦','🇳🇪','🇬🇳','🇲🇦'];
 const REEL_FRAME = 1080;     // hauteur (px) des images de texte envoyées au montage (le serveur les réduit si l'export est en 720p)
 const REEL_MAX_OVERLAYS = 10;
+/** Vidéos et photos enchaînées : mêmes limites que le serveur (ReelComposer). */
+const REEL_MAX_CLIPS = 20;
+const REEL_PHOTO_SECS = 3, REEL_PHOTO_MAX = 15;
+
+/**
+ * Lit une vidéo ou une photo choisie par le membre et en fait un morceau de la suite ; null si cet appareil ne sait pas la lire.
+ * Les photos sont réduites avant l'envoi (l'Internet mobile est cher) et redressées d'après l'orientation du téléphone.
+ */
+async function reelClip(file, secs = 0) {
+    const url = URL.createObjectURL(file);
+    const vignette = (el, w, h) => { try { const c = document.createElement('canvas'); c.width = 96; c.height = Math.max(2, Math.round(96 * h / w)); c.getContext('2d').drawImage(el, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.6); } catch { return ''; } };
+    if (/^image\//.test(file.type) || /\.(jpe?g|png|webp)$/i.test(file.name)) {
+        const im = await new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = url; });
+        if (!im || !im.naturalWidth) { URL.revokeObjectURL(url); return null; }
+        const k = Math.min(1, 1920 / Math.max(im.naturalWidth, im.naturalHeight));
+        let out = file, src = url;
+        if (k < 1 || file.size > 600 * 1024 || !/^image\/(jpeg|png|webp)$/.test(file.type)) {
+            const c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
+            const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
+            const blob = await new Promise((res) => c.toBlob(res, 'image/jpeg', 0.85));
+            if (blob) { out = new File([blob], file.name.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' }); URL.revokeObjectURL(url); src = URL.createObjectURL(out); }
+        }
+        return { type: 'image', file: out, url: src, thumb: vignette(im, im.naturalWidth, im.naturalHeight), w: im.naturalWidth, h: im.naturalHeight, dur: REEL_PHOTO_MAX, start: 0, end: REEL_PHOTO_SECS };
+    }
+    const v = document.createElement('video'); v.preload = 'auto'; v.muted = true; v.playsInline = true; v.src = url;
+    const attendre = (ev, ms) => new Promise((res) => { const f = () => { v.removeEventListener(ev, f); res(); }; v.addEventListener(ev, f); setTimeout(res, ms); });
+    await new Promise((res) => { v.onloadedmetadata = res; v.onerror = res; setTimeout(res, 8000); });
+    let d = v.duration;
+    if (v.videoWidth && !(isFinite(d) && d > 0)) {
+        // Enregistrements du navigateur (webm) : durée inconnue tant qu'on n'a pas lu jusqu'au bout
+        v.currentTime = 1e7; await attendre('timeupdate', 2500); d = v.duration;
+    }
+    if (!(isFinite(d) && d > 0)) d = secs;
+    if (!v.videoWidth || !d) { URL.revokeObjectURL(url); return null; }
+    v.currentTime = Math.min(0.2, d / 2); await attendre('seeked', 1500);
+    const clip = { type: 'video', file, url, thumb: vignette(v, v.videoWidth, v.videoHeight), w: v.videoWidth, h: v.videoHeight, dur: d, start: 0, end: d };
+    v.removeAttribute('src'); v.load();
+    return clip;
+}
 
 Alpine.data('reelStudio', (cfg) => withTrim({
     cfg, baseMode: null, step: cfg.mode === 'stitch' ? 'segment' : 'capture',
@@ -469,6 +508,132 @@ Alpine.data('reelStudio', (cfg) => withTrim({
     orient: (() => { try { return localStorage.getItem('reelOrient') === 'landscape' ? 'landscape' : 'portrait'; } catch { return 'portrait'; } })(),
     // vidéo du membre
     file: null, apercu: null, duration: 0, thumbBlob: null,
+    // ── Plusieurs vidéos et photos enchaînées : liste vide tant qu'il n'y a qu'une seule vidéo ──
+    clips: [], pick: 0, sq: { i: 0, t: 0, run: false }, adding: false, _cid: 0,
+    get isSeq() { return this.clips.length > 0; },
+    get curClip() { return this.clips[this.sq.i] || null; },
+    get picked() { return this.clips[this.pick] || null; },
+    clipLen(c) { return Math.max(0, c.end - c.start); },
+    get seqSecs() { return this.clips.reduce((s, c) => s + this.clipLen(c), 0); },
+    clipOffset(i) { return this.clips.slice(0, i).reduce((s, c) => s + this.clipLen(c), 0); },
+    /** Secondes de musique qui restent après la dernière image (pour inviter à ajouter d'autres vidéos ou photos). */
+    get musicLeft() { return this.isSound && this.cfg.soundDuration ? Math.max(0, Math.floor(this.cfg.soundDuration - this.soundStart - this.ownSecs)) : 0; },
+    get maxTotal() { return this.isDuet ? this.cfg.maxSecs : 180 - (this.isStitch ? Math.ceil(this.seg.end - this.seg.start) : 0); },
+
+    async pickFiles(e) {
+        const files = Array.from(e.target.files || []); e.target.value = '';
+        if (!files.length) return;
+        this.err = '';
+        const video = (f) => /^video\//.test(f.type) || /\.(mp4|mov|webm)$/i.test(f.name);
+        const photo = (f) => /^image\/(jpeg|png|webp|heic|heif)$/.test(f.type) || /\.(jpe?g|png|webp)$/i.test(f.name);
+        if (files.some(f => !video(f) && !photo(f))) { this.err = trad('Choisissez des vidéos (MP4, MOV, WebM) ou des photos.'); return; }
+        if (files.some(f => f.size > 200 * 1024 * 1024)) { this.err = trad('Une vidéo dépasse 200 Mo.'); return; }
+        // Une seule vidéo, sans rien d'autre : la découpe habituelle
+        if (!this.isSeq && !this.file && files.length === 1 && video(files[0])) { this.setClip(files[0], 0); return; }
+        await this.addClips(files.map(file => ({ file })));
+    },
+    /** La vidéo seule déjà choisie (avec sa découpe) devient le premier morceau de la suite. */
+    toSequence() {
+        if (this.isSeq || !this.file) return;
+        const d = this.trim.dur || this.duration || 1, p = this.$refs.prev;
+        this.clips = [{ id: ++this._cid, type: 'video', file: this.file, url: this.apercu, thumb: this.trim.frames[0] || '', w: p?.videoWidth || 0, h: p?.videoHeight || 0, dur: d,
+            start: this.trim.dur ? this.trim.start : 0, end: this.trim.dur ? this.trim.end : d }];
+        this.matchOrient(this.clips[0]);
+        this.file = null; this.apercu = null; this.thumbBlob = null; this.trimReset();
+    },
+    /** Format de la suite : celui du premier morceau (un duo ou un collage garde le format choisi). */
+    matchOrient(c) { if (!this.fixedCanvas && c.w && c.h) this.orient = c.w > c.h ? 'landscape' : 'portrait'; },
+    async addClips(list) {
+        this.adding = true; this.err = '';
+        this.stopPreview(); this.toSequence();
+        const avant = this.clips.length;
+        for (const { file, secs } of list) {
+            if (this.clips.length >= REEL_MAX_CLIPS) { this.err = trad('Vingt vidéos ou photos au maximum.'); break; }
+            const c = await reelClip(file, secs);
+            if (!c) { this.err = trad('Un des fichiers ne peut pas être lu sur cet appareil : ') + file.name; continue; }
+            c.id = ++this._cid; this.clips.push(c);
+            if (this.clips.length === 1) this.matchOrient(this.clips[0]);
+        }
+        this.adding = false;
+        if (!this.isSeq) return;
+        this.addReplyBubble(); this.step = 'edit'; this.cam.state = 'idle';
+        this.$nextTick(() => this.seqShow(Math.min(avant, this.clips.length - 1)));
+    },
+    clipMove(i, sens) {
+        const j = i + sens; if (j < 0 || j >= this.clips.length) return;
+        this.seqPause();
+        const l = this.clips.slice(); [l[i], l[j]] = [l[j], l[i]]; this.clips = l;
+        this.$nextTick(() => this.seqShow(j));
+    },
+    clipRemove(i) {
+        this.seqPause(); this.clips.splice(i, 1);
+        if (!this.clips.length) { this.redo(); return; }
+        this.$nextTick(() => this.seqShow(Math.min(i, this.clips.length - 1)));
+    },
+    /** Début ou fin gardés d'une vidéo, durée d'une photo : l'aperçu montre l'image à l'endroit réglé. */
+    clipSet(champ, valeur) {
+        const c = this.picked; if (!c) return;
+        this.seqPause();
+        const v = Math.max(0, Math.min(c.dur, Number(valeur) || 0));
+        if (champ === 'start') c.start = Math.max(0, Math.min(v, c.end - 0.5)); else c.end = Math.min(c.dur, Math.max(v, c.start + 0.5));
+        this.seqShow(this.pick, champ === 'end' && c.type === 'video' ? Math.max(0, this.clipLen(c) - 0.1) : 0);
+    },
+
+    // ── Lecture de la suite dans le studio : la musique joue d'un bout à l'autre pendant que les morceaux s'enchaînent ──
+    seqShow(i, local = 0) {
+        if (!this.isSeq) return;
+        i = Math.max(0, Math.min(i, this.clips.length - 1));
+        this.sq.i = i; this.pick = i; this.sq.t = this.clipOffset(i) + local; this.nowPct = this.seqSecs ? this.sq.t / this.seqSecs * 100 : 0;
+        const c = this.clips[i], v = this.$refs.seqVid;
+        if (!v) return;
+        if (c.type !== 'video') { v.pause(); return; }
+        const at = c.start + local;
+        if (v.dataset.morceau !== String(c.id)) { v.dataset.morceau = c.id; v.src = c.url; v.load(); v.onloadedmetadata = () => { try { v.currentTime = at || 0.01; } catch {} }; }
+        else { try { v.currentTime = at || 0.01; } catch {} }
+    },
+    seqResume() {
+        const c = this.curClip, v = this.$refs.seqVid; if (!c || !v || c.type !== 'video') return;
+        v.playbackRate = this.speed; v.volume = Math.min(1, this.volOwn / 100); v.muted = false;
+        // Un navigateur qui refuse le son sans geste du membre lit quand même l'image (aperçu seulement)
+        v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
+    },
+    seqPlay() {
+        if (!this.isSeq) return;
+        if (this.sq.t >= this.seqSecs - 0.1) this.seqShow(0);
+        this.sq.run = true; this.trim.playing = true;
+        const a = this.$refs.snd; if (this.isSound && a) { a.currentTime = this.soundStart + this.sq.t / this.speed; a.play().catch(() => {}); }
+        const o = this.$refs.prevOrig; if (this.isDuet && o) { o.currentTime = this.sq.t; o.playbackRate = this.speed; o.play().catch(() => {}); }
+        this.seqResume(); this.applyVolumes();
+        this._seqLast = performance.now(); clearInterval(this._seqT); this._seqT = setInterval(() => this.seqTick(), 80);
+    },
+    seqTick() {
+        const now = performance.now(), dt = (now - this._seqLast) / 1000; this._seqLast = now;
+        const c = this.curClip; if (!c) { this.seqPause(); return; }
+        const debut = this.clipOffset(this.sq.i), len = this.clipLen(c), v = this.$refs.seqVid;
+        let local = this.sq.t - debut;
+        if (c.type === 'video') { if (v && v.readyState >= 2 && !v.seeking) local = v.ended ? len : v.currentTime - c.start; }
+        else local += dt * this.speed;
+        if (local >= len - 0.04) {
+            if (this.sq.i + 1 >= this.clips.length) { this.seqPause(); this.seqShow(0); return; }
+            this.seqShow(this.sq.i + 1); this.seqResume(); return;
+        }
+        this.sq.t = debut + Math.max(0, local); this.nowPct = this.sq.t / this.seqSecs * 100;
+    },
+    seqPause() {
+        clearInterval(this._seqT); this.sq.run = false; this.trim.playing = false;
+        this.$refs.seqVid?.pause(); this.$refs.prevOrig?.pause(); this.$refs.snd?.pause();
+    },
+    toggleStage() { if (this.isSeq) { this.sq.run ? this.seqPause() : this.seqPlay(); } else this.trimToggle(); },
+    /** Retour à la caméra pour ajouter une prise à la suite. */
+    async recordMore() {
+        this.stopPreview(); this.toSequence(); this.seqPause(); this.err = '';
+        this.step = 'capture'; await this.openCamera();
+    },
+    /** Retour au montage sans rien ajouter. */
+    toEdit() { this.closeCamera(); this.step = 'edit'; this.$nextTick(() => this.seqShow(this.pick)); },
+    seqStyle() { return { ...this.box('own'), objectFit: this.isDuet && this.layout === 'stack' ? 'cover' : 'contain', background: 'transparent', ...this.previewStyle, ...this.motionStyle }; },
+    seqBackStyle() { return { ...this.box('own'), objectFit: 'cover', filter: 'blur(14px) brightness(.8)' }; },
+
     // montage
     filter: 'none', speed: 1, mirror: false, volOwn: 100, volOther: 100, soundStart: 0, filters: REEL_FILTERS,
     quality: (() => { try { const q = localStorage.getItem('reelQuality'); return REEL_QUALITIES[q] ? q : 'fhd'; } catch { return 'fhd'; } })(), qualities: REEL_QUALITIES, fadeIo: false, kenburns: false, motion: 'none', voice: 'none', transition: 'none',
@@ -529,7 +694,7 @@ Alpine.data('reelStudio', (cfg) => withTrim({
     get clock() { const f = t => Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); return f(this.cam.secs) + ' / ' + f(this.cam.max); },
     /** Durée estimée du reel publié : sa partie gardée / vitesse (+ l'extrait de l'original pour un collage). */
     get finalSecs() {
-        const own = (this.trim.dur ? (this.trim.end - this.trim.start) : this.duration) / this.speed;
+        const own = (this.isSeq ? this.seqSecs : (this.trim.dur ? (this.trim.end - this.trim.start) : this.duration)) / this.speed;
         return Math.round(own + (this.isStitch ? (this.seg.end - this.seg.start) : 0));
     },
     get previewStyle() { return { filter: REEL_FILTERS[this.filter] || '', transform: this.mirror ? 'scaleX(-1)' : '' }; },
@@ -547,7 +712,7 @@ Alpine.data('reelStudio', (cfg) => withTrim({
     },
 
     init() {
-        this.$watch('speed', (v) => { const p = this.$refs.prev; if (p) p.playbackRate = v; const o = this.$refs.prevOrig; if (o) o.playbackRate = v; });
+        this.$watch('speed', (v) => { for (const p of [this.$refs.prev, this.$refs.seqVid, this.$refs.prevOrig]) if (p) p.playbackRate = v; });
         this.$watch('volOwn', () => this.applyVolumes());
         this.$watch('volOther', () => this.applyVolumes());
         this.$nextTick(() => { const st = this.$refs.stage; if (st && window.ResizeObserver) new ResizeObserver(() => { this.stageW = st.clientWidth || this.stageW; }).observe(st); });
@@ -555,6 +720,7 @@ Alpine.data('reelStudio', (cfg) => withTrim({
     applyVolumes() {
         const p = this.$refs.prev, o = this.$refs.prevOrig, a = this.$refs.snd;
         if (p) p.volume = Math.min(1, this.volOwn / 100);
+        const s = this.$refs.seqVid; if (s) s.volume = Math.min(1, this.volOwn / 100);
         if (o) o.volume = Math.min(1, this.volOther / 100);
         if (a) a.volume = Math.min(1, this.volOther / 100);
     },
@@ -567,10 +733,10 @@ Alpine.data('reelStudio', (cfg) => withTrim({
         this.overlays.push({ id: ++this._ovId, kind: 'bubble', text: r.text, label: trad('Réponse à ') + r.name, avatar: r.avatar || '', initial: r.initial || '', color: '#ffffff', style: 'plain', size: 4.4, x: 50, y: 15, rot: 0, a: 0, b: 100 });
     },
     /** Proportions de l'image finale : toile 404×720 pour un duo ou un collage, sinon celles de la vidéo. */
-    get frameAspect() { return this.fixedCanvas ? (this.isLand ? 16 / 9 : 404 / 720) : (this.vidAspect > 0.2 && this.vidAspect < 5 ? this.vidAspect : 9 / 16); },
+    get frameAspect() { return this.fixedCanvas || this.isSeq ? (this.isLand ? 16 / 9 : 404 / 720) : (this.vidAspect > 0.2 && this.vidAspect < 5 ? this.vidAspect : 9 / 16); },
     stageStyle() {
         const a = this.frameAspect;
-        return this.fixedCanvas
+        return this.fixedCanvas || this.isSeq
             ? { width: '100%', maxWidth: this.isLand ? '34rem' : '22rem', aspectRatio: this.isLand ? '16 / 9' : '404 / 720' }
             : { width: 'min(100%, 34rem, calc(26rem * ' + a.toFixed(4) + '))', aspectRatio: String(a.toFixed(4)) };
     },
@@ -588,7 +754,7 @@ Alpine.data('reelStudio', (cfg) => withTrim({
         if (this._stream) await this.startStream();
     },
     /** Durée de la partie du membre dans le reel final (les durées des textes sont des pourcentages de cette durée). */
-    get ownSecs() { return Math.max(0.1, ((this.trim.dur ? (this.trim.end - this.trim.start) : this.duration) || 1) / this.speed); },
+    get ownSecs() { return Math.max(0.1, ((this.isSeq ? this.seqSecs : (this.trim.dur ? (this.trim.end - this.trim.start) : this.duration)) || 1) / this.speed); },
     get cur() { return this.overlays.find(o => o.id === this.sel) || null; },
     ovSecs(pct) { return (pct / 100 * this.ownSecs).toFixed(1).replace('.', ',') + ' s'; },
     ovShown(o) { return o.id === this.sel || !this.trim.playing || (this.nowPct >= o.a && this.nowPct <= o.b); },
@@ -847,6 +1013,9 @@ Alpine.data('reelStudio', (cfg) => withTrim({
     /** Décompte 3-2-1 puis enregistrement ; le duo démarre la vidéo d'origine en même temps, le son démarre la piste choisie. */
     startRec() {
         if (!this._stream || this.cam.state !== 'ready') return;
+        this.err = '';
+        this._recMax = this.isSeq ? Math.min(this.cam.max, Math.floor(this.maxTotal - this.seqSecs)) : this.cam.max;
+        if (this._recMax < 1) { this.err = trad('La durée maximale est atteinte : raccourcissez ou retirez un morceau.'); return; }
         if (!this.cam.delay) { this.beginRec(); return; }
         this.cam.state = 'countdown'; this.cam.count = this.cam.delay;
         const tick = () => {
@@ -867,10 +1036,11 @@ Alpine.data('reelStudio', (cfg) => withTrim({
         this._mr.start(1000);
         this.cam.secs = 0; this.cam.state = 'recording';
         // Le duo joue la vidéo d'origine, le « son » joue la piste choisie, pendant qu'on se filme
-        const o = this.$refs.orig; if (this.isDuet && o) { o.currentTime = 0; o.muted = false; o.volume = 1; o.play().catch(() => {}); o.onended = () => this.stopRec(); }
-        const a = this.$refs.snd; if (this.isSound && a) { a.currentTime = this.soundStart; a.volume = 1; a.play().catch(() => {}); }
+        const deja = this.isSeq ? this.seqSecs : 0;
+        const o = this.$refs.orig; if (this.isDuet && o) { o.currentTime = deja; o.muted = false; o.volume = 1; o.play().catch(() => {}); o.onended = () => this.stopRec(); }
+        const a = this.$refs.snd; if (this.isSound && a) { a.currentTime = this.soundStart + deja / this.speed; a.volume = 1; a.play().catch(() => {}); }
         clearInterval(this._timer);
-        this._timer = setInterval(() => { this.cam.secs++; if (this.cam.secs >= this.cam.max) this.stopRec(); }, 1000);
+        this._timer = setInterval(() => { this.cam.secs++; if (this.cam.secs >= this._recMax) this.stopRec(); }, 1000);
     },
     /** Pause : la vidéo en cours est conservée, l'enregistrement reprend à la suite (une seule vidéo à la fin). */
     pauseRec() {
@@ -885,7 +1055,7 @@ Alpine.data('reelStudio', (cfg) => withTrim({
         this.cam.state = 'recording';
         const o = this.$refs.orig; if (o) o.play().catch(() => {}); const a = this.$refs.snd; if (a) a.play().catch(() => {});
         clearInterval(this._timer);
-        this._timer = setInterval(() => { this.cam.secs++; if (this.cam.secs >= this.cam.max) this.stopRec(); }, 1000);
+        this._timer = setInterval(() => { this.cam.secs++; if (this.cam.secs >= this._recMax) this.stopRec(); }, 1000);
     },
     stopRec(abort = false) {
         clearTimeout(this._cd); clearInterval(this._timer);
@@ -901,17 +1071,12 @@ Alpine.data('reelStudio', (cfg) => withTrim({
         this.stopStream(); this.cam.state = 'idle';
         if (!blob.size) { this.cam.state = 'error'; this.cam.error = trad("L'enregistrement est vide, recommencez."); return; }
         const stamp = new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '');
-        this.setClip(new File([blob], 'reel-' + stamp + '.' + ext, { type: mime }), this.cam.secs);
+        const prise = new File([blob], 'reel-' + stamp + '.' + ext, { type: mime });
+        if (this.isSeq) { this.addClips([{ file: prise, secs: this.cam.secs }]); return; }
+        this.setClip(prise, this.cam.secs);
     },
 
     // ── Capture : fichier importé ──
-    pickFile(e) {
-        const f = e.target.files?.[0]; if (!f) return;
-        this.err = '';
-        if (!/^video\//.test(f.type) && !/\.(mp4|mov|webm)$/i.test(f.name)) { this.err = trad('Choisissez une vidéo MP4, MOV ou WebM.'); return; }
-        if (f.size > 200 * 1024 * 1024) { this.err = trad('Cette vidéo dépasse 200 Mo.'); return; }
-        this.setClip(f, 0);
-    },
     setClip(file, secs) {
         this.addReplyBubble();
         this.trimReset(); this.thumbBlob = null; this.duration = 0; this.err = '';
@@ -923,7 +1088,11 @@ Alpine.data('reelStudio', (cfg) => withTrim({
         this.step = 'edit';
         this.$nextTick(() => this.applyVolumes());
     },
-    redo() { this.stopPreview(); this.file = null; this.apercu = null; this.duration = 0; this.trimReset(); this.step = 'capture'; this.cam.state = 'idle'; },
+    redo() {
+        this.stopPreview(); this.file = null; this.apercu = null; this.duration = 0;
+        this.clips = []; this.pick = 0; this.sq = { i: 0, t: 0, run: false }; const s = this.$refs.seqVid; if (s) { s.removeAttribute('src'); delete s.dataset.morceau; }
+        this.trimReset(); this.step = 'capture'; this.cam.state = 'idle';
+    },
     back() { this.stopPreview(); this.step = 'segment'; this.trimReset(); },
 
     // ── Montage : lecture synchronisée (original / son avec la vidéo du membre) ──
@@ -939,12 +1108,13 @@ Alpine.data('reelStudio', (cfg) => withTrim({
         this.nowPct = Math.max(0, Math.min(100, ((el.currentTime - (this.trim.start || 0)) / this.speed) / this.ownSecs * 100));
         const o = this.$refs.prevOrig; if (this.isDuet && o && !o.paused && Math.abs(o.currentTime - el.currentTime) > 0.35) o.currentTime = el.currentTime;
     },
-    stopPreview() { try { this.$refs.prev?.pause(); } catch {} this.onPause(); },
+    stopPreview() { if (this.isSeq) { this.seqPause(); return; } try { this.$refs.prev?.pause(); } catch {} this.onPause(); },
 
     // ── Publication ──
     async submit(el) {
-        if (!this.file) { this.err = trad('Filmez ou importez une vidéo.'); return; }
+        if (!this.file && !this.isSeq) { this.err = trad('Filmez ou importez une vidéo.'); return; }
         if (this.finalSecs > 180) { this.err = trad('Le reel dépasse 3 minutes : raccourcissez-le avec la barre de découpe.'); return; }
+        if (this.clips.reduce((s, c) => s + c.file.size, 0) > 300 * 1024 * 1024) { this.err = trad('L\'ensemble dépasse 300 Mo : retirez une vidéo ou raccourcissez-la.'); return; }
         this.envoi = true; this.err = ''; this.sendPct = 0; this.stopPreview(); this.dropEmpty(); this.sel = null;
         let ovs = [];
         try { ovs = await this.renderOverlays(); } catch (e) { this.err = trad('Impossible de préparer les textes et autocollants : ') + (e?.message || 'erreur'); this.envoi = false; return; }
@@ -954,7 +1124,8 @@ Alpine.data('reelStudio', (cfg) => withTrim({
             fd.append('ov_in[]', v.animIn || 'none'); fd.append('ov_out[]', v.animOut || 'none'); fd.append('ov_loop[]', v.animLoop || 'none');
         });
         fd.set('quality', this.quality); fd.set('orientation', this.orient); fd.set('fade_io', this.fadeIo ? 1 : 0); fd.set('kenburns', this.kenburns ? 1 : 0); fd.set('motion', this.motion); fd.set('voice', this.voice); fd.set('transition', this.transition);
-        fd.set('video', this.file, this.file.name);
+        if (this.isSeq) this.clips.forEach(c => { fd.append('clips[]', c.file, c.file.name); fd.append('clip_start[]', c.start.toFixed(2)); fd.append('clip_end[]', c.end.toFixed(2)); });
+        else fd.set('video', this.file, this.file.name);
         fd.set('mode', this.cfg.mode);
         if (this.cfg.originalId) fd.set('original_reel_id', this.cfg.originalId);
         if (this.cfg.soundId) fd.set('sound_id', this.cfg.soundId);
@@ -966,8 +1137,8 @@ Alpine.data('reelStudio', (cfg) => withTrim({
         if (this.isDuet) fd.set('layout', this.layout);
         if (this.isStitch) { fd.set('stitch_start', this.seg.start); fd.set('stitch_end', this.seg.end); }
         if (this.isSound) fd.set('sound_start', this.soundStart);
-        if (this.trimmed) { fd.set('trim_start', this.trim.start.toFixed(2)); fd.set('trim_end', this.trim.end.toFixed(2)); }
-        if (this.thumbBlob && this.cfg.mode === 'normal') fd.set('thumbnail', this.thumbBlob, 'thumb.jpg');
+        if (!this.isSeq && this.trimmed) { fd.set('trim_start', this.trim.start.toFixed(2)); fd.set('trim_end', this.trim.end.toFixed(2)); }
+        if (!this.isSeq && this.thumbBlob && this.cfg.mode === 'normal') fd.set('thumbnail', this.thumbBlob, 'thumb.jpg');
         const x = new XMLHttpRequest();
         x.open('POST', this.cfg.storeUrl); x.setRequestHeader('X-CSRF-TOKEN', window.csrfToken); x.setRequestHeader('Accept', 'application/json');
         x.upload.onprogress = (ev) => { if (ev.lengthComputable) this.sendPct = Math.round(ev.loaded / ev.total * 100); };
