@@ -16,8 +16,8 @@ use Illuminate\Support\Str;
 use Throwable;
 
 /**
- * Prépare une vidéo de publication pour la lecture : MP4 H.264/AAC « démarrage rapide » de 720 p au plus, sans métadonnées
- * (position GPS comprise), durée et dimensions réelles, et image d'aperçu.
+ * Prépare une vidéo de publication pour la lecture : version LÉGÈRE (voir VideoProcessor), MP4 « démarrage rapide » sans métadonnées
+ * (position GPS comprise), durée et dimensions réelles, et image d'aperçu. La qualité d'origine est gardée à part (path_origine).
  * La vidéo d'origine reste lisible tant que la tâche n'est pas terminée ; en cas d'échec, elle est conservée telle quelle.
  */
 class ProcessPostVideoJob implements ShouldQueue
@@ -66,7 +66,7 @@ class ProcessPostVideoJob implements ShouldQueue
                     }
                 }
             }
-            $update = ['trim_start' => null, 'trim_end' => null, 'duration' => $info['duration'], 'width' => $info['width'], 'height' => $info['height']];
+            $update = ['trim_start' => null, 'trim_end' => null, 'duration' => $info['duration'], 'width' => $info['width'], 'height' => $info['height'], 'allegee_at' => now()];
             $dir  = trim(dirname($media->path), '/');
             $name = Str::random(40);
 
@@ -85,7 +85,8 @@ class ProcessPostVideoJob implements ShouldQueue
             // 2. Conversion
             $oldPath = $media->path;
             try {
-                $ff->convert($src, $tmp.'/out.mp4', $info, (int) config('media.video.feed_max_height'));
+                $reencodee = $ff->needsReencode($info);
+                $ff->convert($src, $tmp.'/out.mp4', $info);
                 $newPath = $dir.'/'.$name.'.mp4';
                 $disk->put($newPath, file_get_contents($tmp.'/out.mp4'));
                 $out = $ff->probe($tmp.'/out.mp4');
@@ -93,6 +94,20 @@ class ProcessPostVideoJob implements ShouldQueue
                 $update['duration'] = $out['duration'] ?? $update['duration'];
                 $update['width'] = $out['width'] ?? $update['width'];
                 $update['height'] = $out['height'] ?? $update['height'];
+
+                // La qualité d'origine est mise de côté (sans métadonnées) tant que la version légère est moins bonne
+                clearstatcache();
+                if ($reencodee && config('media.video.keep_original') && ! $media->path_origine && filesize($tmp.'/out.mp4') < filesize($src)) {
+                    try {
+                        $ext = strtolower(pathinfo($src, PATHINFO_EXTENSION) ?: pathinfo($oldPath, PATHINFO_EXTENSION)) ?: 'mp4';
+                        $ff->remux($src, $tmp.'/origine.'.$ext);
+                        $copie = $dir.'/origine/'.Str::random(40).'.'.$ext;
+                        $disk->put($copie, file_get_contents($tmp.'/origine.'.$ext));
+                        $update['path_origine'] = $copie;
+                    } catch (Throwable $e) {
+                        Log::warning('Copie de la qualité d\'origine impossible', ['media' => $media->id, 'erreur' => $e->getMessage()]);
+                    }
+                }
             } catch (Throwable $e) {
                 Log::warning('Conversion vidéo impossible : la vidéo d\'origine est conservée', ['media' => $media->id, 'erreur' => $e->getMessage()]);
             }
@@ -108,6 +123,7 @@ class ProcessPostVideoJob implements ShouldQueue
             $reel = Reel::where('video_path', $update['path'] ?? $oldPath)->whereNull('sound_id')->first();
             if ($reel) \App\Jobs\ExtractReelSoundJob::dispatch($reel->id);
         } catch (Throwable $e) {
+            $media->forceFill(['allegee_at' => now()])->saveQuietly();   // illisible : le rattrapage n'y revient pas en boucle
             // Jamais d'échec visible pour le membre : sa vidéo d'origine reste en place
             Log::warning('Traitement vidéo abandonné', ['media' => $media->id, 'erreur' => $e->getMessage()]);
         } finally {

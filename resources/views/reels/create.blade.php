@@ -329,7 +329,7 @@
                 <div class="flex gap-2 flex-wrap">
                     <template x-for="(q, k) in qualities" :key="k"><button type="button" class="px-3 py-1 rounded-full border text-sm" :class="quality===k ? 'bg-primary text-white border-primary' : ''" @click="setQuality(k)" x-text="q.label"></button></template>
                 </div>
-                <p class="text-xs text-muted mt-1">{{ __('Full HD : image la plus nette (fichier plus lourd). HD : plus léger et plus rapide à publier. Une vidéo importée n\'est jamais agrandie.') }}</p>
+                <p class="text-xs text-muted mt-1">{{ __('La vidéo publiée est toujours allégée pour économiser l\'Internet de tous. HD : envoi plus rapide. Full HD : meilleure image de départ, mais plus de données à envoyer.') }}</p>
             </div>
             @if(in_array($mode, ['duet', 'stitch'], true))
             <div data-orientation-edit>

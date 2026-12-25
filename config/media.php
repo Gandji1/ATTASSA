@@ -46,10 +46,19 @@ return [
         'transcode'   => filter_var(env('VIDEO_TRANSCODE', true), FILTER_VALIDATE_BOOL),
         'ffmpeg'      => env('FFMPEG_BIN', 'ffmpeg'),
         'ffprobe'     => env('FFPROBE_BIN', 'ffprobe'),
-        'max_height'  => (int) env('VIDEO_MAX_HEIGHT', 720),
-        // Vidéos des publications et des reels : le membre choisit HD (720) ou Full HD (1080) dans le studio ; ce plafond est le maximum conservé
-        'feed_max_height' => (int) env('VIDEO_FEED_MAX_HEIGHT', 1080),
+        // Qualité des montages intermédiaires (reels composés, découpe) : la version diffusée est faite ensuite
         'crf'         => (int) env('VIDEO_CRF', 26),
+        'master_max_height' => (int) env('VIDEO_MASTER_MAX_HEIGHT', 1080),
+        // Version DIFFUSÉE (ce que les membres téléchargent) : légère, l'Internet mobile est cher
+        'light_side'       => (int) env('VIDEO_LIGHT_SIDE', 480),          // plus petit côté, en pixels
+        'light_target_kb'  => (int) env('VIDEO_LIGHT_TARGET_KB', 1000),    // poids visé d'une vidéo courte, en kilooctets
+        'light_min_kbps'   => (int) env('VIDEO_LIGHT_MIN_KBPS', 300),      // en dessous, l'image n'est plus regardable
+        'light_max_kbps'   => (int) env('VIDEO_LIGHT_MAX_KBPS', 600),
+        'light_audio_kbps' => (int) env('VIDEO_LIGHT_AUDIO_KBPS', 64),
+        'light_crf'        => (int) env('VIDEO_LIGHT_CRF', 28),
+        'light_preset'     => env('VIDEO_LIGHT_PRESET', 'faster'),
+        // Garder à part (jamais diffusée) la vidéo en qualité d'origine, sans métadonnées : permet de revenir en arrière
+        'keep_original'    => filter_var(env('VIDEO_KEEP_ORIGINAL', true), FILTER_VALIDATE_BOOL),
         'timeout'     => (int) env('VIDEO_TIMEOUT', 1800),   // secondes, par vidéo
     ],
 ];

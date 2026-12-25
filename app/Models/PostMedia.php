@@ -7,8 +7,11 @@ class PostMedia extends Model
 {
     protected $fillable = [
         'post_id','type','path','thumbnail','original_name',
-        'size','mime_type','duration','trim_start','trim_end','width','height','alt_text','sort_order',
+        'size','mime_type','duration','trim_start','trim_end','width','height','alt_text','sort_order','path_origine','allegee_at',
     ];
+
+    /** La copie en qualité d'origine n'est jamais donnée au navigateur. */
+    protected $hidden = ['path_origine'];
 
     /** Les cartes de publication lisent `url` / `thumbnail_url` sur la version tableau du média. */
     protected $appends = ['url', 'thumbnail_url'];
@@ -19,6 +22,7 @@ class PostMedia extends Model
         'width'      => 'integer',
         'height'     => 'integer',
         'sort_order' => 'integer',
+        'allegee_at' => 'datetime',
     ];
 
     public function post() { return $this->belongsTo(Post::class); }

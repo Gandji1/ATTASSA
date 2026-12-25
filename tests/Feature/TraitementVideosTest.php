@@ -51,14 +51,13 @@ class TraitementVideosTest extends TestCase
         return $post->media()->create(['type' => 'video', 'path' => 'posts/videos/2026/12/origine.mp4', 'size' => strlen($contenu), 'mime_type' => $mime, 'original_name' => 'v.mp4', 'sort_order' => 0]);
     }
 
-    public function test_une_video_est_convertie_en_720p_sans_metadonnees_avec_un_apercu(): void
+    public function test_une_video_est_allegee_sans_metadonnees_avec_un_apercu(): void
     {
         if (! $this->ffmpegDisponible()) $this->markTestSkipped('ffmpeg absent.');
         $f = tempnam(sys_get_temp_dir(), 'v').'.mp4';
         $this->creerVideo($f);
         $m = $this->media(file_get_contents($f));
 
-        config(['media.video.feed_max_height' => 720]);
         ProcessPostVideoJob::dispatchSync($m);
 
         $m->refresh();
@@ -66,8 +65,11 @@ class TraitementVideosTest extends TestCase
         $this->assertNotSame('posts/videos/2026/12/origine.mp4', $m->path);
         $this->assertFalse($disk->exists('posts/videos/2026/12/origine.mp4'), 'l\'original est remplacé');
         $this->assertTrue($disk->exists($m->path));
-        $this->assertSame(720, $m->height);
-        $this->assertSame(1280, $m->width);
+        $this->assertSame(480, $m->height);          // version diffusée : petit côté 480
+        $this->assertSame(854, $m->width);
+        $this->assertNotNull($m->allegee_at);
+        $this->assertTrue($disk->exists($m->path_origine), 'la qualité d\'origine est gardée à part');
+        $this->assertArrayNotHasKey('path_origine', $m->toArray());
         $this->assertSame(2, $m->duration);
         $this->assertSame('video/mp4', $m->mime_type);
         $this->assertSame($disk->size($m->path), $m->size);
@@ -157,6 +159,27 @@ class TraitementVideosTest extends TestCase
         $m->refresh();
         $this->assertSame([640, 360], [$m->width, $m->height]);
         $this->assertSame('h264', app(VideoProcessor::class)->probe(Storage::disk(media_disk())->path($m->path))['video_codec']);
+    }
+
+    public function test_une_video_lourde_deja_publiee_est_recodee_par_le_rattrapage_et_pese_bien_moins(): void
+    {
+        if (! $this->ffmpegDisponible()) $this->markTestSkipped('ffmpeg absent.');
+        // Vidéo de téléphone typique : MP4 H.264 en portrait, déjà « compatible » mais très lourde (grain)
+        $f = tempnam(sys_get_temp_dir(), 'v').'.mp4';
+        (new Process([config('media.video.ffmpeg'), '-y', '-v', 'error', '-f', 'lavfi', '-i', 'testsrc2=duration=4:size=720x1280:rate=30',
+            '-vf', 'noise=alls=12:allf=t', '-c:v', 'libx264', '-preset', 'ultrafast', '-b:v', '6M', '-pix_fmt', 'yuv420p', $f]))->mustRun();
+        $avant = filesize($f);
+        $m = $this->media(file_get_contents($f));
+        PostMedia::whereKey($m->id)->update(['created_at' => now()->subDay()]);
+
+        $this->artisan('videos:alleger')->assertSuccessful();      // file synchrone en test
+
+        $m->refresh();
+        $this->assertSame([480, 854], [$m->width, $m->height]);
+        $this->assertLessThan($avant / 5, $m->size, 'au moins cinq fois plus légère');
+        $this->assertLessThan(600_000, $m->size);
+        $this->assertTrue(Storage::disk(media_disk())->exists($m->path_origine));
+        $this->artisan('videos:alleger')->expectsOutputToContain('0 vidéo')->assertSuccessful();
     }
 
     public function test_un_fichier_illisible_reste_en_place_sans_erreur(): void

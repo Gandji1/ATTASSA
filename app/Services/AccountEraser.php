@@ -81,7 +81,7 @@ class AccountEraser
 
             // ── 2. Contenus avec fichiers ────────────────────────────────────────────────────
             $postIds = DB::table('posts')->where('user_id', $id)->pluck('id');
-            array_push($files, ...$this->paths(DB::table('post_media')->whereIn('post_id', $postIds)->get(['path', 'thumbnail'])->flatMap(fn ($m) => [$m->path, $m->thumbnail])->all()));
+            array_push($files, ...$this->paths(DB::table('post_media')->whereIn('post_id', $postIds)->get(['path', 'thumbnail', 'path_origine'])->flatMap(fn ($m) => [$m->path, $m->thumbnail, $m->path_origine])->all()));
             array_push($files, ...$this->paths(DB::table('reels')->where('user_id', $id)->get(['video_path', 'thumbnail'])->flatMap(fn ($m) => [$m->video_path, $m->thumbnail])->all()));
             array_push($files, ...$this->paths(DB::table('stories')->where('user_id', $id)->get(['media_path', 'thumbnail'])->flatMap(fn ($m) => [$m->media_path, $m->thumbnail])->all()));
             array_push($files, ...$this->paths(DB::table('comments')->where('user_id', $id)->pluck('attachment')->all()));

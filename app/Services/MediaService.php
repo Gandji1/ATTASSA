@@ -73,6 +73,7 @@ class MediaService
     {
         Storage::disk(media_disk())->delete($media->path);
         if ($media->thumbnail) Storage::disk(media_disk())->delete($media->thumbnail);
+        if ($media->path_origine) Storage::disk(media_disk())->delete($media->path_origine);
         $media->delete();
     }
 

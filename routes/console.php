@@ -50,6 +50,8 @@ Schedule::command('perf:latency')->everyTenMinutes()->name('mesure-latence')->wi
 Schedule::command('feed:rank')->everyFiveMinutes()->name('classement-fil')->withoutOverlapping()->onOneServer();
 
 Schedule::command('lives:replays-entretien')->everyFiveMinutes()->name('rediffusions-entretien')->withoutOverlapping()->onOneServer();
+// Vidéos publiées avant la version légère : recodées quelques-unes à la fois (file « media »)
+Schedule::command('videos:alleger --lot=3')->everyFiveMinutes()->name('videos-allegees')->withoutOverlapping()->onOneServer();
 Schedule::command('calls:expire')->everyMinute()->name('appels-manques')->withoutOverlapping()->onOneServer();
 
 // Abonnements de pages : renouvellement des échéances du jour, expiration des autres (chaque jour à 3 h)

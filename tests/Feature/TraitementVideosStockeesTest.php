@@ -62,7 +62,7 @@ class TraitementVideosStockeesTest extends TestCase
         $this->assertFalse($disk->exists($ancien), 'la vidéo d\'origine est supprimée');
         $this->assertTrue($disk->exists($nouveau));
         $info = app(VideoProcessor::class)->probe($disk->path($nouveau));
-        $this->assertSame(720, $info['height']);
+        $this->assertSame(480, $info['height']);
         $tags = new Process([config('media.video.ffprobe'), '-v', 'error', '-show_entries', 'format_tags', '-of', 'json', $disk->path($nouveau)]);
         $tags->run();
         $this->assertStringNotContainsString('Secret', $tags->getOutput());

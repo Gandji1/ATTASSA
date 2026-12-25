@@ -7,6 +7,9 @@ use Symfony\Component\Process\Process;
 
 /**
  * Outils ffmpeg/ffprobe : analyse, image d'aperçu, conversion H.264/AAC avec démarrage rapide.
+ *
+ * TOUTE vidéo diffusée est recodée en version légère (l'Internet mobile est cher) : plus petit côté 480 px,
+ * 30 images/s, débit plafonné d'après la durée (environ 1 Mo pour une vidéo courte), son AAC 64 kbit/s.
  * Toutes les opérations travaillent sur des fichiers locaux (le job se charge du disque média).
  */
 class VideoProcessor
@@ -36,7 +39,10 @@ class VideoProcessor
         // Une rotation déclarée (téléphones) échange la largeur et la hauteur à l'affichage
         $rot = abs((int) ($v['tags']['rotate'] ?? collect($v['side_data_list'] ?? [])->pluck('rotation')->filter()->first() ?? 0)) % 180;
         [$w, $h] = $rot === 90 ? [$v['height'] ?? null, $v['width'] ?? null] : [$v['width'] ?? null, $v['height'] ?? null];
+        [$n, $d2] = array_pad(explode('/', (string) ($v['avg_frame_rate'] ?? '')), 2, 1);
         return [
+            'fps'         => (float) $d2 > 0 && (float) $n > 0 ? (float) $n / (float) $d2 : null,
+            'kbps'        => isset($d['format']['bit_rate']) ? (int) round($d['format']['bit_rate'] / 1000) : null,
             'duration'    => isset($d['format']['duration']) ? (int) round((float) $d['format']['duration']) : null,
             'duration_f'  => isset($d['format']['duration']) ? (float) $d['format']['duration'] : null,
             'width'       => $w ? (int) $w : null,
@@ -63,32 +69,79 @@ class VideoProcessor
         if (! is_file($out) || filesize($out) === 0) throw new RuntimeException("Impossible d'extraire l'aperçu de la vidéo.");
     }
 
-    /** Un MP4 H.264/AAC déjà à la bonne taille n'a besoin que d'un « démarrage rapide », pas d'un ré-encodage. */
-    public function needsReencode(array $info, ?int $maxHeight = null): bool
+    /** Débit vidéo (kbit/s) de la version diffusée : le poids visé réparti sur la durée, borné pour rester regardable. */
+    public function lightKbps(?float $duration): int
     {
-        $maxH = $maxHeight ?: (int) config('media.video.max_height');
-        return ! (str_contains($info['container'], 'mp4') && $info['video_codec'] === 'h264'
-            && ($info['audio_codec'] === null || $info['audio_codec'] === 'aac')
-            && ($info['height'] ?? 0) <= $maxH);
+        $min = (int) config('media.video.light_min_kbps'); $max = (int) config('media.video.light_max_kbps');
+        if (! $duration || $duration <= 0) return $max;
+        $kbps = (int) floor((int) config('media.video.light_target_kb') * 8 / $duration) - (int) config('media.video.light_audio_kbps');
+
+        return max($min, min($max, $kbps));
     }
 
-    /** Produit un MP4 lisible partout, sans métadonnées, au plus config('media.video.max_height') de haut. */
-    public function convert(string $in, string $out, array $info, ?int $maxHeight = null): void
+    /** Réduit le plus petit côté à la taille diffusée (portrait comme paysage), sans jamais agrandir ; dimensions paires. */
+    private function lightScale(): string
     {
-        $ff = config('media.video.ffmpeg');
-        $maxH = $maxHeight ?: (int) config('media.video.max_height');
-        $cmd = $this->needsReencode($info, $maxH)
-            ? [$ff, '-y', '-v', 'error', '-i', $in, '-map', '0:v:0', '-map', '0:a:0?', '-map_metadata', '-1',
-               '-vf', 'scale=-2:min('.$maxH.'\,ih)',
-               '-c:v', 'libx264', '-preset', 'veryfast', '-crf', (string) (int) config('media.video.crf'), '-pix_fmt', 'yuv420p',
-               '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', $out]
-            : [$ff, '-y', '-v', 'error', '-i', $in, '-map', '0:v:0', '-map', '0:a:0?', '-map_metadata', '-1', '-c', 'copy', '-movflags', '+faststart', $out];
-        $this->run($cmd, (int) config('media.video.timeout'));
+        $s = (int) config('media.video.light_side');
+
+        return "scale=w='if(gt(iw,ih),-2,trunc(min({$s},iw)/2)*2)':h='if(gt(iw,ih),trunc(min({$s},ih)/2)*2,-2)'";
+    }
+
+    /** Réglages d'encodage de la version diffusée (image et son). */
+    private function lightCodecs(?float $duration): array
+    {
+        $kbps = $this->lightKbps($duration);
+
+        return ['-c:v', 'libx264', '-preset', (string) config('media.video.light_preset'), '-profile:v', 'main',
+            '-crf', (string) (int) config('media.video.light_crf'), '-maxrate', $kbps.'k', '-bufsize', ($kbps * 2).'k', '-pix_fmt', 'yuv420p',
+            '-c:a', 'aac', '-b:a', ((int) config('media.video.light_audio_kbps')).'k', '-ac', '2', '-movflags', '+faststart'];
+    }
+
+    /** MP4 H.264/AAC que tous les navigateurs lisent tel quel. */
+    private function playable(array $info): bool
+    {
+        return str_contains($info['container'], 'mp4') && $info['video_codec'] === 'h264'
+            && ($info['audio_codec'] === null || $info['audio_codec'] === 'aac');
+    }
+
+    /** Faux seulement pour un MP4 déjà léger : il n'a alors besoin que d'un « démarrage rapide ». */
+    public function needsReencode(array $info): bool
+    {
+        if (! $this->playable($info)) return true;
+        $cote = min((int) ($info['width'] ?? 0), (int) ($info['height'] ?? 0));
+        if ($cote > (int) config('media.video.light_side')) return true;
+        $plafond = $this->lightKbps($info['duration_f'] ?? null) + (int) config('media.video.light_audio_kbps');
+
+        return ($info['kbps'] ?? PHP_INT_MAX) > $plafond * 1.25;
+    }
+
+    /** Recopie sans rien recalculer (qualité intacte), sans métadonnées ni position GPS. */
+    public function remux(string $in, string $out): void
+    {
+        $this->run([config('media.video.ffmpeg'), '-y', '-v', 'error', '-i', $in, '-map', '0:v:0', '-map', '0:a:0?', '-map_metadata', '-1',
+            '-c', 'copy', '-movflags', '+faststart', $out], (int) config('media.video.timeout'));
+        if (! is_file($out) || filesize($out) === 0) throw new RuntimeException('La recopie de la vidéo a échoué.');
+    }
+
+    /** Produit la version diffusée : un MP4 léger, lisible partout, sans métadonnées. */
+    public function convert(string $in, string $out, array $info): void
+    {
+        if (! $this->needsReencode($info)) {
+            $this->remux($in, $out);
+            return;
+        }
+        // Cadence inconnue ou supérieure à 30 images/s : ramenée à 30 (inutile de payer des images en plus)
+        $filtres = (($info['fps'] ?? null) === null || $info['fps'] > 31 ? 'fps=30,' : '').$this->lightScale();
+        $this->run(array_merge([config('media.video.ffmpeg'), '-y', '-v', 'error', '-i', $in, '-map', '0:v:0', '-map', '0:a:0?', '-map_metadata', '-1',
+            '-vf', $filtres], $this->lightCodecs($info['duration_f'] ?? null), [$out]), (int) config('media.video.timeout'));
         if (! is_file($out) || filesize($out) === 0) throw new RuntimeException('La conversion de la vidéo a échoué.');
+        // La source était déjà plus légère que le résultat : on la garde telle quelle
+        clearstatcache();
+        if ($this->playable($info) && filesize($out) >= filesize($in)) $this->remux($in, $out);
     }
 
     /**
-     * Produit un MP4 limité aux $seconds premières secondes.
+     * Produit un MP4 limité aux $seconds premières secondes, en version légère.
      *
      * Une annonce n'a pas besoin d'une vidéo longue : on garde le début, ce qui
      * évite d'imposer un montage au vendeur et garde le fichier léger. La coupe
@@ -96,18 +149,13 @@ class VideoProcessor
      */
     public function trim(string $in, string $out, array $info, int $seconds): void
     {
-        $ff = config('media.video.ffmpeg');
-        $maxH = (int) config('media.video.max_height');
+        $duree = min((float) ($info['duration_f'] ?? $seconds) ?: $seconds, $seconds);
 
         // « -t » placé après « -i » coupe à la durée voulue. On réencode toujours :
         // une copie brute couperait au groupe d'images le plus proche, pas à la seconde.
-        $this->run([
-            $ff, '-y', '-v', 'error', '-i', $in, '-t', (string) $seconds,
-            '-map', '0:v:0', '-map', '0:a:0?', '-map_metadata', '-1',
-            '-vf', 'scale=-2:min('.$maxH.'\,ih)',
-            '-c:v', 'libx264', '-preset', 'veryfast', '-crf', (string) (int) config('media.video.crf'), '-pix_fmt', 'yuv420p',
-            '-c:a', 'aac', '-b:a', '96k', '-movflags', '+faststart', $out,
-        ], (int) config('media.video.timeout'));
+        $this->run(array_merge([config('media.video.ffmpeg'), '-y', '-v', 'error', '-i', $in, '-t', (string) $seconds,
+            '-map', '0:v:0', '-map', '0:a:0?', '-map_metadata', '-1', '-vf', $this->lightScale()],
+            $this->lightCodecs($duree), [$out]), (int) config('media.video.timeout'));
 
         if (! is_file($out) || filesize($out) === 0) throw new RuntimeException('La découpe de la vidéo a échoué.');
     }
@@ -119,7 +167,7 @@ class VideoProcessor
     public function cut(string $in, string $out, float $start, float $end): void
     {
         $ff = config('media.video.ffmpeg');
-        $maxH = (int) config('media.video.max_height');
+        $maxH = (int) config('media.video.master_max_height');   // la découpe reste en haute qualité : la version légère est faite ensuite
         $this->run([
             $ff, '-y', '-v', 'error', '-ss', number_format($start, 2, '.', ''), '-i', $in, '-t', number_format(max($end - $start, 0.1), 2, '.', ''),
             '-map', '0:v:0', '-map', '0:a:0?', '-map_metadata', '-1',
@@ -147,10 +195,11 @@ class VideoProcessor
         foreach ($files as $i => $f) {
             $cmd[] = '-i'; $cmd[] = $f;
         }
-        $labels = '';
+        $labels = ''; $total = 0.0;
         foreach ($files as $i => $f) {
             $info = $this->probe($f);
             $dur = max(0.1, (float) ($info['duration'] ?? 1));
+            $total += $dur;
             $parts[] = "[{$i}:v]scale={$w}:{$h}:force_original_aspect_ratio=decrease,pad={$w}:{$h}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=24[v{$i}]";
             $parts[] = $info['audio_codec'] !== null
                 ? "[{$i}:a]aresample=48000,aformat=channel_layouts=stereo[a{$i}]"
@@ -158,9 +207,8 @@ class VideoProcessor
             $labels .= "[v{$i}][a{$i}]";
         }
         $parts[] = "{$labels}concat=n={$n}:v=1:a=1[v][a]";
-        array_push($cmd, '-filter_complex', implode(';', $parts), '-map', '[v]', '-map', '[a]', '-map_metadata', '-1',
-            '-c:v', 'libx264', '-preset', 'veryfast', '-crf', (string) (int) config('media.video.crf'), '-pix_fmt', 'yuv420p',
-            '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', $out);
+        array_push($cmd, '-filter_complex', implode(';', $parts), '-map', '[v]', '-map', '[a]', '-map_metadata', '-1');
+        $cmd = array_merge($cmd, $this->lightCodecs($total), [$out]);
         $this->run($cmd, (int) config('media.video.timeout'));
         if (! is_file($out) || filesize($out) === 0) throw new RuntimeException('L\'assemblage des segments a échoué.');
     }

@@ -438,8 +438,8 @@ const REEL_FILTERS = {
 const REEL_MOTION_CSS = { none: '', zoom_in: 'reel-zoom-in 4s ease-in-out infinite alternate', zoom_out: 'reel-zoom-out 4s ease-in-out infinite alternate', pulse: 'reel-pulse 1.1s ease-in-out infinite', shake: 'reel-shake .5s linear infinite', swing: 'reel-swing 2.8s ease-in-out infinite' };
 /** Qualité de la caméra et du montage : hauteur de l'image, débit d'enregistrement (bits/s) et résolution demandée à la caméra. */
 const REEL_QUALITIES = {
-    hd:  { label: 'HD 720p',       h: 720,  w: 1280, bps: 4000000 },
-    fhd: { label: trad('Full HD 1080p'), h: 1080, w: 1920, bps: 8000000 },
+    hd:  { label: 'HD 720p',       h: 720,  w: 1280, bps: 2000000 },
+    fhd: { label: trad('Full HD 1080p'), h: 1080, w: 1920, bps: 4000000 },
 };
 /** Polices du texte (auto-hébergées, voir app.css) : [clé, nom affiché, famille CSS, graisse]. */
 const REEL_FONTS = [
