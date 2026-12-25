@@ -200,4 +200,34 @@ class VideosCreationsPartoutTest extends TestCase
         $this->get(route('posts.show', $port->id))->assertOk()->assertSee('data-video-ratio="0.563"', false);
         $this->get(route('posts.show', $pay->id))->assertOk()->assertSee('data-video-ratio="1.778"', false);
     }
+
+    public function test_un_audio_publie_sert_aussi_au_duo_au_collage_et_au_son(): void
+    {
+        $auteur = $this->membre(); $autre = $this->membre();
+        $f = tempnam(sys_get_temp_dir(), 'son').'.mp3';
+        (new Process([config('media.video.ffmpeg'), '-y', '-v', 'error', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=8', $f]))->mustRun();
+        $path = 'posts/audios/'.uniqid().'.mp3';
+        Storage::disk('s3')->put($path, file_get_contents($f));
+        $post = Post::create(['user_id' => $auteur->id, 'type' => 'audio', 'privacy' => 'public', 'content' => 'Mon morceau', 'allow_download' => true]);
+        PostMedia::create(['post_id' => $post->id, 'type' => 'audio', 'path' => $path, 'original_name' => 'Mon morceau.mp3', 'sort_order' => 0]);
+
+        $this->actingAs($autre)->get(route('posts.show', $post))->assertOk()->assertSee('data-create-from-video', false);
+        foreach (['duet', 'stitch', 'sound'] as $mode) {
+            $this->actingAs($autre)->get(route('reels.create', ['mode' => $mode, 'post' => $post->id]))->assertOk();
+        }
+        $reel = Reel::where('post_id', $post->id)->sole();
+        $this->assertTrue($reel->isFromAudio());
+        $this->assertSame([8, 'Mon morceau'], [$reel->duration, $reel->sound->title]);
+        Storage::disk('s3')->assertExists([$reel->video_path, $reel->thumbnail, $reel->sound->audio_path]);
+        // La « vidéo » fabriquée a bien une image et du son
+        $local = tempnam(sys_get_temp_dir(), 'carte').'.mp4';
+        file_put_contents($local, Storage::disk('s3')->get($reel->video_path));
+        $info = app(VideoProcessor::class)->probe($local);
+        $this->assertSame([720, 1280, 'aac'], [$info['width'], $info['height'], $info['audio_codec']]);
+
+        // L'auteur interdit le téléchargement : plus personne d'autre ne peut créer avec son audio
+        $this->actingAs($auteur)->putJson(route('posts.update', $post), ['allow_download' => false])->assertOk();
+        $this->assertFalse($reel->fresh()->allow_remix);
+        $this->actingAs($autre)->get(route('reels.create', ['mode' => 'duet', 'post' => $post->id]))->assertRedirect()->assertSessionHas('error');
+    }
 }

@@ -87,9 +87,9 @@
 
     {{-- Duel --}}
     <div class="lv-battle" x-show="battle" x-cloak data-no-tap>
-        <div class="lv-battle-clockline"><span class="lv-battle-clock" x-text="battle?.status==='active' ? battleClock() : trad('VS')"></span></div>
+        <div class="lv-battle-clockline"><span class="lv-battle-clock" x-text="battleHeadline()" data-battle-clock></span></div>
         <div class="lv-battle-names">
-            <template x-for="c in battleSides" :key="c.id"><span class="lv-battle-who" x-text="c.name"></span></template>
+            <template x-for="c in battleSides" :key="c.id"><span class="lv-battle-who" x-text="c.name + (c.wins ? ' ★' + c.wins : '')"></span></template>
         </div>
         <div class="lv-battle-bar" :data-n="battleSides.length">
             <template x-for="(c,i) in battleSides" :key="c.id"><i :class="'lv-b-'+i" :style="'width:'+battleSidePct(c)+'%'"></i></template>
@@ -97,7 +97,7 @@
         <div class="lv-battle-scores">
             <template x-for="c in battleSides" :key="c.id"><b x-text="fmt(c.score)"></b></template>
         </div>
-        <div class="lv-battle-result" x-show="battle && battle.status==='ended'" x-text="battleWinnerName()"></div>
+        <div class="lv-battle-result" x-show="battleResult()" x-text="battleResult()"></div>
     </div>
 
     {{-- Message épinglé --}}
@@ -205,6 +205,10 @@
 
     {{-- ═══ Barre du bas : discussion ═══ --}}
     <div class="lv-actions" data-no-tap data-no-swipe>
+        @if($isHost)
+        {{-- Match : visible dès que quelqu'un est monté sur scène --}}
+        <button type="button" class="lv-joinpill" x-show="status==='live' && guests.some(g=>g.status==='joined')" x-cloak @click.stop="panel='battle'" data-match-btn><svg class="lv-i lv-i-sm"><use href="#i-swords"/></svg> <span x-text="battle?.status==='active' ? trad('Gérer le match') : trad('Match')"></span></button>
+        @endif
         @unless($isHost)
         <button type="button" class="lv-joinpill" x-show="canAskToJoin" x-cloak @click.stop="askToJoin()" data-join-pill><svg class="lv-i lv-i-sm"><use href="#i-users"/></svg> {{ __('Demander à rejoindre le live') }}</button>
         <button type="button" class="lv-joinpill wait" x-show="invite && invite.status==='requested' && role==='viewer'" x-cloak @click.stop="cancelRequest()"><svg class="lv-i lv-i-sm"><use href="#i-x"/></svg> {{ __('Demande envoyée · annuler') }}</button>
@@ -497,10 +501,10 @@
     <div class="lv-sheet" x-show="panel==='battle'" x-cloak data-no-tap @click.stop>
         <div class="lv-sheet-head"><b><svg class="lv-i lv-i-sm"><use href="#i-swords"/></svg> {{ __('Match de cadeaux') }}</b></div>
         <div class="p-4 space-y-3">
-            <template x-if="battle && battle.status==='active'"><div><p class="text-sm mb-2">{{ __('Un duel est en cours (') }} <b x-text="battleClock()"></b> ).</p><button class="btn btn-danger w-full" @click="endBattle()">{{ __('Terminer le duel maintenant') }}</button></div></template>
+            <template x-if="battle && battle.status==='active'"><div><p class="text-sm mb-2"><b x-text="battleHeadline()"></b></p><p class="text-sm mb-3 opacity-80" x-show="battle.auto_repeat">{{ __('Une nouvelle manche démarre toute seule après chaque fin, jusqu\'à ce que vous arrêtiez.') }}</p><button class="btn btn-danger w-full" @click="endBattle()" data-battle-stop>{{ __('Arrêter le match') }}</button></div></template>
             <template x-if="!battle || battle.status!=='active'">
                 <div class="space-y-3">
-                    <p class="text-sm">{{ __('Choisissez 1 personne pour un match à deux, ou 3 pour un match à quatre.') }}</p>
+                    <p class="text-sm">{{ __('Cochez 1 personne pour un match à deux, ou jusqu\'à 3 pour un match à quatre.') }}</p>
                     <div class="lv-battle-pick" data-battle-pick>
                         <template x-for="g in guests.filter(g=>g.status==='joined')" :key="g.id">
                             <button type="button" class="lv-row lv-pick" :class="{ picked: battleForm.opponents.includes(g.id) }" @click="battlePick(g.id)">
@@ -511,7 +515,8 @@
                         <p class="text-xs opacity-70" x-show="!guests.some(g=>g.status==='joined')">{{ __('Personne n\'est encore monté sur scène.') }}</p>
                     </div>
                     <label class="block text-sm">{{ __('Durée') }}
-                        <select class="select w-full" x-model="battleForm.duration"><option value="60">{{ __('1 minute') }}</option><option value="180">{{ __('3 minutes') }}</option><option value="300">{{ __('5 minutes') }}</option><option value="600">{{ __('10 minutes') }}</option></select></label>
+                        <select class="select w-full" x-model="battleForm.duration"><option value="60">{{ __('1 minute') }}</option><option value="120">{{ __('2 minutes') }}</option><option value="180">{{ __('3 minutes') }}</option><option value="300">{{ __('5 minutes') }}</option><option value="600">{{ __('10 minutes') }}</option></select></label>
+                    <label class="flex items-center gap-2 text-sm"><input type="checkbox" x-model="battleForm.repeat" data-battle-repeat> {{ __('Relancer automatiquement après chaque manche, sans limite') }}</label>
                     <button class="btn btn-primary w-full" @click="startBattle()" data-battle-start><span x-text="trad('Lancer le match à ')+(battleForm.opponents.length+1)"></span></button>
                 </div>
             </template>

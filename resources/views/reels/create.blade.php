@@ -78,8 +78,8 @@
     <div class="card card-body mb-3 text-sm flex items-center gap-3">
         @if($original->thumbnail_url)<img src="{{ $original->thumbnail_url }}" alt="" class="w-16 rounded">@else<video src="{{ $original->video_url }}#t=0.5" class="w-16 rounded" preload="metadata" muted></video>@endif
         <span>
-            @if($mode === 'duet')<b>{{ __('Duo') }}</b> {{ __('avec le reel de') }} <strong>{{ $original->user->full_name }}</strong> : sa vidéo est jouée pendant que vous vous filmez, côte à côte.
-            @else<b>{{ __('Collage') }}</b> {{ __(': gardez 1 à 5 secondes du reel de') }} <strong>{{ $original->user->full_name }}</strong>, puis enchaînez avec votre vidéo.@endif
+            @if($mode === 'duet')<b>{{ __('Duo') }}</b> {{ $original->isFromAudio() ? __('avec l\'audio de') : __('avec le reel de') }} <strong>{{ $original->user->full_name }}</strong> : {{ $original->isFromAudio() ? __('son audio est joué pendant que vous vous filmez.') : __('sa vidéo est jouée pendant que vous vous filmez, côte à côte.') }}
+            @else<b>{{ __('Collage') }}</b> {{ $original->isFromAudio() ? __(': gardez 1 à 5 secondes de l\'audio de') : __(': gardez 1 à 5 secondes du reel de') }} <strong>{{ $original->user->full_name }}</strong>, puis enchaînez avec votre vidéo.@endif
             Son auteur sera prévenu et son reel crédité sous le vôtre.
         </span>
     </div>

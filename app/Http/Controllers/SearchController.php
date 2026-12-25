@@ -66,6 +66,7 @@ class SearchController extends Controller
             if (in_array($type, ['all','videos'])) {
                 $motif = '%'.addcslashes($q, '%_\\').'%';
                 $results['reels'] = \App\Models\Reel::visibleTo(Auth::user())
+                    ->where('reels.video_path', 'not like', \App\Services\ReelComposer::AUDIO_CARD_DIR.'%')   // un audio se trouve par sa publication
                     ->where(fn ($w) => $w->whereHas('post', fn ($p) => $p->whereLike('posts.content', $motif))
                         ->orWhereLike('reels.audio_name', $motif)
                         ->orWhereLike('reels.audio_artist', $motif)

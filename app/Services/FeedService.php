@@ -160,8 +160,8 @@ class FeedService
         $sharedIds  = $collection->pluck('shared_post_id')->filter()->unique()->values();
         $visibleShared = $sharedIds->isEmpty() ? collect() : Post::visibleTo($viewer)->whereIn('posts.id', $sharedIds)->pluck('posts.id');
 
-        // Vidéos de publications ordinaires : nombre de vidéos créées à partir d'elles (duos, collages, sons), pour le lien « N vidéos créées »
-        $videoIds = $collection->filter(fn ($p) => $p->type !== 'reel' && ! $p->shared_post_id && $p->relationLoaded('media') && $p->media->contains('type', 'video'))->pluck('id');
+        // Vidéos et audios de publications ordinaires : nombre de vidéos créées à partir d'elles (duos, collages, sons), pour le lien « N vidéos créées »
+        $videoIds = $collection->filter(fn ($p) => $p->type !== 'reel' && ! $p->shared_post_id && $p->relationLoaded('media') && ($p->media->contains('type', 'video') || $p->media->contains('type', 'audio')))->pluck('id');
         $creations = collect();
         if ($videoIds->isNotEmpty()) {
             $originals = \App\Models\Reel::whereIn('post_id', $videoIds)->pluck('id', 'post_id');

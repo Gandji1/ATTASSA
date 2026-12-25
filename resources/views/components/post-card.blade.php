@@ -276,15 +276,17 @@ $isSaved = $me && $isModel
     </div>
     @endif
 
-    {{-- Créer à partir d'une vidéo : duo, collage, utiliser le son — pour toute vidéo publiée (pas seulement les reels), et lien vers les vidéos déjà créées --}}
+    {{-- Créer à partir d'une vidéo ou d'un audio : duo, collage, utiliser le son — pour toute vidéo ou tout audio publié (pas seulement les reels), et lien vers les vidéos déjà créées --}}
     @php
-        $aVideo = $isModel && ! $isShared && $post->type !== 'reel' && collect($mediaArr)->contains(fn ($mm) => ($mm['type'] ?? '') === 'video');
+        $publie = $isModel && ! $isShared && $post->type !== 'reel' ? collect($mediaArr)->pluck('type') : collect();
+        $aVideo = $publie->contains('video') || $publie->contains('audio');
+        $audioSeul = $aVideo && ! $publie->contains('video');
         $peutCreer = $aVideo && $me && ($allowDl || $isMine);
         $nbCreations = (int) data_get($post, 'creations_count', 0);
         $reelOrig = data_get($post, 'creations_reel_id');
     @endphp
     @if($aVideo && ($peutCreer || ($nbCreations > 0 && $reelOrig)))
-    <div class="px-4 py-2 flex items-center gap-2 text-sm" data-video-creations x-data="{ cm:false }">
+    <div class="px-4 py-2 flex items-center gap-2 text-sm" data-video-creations x-data="{ cm:false, prep:false }">
         @if($nbCreations > 0 && $reelOrig)
         <a href="{{ route('reels.creations', $reelOrig) }}" class="inline-flex items-center gap-2 rounded-full pr-3 hover:bg-hover transition" data-creations-link title="{{ $nbCreations }} vidéo{{ $nbCreations > 1 ? 's' : '' }} créée{{ $nbCreations > 1 ? 's' : '' }} à partir de celle-ci" aria-label="{{ $nbCreations }} vidéo{{ $nbCreations > 1 ? 's' : '' }} créée{{ $nbCreations > 1 ? 's' : '' }} à partir de celle-ci">
             <img src="{{ data_get($user, 'avatar_url') ?? data_get($user, 'avatar') ?? '/images/default-avatar.svg' }}" alt="{{ data_get($user, 'full_name') ?? data_get($user, 'name') }}" class="w-7 h-7 rounded-full object-cover ring-2 ring-white dark:ring-gray-800" loading="lazy">
@@ -292,14 +294,15 @@ $isSaved = $me && $isModel
         </a>
         @endif
         @if($peutCreer)
+        @if($audioSeul)<span class="text-xs text-muted ml-auto" x-show="prep" x-cloak role="status">{{ __('Préparation de l\'audio…') }}</span>@endif
         <div class="relative ml-auto">
-            <button type="button" class="w-9 h-9 rounded-full bg-primary/10 text-primary flex items-center justify-center hover:bg-primary/20 transition" data-create-from-video @click="cm=!cm" @keydown.escape.window="cm=false" aria-haspopup="true" :aria-expanded="cm" title="{{ __('Créer avec cette vidéo') }}" aria-label="{{ __('Créer avec cette vidéo : duo, collage, son') }}">
-                <x-icon name="swoosh" class="w-5 h-5" />
+            <button type="button" class="{{ $audioSeul ? 'h-9 px-3 gap-2 text-sm font-semibold' : 'w-9 h-9' }} rounded-full bg-primary/10 text-primary flex items-center justify-center hover:bg-primary/20 transition" data-create-from-video @click="cm=!cm" @keydown.escape.window="cm=false" aria-haspopup="true" :aria-expanded="cm" title="{{ $audioSeul ? __('Créer avec cet audio') : __('Créer avec cette vidéo') }}" aria-label="{{ $audioSeul ? __('Créer avec cet audio : duo, collage, son') : __('Créer avec cette vidéo : duo, collage, son') }}">
+                <x-icon name="swoosh" class="w-5 h-5" />@if($audioSeul)<span>{{ __('Créer une vidéo') }}</span>@endif
             </button>
             <div x-show="cm" x-cloak @click.outside="cm=false" class="absolute right-0 bottom-full mb-1 z-20 w-60 rounded-xl shadow-lg border bg-white dark:bg-gray-800 text-sm text-gray-900 dark:text-gray-100 overflow-hidden" role="menu">
-                <a role="menuitem" style="color:inherit" href="{{ route('reels.create', ['mode' => 'duet', 'post' => $postId]) }}" class="block px-4 py-2.5 hover:bg-gray-100 dark:hover:bg-gray-700"><b>{{ __('Duo') }}</b><br><span class="text-xs text-muted">{{ __('Votre vidéo à côté de celle-ci') }}</span></a>
-                <a role="menuitem" style="color:inherit" href="{{ route('reels.create', ['mode' => 'stitch', 'post' => $postId]) }}" class="block px-4 py-2.5 hover:bg-gray-100 dark:hover:bg-gray-700"><b>{{ __('Collage') }}</b><br><span class="text-xs text-muted">{{ __('Un extrait de celle-ci, puis la vôtre') }}</span></a>
-                <a role="menuitem" style="color:inherit" href="{{ route('reels.create', ['mode' => 'sound', 'post' => $postId]) }}" class="block px-4 py-2.5 hover:bg-gray-100 dark:hover:bg-gray-700"><b>{{ __('Utiliser ce son') }}</b><br><span class="text-xs text-muted">{{ __('Filmez avec le son de cette vidéo') }}</span></a>
+                <a role="menuitem" style="color:inherit" href="{{ route('reels.create', ['mode' => 'duet', 'post' => $postId]) }}" @click="prep=true; cm=false" class="block px-4 py-2.5 hover:bg-gray-100 dark:hover:bg-gray-700"><b>{{ __('Duo') }}</b><br><span class="text-xs text-muted">{{ $audioSeul ? __('Votre vidéo à côté de cet audio') : __('Votre vidéo à côté de celle-ci') }}</span></a>
+                <a role="menuitem" style="color:inherit" href="{{ route('reels.create', ['mode' => 'stitch', 'post' => $postId]) }}" @click="prep=true; cm=false" class="block px-4 py-2.5 hover:bg-gray-100 dark:hover:bg-gray-700"><b>{{ __('Collage') }}</b><br><span class="text-xs text-muted">{{ $audioSeul ? __('Un extrait de cet audio, puis votre vidéo') : __('Un extrait de celle-ci, puis la vôtre') }}</span></a>
+                <a role="menuitem" style="color:inherit" href="{{ route('reels.create', ['mode' => 'sound', 'post' => $postId]) }}" @click="prep=true; cm=false" class="block px-4 py-2.5 hover:bg-gray-100 dark:hover:bg-gray-700"><b>{{ __('Utiliser ce son') }}</b><br><span class="text-xs text-muted">{{ $audioSeul ? __('Filmez avec cet audio') : __('Filmez avec le son de cette vidéo') }}</span></a>
             </div>
         </div>
         @endif

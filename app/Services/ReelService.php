@@ -9,7 +9,10 @@ use App\Models\Sound;
 use App\Models\User;
 use App\Notifications\ReelRemixed;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 /** Naissance d'un reel : publication + média + reel (+ lien vers l'original et le son), et prévenir l'auteur d'origine. */
 class ReelService
@@ -63,6 +66,7 @@ class ReelService
      * Fiche « reel » d'une vidéo de publication ordinaire (fil, Watch…), créée à la demande : elle sert d'original pour un duo, un collage
      * ou « utiliser ce son », exactement comme un reel. Le son de la vidéo est extrait tout de suite. Les autres membres ne peuvent créer
      * à partir d'une vidéo que si son auteur autorise le téléchargement (même règle que pour enregistrer la vidéo).
+     * Une publication audio suit les mêmes règles : une image animée par son onde est fabriquée une fois pour toutes (adoptAudio).
      */
     public function adopt(Post $post): Reel
     {
@@ -74,7 +78,7 @@ class ReelService
         }
         abort_if($post->type === 'reel', 404);
         $media = $post->media()->where('type', 'video')->orderBy('id')->first();
-        abort_unless($media, 404, 'Cette publication ne contient pas de vidéo.');
+        if (! $media) return $this->adoptAudio($post);
         $ok = (bool) $post->allow_download;
         $reel = Reel::create([
             'user_id' => $post->user_id, 'post_id' => $post->id, 'video_path' => $media->path, 'thumbnail' => $media->thumbnail,
@@ -82,6 +86,73 @@ class ReelService
         ]);
         try { \App\Jobs\ExtractReelSoundJob::dispatchSync($reel->id); } catch (\Throwable $e) { \Illuminate\Support\Facades\Log::warning('Son de la vidéo non extrait', ['reel' => $reel->id, 'erreur' => $e->getMessage()]); }
         return $reel->fresh();
+    }
+
+    /** La fiche d'une publication audio : la vidéo fabriquée à partir du son, et le son lui-même (entier, 10 minutes au plus). */
+    private function adoptAudio(Post $post): Reel
+    {
+        $media = $post->media()->where('type', 'audio')->orderBy('sort_order')->orderBy('id')->first();
+        abort_unless($media, 404, 'Cette publication ne contient ni vidéo ni audio.');
+        abort_unless(app(VideoProcessor::class)->available(), 503, 'La préparation de l\'audio est momentanément indisponible, réessayez plus tard.');
+
+        // Une seule fabrication, même si plusieurs membres touchent le bouton en même temps
+        return Cache::lock('adopt-audio-'.$post->id, 110)->block(60, function () use ($post, $media) {
+            if ($reel = Reel::where('post_id', $post->id)->first()) return $reel;
+            $disk = Storage::disk(media_disk());
+            $tmp = sys_get_temp_dir().'/aud_'.Str::random(12);
+            @mkdir($tmp, 0700, true);
+            $copier = function (?string $path, string $vers) use ($disk, $tmp): ?string {
+                if (! $path || preg_match('#^https?://#i', $path) || ! $disk->exists($path)) return null;
+                $in = $disk->readStream($path);
+                file_put_contents($tmp.'/'.$vers, $in);
+                if (is_resource($in)) fclose($in);
+                return $tmp.'/'.$vers;
+            };
+            try {
+                $source = $copier($media->path, 'source');
+                abort_unless($source, 422, 'Le fichier audio est introuvable.');
+                $duree = app(SoundImporter::class)->convert($source, $tmp.'/son.m4a')['duration'];
+
+                // Pochette de l'audio, sinon une photo de la publication, sinon la photo de l'auteur
+                $image = $copier($media->thumbnail ?: $post->media()->where('type', 'image')->orderBy('sort_order')->value('path') ?: $post->user?->avatar, 'image');
+                $composer = app(ReelComposer::class);
+                try {
+                    $composer->audioCard($tmp.'/son.m4a', $image, $tmp.'/fixe.jpg', $tmp.'/carte.mp4');
+                } catch (\Throwable $e) {
+                    if (! $image) throw $e;
+                    $composer->audioCard($tmp.'/son.m4a', null, $tmp.'/fixe.jpg', $tmp.'/carte.mp4');   // image illisible : fond uni
+                }
+
+                $mois = date('Y/m');
+                $video = ReelComposer::AUDIO_CARD_DIR.$mois.'/'.Str::random(40).'.mp4';
+                $vignette = 'reels/thumbs/'.$mois.'/'.Str::random(40).'.jpg';
+                $son = 'sounds/'.$mois.'/'.Str::random(40).'.m4a';
+                foreach ([$video => 'carte.mp4', $vignette => 'fixe.jpg', $son => 'son.m4a'] as $vers => $de) {
+                    $flux = fopen($tmp.'/'.$de, 'rb');
+                    $disk->put($vers, $flux);
+                    if (is_resource($flux)) fclose($flux);
+                }
+
+                $titre = mb_substr(trim(pathinfo((string) $media->original_name, PATHINFO_FILENAME)), 0, 80) ?: 'Son original';
+                $auteur = $post->user?->full_name;
+                return DB::transaction(function () use ($post, $video, $vignette, $son, $duree, $titre, $auteur) {
+                    $reel = Reel::create([
+                        'user_id' => $post->user_id, 'post_id' => $post->id, 'video_path' => $video, 'thumbnail' => $vignette, 'duration' => max(1, $duree),
+                        'audio_name' => $titre, 'audio_artist' => $auteur, 'allow_remix' => (bool) $post->allow_download,
+                        'allow_duet' => true, 'allow_stitch' => true, 'allow_sound' => true, 'from_post' => true,
+                    ]);
+                    $piste = Sound::create(['user_id' => $post->user_id, 'source_reel_id' => $reel->id, 'audio_path' => $son, 'duration' => $duree, 'title' => $titre, 'artist' => $auteur]);
+                    $reel->forceFill(['sound_id' => $piste->id])->save();
+                    return $reel->fresh();
+                });
+            } catch (\RuntimeException $e) {
+                \Illuminate\Support\Facades\Log::warning('Audio non préparé', ['publication' => $post->id, 'erreur' => $e->getMessage()]);
+                abort(422, 'Cet audio n\'a pas pu être préparé. Réessayez dans un instant.');
+            } finally {
+                foreach (glob($tmp.'/*') ?: [] as $f) @unlink($f);
+                @rmdir($tmp);
+            }
+        });
     }
 
     /**

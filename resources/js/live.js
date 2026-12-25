@@ -139,7 +139,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
         summary: null, ended: false, filterKey: 'none', filters: FILTERS, filtersOk: filtersSupported(), facing: 'user', camPipeline: cameraPipelineSupported(),
         mirror: true, zoom: 1, zoomOpen: false, zoomFlash: false, flipping: false, _pinch: null, dual: false, dualBusy: false, canDual: false,
         recState: 'off', recorder: null, recMode: 'solo', _recBusy: false, _soloSince: 0, _remoteAudio: new Map(), _mixOk: true, _mixWarned: false,
-        cam: null, camTrack: null, countdown: 0, settingsForm: { goal_label: '', goal_amount: '', slow: 0 }, battleForm: { opponents: [], duration: 180 }, comboTotal: 0, giftSide: null,
+        cam: null, camTrack: null, countdown: 0, settingsForm: { goal_label: '', goal_amount: '', slow: 0 }, battleForm: { opponents: [], duration: 120, repeat: true }, comboTotal: 0, giftSide: null,
         // ── navigation ───────────────────────────────────────────────
         navLock: false, touch: null,
 
@@ -275,16 +275,35 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
         async refresh() { const { ok, data } = await api(`/live/${this.id}/snapshot`); if (ok) this.applySnapshot(data); },
 
         setBattle(b) {
-            const was = this.battle;
+            // Le résultat affiché s'efface tout seul (minuterie ci-dessous) : un état sans match ne le coupe pas avant
+            if (!b && this.battle?.status === 'ended') return;
             this.battle = b; this.battleAt = Date.now();
             this.$nextTick(() => this.applyLayout());
-            if (b && b.status === 'ended' && (!was || was.status === 'active')) {
-                if (b.winner_id) confetti(this.$refs.fx, { count: 160, y: 0.3 });
+            // Une manche vient de finir (match arrêté, ou manche suivante en préparation) : confettis une seule fois
+            const fini = b?.status === 'ended' ? b : b?.previous;
+            if (fini && this._fete !== fini.id) { this._fete = fini.id; if (fini.winner_id) confetti(this.$refs.fx, { count: 160, y: 0.3 }); }
+            if (b && b.status === 'ended') {
                 clearTimeout(this._battleHide);
                 this._battleHide = setTimeout(() => { if (this.battle?.status === 'ended') this.battle = null; }, 9000);
             }
         },
-        battleLeft() { return this.battle?.status === 'active' ? Math.max(0, this.battle.seconds_left - Math.floor((this.now - this.battleAt) / 1000)) : 0; },
+        battleElapsed() { return Math.max(0, Math.floor((this.now - this.battleAt) / 1000)); },   // « now » ne bat qu'une fois par seconde
+        battleStartsIn() { return this.battle?.status === 'active' ? Math.max(0, (this.battle.starts_in || 0) - this.battleElapsed()) : 0; },
+        battleLeft() { return this.battle?.status === 'active' ? Math.max(0, Math.min(this.battle.duration, this.battle.seconds_left - this.battleElapsed())) : 0; },
+        battleHeadline() {
+            const b = this.battle; if (!b) return '';
+            if (b.status !== 'active') return trad('VS');
+            const manche = b.auto_repeat || b.round > 1 ? trad('Manche ') + b.round : '';
+            if (this.battleStartsIn() > 0) return manche + trad(' dans ') + this.battleStartsIn() + ' s';
+            return (manche ? manche + ' · ' : '') + this.battleClock();
+        },
+        /** Résultat à montrer : fin du match, ou manche précédente pendant la pause. */
+        battleResult() {
+            const b = this.battle; if (!b) return '';
+            if (b.status === 'ended') return this.battleWinnerName();
+            if (this.battleStartsIn() <= 0 || !b.previous) return '';
+            return b.previous.winner_id ? b.previous.winner_name + trad(' remporte la manche !') : trad('Égalité !');
+        },
         battleClock() { const s = this.battleLeft(); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); },
         battlePct() { const b = this.battle; if (!b) return 50; const t = b.host.score + b.opponent.score; return t ? Math.round((b.host.score / t) * 100) : 50; },
         battleWinnerName() {
@@ -747,8 +766,8 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
         battleForRecording() {
             const b = this.battle;
             if (!b || !['active', 'ended'].includes(b.status)) return null;
-            return { hostName: b.host.name, oppName: b.opponent.name, clock: b.status === 'active' ? this.battleClock() : 'VS', pct: this.battlePct(),
-                hostScore: this.fmt(b.host.score), oppScore: this.fmt(b.opponent.score), result: b.status === 'ended' ? this.battleWinnerName() : '' };
+            return { hostName: b.host.name, oppName: b.opponent.name, clock: b.status === 'active' && this.battleStartsIn() <= 0 ? this.battleClock() : 'VS', pct: this.battlePct(),
+                hostScore: this.fmt(b.host.score), oppScore: this.fmt(b.opponent.score), result: this.battleResult() };
         },
         hostSource() { return this.cam?.canvas || this.$refs.stage?.querySelector(`.lk-tile[data-identity="u${this.hostId}"] video`); },
         async recEvaluate() {
@@ -921,7 +940,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
         battleLeader() { const s = [...this.battleSides].sort((a, b) => (b.score || 0) - (a.score || 0)); return s[0] && s[0].score > (s[1]?.score || 0) ? s[0] : null; },
         async startBattle() {
             if (!this.battleForm.opponents.length) { window.toast?.(trad('Choisissez au moins une personne sur scène.'), 'warning'); return; }
-            try { const b = await window.act(`/live/${this.id}/battle`, 'POST', { opponent_ids: this.battleForm.opponents.map(Number), duration: Number(this.battleForm.duration) }); this.setBattle(b); this.panel = null; } catch {}
+            try { const b = await window.act(`/live/${this.id}/battle`, 'POST', { opponent_ids: this.battleForm.opponents.map(Number), duration: Number(this.battleForm.duration), repeat: !!this.battleForm.repeat }); this.setBattle(b); this.panel = null; } catch {}
         },
         async endBattle() { try { const b = await window.act(`/live/${this.id}/battle/end`, 'POST'); this.setBattle(b); this.panel = null; } catch {} },
 

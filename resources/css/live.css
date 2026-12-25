@@ -568,3 +568,5 @@ button.lv-viewers, button.lv-stat { cursor:pointer; border:0; color:inherit; fon
 
 /* Invité sur scène : sa barre a une ligne de plus (micro, caméra, quitter), la discussion se place au-dessus */
 .lv-root:has(.lv-stage-tools:not([style*="display: none"])) .lv-bottom-left { bottom:calc(env(safe-area-inset-bottom) + 7.4rem + var(--kb, 0px)); }
+/* La discussion reste au-dessus des boutons « Match » et « Demander à rejoindre » */
+.lv-root:has(.lv-joinpill:not([style*="display: none"])) .lv-bottom-left { bottom:calc(env(safe-area-inset-bottom) + 7.4rem + var(--kb, 0px)); }

@@ -206,6 +206,20 @@ class LiveTikTokTest extends TestCase
         $this->actingAs($host)->postJson("/live/{$live->id}/battle", ['opponent_id' => $guest->id])->assertCreated();
         $this->actingAs($host)->postJson("/live/{$live->id}/battle/end")->assertOk()->assertJsonPath('status', 'ended');
         $this->actingAs($host)->postJson("/live/{$live->id}/battle/end")->assertNotFound();
+
+        // Match relancé : à la fin du temps, la manche suivante part toute seule (après une pause), et la victoire est comptée
+        $fan = $this->riche();
+        $this->actingAs($host)->postJson("/live/{$live->id}/battle", ['opponent_id' => $guest->id, 'duration' => 60, 'repeat' => true])->assertCreated()->assertJsonPath('auto_repeat', true);
+        $this->actingAs($fan)->postJson("/live/{$live->id}/badges", ['badge_type' => 'heart', 'to_side' => $guest->id])->assertOk();
+        $this->travel(61)->seconds();
+        $suite = $this->actingAs($fan)->getJson("/live/{$live->id}/snapshot")->assertOk()->json('battle');
+        $this->assertSame([2, 'active', $guest->id], [$suite['round'], $suite['status'], $suite['previous']['winner_id']]);
+        $this->assertSame([0, 1], array_column($suite['sides'], 'wins'));
+        $this->assertGreaterThan(0, $suite['starts_in']);
+        // Arrêt pendant la pause : on revient au dernier résultat, et rien ne repart
+        $this->actingAs($host)->postJson("/live/{$live->id}/battle/end")->assertOk()->assertJsonPath('round', 1)->assertJsonPath('status', 'ended');
+        $this->travel(200)->seconds();
+        $this->assertNull($this->actingAs($fan)->getJson("/live/{$live->id}/snapshot")->json('battle'));
     }
 
     // ── Cœurs ───────────────────────────────────────────────────────────────

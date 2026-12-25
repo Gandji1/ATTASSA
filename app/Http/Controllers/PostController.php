@@ -106,6 +106,10 @@ class PostController extends Controller
         $post->fill(collect($data)->only(['content', 'privacy', 'comments_disabled', 'reactions_disabled', 'allow_download'])->all());
         if ($contentChanged) $post->edited_at = now();
         $post->save();
+        // La fiche créée pour les duos et collages suit aussitôt le choix de l'auteur sur le téléchargement
+        if (array_key_exists('allow_download', $data)) {
+            \App\Models\Reel::where('post_id', $post->id)->where('from_post', true)->update(['allow_remix' => (bool) $post->allow_download]);
+        }
 
         if (array_key_exists('privacy', $data) || array_key_exists('privacy_custom', $data)) {
             $this->postService->syncAudience($post, Auth::user(), $data['privacy_custom'] ?? $post->privacy_custom);

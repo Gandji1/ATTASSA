@@ -40,6 +40,9 @@ class Reel extends Model {
         return $q->visibleTo($viewer)->where('reels.original_reel_id', $original->id);
     }
 
+    /** La « vidéo » a été fabriquée à partir d'une publication audio. */
+    public function isFromAudio(): bool { return str_starts_with((string) $this->video_path, \App\Services\ReelComposer::AUDIO_CARD_DIR); }
+
     public function getVideoUrlAttribute(): string { return media_url($this->video_path) ?? ''; }
     public function getThumbnailUrlAttribute(): ?string { return $this->thumbnail ? media_url($this->thumbnail) : null; }
 

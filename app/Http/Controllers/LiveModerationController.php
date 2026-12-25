@@ -230,6 +230,7 @@ class LiveModerationController extends Controller
             'opponent_ids'  => 'required_without:opponent_id|array|min:1|max:3',   // match à 2 (1 adversaire) ou à 4 (3 adversaires)
             'opponent_ids.*' => 'integer|exists:users,id',
             'duration'      => 'nullable|integer|min:'.$b['min'].'|max:'.$b['max'],
+            'repeat'        => 'nullable|boolean',                                  // relancer automatiquement après chaque manche
         ]);
         $ids = collect($data['opponent_ids'] ?? [$data['opponent_id']])->map(fn ($i) => (int) $i)
             ->unique()->reject(fn ($i) => $i === (int) $live->user_id)->values();
@@ -241,8 +242,9 @@ class LiveModerationController extends Controller
         $opponent = $adversaires->first();
         $battle = LiveBattle::create([
             'live_id' => $live->id, 'opponent_id' => $opponent->id, 'status' => 'active', 'duration_seconds' => $duration,
-            'starts_at' => now(), 'ends_at' => now()->addSeconds($duration),
+            'starts_at' => now(), 'ends_at' => now()->addSeconds($duration), 'auto_repeat' => $request->boolean('repeat'),
         ]);
+        $battle->update(['series_id' => $battle->id]);
         // Un camp par participant : l'hôte d'abord, puis les adversaires (match à 2 ou à 4)
         foreach (collect([$live->user_id])->merge($adversaires->pluck('id')) as $uid) {
             \App\Models\LiveBattleSide::firstOrCreate(['battle_id' => $battle->id, 'user_id' => (int) $uid], ['score' => 0]);
@@ -257,7 +259,13 @@ class LiveModerationController extends Controller
         $this->host($live);
         $battle = $live->battles()->where('status', 'active')->latest('id')->first();
         abort_unless($battle, 404, 'Aucun duel en cours.');
-        $battle->finish();
+        // Arrêt pendant la pause, avant le moindre cadeau : la manche suivante n'a pas eu lieu, on revient au résultat de la dernière
+        $derniere = $battle->startsIn() > 0 && ! $battle->sides()->where('score', '>', 0)->exists()
+            ? $live->battles()->where('series_id', $battle->series_id)->where('id', '<', $battle->id)->latest('id')->first()
+            : null;
+        if ($derniere) { $battle->delete(); $battle = $derniere; }
+        else $battle->finish();
+        $battle->update(['auto_repeat' => false]);
         $payload = $battle->fresh()->payload();
         broadcast(new LiveSignal($live, 'battle', $payload));
         return response()->json($payload);

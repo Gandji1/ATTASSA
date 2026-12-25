@@ -27,7 +27,7 @@ return [
     /** Niveaux de fan : cumul des cadeaux envoyés à un même hôte (XOF). Niveau n = nombre de seuils atteints. */
     'fan_levels' => [100, 1000, 5000, 20000, 100000],
 
-    'battle' => ['min' => 60, 'max' => 600, 'default' => 180],
+    'battle' => ['min' => 60, 'max' => 600, 'default' => 180, 'pause' => 8],   // pause : secondes entre deux manches relancées
 
     'slow_mode_options' => [0, 3, 5, 10, 30, 60],
 

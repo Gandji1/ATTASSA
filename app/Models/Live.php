@@ -119,16 +119,23 @@ class Live extends Model {
         return $this->restrictions()->where('user_id', $user->id)->where('type', $type)->active()->first();
     }
 
-    /** Duel en cours ; s'il est arrivé à échéance, il est clos au passage (et renvoie null). */
+    /**
+     * Duel en cours ; s'il est arrivé à échéance, il est clos au passage. Renvoie alors la manche suivante d'un match relancé
+     * automatiquement, sinon null.
+     */
     public function activeBattle(): ?LiveBattle
     {
         $b = $this->battles()->where('status', 'active')->latest('id')->first();
-        if ($b && $b->isDue()) {
-            $b->finish();
-            broadcast(new \App\Events\LiveSignal($this, 'battle', $b->payload()));
-            return null;
-        }
-        return $b;
+        if (! $b || ! $b->isDue()) return $b;
+
+        // En transaction : deux demandes simultanées ne créent qu'une seule manche suivante, et la seconde la voit.
+        [$clos, $suite] = \Illuminate\Support\Facades\DB::transaction(function () use ($b) {
+            if (! $b->finish()) return [false, null];
+            return [true, $b->nextRound()];
+        });
+        if (! $clos) return $this->battles()->where('status', 'active')->latest('id')->first();
+        broadcast(new \App\Events\LiveSignal($this, 'battle', ($suite ?? $b)->payload()));
+        return $suite;
     }
 
     /** Un invité quitte la scène : son duel éventuel s'arrête. */

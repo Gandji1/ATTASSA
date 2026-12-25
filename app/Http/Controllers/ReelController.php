@@ -125,7 +125,7 @@ class ReelController extends Controller
         if ($request->filled('post')) {
             $post = \App\Models\Post::visibleTo($me)->with('media')->find((int) $request->query('post'));
             if (! $post) return [null, "Cette vidéo n'est plus disponible ou vous n'avez pas le droit de la voir."];
-            if ($post->shared_post_id || ! $post->media->contains('type', 'video')) return [null, "Cette publication ne contient pas de vidéo."];
+            if ($post->shared_post_id || ! ($post->media->contains('type', 'video') || $post->media->contains('type', 'audio'))) return [null, "Cette publication ne contient ni vidéo ni audio."];
             if (! $post->allow_download && $post->user_id !== $me->id) return [null, "L'auteur n'autorise pas la création de vidéos à partir de la sienne."];
             try {
                 return [app(ReelService::class)->adopt($post)->load('user', 'sound'), null];

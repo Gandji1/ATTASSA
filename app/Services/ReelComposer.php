@@ -18,6 +18,8 @@ class ReelComposer
     public const H = 720;
     public const MAX_SECONDS = 180;
     public const STITCH_MAX = 5.0;
+    /** Fichiers « vidéo » fabriqués à partir d'un audio publié (voir audioCard). */
+    public const AUDIO_CARD_DIR = 'reels/audio/';
     public const MAX_OVERLAYS = 10;
     /** Qualités proposées : hauteur de l'image finale. */
     public const QUALITIES = ['hd' => 720, 'fhd' => 1080];
@@ -102,7 +104,7 @@ class ReelComposer
         $ownD = $d; $offset = 0.0;
         if ($d < 0.5) throw new RuntimeException('La vidéo est trop courte.');
         // Fondu au début et à la fin, zoom doux (reels simples, sons et réponses : un duo ou un collage garde son image fixe)
-        $motion = in_array($o['motion'] ?? 'none', self::MOTIONS, true) ? $o['motion'] : 'none';
+        $motion = in_array($o['motion'] ?? 'none', self::MOTIONS, true) ? ($o['motion'] ?? 'none') : 'none';
         if ($motion === 'none' && ! empty($o['kenburns'])) $motion = 'zoom_in';     // ancien réglage « zoom doux »
         if (! in_array($mode, ['duet', 'stitch'], true) && (! empty($o['fade_io']) || $motion !== 'none')) {
             $fx = $tmp.'/fx.mp4';
@@ -375,6 +377,29 @@ class ReelComposer
         array_push($args, '-i', $sound, '-filter_complex', $g, '-map', '0:v:0', '-map', '[a]', '-t', $this->t($d), '-map_metadata', '-1',
             '-c:v', 'copy', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', $out);
         $this->ff->ffmpeg($args);
+    }
+
+    /**
+     * La « vidéo » d'un audio publié : une image fixe (pochette ou dégradé) avec le dessin de son onde, et le son. C'est elle qui
+     * sert d'original aux duos et aux collages. Tout ce qui compte tient au centre : la disposition haut / bas rogne le haut et
+     * le bas. Deux images par seconde suffisent : le fichier reste à peine plus lourd que l'audio (données mobiles).
+     * @param string $audio son AAC déjà vérifié (SoundImporter)  @param ?string $image pochette, facultative
+     */
+    public function audioCard(string $audio, ?string $image, string $still, string $out): void
+    {
+        $wave = '[1:a]aformat=channel_layouts=mono,showwavespic=s=600x150:colors=white:scale=sqrt[w]';
+        if ($image) {
+            $input = ['-i', $image];
+            $g = '[0:v]split[a][b];[a]scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280,boxblur=30:2,eq=brightness=-0.25[bg];'
+               . '[b]scale=440:440:force_original_aspect_ratio=decrease[fg];[bg][fg]overlay=(W-w)/2:340+(440-h)/2[c];'.$wave.';[c][w]overlay=(W-w)/2:800,format=yuvj420p';
+        } else {
+            $input = ['-f', 'lavfi', '-i', 'gradients=s=720x1280:c0=0xF97316:c1=0x8B5CF6:x0=0:y0=0:x1=720:y1=1280:d=1:speed=0.00001'];
+            $g = $wave.';[0:v][w]overlay=(W-w)/2:(H-h)/2,format=yuvj420p';
+        }
+        $this->ff->ffmpeg([...$input, '-i', $audio, '-filter_complex', $g, '-frames:v', '1', '-q:v', '4', $still]);
+        $this->ff->ffmpeg(['-loop', '1', '-framerate', '2', '-i', $still, '-i', $audio, '-map', '0:v:0', '-map', '1:a:0', '-map_metadata', '-1',
+            '-c:v', 'libx264', '-preset', 'veryfast', '-tune', 'stillimage', '-crf', (string) (int) config('media.video.crf'), '-pix_fmt', 'yuv420p', '-r', '2', '-g', '20',
+            '-c:a', 'copy', '-shortest', '-movflags', '+faststart', $out]);
     }
 
     /** Extrait la piste audio d'une vidéo (AAC) ; false si elle n'a pas de son. */
