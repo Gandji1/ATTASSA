@@ -38,6 +38,8 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ### 2026-12-26 — Appels : conversation immédiate au décrochage, haut-parleur, glisser pour répondre
 
+**Fait et déployé** (commit `df6c479`, web/queue/scheduler `running:healthy`, CI verte, 1128 tests).
+
 Retour du propriétaire après ses essais : « ça doit commencer dès qu'on décroche ». Les journaux montraient la liaison
 directe établie environ 4 s après l'entrée de l'appelé dans la salle (et la page `/calls/{id}` rechargée avant).
 
