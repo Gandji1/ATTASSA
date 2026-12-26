@@ -44,6 +44,10 @@ médias vont sur le volume du serveur `/data/attasa/media` (→ `storage/app/pub
 `/data/attasa/prive` s'il refuse. Volumes montés sur web, queue, scheduler. Actif seulement si `MEDIA_DISK=s3` **et** volume
 monté ; 8 Go toujours laissés libres. `php artisan stockage:verifier` dit où partent les envois (lancé au démarrage).
 **Attention** : les fichiers du serveur ne sont sauvegardés nulle part ailleurs — à organiser. Rien supprimé chez Neon.
+Déployé et vérifié : `05ac571` (web, queue, scheduler) puis `6569291` (web, contrôle au démarrage : fichier du serveur
+servi en HTTP 200 et 206). Statuts : `28455b6`. **Reste** : confirmation du propriétaire qu'une vidéo se publie ;
+sauvegarde des fichiers du serveur (second fournisseur, ex. Backblaze B2 ou Cloudflare R2) ; éventuel déménagement des
+anciens fichiers de Neon (sa sortie gratuite est limitée à 5 Go par mois).
 
 ### 2026-12-26 — Statuts : passer d'un statut à l'autre au toucher
 
