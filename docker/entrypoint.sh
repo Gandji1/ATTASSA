@@ -103,6 +103,12 @@ case "$ROLE" in
         prepare_cache
         artisan stockage:verifier >&2 || true
         log "fichiers des membres sur le serveur : $(find storage/app/public -type f | wc -l) ; disque libre : $(df -h --output=avail storage/app/public | tail -1 | tr -d ' ')"
+        # Contrôle après démarrage : un fichier du serveur doit être servi en entier (200) et par morceaux (206, vidéos).
+        ( sleep 12
+          runuser -u www-data -- sh -c 'mkdir -p storage/app/public/preflight && printf contenu-temoin > storage/app/public/preflight/temoin.txt'
+          url=http://127.0.0.1/storage/preflight/temoin.txt
+          log "fichier du serveur vu par le site : HTTP $(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "$url"), par morceaux : HTTP $(curl -s -o /dev/null -w '%{http_code}' --max-time 5 -r 0-3 "$url")"
+        ) &
         log "démarrage de PHP-FPM + nginx"
         exec /usr/bin/supervisord -c /etc/supervisor/conf.d/attasa.conf
         ;;
