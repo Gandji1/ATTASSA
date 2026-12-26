@@ -27,6 +27,8 @@ class ReelsDuoCollageSonTest extends TestCase
         $this->seed(RolesSeeder::class);
         config(['filesystems.media' => 's3']);
         Storage::fake('s3', ['url' => 'https://media.attasabook.test']);
+        Storage::fake('originals');
+        config(['media.video.originals_persistent' => true, 'media.video.originals_min_free' => 0]);
         VideoProcessor::forgetAvailability();
         if (! app(VideoProcessor::class)->available()) $this->markTestSkipped('ffmpeg absent.');
     }
@@ -63,7 +65,7 @@ class ReelsDuoCollageSonTest extends TestCase
     private function probe(string $path): array
     {
         $tmp = tempnam(sys_get_temp_dir(), 'pr');
-        file_put_contents($tmp, Storage::disk('s3')->get($path));
+        file_put_contents($tmp, Storage::disk(Storage::disk('originals')->exists($path) ? 'originals' : 's3')->get($path));
         $i = app(VideoProcessor::class)->probe($tmp); @unlink($tmp);
         return $i;
     }

@@ -51,7 +51,8 @@ class AccountEraser
         $files = [];      // fichiers du disque média
         $private = [];    // fichiers du disque privé (CV)
 
-        DB::transaction(function () use ($user, &$files, &$private) {
+        $origines = [];
+        DB::transaction(function () use ($user, &$files, &$private, &$origines) {
             $id = $user->id;
 
             // ── 1. Pages et groupes : transmission ou suppression ────────────────────────────
@@ -81,7 +82,8 @@ class AccountEraser
 
             // ── 2. Contenus avec fichiers ────────────────────────────────────────────────────
             $postIds = DB::table('posts')->where('user_id', $id)->pluck('id');
-            array_push($files, ...$this->paths(DB::table('post_media')->whereIn('post_id', $postIds)->get(['path', 'thumbnail', 'path_origine'])->flatMap(fn ($m) => [$m->path, $m->thumbnail, $m->path_origine])->all()));
+            array_push($files, ...$this->paths(DB::table('post_media')->whereIn('post_id', $postIds)->get(['path', 'thumbnail'])->flatMap(fn ($m) => [$m->path, $m->thumbnail])->all()));
+            $origines = DB::table('post_media')->whereIn('post_id', $postIds)->pluck('path_origine')->filter()->all();
             array_push($files, ...$this->paths(DB::table('reels')->where('user_id', $id)->get(['video_path', 'thumbnail'])->flatMap(fn ($m) => [$m->video_path, $m->thumbnail])->all()));
             array_push($files, ...$this->paths(DB::table('stories')->where('user_id', $id)->get(['media_path', 'thumbnail'])->flatMap(fn ($m) => [$m->media_path, $m->thumbnail])->all()));
             array_push($files, ...$this->paths(DB::table('comments')->where('user_id', $id)->pluck('attachment')->all()));
@@ -188,6 +190,7 @@ class AccountEraser
         });
 
         // Fichiers : hors transaction, et une erreur de stockage n'annule jamais l'effacement en base.
+        \App\Support\Origines::effacer($origines);
         foreach (array_unique($files) as $path) {
             try { Storage::disk(media_disk())->delete($path); } catch (\Throwable $e) { Log::warning('Suppression de fichier échouée', ['path' => $path, 'error' => $e->getMessage()]); }
         }

@@ -25,6 +25,8 @@ class TraitementVideosTest extends TestCase
         parent::setUp();
         $this->seed(RolesSeeder::class);
         Storage::fake(media_disk());
+        Storage::fake('originals');
+        config(['media.video.originals_persistent' => true, 'media.video.originals_min_free' => 0]);
     }
 
     private function ffmpegDisponible(): bool
@@ -68,7 +70,8 @@ class TraitementVideosTest extends TestCase
         $this->assertSame(480, $m->height);          // version diffusée : petit côté 480
         $this->assertSame(854, $m->width);
         $this->assertNotNull($m->allegee_at);
-        $this->assertTrue($disk->exists($m->path_origine), 'la qualité d\'origine est gardée à part');
+        $this->assertTrue(Storage::disk('originals')->exists($m->path_origine), 'la qualité d\'origine est gardée à part, sur le serveur');
+        $this->assertFalse($disk->exists($m->path_origine), 'et plus dans le stockage en ligne');
         $this->assertArrayNotHasKey('path_origine', $m->toArray());
         $this->assertSame(2, $m->duration);
         $this->assertSame('video/mp4', $m->mime_type);
@@ -178,8 +181,26 @@ class TraitementVideosTest extends TestCase
         $this->assertSame([480, 854], [$m->width, $m->height]);
         $this->assertLessThan($avant / 5, $m->size, 'au moins cinq fois plus légère');
         $this->assertLessThan(600_000, $m->size);
-        $this->assertTrue(Storage::disk(media_disk())->exists($m->path_origine));
+        $this->assertTrue(Storage::disk('originals')->exists($m->path_origine));
         $this->artisan('videos:alleger')->expectsOutputToContain('0 vidéo')->assertSuccessful();
+    }
+
+    public function test_les_copies_d_origine_en_ligne_demenagent_sur_le_disque_du_serveur(): void
+    {
+        $enLigne = Storage::disk(media_disk());
+        $enLigne->put('posts/videos/2026/12/origine/a.mp4', 'qualite-entiere');
+        $enLigne->put('posts/videos/2026/12/diffusee.mp4', 'legere');
+
+        // Sans disque persistant, rien ne bouge (jamais de copie dans un conteneur jetable)
+        config(['media.video.originals_persistent' => false]);
+        $this->artisan('videos:deplacer-origines')->assertSuccessful();
+        $this->assertTrue($enLigne->exists('posts/videos/2026/12/origine/a.mp4'));
+
+        config(['media.video.originals_persistent' => true]);
+        $this->artisan('videos:deplacer-origines')->expectsOutputToContain('1 copie')->assertSuccessful();
+        $this->assertSame('qualite-entiere', Storage::disk('originals')->get('posts/videos/2026/12/origine/a.mp4'));
+        $this->assertFalse($enLigne->exists('posts/videos/2026/12/origine/a.mp4'));
+        $this->assertTrue($enLigne->exists('posts/videos/2026/12/diffusee.mp4'));
     }
 
     public function test_un_fichier_illisible_reste_en_place_sans_erreur(): void

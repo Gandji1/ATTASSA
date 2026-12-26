@@ -97,12 +97,14 @@ class ProcessPostVideoJob implements ShouldQueue
 
                 // La qualité d'origine est mise de côté (sans métadonnées) tant que la version légère est moins bonne
                 clearstatcache();
-                if ($reencodee && config('media.video.keep_original') && ! $media->path_origine && filesize($tmp.'/out.mp4') < filesize($src)) {
+                if ($reencodee && config('media.video.keep_original') && \App\Support\Origines::pret() && ! $media->path_origine && filesize($tmp.'/out.mp4') < filesize($src)) {
                     try {
                         $ext = strtolower(pathinfo($src, PATHINFO_EXTENSION) ?: pathinfo($oldPath, PATHINFO_EXTENSION)) ?: 'mp4';
                         $ff->remux($src, $tmp.'/origine.'.$ext);
                         $copie = $dir.'/origine/'.Str::random(40).'.'.$ext;
-                        $disk->put($copie, file_get_contents($tmp.'/origine.'.$ext));
+                        $flux = fopen($tmp.'/origine.'.$ext, 'r');
+                        \App\Support\Origines::disque()->writeStream($copie, $flux);
+                        if (is_resource($flux)) fclose($flux);
                         $update['path_origine'] = $copie;
                     } catch (Throwable $e) {
                         Log::warning('Copie de la qualité d\'origine impossible', ['media' => $media->id, 'erreur' => $e->getMessage()]);

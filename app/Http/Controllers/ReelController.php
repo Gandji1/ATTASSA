@@ -418,7 +418,7 @@ class ReelController extends Controller
             $post = $reel->post;
             // La copie en qualité d'origine de la vidéo disparaît avec le reel
             $origines = $post ? $post->media()->where('path', $reel->video_path)->pluck('path_origine')->filter()->all() : [];
-            if ($origines) Storage::disk(media_disk())->delete($origines);
+            \App\Support\Origines::effacer($origines);
             // Le son original d'un reel que plus personne n'utilise disparaît avec lui (sinon il reste, avec ses utilisations)
             $own = Sound::where('source_reel_id', $reel->id)->first();
             if ($own && ! Reel::where('sound_id', $own->id)->where('id', '!=', $reel->id)->exists()) $orphan = $own;

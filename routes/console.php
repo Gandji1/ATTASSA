@@ -52,6 +52,8 @@ Schedule::command('feed:rank')->everyFiveMinutes()->name('classement-fil')->with
 Schedule::command('lives:replays-entretien')->everyFiveMinutes()->name('rediffusions-entretien')->withoutOverlapping()->onOneServer();
 // Vidéos publiées avant la version légère : recodées quelques-unes à la fois (file « media »)
 Schedule::command('videos:alleger --lot=3')->everyFiveMinutes()->name('videos-allegees')->withoutOverlapping()->onOneServer();
+// Copies « qualité d'origine » encore en ligne : déplacées sur le disque du serveur (ne fait rien ensuite)
+Schedule::command('videos:deplacer-origines')->everyFiveMinutes()->name('origines-sur-serveur')->withoutOverlapping(120)->onOneServer();
 Schedule::command('calls:expire')->everyMinute()->name('appels-manques')->withoutOverlapping()->onOneServer();
 
 // Abonnements de pages : renouvellement des échéances du jour, expiration des autres (chaque jour à 3 h)

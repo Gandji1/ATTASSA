@@ -36,6 +36,15 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2026-12-26 (suite) — Place libérée dans le stockage des médias
+
+Les copies « qualité d'origine » (1,3 Go, jamais diffusées) quittent Neon pour le **disque du serveur** :
+`/data/attasa/originals`, monté dans web, file d'attente et planificateur (Coolify > Storages, montage de dossier),
+disque Laravel `originals`. Commande `videos:deplacer-origines` (toutes les 5 min, vérifie taille et empreinte avant
+de retirer le fichier en ligne). Sans ce montage, plus aucune copie d'origine n'est gardée. Ces copies ne sont pas
+sauvegardées ailleurs. La limite réelle de Neon reste inexpliquée (refus vers 2 Go, 5 Go annoncés) : l'offre Launch
+reste la solution durable, à la charge du propriétaire.
+
 ### 2026-12-26 — « Erreur serveur » à la publication : stockage des médias plein (commit a56ccc5)
 
 **Cause** : Neon Object Storage (offre gratuite, projet « attasa ») refuse les gros envois : `QuotaExceeded: The account

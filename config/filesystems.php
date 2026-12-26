@@ -23,6 +23,13 @@ return [
             'visibility' => 'public',
             'throw'      => false,
         ],
+        // Copies « qualité d'origine » des vidéos (jamais servies) : volume du serveur, monté ici par Coolify
+        'originals' => [
+            'driver' => 'local',
+            'root'   => storage_path('app/originals'),
+            'throw'  => true,
+        ],
+
         's3' => [
             'driver'                  => 's3',
             'key'                     => env('AWS_ACCESS_KEY_ID'),
