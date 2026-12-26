@@ -2613,6 +2613,8 @@ Alpine.data('storyViewer', (stories) => ({
     startTimer() {
         clearInterval(this._timer);
         this.progress = 0;
+        this.playing = true;          // un statut qu'on vient d'ouvrir n'est jamais en pause
+        this.replyText = '';
         // Vidéo : la durée réelle (bornée à 30–90 s) remplace les 30 s par défaut dès qu'elle est connue (@loadedmetadata)
         this.curDur = this.duration;
         const step = 50;
@@ -2642,8 +2644,53 @@ Alpine.data('storyViewer', (stories) => ({
     },
 
     prev() {
-        if (this.storyIdx > 0) { this.storyIdx--; this.startTimer(); }
-        else if (this.groupIdx > 0) { this.groupIdx--; this.storyIdx = 0; this.startTimer(); }
+        if (this.storyIdx > 0) { this.storyIdx--; }
+        else if (this.groupIdx > 0) { this.groupIdx--; this.storyIdx = this.group.stories.length - 1; }
+        else if (this.$refs.videoEl) { this.$refs.videoEl.currentTime = 0; }   // tout premier statut : on le revoit
+        this.startTimer();
+    },
+
+    /* Personne suivante / précédente (glissement horizontal) */
+    nextGroup() {
+        if (this.groupIdx >= this.stories.length - 1) return this.close();
+        this.groupIdx++; this.storyIdx = 0; this.startTimer();
+    },
+
+    prevGroup() {
+        if (this.groupIdx > 0) this.groupIdx--;
+        this.storyIdx = 0; this.startTimer();
+    },
+
+    /* Gestes sur l'image : toucher à gauche / à droite, garder le doigt (pause), glisser, tirer vers le bas (fermer) */
+    _appui: null,
+
+    appui(e) {
+        if (e.button > 0 || e.target.closest('a,button,input')) return;
+        const champ = document.activeElement;
+        if (champ?.matches?.('input,textarea')) { champ.blur(); return; }   // en train de répondre : on range le clavier
+        const a = { x: e.clientX, y: e.clientY, zone: e.currentTarget, lecture: this.playing, long: false };
+        a.minuteur = setTimeout(() => { a.long = true; this.playing = false; }, 250);
+        this._appui = a;
+    },
+
+    relache(e) {
+        const a = this._appui;
+        if (!a) return;
+        this.annuleAppui();
+        const dx = e.clientX - a.x, dy = e.clientY - a.y;
+        if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) return dx < 0 ? this.nextGroup() : this.prevGroup();
+        if (dy > 80 && dy > Math.abs(dx)) return this.close();
+        if (a.long || Math.abs(dx) > 12 || Math.abs(dy) > 12) return;
+        const r = a.zone.getBoundingClientRect();
+        return e.clientX - r.left < r.width / 3 ? this.prev() : this.next();
+    },
+
+    annuleAppui() {
+        const a = this._appui;
+        if (!a) return;
+        clearTimeout(a.minuteur);
+        if (a.long) this.playing = a.lecture;
+        this._appui = null;
     },
 
     togglePause() {

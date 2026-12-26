@@ -49,7 +49,8 @@
             </div>
 
             {{-- Média --}}
-            <div class="flex-1 relative overflow-hidden rounded-2xl" style="background:#000">
+            <div class="flex-1 relative overflow-hidden rounded-2xl story-zone" style="background:#000" data-story-zone
+                 @pointerdown="appui($event)" @pointerup="relache($event)" @pointercancel="annuleAppui()" @contextmenu.prevent>
                 {{-- La vidéo n'existe dans la page que lorsque le lecteur est OUVERT par un clic : jamais de son au chargement du fil --}}
                 <template x-if="isOpen && story?.type==='video' && story?.media_url">
                     {{-- « loop » : une vidéo plus courte que 30 s se répète jusqu'à la durée d'affichage du statut (30 à 90 s) --}}
@@ -105,18 +106,18 @@
             </div>
 
             {{-- Navigation précédent --}}
-            <div class="story-nav prev" @click="prev()" x-show="!isFirst">
+            <button type="button" class="story-nav prev" @click="prev()" x-show="!isFirst" aria-label="{{ __('Statut précédent') }}">
                 <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
                 </svg>
-            </div>
+            </button>
 
             {{-- Navigation suivant --}}
-            <div class="story-nav next" @click="next()" x-show="!isLast">
+            <button type="button" class="story-nav next" @click="next()" x-show="!isLast" aria-label="{{ __('Statut suivant') }}">
                 <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
                 </svg>
-            </div>
+            </button>
 
         </div>
     </div>

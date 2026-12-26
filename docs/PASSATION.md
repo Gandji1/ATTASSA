@@ -36,6 +36,15 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2026-12-26 — Statuts : passer d'un statut à l'autre au toucher
+
+Toucher à droite = suivant, à gauche (premier tiers) = précédent, doigt maintenu = pause, glisser = personne suivante ou
+précédente, tirer vers le bas = fermer. Les flèches n'avaient aucun style (`.story-nav`), d'où l'impression qu'on ne
+pouvait pas naviguer. Vérifié au navigateur en mode tactile.
+
+**Stockage (réponse en attente du propriétaire)** : la base est déjà sur Coolify (PostgreSQL) ; seuls les fichiers
+sont sur Neon. Proposition : débordement automatique des nouveaux fichiers vers un second espace quand Neon refuse.
+
 ### 2026-12-26 (suite) — Fil : les publications virales remontent
 
 `EngagementRanker` : deux files entrelacées, **tendances** (positions 1, 3, 5…) et **nouveautés** (2, 4, 6…), dans le

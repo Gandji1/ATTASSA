@@ -1310,6 +1310,17 @@
   background: rgba(0,0,0,.95);
   display: flex; align-items: center; justify-content: center;
 }
+/* Toucher l'image passe d'un statut à l'autre : le navigateur ne doit ni faire défiler ni sélectionner */
+.story-zone { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: pointer; }
+.story-zone img, .story-zone video { -webkit-user-drag: none; }
+.story-nav {
+  position: absolute; top: 50%; z-index: 20; transform: translateY(-50%);
+  width: 2.25rem; height: 2.25rem; border-radius: 9999px;
+  display: flex; align-items: center; justify-content: center;
+  color: #fff; background: rgba(0,0,0,.35); cursor: pointer;
+}
+.story-nav.prev { left: .4rem; }
+.story-nav.next { right: .4rem; }
 
 /* ── TOAST ── */
 .toast-container {
