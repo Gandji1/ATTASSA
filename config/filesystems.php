@@ -15,6 +15,13 @@ return [
     // Place à toujours laisser libre sur le serveur (la base de données est sur la même machine).
     'volume_place_minimale' => (int) env('VOLUME_PLACE_MINIMALE', 8_000_000_000),
 
+    // Décharge de Neon vers le serveur quand Neon est plein (stockage:decharger, toutes les heures).
+    'decharge' => [
+        'attente_heures' => (int) env('DECHARGE_ATTENTE_HEURES', 48),          // copie vérifiée → suppression chez Neon
+        'lot_octets'     => (int) env('DECHARGE_LOT_OCTETS', 500_000_000),
+        'neon_plein'     => env('DECHARGE_NEON_PLEIN'),                        // null : détecté ; true/false : imposé
+    ],
+
     'disks' => [
         'local' => [
             'driver' => 'local',

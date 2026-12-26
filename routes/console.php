@@ -54,6 +54,9 @@ Schedule::command('lives:replays-entretien')->everyFiveMinutes()->name('rediffus
 Schedule::command('videos:alleger --lot=3')->everyFiveMinutes()->name('videos-allegees')->withoutOverlapping()->onOneServer();
 // Copies « qualité d'origine » encore en ligne : déplacées sur le disque du serveur (ne fait rien ensuite)
 Schedule::command('videos:deplacer-origines')->everyFiveMinutes()->name('origines-sur-serveur')->withoutOverlapping(120)->onOneServer();
+
+// Neon plein : ses fichiers les plus anciens rejoignent le serveur (voir DechargerNeon)
+Schedule::command('stockage:decharger')->hourlyAt(23)->name('decharge-neon')->withoutOverlapping(180)->onOneServer();
 Schedule::command('calls:expire')->everyMinute()->name('appels-manques')->withoutOverlapping()->onOneServer();
 
 // Abonnements de pages : renouvellement des échéances du jour, expiration des autres (chaque jour à 3 h)

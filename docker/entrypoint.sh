@@ -131,6 +131,7 @@ case "$ROLE" in
         ;;
     scheduler)
         prepare_cache
+        artisan stockage:decharger >&2 || true
         log "démarrage du planificateur"
         exec runuser -u www-data -- php artisan schedule:work --no-interaction
         ;;

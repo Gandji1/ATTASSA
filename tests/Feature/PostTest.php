@@ -222,4 +222,36 @@ class PostTest extends TestCase
         \Illuminate\Support\Facades\Storage::disk('s3')->assertMissing('posts/ancienne.jpg');
         \Illuminate\Support\Facades\File::deleteDirectory($dossier);
     }
+
+    public function test_neon_plein_ses_fichiers_rejoignent_le_serveur_et_ne_sont_retires_qu_apres_le_delai(): void
+    {
+        $dossier = sys_get_temp_dir().'/attasa-decharge-'.uniqid();
+        $neon = Storage::fake('s3', ['url' => 'https://en-ligne.test']);
+        $neon->put('avatars/a.jpg', 'photo');
+        config(['filesystems.media' => 's3', 'filesystems.volume_serveur' => true, 'filesystems.volume_place_minimale' => 0,
+            'filesystems.disks.medias.racine' => $dossier, 'filesystems.decharge.neon_plein' => false, 'app.url' => 'https://site.test']);
+        Storage::forgetDisk('medias');
+        $membre = $this->membre();
+        \Illuminate\Support\Facades\DB::table('notifications')->insert(['id' => (string) \Illuminate\Support\Str::uuid(), 'type' => 'x',
+            'notifiable_type' => User::class, 'notifiable_id' => $membre->id,
+            'data' => json_encode(['sender_avatar' => 'https://en-ligne.test/avatars/a.jpg']), 'created_at' => now(), 'updated_at' => now()]);
+
+        // Neon accepte : on ne touche à rien
+        $this->artisan('stockage:decharger')->assertSuccessful();
+        $this->assertFileDoesNotExist("$dossier/avatars/a.jpg");
+
+        // Neon plein : copie, mais rien n'est supprimé avant le délai
+        config(['filesystems.decharge.neon_plein' => true]);
+        $this->artisan('stockage:decharger')->assertSuccessful();
+        $this->assertSame('photo', file_get_contents("$dossier/avatars/a.jpg"));
+        $neon->assertExists('avatars/a.jpg');
+
+        $this->travel(49)->hours();
+        $this->artisan('stockage:decharger')->assertSuccessful();
+        $neon->assertMissing('avatars/a.jpg');
+        $this->assertStringContainsString('/storage/avatars/a.jpg', media_url('avatars/a.jpg'));
+        $data = json_decode(\Illuminate\Support\Facades\DB::table('notifications')->value('data'), true);
+        $this->assertSame('https://site.test/storage/avatars/a.jpg', $data['sender_avatar']);
+        \Illuminate\Support\Facades\File::deleteDirectory($dossier);
+    }
 }
