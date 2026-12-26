@@ -36,6 +36,26 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2026-12-26 — Appels façon WhatsApp en liaison directe ; « Vu par » et repartage des statuts
+
+**Fait et déployé** (commit `ab772ad`, web/queue/scheduler `running:healthy`, CI verte, migration `2027_02_14` appliquée) :
+- Appel à deux en **liaison directe** (WebRTC, STUN Google/Cloudflare), signalisation par le canal de données LiveKit ; le
+  serveur LiveKit porte le son dès la première seconde et reste le secours. Coupure possible : `APPEL_DIRECT=false`.
+  Groupes et salons : inchangés (LiveKit). Module : `resources/js/appel.js`.
+- Filtre micro RNNoise retiré (délai, saccades) : traitements natifs de l'appareil.
+- Écran d'appel façon WhatsApp (soi en grand pendant la sonnerie, puis l'autre ; toucher la petite fenêtre échange) ;
+  appel entrant plein écran.
+- Statuts : panneau « Vu par N » (+ repère sur « Ma story »), « Repartager dans mon statut » (case à la publication,
+  statuts publics seulement, mention « Repartagé de … », supprimé avec l'original). Le fichier n'est pas recopié.
+
+**Pas vérifié** : aucun essai sur de vrais téléphones ni réseaux mobiles (essais : deux navigateurs, caméra et micro
+simulés). Le son au haut-parleur/écouteur n'est pas réglable depuis le web.
+
+**Par où commencer** : après de vrais appels, lire les journaux d'`attasa-web` (`[appel] n°… voie=direct|relais
+aller-retour=…ms`). Si beaucoup d'appels restent en `relais` (opérateurs mobiles qui bloquent la liaison directe), il faudra
+un serveur relais plus proche des utilisateurs (le serveur actuel n'a pas de TURN et son aller-retour médian mesuré était
+d'environ 150 ms) : décision de coût à prendre avec le propriétaire.
+
 ### 2026-12-26 — Messagerie façon WhatsApp ; vidéo republiée visible
 
 **Messagerie** (`resources/js/messagerie.js`, `resources/views/messages/`, `App\Services\Messaging\Messagerie`,
