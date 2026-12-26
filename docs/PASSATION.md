@@ -50,6 +50,10 @@ Vérifié au navigateur (mobile et ordinateur) ; **pas encore essayé sur un vra
 `post-media`, commun à la carte) ; même chose dans les statuts. Les droits sur l'original sont vérifiés dans la carte
 (groupes, hashtags, favoris, visiteurs compris) ; `/posts/saved` filtre aussi les publications devenues privées.
 
+Déployé et vérifié : `6dfa032` (web, queue, scheduler `running:healthy`, migration passée, CI verte ; Reverb inchangé).
+**Reste** : essai par le propriétaire sur son téléphone (messagerie, republication d'une vidéo) ; sauvegarde des fichiers
+du serveur (voir l'entrée ci-dessous).
+
 ### 2026-12-26 — Publication bloquée (Neon plein) : les fichiers passent sur le serveur
 
 Neon refusait tout nouveau fichier (`QuotaExceeded`). Disques hybrides (`App\Support\DisqueHybride`) : les **nouveaux**
