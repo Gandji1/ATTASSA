@@ -36,6 +36,20 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2026-12-26 — « Erreur serveur » à la publication : stockage des médias plein (commit a56ccc5)
+
+**Cause** : Neon Object Storage (offre gratuite, projet « attasa ») refuse les gros envois : `QuotaExceeded: The account
+storage quota has been exceeded` (journaux web depuis le 25/12 à 22h21). Environ 1,9 Go visibles dans `attasa-media`,
+dont 1,3 Go de copies `posts/videos/*/origine/` (61 fichiers, jamais affichés). De petits fichiers passent encore.
+
+**Fait** : publication en tout ou rien, message clair (503), anciennes images gardées si l'envoi échoue, publications
+vides retirées (suppression douce).
+
+**Reste, et c'est le propriétaire qui décide** : passer Neon en offre Launch (Billing > Change plan, organisation
+GANDJI), ou autoriser la suppression définitive des copies « origine » et `VIDEO_KEEP_ORIGINAL=false`. **Tant que ce
+n'est pas fait, l'envoi de vidéos reste refusé.** Ne rien supprimer sans son accord. À surveiller ensuite : l'offre
+gratuite limite aussi la sortie de données à 5 Go par mois (les médias sont servis depuis Neon).
+
 ### 2026-12-25 — Studio : barre de découpe rétablie (commit 8154725)
 
 Régression de l'entrée précédente : avec plusieurs morceaux, `partials/trim-bar` était masquée et remplacée par deux
