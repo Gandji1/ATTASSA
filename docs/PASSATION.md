@@ -47,6 +47,10 @@ proposée aux inconnus 30 jours. Réglages : `config/feed.php` (`viral_*`, `seen
 Vérifié en production le 26/12 : 63 copies (1,3 Go) sur le serveur, 60 Go libres. Correctif : le « déjà vu » lit le
 type `post` de `content_views`. Piège : la CI rejoue les tests sous MariaDB (présente sur le poste, à lancer avec
 `DB_CONNECTION=mysql` et un `APP_KEY`) ; pas de barre oblique inverse dans le SQL brut.
+Déployé et vérifié : `cf98383` (copies), `6ff9057` puis `51b34ec` (classement) ; CI au vert, aucune erreur 500, 64 copies
+sur le serveur. **Reste** : retour du propriétaire sur un vrai téléphone (ordre du fil, publication) ; offre Neon payante
+conseillée (place en ligne limitée) ; les copies d'origine ne sont sauvegardées nulle part ailleurs. Une virale n'est
+proposée aux inconnus que 30 jours (`FEED_VIRAL_DAYS`).
 
 ### 2026-12-26 (suite) — Place libérée dans le stockage des médias
 
