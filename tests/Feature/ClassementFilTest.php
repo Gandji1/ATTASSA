@@ -80,10 +80,10 @@ class ClassementFilTest extends TestCase
 
         $this->assertSame([$virale->id, $neuves[2], $inconnue->id, $neuves[1], $neuves[0]], $this->ids($moi));
 
-        // Vue il y a plus de dix minutes : à la visite suivante elle cède la première place
+        // Vue (comme le navigateur l'enregistre) il y a plus de dix minutes : à la visite suivante elle cède la première place
         \Illuminate\Support\Facades\DB::table('content_views')->delete();
-        \Illuminate\Support\Facades\DB::table('content_views')->insert(['viewable_type' => Post::class, 'viewable_id' => $virale->id, 'user_id' => $moi->id,
-            'view_date' => now()->toDateString(), 'created_at' => now()->subHour()]);
+        $this->actingAs($moi)->postJson("/posts/{$virale->id}/view")->assertOk();
+        $this->travel(20)->minutes();
         $ids = $this->ids($moi);
         $this->assertSame($inconnue->id, $ids[0]);
         $this->assertContains($virale->id, $ids, 'Elle recule mais ne disparaît pas');

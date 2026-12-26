@@ -42,7 +42,7 @@ class ReelController extends Controller
                 age: 'GREATEST('.\App\Support\Sql::ageHours('reels.created_at').', 0)',
                 circle: 'reels.user_id IN ('.($feed->friendIds($me)->merge($feed->followingIds($me))->unique()->map(fn ($i) => (int) $i)->implode(',') ?: '0').')',
                 top: 'reels.user_id = '.(int) $me->id.' AND '.\App\Support\Sql::ageHours('reels.created_at').' < 1',
-                seen: $ranker::seenSql(\App\Models\Post::class, 'reels.post_id', $me->id),
+                seen: $ranker::seenSql('reels.post_id', $me->id),
                 id: 'reels.id',
             ))->orderByDesc('reels.id');
         } else {

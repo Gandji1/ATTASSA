@@ -116,23 +116,25 @@ class EngagementRanker
         $circle = $circleIds ? implode(',', array_map('intval', $circleIds)) : '0';
         $me = (int) $meId;
         $age = 'GREATEST('.Sql::ageHours('COALESCE(posts.published_at, posts.created_at)').', 0)';
+        // Nom de classe mis entre guillemets par le moteur : MariaDB interpréterait les barres obliques inverses
+        $profil = \Illuminate\Support\Facades\DB::connection()->getPdo()->quote(\App\Models\User::class);
         return self::orderSql(
             hot: 'posts.hot_score',
             age: $age,
-            circle: "posts.user_id = $me OR posts.user_id IN ($circle) OR posts.postable_type <> 'App\\Models\\User'",
+            circle: "posts.user_id = $me OR posts.user_id IN ($circle) OR posts.postable_type <> $profil",
             // En tête : ma publication toute fraîche, et les mises à la une (@public / @tous) tant qu'elles durent
             top: "(posts.user_id = $me AND $age < 1) OR (posts.featured_until IS NOT NULL AND posts.featured_until > '".now()->toDateTimeString()."')",
-            seen: self::seenSql(\App\Models\Post::class, 'posts.id', $me),
+            seen: self::seenSql('posts.id', $me),
             id: 'posts.id',
         );
     }
 
     /** « J'ai déjà vu » : vu il y a plus de quelques minutes (les pages d'une même visite gardent ainsi le même ordre). */
-    public static function seenSql(string $type, string $id, int $meId): string
+    public static function seenSql(string $id, int $meId): string
     {
         if (! $meId) return '1 = 0';
         $avant = now()->subMinutes((int) config('feed.seen_after_minutes', 10))->toDateTimeString();
-        return "EXISTS (SELECT 1 FROM content_views v WHERE v.viewable_type = '{$type}' AND v.viewable_id = {$id} AND v.user_id = ".(int) $meId." AND v.created_at < '{$avant}')";
+        return "EXISTS (SELECT 1 FROM content_views v WHERE v.viewable_type = 'post' AND v.viewable_id = {$id} AND v.user_id = ".(int) $meId." AND v.created_at < '{$avant}')";
     }
 
     /**

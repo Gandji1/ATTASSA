@@ -44,6 +44,9 @@ réactions (cœur, rire et « waouh » pèsent plus), personnes qui commentent, 
 enregistrements, élan des 6 h ; les gestes de l'auteur ne comptent plus. Déjà vu depuis 10 min : recule. Virale publique :
 proposée aux inconnus 30 jours. Réglages : `config/feed.php` (`viral_*`, `seen_after_minutes`). Migration additive
 `content_views.created_at`. Le démarrage du service web journalise le nombre de copies d'origine sur le serveur.
+Vérifié en production le 26/12 : 63 copies (1,3 Go) sur le serveur, 60 Go libres. Correctif : le « déjà vu » lit le
+type `post` de `content_views`. Piège : la CI rejoue les tests sous MariaDB (présente sur le poste, à lancer avec
+`DB_CONNECTION=mysql` et un `APP_KEY`) ; pas de barre oblique inverse dans le SQL brut.
 
 ### 2026-12-26 (suite) — Place libérée dans le stockage des médias
 
