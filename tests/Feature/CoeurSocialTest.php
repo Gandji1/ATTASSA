@@ -362,6 +362,32 @@ class CoeurSocialTest extends TestCase
         $this->actingAs($c)->get("/posts/{$partage->id}")->assertOk()->assertSee('n&#039;est plus disponible', false)->assertDontSee($original->content);
     }
 
+    public function test_republier_une_video_montre_la_video_avec_son_auteur(): void
+    {
+        $a = $this->membre(); $b = $this->membre();
+        $original = $this->publier($a, 'public', ['content' => 'Ma danse']);
+        $original->media()->create(['type' => 'video', 'path' => 'posts/danse.mp4', 'original_name' => 'danse.mp4', 'mime_type' => 'video/mp4', 'size' => 10]);
+        $this->actingAs($b)->postJson("/posts/{$original->id}/share", ['privacy' => 'public'])->assertCreated();
+        $partage = Post::where('shared_post_id', $original->id)->firstOrFail();
+
+        $this->actingAs($b)->get("/posts/{$partage->id}")->assertOk()
+            ->assertSee('data-publication-partagee', false)->assertSee('<video', false)->assertSee('posts/danse.mp4', false)
+            ->assertSee($a->full_name)->assertSee('Ma danse');
+
+        // Dans une story aussi, la vidéo reste une vidéo
+        $this->actingAs($b)->postJson('/stories', ['type' => 'text', 'shared_post_id' => $original->id])->assertCreated();
+        $carte = \App\Models\Story::where('shared_post_id', $original->id)->firstOrFail()->shared;
+        $this->assertStringContainsString('danse.mp4', $carte['video']);
+        $this->assertNull($carte['image']);
+
+        // Original redevenu privé : la vidéo disparaît aussi des écrans qui ne passent pas par le fil (favoris)
+        $c = $this->membre();
+        \App\Models\SavedPost::create(['user_id' => $c->id, 'post_id' => $partage->id]);
+        $this->actingAs($c)->get(route('feed.saved'))->assertOk()->assertSee('posts/danse.mp4', false);
+        $original->update(['privacy' => 'only_me']);
+        $this->actingAs($c)->get(route('feed.saved'))->assertOk()->assertDontSee('posts/danse.mp4', false)->assertSee('data-publication-partagee', false);
+    }
+
     // ───────────────────────── Commentaires ─────────────────────────
 
     public function test_commentaires_reponses_edition_suppression(): void

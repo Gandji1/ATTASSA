@@ -432,7 +432,7 @@ $navLinks = [
         </div>
         @endif
 
-        @include('partials.announcements')
+        @unless(View::hasSection('plein_ecran')) @include('partials.announcements') @endunless
 
         @include('partials.retour')
 
@@ -487,7 +487,7 @@ $navLinks = [
 @include('partials.cookie-consent')
 @include('partials.pwa')
 @auth @include('partials.push-prompt') @endauth
-@auth @include('partials.economie-prompt') @endauth
+@auth @unless(View::hasSection('plein_ecran')) @include('partials.economie-prompt') @endunless @endauth
 @auth @include('partials.post-stats-modal') @include('partials.viewers-panel') @endauth
 
 {{-- Stacks globaux --}}

@@ -405,7 +405,11 @@ class AnniversairesSectionsPixelsTest extends TestCase
         $this->assertNull($m->content);
         $this->assertNull($m->attachment);
         Storage::disk(media_disk())->assertMissing('messages/2025/01/fichier.pdf');
-        $this->assertCount(0, $this->actingAs($b)->getJson("/messages/{$c->id}/messages")->json('data'));
+        // Il reste la mention « Ce message a été supprimé », sans rien du contenu
+        $vu = $this->actingAs($b)->getJson("/messages/{$c->id}/messages")->json('data');
+        $this->assertTrue($vu[0]['is_deleted_for_all']);
+        $this->assertNull($vu[0]['content']);
+        $this->assertNull($vu[0]['attachment_url']);
     }
 
     public function test_un_etranger_ne_peut_supprimer_aucun_message(): void

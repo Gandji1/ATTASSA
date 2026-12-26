@@ -16,7 +16,7 @@ export function registerClavier() {
         const cache = Math.round(window.innerHeight - vv.height - vv.offsetTop);
         const hauteur = estChamp(champ) && cache > 80 ? cache : 0;
         document.documentElement.style.setProperty('--kb', hauteur + 'px');
-        if (hauteur && hauteur !== avant && ! champ.closest('.lv-actions')) champ.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        if (hauteur && hauteur !== avant && ! champ.closest('.lv-actions, .wa')) champ.scrollIntoView({ block: 'center', behavior: 'smooth' });
         avant = hauteur;
     };
 

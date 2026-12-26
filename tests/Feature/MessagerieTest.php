@@ -145,4 +145,76 @@ class MessagerieTest extends TestCase
         $this->actingAs($a)->putJson('/settings/privacy', ['show_read_receipts' => '0'])->assertOk();
         $this->assertFalse($a->fresh()->show_read_receipts);
     }
+
+    /** Traçabilité façon messagerie instantanée : envoyé, distribué, lu, ouvert, modifié. */
+    public function test_les_messages_sont_tracables_de_bout_en_bout(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake(media_disk());
+        \Illuminate\Support\Facades\Storage::fake(private_disk());
+        [$a, $b, $c] = $this->duo();
+
+        // Un envoi répété après une coupure ne crée pas de doublon
+        $id = $this->actingAs($a)->postJson('/messages', ['conversation_id' => $c->id, 'content' => 'Bonjour', 'client_id' => 'abc'])->assertCreated()->json('id');
+        $this->actingAs($a)->postJson('/messages', ['conversation_id' => $c->id, 'content' => 'Bonjour', 'client_id' => 'abc'])->assertOk()->assertJsonPath('id', $id);
+        $this->assertSame(1, $c->messages()->count());
+
+        // Distribué dès que l'appareil du destinataire relève ses messages, lu à l'ouverture
+        $this->actingAs($a)->getJson("/message/{$id}/info")->assertOk()->assertJsonPath('recipients.0.delivered_at', null);
+        $this->actingAs($b)->getJson('/messages/unread-count')->assertOk()->assertJsonPath('count', 1);
+        $info = $this->actingAs($a)->getJson("/message/{$id}/info")->json('recipients.0');
+        $this->assertNotNull($info['delivered_at']);
+        $this->assertNull($info['read_at']);
+        $this->actingAs($b)->postJson("/messages/{$c->id}/read")->assertOk();
+        $this->assertNotNull($this->actingAs($a)->getJson("/message/{$id}/info")->json('recipients.0.read_at'));
+        $this->actingAs($b)->getJson("/message/{$id}/info")->assertForbidden();   // réservé à l'auteur
+
+        // Modifier : son propre message, pendant 15 minutes
+        $this->actingAs($b)->putJson("/message/{$id}", ['content' => 'Piraté'])->assertForbidden();
+        $this->actingAs($a)->putJson("/message/{$id}", ['content' => 'Bonsoir'])->assertOk()->assertJsonPath('content', 'Bonsoir');
+        $this->assertNotNull(Message::find($id)->edited_at);
+        $this->travel(20)->minutes();
+        $this->actingAs($a)->putJson("/message/{$id}", ['content' => 'Trop tard'])->assertStatus(422);
+
+        // Message important, puis sa page
+        $this->actingAs($b)->postJson("/message/{$id}/star")->assertOk()->assertJsonPath('starred', true);
+        $this->actingAs($b)->get('/messages/importants')->assertOk()->assertSee('Bonsoir');
+
+        // Photo à vue unique : une seule ouverture, et le fichier disparaît
+        $unique = $this->actingAs($a)->postJson('/messages', ['conversation_id' => $c->id, 'view_once' => 1,
+            'attachments' => [\Illuminate\Http\UploadedFile::fake()->image('secret.jpg')]])->assertCreated();
+        $this->assertNull($unique->json('attachment_url'));
+        $this->assertArrayNotHasKey('path', $unique->json('meta'));
+        $u = Message::find($unique->json('id'));
+        $this->actingAs($a)->post("/message/{$u->id}/vue-unique")->assertForbidden();
+        $this->actingAs($b)->post("/message/{$u->id}/vue-unique")->assertOk();
+        $this->actingAs($b)->post("/message/{$u->id}/vue-unique")->assertStatus(410);
+        \Illuminate\Support\Facades\Storage::disk(private_disk())->assertMissing($u->meta['path']);
+    }
+
+    public function test_sondage_reglages_de_discussion_et_journal_des_appels(): void
+    {
+        [$a, $b, $c] = $this->duo();
+        $id = $this->actingAs($a)->postJson('/messages', ['conversation_id' => $c->id, 'kind' => 'poll', 'poll_question' => 'On mange quoi ?', 'poll_options' => ['Riz', 'Igname']])->assertCreated()->json('id');
+        $this->actingAs($b)->postJson("/message/{$id}/vote", ['options' => [1]])->assertOk()->assertJsonPath('poll_votes.0.option', 1);
+        $this->actingAs($b)->postJson("/message/{$id}/vote", ['options' => [0, 1]])->assertStatus(422);   // une seule réponse
+
+        // Sourdine, épingle, effacement : ne concernent que soi
+        $this->actingAs($b)->postJson("/conversations/{$c->id}/mute", ['duration' => '8h'])->assertOk()->assertJsonPath('muted', true);
+        $this->actingAs($b)->getJson('/messages/unread-count')->assertJsonPath('count', 0);
+        $this->actingAs($b)->postJson("/conversations/{$c->id}/pin")->assertOk()->assertJsonPath('pinned', true);
+        $this->actingAs($b)->postJson("/conversations/{$c->id}/clear")->assertOk();
+        $this->assertCount(0, $this->actingAs($b)->getJson("/messages/{$c->id}/messages")->json('data'));
+        $this->assertCount(1, $this->actingAs($a)->getJson("/messages/{$c->id}/messages")->json('data'));
+
+        // Un appel laisse sa trace dans la discussion et dans l'onglet « Appels »
+        $appel = app(\App\Services\Calls\CallService::class)->initiate($a, $c, 'audio');
+        $appel->update(['status' => 'missed']);
+        $this->assertDatabaseHas('messages', ['conversation_id' => $c->id, 'type' => 'call_log']);
+        $this->actingAs($b)->get('/messages/appels')->assertOk()->assertSee($a->full_name);
+        $this->actingAs($b)->get("/messages/{$c->id}")->assertOk();
+        $this->actingAs($b)->get('/messages')->assertOk();
+        $this->actingAs($b)->get('/messages/liste')->assertOk()->assertSee($a->full_name);
+        $this->actingAs($b)->getJson("/conversations/{$c->id}/media?tab=medias")->assertOk();
+        $this->actingAs($b)->get("/conversations/{$c->id}/export")->assertOk();
+    }
 }

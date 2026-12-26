@@ -64,15 +64,20 @@ class PushService
         if (! $sender) return 0;
 
         $texte = trim((string) $message->content);
-        if ($texte === '') {
-            $texte = match ($message->type) { 'image' => '📷 Photo', 'video' => '🎬 Vidéo', 'audio' => '🎤 Message vocal', 'gif' => 'GIF', 'file' => '📎 Fichier', default => 'Nouveau message' };
+        if ($texte === '' || isset($message->meta['kind'])) {
+            $texte = \App\Services\Messaging\Messagerie::apercu($message) ?: 'Nouveau message';
         }
+        // Être mentionné dans un groupe prévient même si la discussion est en sourdine
+        $mentions = $message->meta['mentions'] ?? [];
         $titre = $conv->type === 'private' ? $sender->full_name : $sender->full_name.' · '.($conv->name ?: 'Groupe');
         $push = self::configured();
 
         $n = 0;
         $conv->participants()
-            ->wherePivotNull('left_at')->wherePivot('is_muted', false)
+            ->wherePivotNull('left_at')
+            ->where(fn ($q) => $q->where('conversation_participants.is_muted', false)
+                ->orWhere('conversation_participants.muted_until', '<=', now())
+                ->orWhereIn('users.id', $mentions))
             ->where('users.id', '!=', $sender->id)
             ->withCount('pushSubscriptions')
             ->get()

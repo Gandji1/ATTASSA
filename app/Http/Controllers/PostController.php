@@ -215,7 +215,8 @@ class PostController extends Controller
     public function saved(Request $request)
     {
         $user = Auth::user();
-        $posts = $user->savedPosts()->with('post.user','post.media')->latest()->paginate(20);
+        // Une publication enregistrée puis redevenue privée n'est plus montrée (même règle que /saved)
+        $posts = $user->savedPosts()->whereHas('post', fn ($q) => $q->visibleTo($user))->with('post.user','post.media')->latest()->paginate(20);
         return view('feed.saved', compact('posts'));
     }
 }

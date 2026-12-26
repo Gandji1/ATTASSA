@@ -381,6 +381,8 @@ self.addEventListener('push', (event) => {
   let d = {};
   try { d = event.data ? event.data.json() : {}; } catch (e) { d = { body: event.data ? event.data.text() : '' }; }
   if (d.kind === 'appel' || d.kind === 'appel-manque') { event.waitUntil(notifierAppel(d)); return; }
+  // Un message est arrivé sur cet appareil : l'expéditeur voit la double coche (le relevé des non-lus le note)
+  if (String(d.tag || '').startsWith('conv-')) event.waitUntil(fetch('/messages/unread-count', { credentials: 'same-origin', headers: { Accept: 'application/json' } }).catch(() => {}));
   // Si le site est ouvert et visible, l'information arrive déjà en temps réel : pas de notification en double
   event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
     if (list.some((c) => c.visibilityState === 'visible' && c.focused)) return;

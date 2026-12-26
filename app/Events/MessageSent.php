@@ -11,5 +11,9 @@ class MessageSent implements ShouldBroadcast {
     public function __construct(public Message $message) {}
     public function broadcastAs(): string { return 'MessageSent'; }
     public function broadcastOn(): array { return [new PrivateChannel('conversation.'.$this->message->conversation_id)]; }
-    public function broadcastWith(): array { return ['message' => $this->message->load('sender')]; }
+    public function broadcastWith(): array {
+        // La citation accompagne le message ; jamais les accusés ni les favoris, propres à chacun
+        return ['message' => $this->message->load('sender', 'replyTo.sender')->withoutRelations()
+            ->setRelation('sender', $this->message->sender)->setRelation('replyTo', $this->message->replyTo)];
+    }
 }

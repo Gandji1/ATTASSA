@@ -74,7 +74,10 @@
                         <template x-if="story?.shared">
                             <a :href="story.shared.url" data-story-partage
                                class="relative z-10 block w-[86%] max-w-sm rounded-2xl overflow-hidden bg-white/95 text-left shadow-xl">
-                                <img x-show="story.shared.image" :src="story.shared.image" alt="" class="w-full max-h-56 object-cover">
+                                <img x-show="story.shared.image && !story.shared.video" :src="story.shared.image || null" alt="" class="w-full max-h-56 object-cover">
+                                <template x-if="story.shared.video">
+                                    <video :src="story.shared.video" :poster="story.shared.image || null" class="w-full max-h-72 object-contain bg-black" muted autoplay loop playsinline preload="metadata" data-story-video></video>
+                                </template>
                                 <span class="block p-3">
                                     <span class="flex items-center gap-2 mb-1">
                                         <img :src="story.shared.avatar" alt="" class="w-6 h-6 rounded-full object-cover">

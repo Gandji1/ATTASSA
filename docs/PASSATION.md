@@ -36,6 +36,20 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2026-12-26 — Messagerie façon WhatsApp ; vidéo republiée visible
+
+**Messagerie** (`resources/js/messagerie.js`, `resources/views/messages/`, `App\Services\Messaging\Messagerie`,
+migration `2027_02_13_090000_messagerie_complete`, additive) : coches envoyé / distribué / lu et fiche « Infos » par
+membre, réponses (glisser), réactions, transfert, favoris, épingles, modification, suppression pour moi / pour tous,
+sondages, contacts, position, vue unique, aperçus de liens, brouillons, envoi hors ligne différé, messages vocaux,
+recherche, sourdine / archive / favoris de discussion, messages éphémères, journal des appels. Changements voulus : un
+message supprimé pour tous laisse « Ce message a été supprimé » ; les admins d'un groupe peuvent supprimer pour tous.
+Vérifié au navigateur (mobile et ordinateur) ; **pas encore essayé sur un vrai téléphone** (micro, caméra, glissement).
+
+**Republication** : la carte partagée montre les photos, **vidéos et sons** d'origine avec leur auteur (composant
+`post-media`, commun à la carte) ; même chose dans les statuts. Les droits sur l'original sont vérifiés dans la carte
+(groupes, hashtags, favoris, visiteurs compris) ; `/posts/saved` filtre aussi les publications devenues privées.
+
 ### 2026-12-26 — Publication bloquée (Neon plein) : les fichiers passent sur le serveur
 
 Neon refusait tout nouveau fichier (`QuotaExceeded`). Disques hybrides (`App\Support\DisqueHybride`) : les **nouveaux**

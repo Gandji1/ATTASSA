@@ -1,223 +1,306 @@
 @extends('layouts.app')
 @section('no_back', true)
 @section('no_bottom_nav', '1')
+{{-- Une conversation ouverte occupe tout l'écran : ni annonces ni invitations par-dessus la saisie (elles restent sur la liste) --}}
+@section('plein_ecran', '1')
 @section('title','Messages')
 @section('content')
 @php
-$other = $conversation->type === 'private' ? $conversation->participants->firstWhere('id','!=',auth()->id()) : null;
+    $estGroupe = $conversation->type === 'group';
+    $other = $estGroupe ? null : $conversation->participants->firstWhere('id','!=',auth()->id());
+    $moi = $conversation->participants->firstWhere('id', auth()->id());
+    $lst = $conversation->listing;
+    $titre = $other?->full_name ?? $conversation->name;
+    $image = $other?->avatar_url ?? $conversation->avatar_url ?? asset($estGroupe ? 'images/default-group.svg' : 'images/default-avatar.svg');
+    $reglages = [
+        'id' => $conversation->id, 'me' => auth()->id(), 'group' => $estGroupe, 'name' => $titre, 'avatar' => $image,
+        'members' => $membres, 'admin' => ($moi?->pivot->role) === 'admin', 'adminsOnly' => (bool) $conversation->admins_only,
+        'blocked' => $other ? auth()->user()->hasBlockedUser($other) : false, 'otherId' => $other?->id,
+        'unread' => $nonLus, 'jump' => request()->integer('msg') ?: null, 'receipts' => auth()->user()->show_read_receipts !== false,
+        'call' => in_array(request('appel'), ['audio', 'video'], true) ? request('appel') : null,
+    ];
 @endphp
-<div class="flex h-[calc(100dvh-3.5rem)]" x-data="messenger({{ $conversation->id }}, {{ auth()->id() }}, {{ $conversation->type === 'group' ? 'true' : 'false' }})">
-    {{-- En-tête --}}
-    <div class="flex-1 flex flex-col">
-        <div x-data="convPanel({{ $conversation->id }}, {{ $conversation->type === 'group' ? 'true' : 'false' }})" x-init="load()">
-        <div class="flex items-center gap-3 p-3 border-b shadow-sm" style="border-color:var(--c-border);background:var(--c-card)">
-            <a href="{{ route('messages.index') }}" class="btn-ghost p-2" title="{{ __('Retour aux messages') }}" aria-label="{{ __('Retour aux messages') }}"><x-icon name="arrow-left" class="w-5 h-5" /></a>
-            <img src="{{ $other?->avatar_url ?? $conversation->avatar_url ?? asset('images/default-group.svg') }}" class="avatar avatar-md">
-            <div class="flex-1 min-w-0">
-                <p class="font-bold truncate" x-text="info.name || @js($other?->full_name ?? $conversation->name)">{{ $other?->full_name ?? $conversation->name }}</p>
-                <p class="text-xs text-muted" x-show="partnerTyping">{{ __('En train d\'écrire…') }}</p>
-                @if($other)<p class="text-xs" :class="'{{ $other->is_online ? 'text-green-500' : 'text-muted' }}'">{{ $other->is_online ? 'En ligne' : ($other->last_seen_at ? 'Vu '.\Carbon\Carbon::parse($other->last_seen_at)->diffForHumans() : 'Hors ligne') }}</p>
-                @else<p class="text-xs text-muted" x-show="!partnerTyping"><span x-text="(info.members||[]).length"></span> {{ __('membres') }}</p>@endif
-            </div>
-            {{-- Actions d'appel --}}
-            <a href="#" class="btn-ghost p-2" title="{{ __('Appel audio') }}" @click.prevent="$dispatch('start-call',{conversation_id:{{ $conversation->id }},type:'audio'})" aria-label="{{ __('Appel audio') }}"><x-icon name="phone" class="w-5 h-5" /></a>
-            <a href="#" class="btn-ghost p-2" title="{{ __('Appel vidéo') }}" @click.prevent="$dispatch('start-call',{conversation_id:{{ $conversation->id }},type:'video'})" aria-label="{{ __('Appel vidéo') }}"><x-icon name="video" class="w-5 h-5" /></a>
-            <button type="button" class="btn-ghost p-2" title="{{ __('Informations et réglages') }}" @click="open=true" aria-label="{{ __('Informations') }}"><x-icon name="info" class="w-5 h-5" /></button>
+<div class="wa wa-ouverte">
+    @include('messages._liste', ['actif' => $conversation->id])
+
+    <section class="wa-discussion" x-data="messenger(@js($reglages))" @keydown.escape.window="echappe()" @dragover.prevent @drop.prevent="deposer($event)">
+        {{-- En-tête --}}
+        <header class="wa-tete" x-show="!selection.length">
+            <a href="{{ route('messages.index') }}" class="wa-bouton md:hidden" title="{{ __('Retour aux messages') }}" aria-label="{{ __('Retour aux messages') }}"><x-icon name="arrow-left" class="w-5 h-5" /></a>
+            <button type="button" class="flex items-center gap-3 flex-1 min-w-0 text-left" @click="$dispatch('ouvrir-infos')">
+                <img src="{{ $image }}" alt="" class="wa-avatar wa-avatar-petit">
+                <span class="min-w-0">
+                    <span class="block font-bold truncate">{{ $titre }}</span>
+                    <span class="block text-xs truncate" :class="activite ? 'text-primary' : 'text-muted'" x-text="sousTitre()">{{ $other ? ($other->is_online ? __('En ligne') : '') : '' }}</span>
+                </span>
+            </button>
+            <button type="button" class="wa-bouton" title="{{ __('Appel vidéo') }}" aria-label="{{ __('Appel vidéo') }}" @click="$dispatch('start-call',{conversation_id: {{ $conversation->id }}, type:'video'})"><x-icon name="video" class="w-5 h-5" /></button>
+            <button type="button" class="wa-bouton" title="{{ __('Appel audio') }}" aria-label="{{ __('Appel audio') }}" @click="$dispatch('start-call',{conversation_id: {{ $conversation->id }}, type:'audio'})"><x-icon name="phone" class="w-5 h-5" /></button>
+            <button type="button" class="wa-bouton" title="{{ __('Rechercher dans la discussion') }}" aria-label="{{ __('Rechercher dans la discussion') }}" @click="rechercheOuvrir()"><x-icon name="search" class="w-5 h-5" /></button>
+            <button type="button" class="wa-bouton" title="{{ __('Informations et réglages') }}" aria-label="{{ __('Informations') }}" @click="$dispatch('ouvrir-infos')"><x-icon name="info" class="w-5 h-5" /></button>
+        </header>
+        {{-- Barre de sélection multiple --}}
+        <header class="wa-tete" x-show="selection.length" x-cloak>
+            <button type="button" class="wa-bouton" @click="selection=[]" aria-label="{{ __('Annuler') }}"><x-icon name="x" class="w-5 h-5" /></button>
+            <span class="font-bold flex-1" x-text="selection.length"></span>
+            <button type="button" class="wa-bouton" title="{{ __('Marquer important') }}" aria-label="{{ __('Marquer important') }}" @click="selectionImportant()"><x-icon name="star" class="w-5 h-5" /></button>
+            <button type="button" class="wa-bouton" title="{{ __('Copier') }}" aria-label="{{ __('Copier') }}" @click="selectionCopier()"><x-icon name="copy" class="w-5 h-5" /></button>
+            <button type="button" class="wa-bouton" title="{{ __('Transférer') }}" aria-label="{{ __('Transférer') }}" @click="transfererOuvrir(selectionMessages())"><x-icon name="forward" class="w-5 h-5" /></button>
+            <button type="button" class="wa-bouton" title="{{ __('Supprimer') }}" aria-label="{{ __('Supprimer') }}" @click="supprimerDemander(selectionMessages())"><x-icon name="trash" class="w-5 h-5" /></button>
+        </header>
+        {{-- Recherche dans la discussion --}}
+        <div class="wa-barre" x-show="recherche.ouverte" x-cloak>
+            <input type="search" x-ref="rechercheChamp" x-model="recherche.q" @input.debounce.300ms="rechercheLancer()" @keydown.enter.prevent="rechercheAller(1)" class="wa-recherche flex-1" placeholder="{{ __('Rechercher dans la discussion') }}" maxlength="100">
+            <span class="text-xs text-muted" x-text="recherche.q.length > 1 ? (recherche.resultats.length ? (recherche.rang+1)+'/'+recherche.resultats.length : '0') : ''"></span>
+            <button type="button" class="wa-bouton" @click="rechercheAller(1)" aria-label="{{ __('Résultat plus ancien') }}"><x-icon name="chevron-up" class="w-5 h-5" /></button>
+            <button type="button" class="wa-bouton" @click="rechercheAller(-1)" aria-label="{{ __('Résultat plus récent') }}"><x-icon name="chevron-down" class="w-5 h-5" /></button>
+            <button type="button" class="wa-bouton" @click="recherche.ouverte=false" aria-label="{{ __('Fermer') }}"><x-icon name="x" class="w-5 h-5" /></button>
         </div>
         {{-- Discussion d'une annonce Marketplace : le produit reste sous les yeux --}}
-        @if($conversation->listing)
-        @php($lst = $conversation->listing)
-        <a href="{{ $lst->trashed() ? '#' : route('marketplace.show', $lst) }}" class="flex items-center gap-3 px-4 py-2 border-b" style="border-color:var(--c-border);background:var(--c-card)">
+        @if($lst)
+        <a href="{{ $lst->trashed() ? '#' : route('marketplace.show', $lst) }}" class="wa-barre">
             @if($lst->first_image_url)<img src="{{ $lst->first_image_url }}" alt="" class="w-11 h-11 rounded-lg object-cover flex-shrink-0">@endif
             <span class="flex-1 min-w-0">
                 <span class="block text-sm font-semibold truncate">{{ $lst->title }}</span>
-                <span class="block text-xs text-muted">{{ number_format((float) $lst->price, 0, ',', ' ') }} {{ $lst->currency ?: 'XOF' }} · {{ $lst->trashed() ? 'Annonce supprimée' : (\App\Models\MarketplaceListing::STATUSES[$lst->status] ?? $lst->status) }}</span>
+                <span class="block text-xs text-muted">{{ number_format((float) $lst->price, 0, ',', ' ') }} {{ $lst->currency ?: 'XOF' }} · {{ $lst->trashed() ? __('Annonce supprimée') : (\App\Models\MarketplaceListing::STATUSES[$lst->status] ?? $lst->status) }}</span>
             </span>
             <span class="text-xs text-primary flex-shrink-0">{{ __('Voir l\'annonce') }}</span>
         </a>
         @endif
         {{-- Messages épinglés --}}
-        <div x-show="(info.pinned||[]).length" x-cloak class="px-4 py-2 text-xs border-b flex items-center gap-2" style="border-color:var(--c-border);background:var(--c-card)">
-            <span><x-icon name="pin" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </span><span class="truncate flex-1" x-text="info.pinned[0]?.text"></span>
-            <span x-show="info.pinned.length>1" class="text-muted" x-text="'+'+(info.pinned.length-1)"></span>
-        </div>
-        {{-- Panneau d'informations --}}
-        <div x-show="open" x-cloak class="fixed inset-0 z-50 flex justify-end" style="background:rgba(0,0,0,.4)" @click.self="open=false" @keydown.escape.window="open=false">
-            <div class="w-full max-w-sm h-full overflow-y-auto p-4" style="background:var(--c-card)">
-                <div class="flex items-center justify-between mb-4"><h3 class="font-bold text-lg">{{ __('Informations') }}</h3><button type="button" class="btn-ghost p-1" @click="open=false">✕</button></div>
-                <p class="text-sm text-red-600 mb-2" x-text="err" x-show="err"></p>
-                <div class="flex gap-2 mb-4">
-                    <button type="button" class="btn-ghost flex-1 text-sm" @click="toggleMute()" x-text="info.is_muted?'Réactiver les notifications':'Mettre en sourdine'"></button>
-                    <button type="button" class="btn-ghost flex-1 text-sm" @click="toggleArchive()" x-text="info.is_archived?'Désarchiver':trad('Archiver')"></button>
-                </div>
-                <template x-if="isGroup">
-                    <div>
-                        <div x-show="info.my_role==='admin'" class="space-y-2 mb-4 p-3 rounded-xl bg-surface">
-                            <p class="text-xs font-semibold">{{ __('Réglages du groupe') }}</p>
-                            <input type="text" x-model="form.name" maxlength="100" class="input-field text-sm" placeholder="{{ __('Nom du groupe') }}">
-                            <textarea x-model="form.description" maxlength="500" rows="2" class="textarea-field text-sm" placeholder="{{ __('Description') }}"></textarea>
-                            <input type="file" accept="image/png,image/jpeg,image/webp" x-ref="avatar" class="text-xs">
-                            <button type="button" class="btn-primary w-full text-sm" @click="save()">{{ __('Enregistrer') }}</button>
-                        </div>
-                        <p x-show="info.description" class="text-sm text-muted mb-3" x-text="info.description"></p>
-                        <div x-show="info.invite_url" class="mb-4 p-3 rounded-xl bg-surface">
-                            <p class="text-xs font-semibold mb-1">{{ __('Lien d\'invitation') }}</p>
-                            <input type="text" readonly :value="info.invite_url" class="input-field text-xs" @focus="$event.target.select()">
-                            <div class="flex gap-2 mt-2">
-                                <button type="button" class="btn-ghost flex-1 text-xs" @click="navigator.clipboard.writeText(info.invite_url);toast('Lien copié','success')">{{ __('Copier') }}</button>
-                                <button type="button" class="btn-ghost flex-1 text-xs" @click="if(confirm('L\'ancien lien ne fonctionnera plus. Continuer ?'))resetLink()">{{ __('Régénérer') }}</button>
-                            </div>
-                        </div>
-                        <div x-show="info.my_role==='admin'" class="mb-4">
-                            <p class="text-xs font-semibold mb-1">{{ __('Ajouter des membres') }}</p>
-                            <input type="search" x-model="cq" @input.debounce.300ms="loadContacts()" @focus="loadContacts()" class="input-field text-sm" placeholder="{{ __('Rechercher un membre') }}" maxlength="100">
-                            <div class="max-h-40 overflow-y-auto mt-1">
-                                <template x-for="u in contacts" :key="u.id">
-                                    <button type="button" class="w-full flex items-center gap-2 p-2 text-left hover:bg-surface rounded-lg" @click="addMember(u)">
-                                        <img :src="u.avatar_url||'/images/default-avatar.svg'" class="avatar avatar-sm"><span class="text-sm flex-1 truncate" x-text="u.name"></span><span class="text-primary text-xs">{{ __('Ajouter') }}</span>
-                                    </button>
-                                </template>
-                            </div>
-                        </div>
-                        <p class="text-xs font-semibold mb-1" x-text="'Membres ('+(info.members||[]).length+')'"></p>
-                        <template x-for="m in (info.members||[])" :key="m.id">
-                            <div class="flex items-center gap-2 py-1.5">
-                                <img :src="m.avatar_url||'/images/default-avatar.svg'" class="avatar avatar-sm">
-                                <a :href="'/'+m.username" class="text-sm flex-1 truncate hover:underline" x-text="m.name+(m.is_me?' (vous)':'')"></a>
-                                <span x-show="m.role==='admin'" class="text-[10px] px-1.5 py-0.5 rounded-full bg-primary/10 text-primary">{{ __('Admin') }}</span>
-                                <template x-if="info.my_role==='admin' && !m.is_me">
-                                    <span class="flex gap-1">
-                                        <button type="button" class="text-xs text-primary" @click="setRole(m, m.role==='admin'?'member':'admin')" x-text="m.role==='admin'?'Rétrograder':'Promouvoir'"></button>
-                                        <button type="button" class="text-xs text-red-500" @click="if(confirm('Retirer '+m.name+' du groupe ?'))removeMember(m)">{{ __('Retirer') }}</button>
-                                    </span>
-                                </template>
-                            </div>
-                        </template>
-                        <button type="button" class="btn-ghost w-full mt-4 text-red-500" @click="if(confirm('Quitter ce groupe ?'))leave()"><x-icon name="log-out" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ __('Quitter le groupe') }}</button>
-                    </div>
-                </template>
-            </div>
-        </div>
-        </div>
+        <button type="button" class="wa-barre text-left text-xs" x-show="epingles.length" x-cloak @click="epingleSuivante()">
+            <x-icon name="pin" class="w-4 h-4 flex-shrink-0 text-primary" />
+            <span class="truncate flex-1" x-text="epingles[epingleRang % (epingles.length || 1)]?.text"></span>
+            <span x-show="epingles.length>1" class="text-muted" x-text="(epingleRang % (epingles.length || 1) + 1)+'/'+epingles.length"></span>
+        </button>
 
         {{-- Messages --}}
-        <div class="flex-1 overflow-y-auto p-4 space-y-3" x-ref="chatBody" @scroll="onScroll($event)">
-            <template x-for="msg in messages" :key="msg.id">
-                <div :class="msg.sender_id==={{ auth()->id() }}?'flex justify-end':'flex justify-start'" class="flex items-end gap-2 group">
-                    <img x-show="msg.sender_id!=={{ auth()->id() }}" :src="msg.sender?.avatar_url||'/images/default-avatar.svg'" class="avatar avatar-sm flex-shrink-0">
-                    <div class="max-w-[75%] relative">
-                        <div x-show="msg.reply_to" class="text-xs text-muted mb-1 px-2">
-                            ↩ <span x-text="msg.reply_to?.sender?.first_name"></span> : <span x-text="(msg.reply_to?.content||'').substring(0,50)"></span>
-                        </div>
-                        <div :class="msg.sender_id==={{ auth()->id() }}?'bubble-sent':'bubble-recv'">
-                            <template x-if="msg.type==='image'"><img :src="msg.attachment_url" class="rounded-lg max-h-72 mb-1"></template>
-                            <template x-if="msg.type==='video'"><video :src="msg.attachment_url" class="rounded-lg max-h-72 mb-1" controls preload="metadata"></video></template>
-                            <template x-if="msg.type==='audio'">
-                                <div class="flex items-center gap-2">
-                                    <audio :src="msg.attachment_url" controls preload="metadata" class="max-w-full"></audio>
-                                    <span x-show="msg.duration" class="text-[11px] text-muted" x-text="Math.floor(msg.duration/60)+':'+String(msg.duration%60).padStart(2,'0')"></span>
-                                </div>
+        <div class="relative flex-1 min-h-0">
+        <div class="wa-fond" x-ref="chatBody" @scroll.passive="defile()">
+            <div class="text-center py-2" x-show="hasMore" x-cloak><button type="button" class="wa-info" @click="loadMore()">{{ __('Messages précédents') }}</button></div>
+            <p class="wa-info mx-auto my-4" x-show="!loading && !messages.length" x-cloak>{{ __('Écrivez le premier message.') }}</p>
+            <template x-for="(msg, i) in messages" :key="msg.client_key || msg.id">
+                <div>
+                    <div class="wa-jour" x-show="nouveauJour(i)"><span class="wa-info" x-text="jour(msg.created_at)"></span></div>
+                    <div class="wa-jour" x-show="msg.id===premierNonLu"><span class="wa-info wa-non-lus" x-text="nbNonLus === 1 ? trad('1 message non lu') : nbNonLus + ' ' + trad('messages non lus')"></span></div>
+
+                    {{-- Information (groupe, réglages…) --}}
+                    <template x-if="msg.type==='system'"><div class="wa-jour" :data-msg="msg.id"><span class="wa-info" x-text="msg.content"></span></div></template>
+
+                    <template x-if="msg.type!=='system'">
+                    <div class="wa-rang" :class="{ 'est-mien': mien(msg), 'est-suite': suite(i), 'est-choisi': selection.includes(msg.id), 'est-vise': vise===msg.id, 'a-reactions': reactions(msg).length }"
+                         :data-msg="msg.id" @click="rangClic(msg, $event)" @contextmenu.prevent="menuOuvrir(msg)"
+                         @touchstart.passive="toucheDebut(msg, $event)" @touchmove.passive="toucheBouge(msg, $event)" @touchend="toucheFin(msg, $event)" @touchcancel="toucheAnnule($event)">
+                        <span class="wa-reponse-repere" aria-hidden="true"><x-icon name="reply" class="w-4 h-4" /></span>
+                        <div class="wa-bulle" :class="{ 'wa-seul-emoji': seulEmoji(msg), 'wa-media': ['image','video','gif'].includes(msg.type) && !msg.is_deleted_for_all && msg.meta?.kind!=='unique' }">
+                            <button type="button" class="wa-chevron" @click.stop="menuOuvrir(msg)" aria-label="{{ __('Options du message') }}"><x-icon name="chevron-down" class="w-4 h-4" /></button>
+                            <div class="wa-auteur" x-show="cfg.group && !mien(msg) && !suite(i)" :style="{ color: couleur(msg.sender_id) }" x-text="nomDe(msg.sender_id, msg.sender)"></div>
+
+                            <template x-if="msg.is_deleted_for_all">
+                                <p class="italic text-muted"><x-icon name="ban" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> <span x-text="mien(msg) ? trad('Vous avez supprimé ce message') : trad('Ce message a été supprimé')"></span></p>
                             </template>
-                            <template x-if="msg.type==='file'"><a :href="msg.attachment_url" target="_blank" rel="noopener" class="underline" x-text="(msg.attachment_name||'Fichier')"></a></template>
-                            <template x-if="msg.type==='gif'"><img :src="msg.gif_url" class="rounded-lg max-h-56 mb-1"></template>
-                            <span x-show="msg.content" x-text="msg.content" style="white-space:pre-wrap"></span>
-                        </div>
-                        {{-- Réactions --}}
-                        <div class="flex flex-wrap gap-1 mt-1" :class="msg.sender_id==={{ auth()->id() }}?'justify-end':''" x-show="groupedReactions(msg).length">
-                            <template x-for="r in groupedReactions(msg)" :key="r.emoji">
-                                <button type="button" @click="react(msg, r.emoji)" class="text-xs px-1.5 py-0.5 rounded-full border" :class="r.mine?'bg-primary/10 border-primary':''" style="border-color:var(--c-border)">
-                                    <span x-text="r.emoji"></span> <span x-text="r.count"></span>
+
+                            <template x-if="!msg.is_deleted_for_all">
+                            <div>
+                                <div class="wa-transfere" x-show="msg.forwarded_from_id"><x-icon name="forward" class="w-3 h-3" /> {{ __('Transféré') }}</div>
+                                <button type="button" class="wa-citation" x-show="msg.reply_to" @click.stop="allerA(msg.reply_to_id)">
+                                    <strong x-text="msg.reply_to ? (msg.reply_to.sender_id===cfg.me ? trad('Vous') : nomDe(msg.reply_to.sender_id, msg.reply_to.sender)) : ''"></strong>
+                                    <span x-text="msg.reply_to ? apercu(msg.reply_to) : ''"></span>
                                 </button>
+
+                                {{-- Photo, vidéo, GIF --}}
+                                <template x-if="msg.type==='image' && !msg.meta?.kind"><img :src="msg.attachment_url" alt="" class="wa-image" loading="lazy" @click.stop="voir(msg)"></template>
+                                <template x-if="msg.type==='video' && !msg.meta?.kind"><video :src="msg.attachment_url" class="wa-image" controls playsinline preload="metadata" @click.stop></video></template>
+                                <template x-if="msg.type==='gif'"><img :src="msg.gif_url" alt="GIF" class="wa-image" loading="lazy"></template>
+
+                                {{-- Vue unique --}}
+                                <template x-if="msg.meta?.kind==='unique'">
+                                    <button type="button" class="wa-carte" @click.stop="ouvrirUnique(msg)">
+                                        <x-icon name="eye" class="w-5 h-5" />
+                                        <span class="text-left"><strong class="block" x-text="msg.meta.media==='video' ? trad('Vidéo à vue unique') : trad('Photo à vue unique')"></strong>
+                                        <span class="text-xs text-muted" x-text="etatUnique(msg)"></span></span>
+                                    </button>
+                                </template>
+
+                                {{-- Message vocal ou son --}}
+                                <template x-if="msg.type==='audio'">
+                                    <div class="wa-vocal" @click.stop>
+                                        <button type="button" class="wa-lecture" @click="jouer(msg)" :aria-label="lecture.id===msg.id && !lecture.pause ? trad('Pause') : trad('Écouter')">
+                                            <svg viewBox="0 0 24 24" class="w-5 h-5" fill="currentColor"><path x-show="!(lecture.id===msg.id && !lecture.pause)" d="M8 5v14l11-7z"/><path x-show="lecture.id===msg.id && !lecture.pause" d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>
+                                        </button>
+                                        <span class="flex-1 min-w-0">
+                                            <span class="wa-onde" @click="avancer(msg, $event)">
+                                                <template x-for="(h,n) in onde(msg.id)" :key="n"><i :style="'height:'+h+'%'" :class="lecture.id===msg.id && n/32 <= lecture.part && 'est-joue'"></i></template>
+                                            </span>
+                                            <span class="flex items-center gap-2 text-[11px] text-muted">
+                                                <span x-text="duree(lecture.id===msg.id && lecture.temps ? lecture.temps : msg.duration)"></span>
+                                                <span :class="ecoute(msg) ? 'wa-ecoute' : ''"><x-icon name="mic" class="w-3 h-3" /></span>
+                                            </span>
+                                        </span>
+                                        <button type="button" class="wa-vitesse" x-show="lecture.id===msg.id" @click="changerVitesse()" x-text="lecture.vitesse+'×'"></button>
+                                    </div>
+                                </template>
+
+                                {{-- Document --}}
+                                <template x-if="msg.type==='file'">
+                                    <a :href="msg.attachment_url" target="_blank" rel="noopener" class="wa-carte" @click.stop :download="msg.attachment_name">
+                                        <x-icon name="file" class="w-6 h-6 flex-shrink-0" />
+                                        <span class="min-w-0"><strong class="block truncate" x-text="msg.attachment_name || trad('Fichier')"></strong><span class="text-xs text-muted" x-text="poids(msg.attachment_size)"></span></span>
+                                        <x-icon name="download" class="w-5 h-5 flex-shrink-0" />
+                                    </a>
+                                </template>
+
+                                {{-- Sondage --}}
+                                <template x-if="msg.meta?.kind==='poll'">
+                                    <div class="wa-sondage" @click.stop>
+                                        <p class="font-semibold" x-text="msg.meta.question"></p>
+                                        <p class="text-xs text-muted mb-1" x-text="msg.meta.multiple ? trad('Plusieurs réponses possibles') : trad('Une seule réponse')"></p>
+                                        <template x-for="(o,n) in msg.meta.options" :key="n">
+                                            <button type="button" class="wa-choix" @click="voter(msg,n)">
+                                                <span class="flex items-center gap-2"><span class="wa-rond" :class="aVote(msg,n) && 'est-coche'"></span><span class="flex-1 text-left" x-text="o"></span><span class="text-xs" x-text="votants(msg,n).length"></span></span>
+                                                <span class="wa-jauge"><i :style="'width:'+part(msg,n)+'%'"></i></span>
+                                                <span class="block text-left text-[11px] text-muted" x-show="votants(msg,n).length" x-text="votants(msg,n).map(u=>nomDe(u)).join(', ')"></span>
+                                            </button>
+                                        </template>
+                                    </div>
+                                </template>
+
+                                {{-- Position --}}
+                                <template x-if="msg.meta?.kind==='location'">
+                                    <a class="wa-carte" target="_blank" rel="noopener" :href="'https://www.openstreetmap.org/?mlat='+msg.meta.lat+'&mlon='+msg.meta.lng+'#map=17/'+msg.meta.lat+'/'+msg.meta.lng" @click.stop>
+                                        <x-icon name="map-pin" class="w-8 h-8 text-primary flex-shrink-0" />
+                                        <span><strong class="block">{{ __('Position partagée') }}</strong><span class="text-xs text-muted">{{ __('Ouvrir la carte') }}</span></span>
+                                    </a>
+                                </template>
+
+                                {{-- Contact --}}
+                                <template x-if="msg.meta?.kind==='contact'">
+                                    <div class="wa-contact" @click.stop>
+                                        <span class="flex items-center gap-3"><img :src="msg.meta.avatar || '/images/default-avatar.svg'" alt="" class="avatar avatar-md"><strong x-text="msg.meta.name"></strong></span>
+                                        <span class="wa-contact-actions">
+                                            <button type="button" x-show="msg.meta.user_id!==cfg.me" @click="ecrireA(msg.meta.user_id)">{{ __('Écrire') }}</button>
+                                            <a :href="'/'+msg.meta.username">{{ __('Voir le profil') }}</a>
+                                        </span>
+                                    </div>
+                                </template>
+
+                                {{-- Appel --}}
+                                <template x-if="msg.type==='call_log'">
+                                    <button type="button" class="wa-carte" @click.stop="appeler(msg.meta?.call_type || 'audio')">
+                                        <span class="wa-appel" :class="msg.meta?.status!=='ended' && 'est-manque'"><x-icon name="phone" class="w-5 h-5" x-show="msg.meta?.call_type!=='video'" /><x-icon name="video" class="w-5 h-5" x-show="msg.meta?.call_type==='video'" /></span>
+                                        <span class="text-left"><strong class="block" x-text="titreAppel(msg)"></strong><span class="text-xs text-muted" x-text="msg.meta?.duration ? duree(msg.meta.duration) : trad('Toucher pour rappeler')"></span></span>
+                                    </button>
+                                </template>
+
+                                {{-- Aperçu de lien --}}
+                                <template x-if="msg.meta?.preview">
+                                    <a class="wa-lien" :href="msg.meta.preview.url" target="_blank" rel="noopener nofollow" @click.stop>
+                                        <strong x-text="msg.meta.preview.title"></strong>
+                                        <span x-text="msg.meta.preview.description"></span>
+                                        <em x-text="msg.meta.preview.domain"></em>
+                                    </a>
+                                </template>
+
+                                <span class="wa-texte" x-show="msg.content && !msg.meta?.kind && msg.type!=='call_log'" x-html="mise(msg)"></span>
+                            </div>
                             </template>
-                        </div>
-                        {{-- Actions au survol --}}
-                        <div class="absolute -top-3 hidden group-hover:flex gap-1 rounded-full px-2 py-0.5 shadow text-sm" :class="msg.sender_id==={{ auth()->id() }}?'right-0':'left-0'" style="background:var(--c-card);border:1px solid var(--c-border)">
-                            <button type="button" @click="pickerFor = pickerFor===msg.id ? null : msg.id" title="{{ __('Réagir') }}">😊</button>
-                            <button type="button" @click="setReply(msg)" title="{{ __('Répondre') }}">↩</button>
-                            <button type="button" @click="act('/message/'+msg.id+'/pin','POST').then(()=>{toast('Message épinglé','success');$dispatch('pins-changed')}).catch(()=>{})" title="{{ __('Épingler') }}"><x-icon name="pin" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </button>
-                            <button type="button" @click="if(confirm('Supprimer ce message pour vous ? Les autres membres le verront toujours.'))remove(msg,false)" title="{{ __('Supprimer pour moi') }}" data-del-me><x-icon name="trash" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </button>
-                            <button type="button" x-show="msg.sender_id==={{ auth()->id() }}" @click="if(confirm('Supprimer pour tout le monde ?'))remove(msg,true)" title="{{ __('Supprimer pour tout le monde') }}" data-del-all><x-icon name="ban" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> </button>
-                        </div>
-                        <div x-show="pickerFor===msg.id" x-cloak class="absolute z-10 -top-10 flex gap-1 rounded-full px-2 py-1 shadow" :class="msg.sender_id==={{ auth()->id() }}?'right-0':'left-0'" style="background:var(--c-card);border:1px solid var(--c-border)">
-                            <template x-for="e in emojis" :key="e"><button type="button" class="text-lg hover:scale-125 transition" @click="react(msg,e)" x-text="e"></button></template>
-                        </div>
-                        <div class="flex items-center gap-1 mt-0.5" :class="msg.sender_id==={{ auth()->id() }}?'justify-end':''">
-                            <span class="text-[10px] text-muted" x-text="msg.created_at?new Date(msg.created_at).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}):''"></span>
-                            <template x-if="msg.sender_id==={{ auth()->id() }}">
-                                <span class="text-[10px]" :class="isRead(msg)?'text-accent':'text-muted'" :title="readLabel(msg)">
-                                    <span x-text="isRead(msg)?'✓✓':'✓'"></span> <span x-text="readLabel(msg)"></span>
-                                </span>
-                            </template>
+
+                            <span class="wa-meta">
+                                <x-icon name="clock" class="w-3 h-3" x-show="msg.is_ephemeral" />
+                                <x-icon name="star-fill" class="w-3 h-3" x-show="msg.starred" />
+                                <span x-show="msg.edited_at && !msg.is_deleted_for_all">{{ __('modifié') }}</span>
+                                <span x-text="heure(msg.created_at)"></span>
+                                <template x-if="mien(msg) && !msg.is_deleted_for_all && msg.type!=='call_log'">
+                                    <span class="inline-flex" :title="libelleStatut(msg)">
+                                        <x-icon name="clock" class="w-3 h-3" x-show="statut(msg)==='attente'" />
+                                        <button type="button" class="wa-echec" x-show="statut(msg)==='echec'" @click.stop="reessayer(msg)" aria-label="{{ __('Non envoyé : toucher pour réessayer') }}">!</button>
+                                        <svg class="wa-coches" :class="statut(msg)==='read' && 'est-lu'" viewBox="0 0 12 12" x-show="statut(msg)==='sent'" role="img" aria-label="{{ __('Envoyé') }}"><path d="M1 6.5 4.2 9.7 11 2.5"/></svg>
+                                        <svg class="wa-coches" :class="statut(msg)==='read' && 'est-lu'" viewBox="0 0 18 12" x-show="statut(msg)==='delivered' || statut(msg)==='read'" role="img" :aria-label="libelleStatut(msg)"><path d="M1 6.5 4.2 9.7 11 2.5"/><path d="M8.6 9.7 17 2.5M7 8.2l1.6 1.5"/></svg>
+                                    </span>
+                                </template>
+                            </span>
+
+                            <button type="button" class="wa-reactions" x-show="reactions(msg).length" @click.stop="reactionsVoir=msg">
+                                <template x-for="r in reactions(msg)" :key="r.emoji"><span x-text="r.emoji"></span></template>
+                                <b x-show="(msg.reactions||[]).length>1" x-text="(msg.reactions||[]).length"></b>
+                            </button>
                         </div>
                     </div>
+                    </template>
                 </div>
             </template>
-            <div x-show="partnerTyping" class="flex items-center gap-2">
-                <img src="{{ $other?->avatar_url ?? asset('images/default-avatar.svg') }}" class="avatar avatar-sm">
-                <div class="bubble-recv"><span class="flex gap-1"><span class="animate-bounce">.</span><span class="animate-bounce" style="animation-delay:.15s">.</span><span class="animate-bounce" style="animation-delay:.3s">.</span></span></div>
-            </div>
+            <div class="wa-rang" x-show="activite" x-cloak><div class="wa-bulle wa-points"><i></i><i></i><i></i></div></div>
+        </div>
+        <button type="button" class="wa-bas" x-show="!enBas" x-cloak @click="toutEnBas()" aria-label="{{ __('Aller au dernier message') }}">
+            <span class="wa-pastille" x-show="nouveaux" x-text="nouveaux"></span><x-icon name="chevron-down" class="w-5 h-5" />
+        </button>
         </div>
 
         {{-- Saisie --}}
-        <div class="p-3 border-t" style="border-color:var(--c-border);background:var(--c-card)">
-            <div x-show="replyTo" x-cloak class="flex items-center justify-between text-xs text-muted mb-2 px-2">
-                <span>{{ __('↩ Réponse à') }} <strong x-text="replyTo?.sender?.first_name"></strong> : <span x-text="(replyTo?.content||'[Pièce jointe]').substring(0,60)"></span></span>
-                <button type="button" @click="replyTo=null">✕</button>
-            </div>
-            <div x-show="attachments.length" x-cloak class="flex flex-wrap gap-2 mb-2">
-                <template x-for="(f,i) in attachments" :key="i"><span class="text-xs px-2 py-1 rounded-full bg-surface"><x-icon name="paperclip" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> <span x-text="f.name"></span> <button type="button" @click="removeFile(i)">✕</button></span></template>
-            </div>
-            @if($conversation->listing && ! $conversation->listing->trashed() && $conversation->listing->user_id !== auth()->id())
-            {{-- Même logique que sur l'annonce : l'acheteur touche une question au lieu de la taper --}}
-            <div class="flex gap-2 overflow-x-auto hide-scroll pb-2 -mx-1 px-1">
-                @foreach($conversation->listing->questionsRapides() as $question)
-                <button type="button" class="quick-ask flex-shrink-0" :disabled="sending"
-                        @click="newMessage = @js($question); send()">{{ $question }}</button>
-                @endforeach
-            </div>
-            @endif
-            <div class="flex items-end gap-2">
-                <label class="btn-ghost p-2 cursor-pointer flex-shrink-0">
-                    <input type="file" multiple class="hidden" @change="addFiles"><x-icon name="paperclip" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" />                 </label>
-                {{-- Message vocal : on appuie, on parle, on renvoie. Beaucoup préfèrent parler qu'écrire. --}}
-                <button type="button" x-show="!voc.on" @click="vocDemarrer()" class="btn-ghost p-2 flex-shrink-0" title="{{ __('Enregistrer un message vocal') }}" aria-label="{{ __('Enregistrer un message vocal') }}">
-                    <x-icon name="mic" class="w-5 h-5" />
-                </button>
-                <span x-show="!voc.on" class="flex-1 flex"><textarea x-ref="input" x-model="newMessage" @keydown="onKeydown($event)" placeholder="{{ __('Aa') }}" rows="1" class="textarea-field w-full rounded-2xl resize-none max-h-32" style="min-height:40px"></textarea></span>
-                {{-- Pendant l'enregistrement : la durée, l'envoi et l'annulation remplacent la zone de texte --}}
-                <div x-show="voc.on" x-cloak class="flex items-center gap-2 flex-1 px-3 py-2 rounded-2xl" style="background:var(--c-hover)">
-                    <span class="w-2.5 h-2.5 rounded-full" style="background:#dc2626;animation:pulse 1s infinite"></span>
-                    <span class="text-sm font-semibold" x-text="'Enregistrement… ' + Math.floor(voc.secondes/60) + ':' + String(voc.secondes%60).padStart(2,'0')"></span>
-                    <button type="button" class="btn-ghost text-sm ml-auto" @click="vocAnnuler()">{{ __('Annuler') }}</button>
+        <footer class="wa-pied">
+            <p class="wa-info mx-auto" x-show="cfg.blocked" x-cloak>{{ __('Vous avez bloqué ce contact.') }} <button type="button" class="text-primary underline" @click="debloquer()">{{ __('Débloquer') }}</button></p>
+            <p class="wa-info mx-auto" x-show="!cfg.blocked && cfg.group && cfg.adminsOnly && !cfg.admin" x-cloak>{{ __('Seuls les administrateurs peuvent envoyer des messages.') }}</p>
+            <div x-show="!cfg.blocked && !(cfg.group && cfg.adminsOnly && !cfg.admin)">
+                <div x-show="reponse || modification" x-cloak class="wa-repondre">
+                    <span class="flex-1 min-w-0">
+                        <strong x-text="modification ? trad('Modifier le message') : (reponse?.sender_id===cfg.me ? trad('Vous') : nomDe(reponse?.sender_id, reponse?.sender))"></strong>
+                        <span class="block truncate text-muted" x-text="apercu(modification || reponse || {})"></span>
+                    </span>
+                    <button type="button" class="wa-bouton" @click="annulerContexte()" aria-label="{{ __('Annuler') }}"><x-icon name="x" class="w-4 h-4" /></button>
                 </div>
-                <button type="button" x-show="voc.on" x-cloak @click="vocEnvoyer()" class="btn-primary p-2.5 rounded-full flex-shrink-0" title="{{ __('Envoyer le message vocal') }}" aria-label="{{ __('Envoyer le message vocal') }}">
-                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
-                </button>
-                <button type="button" x-show="!voc.on" @click="send()" :disabled="(!newMessage.trim()&&!attachments.length)||sending" class="btn-primary p-2.5 rounded-full flex-shrink-0">
-                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
-                </button>
+                @if($lst && ! $lst->trashed() && $lst->user_id !== auth()->id())
+                {{-- Même logique que sur l'annonce : l'acheteur touche une question au lieu de la taper --}}
+                <div class="flex gap-2 overflow-x-auto hide-scroll pb-2">
+                    @foreach($lst->questionsRapides() as $question)
+                    <button type="button" class="quick-ask flex-shrink-0" @click="envoyerTexte(@js($question))">{{ $question }}</button>
+                    @endforeach
+                </div>
+                @endif
+                {{-- Mentions dans un groupe --}}
+                <div class="wa-mentions" x-show="mentionsProposees.length" x-cloak>
+                    <template x-for="u in mentionsProposees" :key="u.id">
+                        <button type="button" @click="mentionner(u)"><img :src="u.avatar_url" alt="" class="avatar avatar-sm"> <span x-text="u.name"></span></button>
+                    </template>
+                </div>
+                <div class="wa-emojis" x-show="emojisOuverts" x-cloak>
+                    <template x-for="e in palette" :key="e"><button type="button" @click="inserer(e)" x-text="e"></button></template>
+                </div>
+                <div class="flex items-end gap-1" x-show="!voc.on">
+                    <div class="wa-saisie">
+                        <button type="button" class="wa-bouton" @click="emojisOuverts=!emojisOuverts; joindreOuvert=false" aria-label="{{ __('Emojis') }}"><x-icon name="smile" class="w-5 h-5" /></button>
+                        <textarea x-ref="input" x-model="newMessage" @input="saisie()" @keydown="touche($event)" @paste="coller($event)" placeholder="{{ __('Message') }}" rows="1" maxlength="20000"></textarea>
+                        <button type="button" class="wa-bouton" @click="joindreOuvert=!joindreOuvert; emojisOuverts=false" aria-label="{{ __('Joindre') }}"><x-icon name="paperclip" class="w-5 h-5" /></button>
+                        <label class="wa-bouton cursor-pointer" x-show="!newMessage.trim()" title="{{ __('Appareil photo') }}">
+                            <input type="file" accept="image/*,video/*" capture="environment" class="hidden" @change="choisirFichiers($event)"><x-icon name="camera" class="w-5 h-5" />
+                        </label>
+                    </div>
+                    {{-- Message vocal : maintenir pour parler (glisser à gauche : annuler, vers le haut : verrouiller), ou toucher une fois. --}}
+                    <button type="button" class="wa-envoyer" x-show="!newMessage.trim() && !modification" @click="vocDemarrer()" @pointerdown="vocAppui($event)" title="{{ __('Enregistrer un message vocal') }}" aria-label="{{ __('Enregistrer un message vocal') }}"><x-icon name="mic" class="w-5 h-5" /></button>
+                    <button type="button" class="wa-envoyer" x-show="newMessage.trim() || modification" x-cloak @click="send()" aria-label="{{ __('Envoyer') }}"><x-icon name="send" class="w-5 h-5" /></button>
+                </div>
+                <div class="wa-enregistre" x-show="voc.on" x-cloak>
+                    <button type="button" class="wa-bouton text-red-500" @click="vocAnnuler()" aria-label="{{ __('Annuler') }}"><x-icon name="trash" class="w-5 h-5" /></button>
+                    <span class="wa-voyant" :class="voc.pause && 'est-en-pause'"></span>
+                    <span class="font-semibold text-sm" x-text="duree(voc.secondes) || '0:00'"></span>
+                    <span class="flex-1 text-xs text-muted truncate" x-text="voc.verrou ? trad('Enregistrement…') : trad('◀ Glisser pour annuler · ▲ verrouiller')"></span>
+                    <button type="button" class="wa-bouton" x-show="voc.verrou" @click="vocPause()" :aria-label="voc.pause ? trad('Reprendre') : trad('Pause')"><x-icon name="mic" class="w-5 h-5" x-show="voc.pause" /><x-icon name="pause" class="w-5 h-5" x-show="!voc.pause" /></button>
+                    <button type="button" class="wa-envoyer" @click="vocEnvoyer()" aria-label="{{ __('Envoyer le message vocal') }}"><x-icon name="send" class="w-5 h-5" /></button>
+                </div>
+                <div class="wa-joindre" x-show="joindreOuvert" x-cloak @click.outside="joindreOuvert=false">
+                    <label><input type="file" accept="image/*,video/*" multiple class="hidden" @change="choisirFichiers($event)"><span style="background:#7c3aed"><x-icon name="image" class="w-5 h-5" /></span>{{ __('Photos et vidéos') }}</label>
+                    <label><input type="file" accept="image/*,video/*" capture="environment" class="hidden" @change="choisirFichiers($event)"><span style="background:#e11d48"><x-icon name="camera" class="w-5 h-5" /></span>{{ __('Appareil photo') }}</label>
+                    <label><input type="file" multiple class="hidden" @change="choisirFichiers($event, true)"><span style="background:#2563eb"><x-icon name="file" class="w-5 h-5" /></span>{{ __('Document') }}</label>
+                    <label><input type="file" accept="audio/*" class="hidden" @change="choisirFichiers($event)"><span style="background:#ea580c"><x-icon name="headphones" class="w-5 h-5" /></span>{{ __('Audio') }}</label>
+                    <button type="button" @click="envoyerPosition()"><span style="background:#059669"><x-icon name="map-pin" class="w-5 h-5" /></span>{{ __('Position') }}</button>
+                    <button type="button" @click="contactOuvrir()"><span style="background:#0891b2"><x-icon name="user" class="w-5 h-5" /></span>{{ __('Contact') }}</button>
+                    <button type="button" @click="sondageOuvrir()"><span style="background:#ca8a04"><x-icon name="chart" class="w-5 h-5" /></span>{{ __('Sondage') }}</button>
+                </div>
             </div>
-        </div>
-    </div>
+        </footer>
+
+        @include('messages._fenetres')
+    </section>
+
+    @include('messages._infos')
 </div>
-<script>
-function convPanel(id, isGroup){
-    const csrf=document.querySelector('meta[name=csrf-token]').content;
-    const call=async(url,method='GET',body,isForm=false)=>{const h={'Accept':'application/json','X-CSRF-TOKEN':csrf};if(body&&!isForm)h['Content-Type']='application/json';const r=await fetch(url,{method,headers:h,body:body?(isForm?body:JSON.stringify(body)):undefined});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.message||(d.errors?Object.values(d.errors)[0][0]:'Action impossible.'));return d;};
-    return {
-        isGroup, open:false, info:{members:[],pinned:[]}, form:{name:'',description:''}, cq:'', contacts:[], err:'',
-        async load(){ try{ this.info=await call('/conversations/'+id+'/info'); this.form={name:this.info.name||'',description:this.info.description||''}; }catch(e){} window.addEventListener('pins-changed',()=>this.load()); },
-        async run(fn){ this.err=''; try{ await fn(); await this.load(); }catch(e){ this.err=e.message; } },
-        toggleMute(){ return this.run(()=>call('/conversations/'+id+'/mute','POST')); },
-        toggleArchive(){ return this.run(async()=>{ await call('/conversations/'+id+'/archive','POST',{archived:!this.info.is_archived}); if(!this.info.is_archived) window.location='/messages'; }); },
-        save(){ return this.run(async()=>{ const f=new FormData(); f.append('name',this.form.name); f.append('description',this.form.description||''); const a=this.$refs.avatar.files[0]; if(a)f.append('avatar',a); await call('/conversations/'+id+'/update','POST',f,true); toast('Groupe mis à jour','success'); }); },
-        resetLink(){ return this.run(()=>call('/conversations/'+id+'/link/reset','POST')); },
-        async loadContacts(){ try{ const ex=(this.info.members||[]).map(m=>m.id); const qs=ex.map(i=>'exclude[]='+i).join('&'); this.contacts=await call('/conversations/contacts?q='+encodeURIComponent(this.cq.trim())+'&'+qs); }catch(e){ this.contacts=[]; } },
-        addMember(u){ return this.run(async()=>{ await call('/conversations/'+id+'/members','POST',{member_ids:[u.id]}); toast(u.name+' ajouté','success'); await this.loadContacts(); }); },
-        removeMember(m){ return this.run(()=>call('/conversations/'+id+'/members/'+m.id,'DELETE')); },
-        setRole(m,role){ return this.run(()=>call('/conversations/'+id+'/members/'+m.id+'/role','POST',{role})); },
-        leave(){ return this.run(async()=>{ await call('/conversations/'+id+'/leave','POST'); window.location='/messages'; }); },
-    };
-}
-</script>
 @endsection

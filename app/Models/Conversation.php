@@ -10,15 +10,17 @@ class Conversation extends Model
 
     protected $fillable = [
         'type','name','avatar','created_by','listing_id','description','link_token','is_active',
+        'ephemeral_seconds','admins_only',
     ];
 
     protected $casts = [
-        'is_active' => 'boolean',
+        'is_active'   => 'boolean',
+        'admins_only' => 'boolean',
     ];
 
     // ─── Relations ────────────────────────────────────────────────────────────
     public function creator()      { return $this->belongsTo(User::class, 'created_by'); }
-    public function participants() { return $this->belongsToMany(User::class, 'conversation_participants')->withPivot('role','is_muted','is_archived','last_read_at','joined_at','left_at')->withTimestamps(); }
+    public function participants() { return $this->belongsToMany(User::class, 'conversation_participants')->withPivot('role','is_muted','is_archived','last_read_at','joined_at','left_at','pinned_at','muted_until','is_favorite','marked_unread','cleared_upto','hidden_at')->withTimestamps(); }
     public function messages()     { return $this->hasMany(Message::class); }
     public function lastMessage()  { return $this->hasOne(Message::class)->where('is_deleted_for_all', false)->latest(); }
     public function pinnedMessages(){ return $this->hasMany(PinnedMessage::class); }

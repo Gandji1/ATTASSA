@@ -41,14 +41,23 @@ class Story extends Model
         if (! $this->shared_post_id) return null;
         $p = $this->relationLoaded('sharedPost') ? $this->sharedPost : $this->sharedPost()->with('user', 'media')->first();
         if (! $p) return null;
+        // Qui n'a pas le droit de voir la publication d'origine n'en reçoit rien (ni texte, ni photo, ni vidéo)
+        $viewer = auth()->user();
+        if (! ($viewer ? $p->canBeSeenBy($viewer) : Post::publicToAll()->whereKey($p->id)->exists())) {
+            return ['id' => $p->id, 'url' => url('/posts/'.$p->id), 'auteur' => null, 'avatar' => null, 'texte' => __('Ce contenu n\'est plus disponible ou vous n\'avez pas l\'autorisation de le voir.'), 'image' => null, 'video' => null];
+        }
+        $media = $p->media?->first();
+        $page = $p->postable_type === Page::class ? $p->postable : null;
 
         return [
             'id'     => $p->id,
             'url'    => url('/posts/'.$p->id),
-            'auteur' => $p->user?->full_name ?? $p->user?->first_name,
-            'avatar' => $p->user?->avatar_url,
+            'auteur' => $page?->name ?? $p->user?->full_name ?? $p->user?->first_name,
+            'avatar' => $page?->avatar_url ?? $p->user?->avatar_url,
             'texte'  => \Illuminate\Support\Str::limit((string) $p->content, 180),
-            'image'  => $p->media?->first()?->url,
+            // Une vidéo se montre en vidéo (avec son image d'attente), jamais en « image » cassée
+            'image'  => match ($media?->type) { 'image' => $media->url, 'video', 'audio' => $media->thumbnail_url !== $media->url ? $media->thumbnail_url : null, default => null },
+            'video'  => $media?->type === 'video' ? $media->url : null,
         ];
     }
     public function views()        { return $this->hasMany(StoryView::class); }

@@ -255,6 +255,9 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::post('/messages', [MessageController::class, 'store'])->middleware('throttle:messages')->name('messages.store');
     Route::get('/messages/search', [ConversationController::class, 'search'])->middleware('throttle:search')->name('messages.search');
     Route::get('/messages/unread-count', [ConversationController::class, 'unreadCount'])->name('messages.unread');
+    Route::get('/messages/liste', [ConversationController::class, 'liste'])->name('messages.liste');
+    Route::get('/messages/importants', [ConversationController::class, 'starred'])->name('messages.starred');
+    Route::get('/messages/appels', [ConversationController::class, 'calls'])->name('messages.calls');
     Route::get('/messages/join/{token}', [ConversationController::class, 'joinShow'])->name('conversations.join.show');
     Route::post('/messages/join/{token}', [ConversationController::class, 'joinByLink'])->middleware('throttle:social')->name('conversations.join');
     Route::get('/messages/{conversation}', [ConversationController::class, 'show'])->name('messages.show');
@@ -264,6 +267,12 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::post('/message/{message}/pin', [MessageController::class, 'pin'])->name('messages.pin');
     Route::delete('/message/{message}/pin', [MessageController::class, 'unpin'])->name('messages.unpin');
     Route::post('/message/{message}/forward', [MessageController::class, 'forward'])->name('messages.forward');
+    Route::put('/message/{message}', [MessageController::class, 'update'])->middleware('throttle:messages')->name('messages.update');
+    Route::get('/message/{message}/info', [MessageController::class, 'info'])->name('messages.info');
+    Route::post('/message/{message}/star', [MessageController::class, 'star'])->name('messages.star');
+    Route::post('/message/{message}/vote', [MessageController::class, 'vote'])->name('messages.vote');
+    Route::post('/message/{message}/played', [MessageController::class, 'played'])->name('messages.played');
+    Route::post('/message/{message}/vue-unique', [MessageController::class, 'viewOnce'])->name('messages.once');
     Route::post('/conversations/private', [ConversationController::class, 'createPrivate'])->name('conversations.private');
     Route::post('/conversations/group', [ConversationController::class, 'createGroup'])->name('conversations.group');
     Route::get('/conversations/contacts', [ConversationController::class, 'contacts'])->middleware('throttle:search')->name('conversations.contacts');
@@ -275,6 +284,15 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::post('/conversations/{conversation}/link/reset', [ConversationController::class, 'resetLink'])->name('conversations.link.reset');
     Route::post('/conversations/{conversation}/archive', [ConversationController::class, 'archive'])->name('conversations.archive');
     Route::post('/conversations/{conversation}/mute', [ConversationController::class, 'mute'])->name('conversations.mute');
+    Route::post('/conversations/{conversation}/pin', [ConversationController::class, 'pinChat'])->name('conversations.pin');
+    Route::post('/conversations/{conversation}/favorite', [ConversationController::class, 'favorite'])->name('conversations.favorite');
+    Route::post('/conversations/{conversation}/unread', [ConversationController::class, 'markUnread'])->name('conversations.unread');
+    Route::post('/conversations/{conversation}/clear', [ConversationController::class, 'clear'])->name('conversations.clear');
+    Route::post('/conversations/{conversation}/settings', [ConversationController::class, 'settings'])->name('conversations.settings');
+    Route::get('/conversations/{conversation}/presence', [ConversationController::class, 'presence'])->name('conversations.presence');
+    Route::get('/conversations/{conversation}/search', [ConversationController::class, 'searchIn'])->middleware('throttle:search')->name('conversations.search');
+    Route::get('/conversations/{conversation}/media', [ConversationController::class, 'media'])->name('conversations.media');
+    Route::get('/conversations/{conversation}/export', [ConversationController::class, 'export'])->middleware('throttle:search')->name('conversations.export');
     Route::post('/conversations/{conversation}/leave', [ConversationController::class, 'leave'])->name('conversations.leave');
 
     // ─── Appels WebRTC ────────────────────────────────────────────────────
