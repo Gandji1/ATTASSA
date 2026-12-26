@@ -66,6 +66,43 @@ class ClassementFilTest extends TestCase
         $this->assertSame([$populaire->id, $recent->id], $this->ids($moi));
     }
 
+    public function test_tendances_et_nouveautes_s_entrelacent_et_le_deja_vu_recule(): void
+    {
+        $moi = $this->membre(); $ami = $this->membre();
+        Friendship::create(['sender_id' => $moi->id, 'receiver_id' => $ami->id, 'status' => 'accepted']);
+        // Très aimée il y a cinq jours, d'un ami : elle repasse devant trois publications neuves sans réaction
+        $virale = $this->publier($ami, ['published_at' => now()->subDays(5)]);
+        $neuves = collect([3, 2, 1])->map(fn ($h) => $this->publier($ami, ['published_at' => now()->subHours($h)])->id);
+        // Et la virale d'un inconnu, plus vieille que la fenêtre ordinaire de découverte, reste proposée
+        $inconnue = $this->publier($this->membre(), ['created_at' => now()->subDays(10), 'published_at' => now()->subDays(10)]);
+        $this->aimer($virale, 12, 'love'); $this->aimer($inconnue, 6, 'haha');
+        app(EngagementRanker::class)->refresh([$virale->id, $inconnue->id, ...$neuves]);
+
+        $this->assertSame([$virale->id, $neuves[2], $inconnue->id, $neuves[1], $neuves[0]], $this->ids($moi));
+
+        // Vue il y a plus de dix minutes : à la visite suivante elle cède la première place
+        \Illuminate\Support\Facades\DB::table('content_views')->delete();
+        \Illuminate\Support\Facades\DB::table('content_views')->insert(['viewable_type' => Post::class, 'viewable_id' => $virale->id, 'user_id' => $moi->id,
+            'view_date' => now()->toDateString(), 'created_at' => now()->subHour()]);
+        $ids = $this->ids($moi);
+        $this->assertSame($inconnue->id, $ids[0]);
+        $this->assertContains($virale->id, $ids, 'Elle recule mais ne disparaît pas');
+    }
+
+    public function test_rires_en_commentaire_comptent_et_les_gestes_de_l_auteur_non(): void
+    {
+        $auteur = $this->membre();
+        $drole = $this->publier($auteur); $plate = $this->publier($auteur); $seule = $this->publier($auteur);
+        foreach (['MDR 😂', 'Trop drôle', 'Incroyable'] as $t) $drole->allComments()->create(['user_id' => $this->membre()->id, 'content' => $t]);
+        foreach (['Bonjour', 'Merci', 'Bien'] as $t) $plate->allComments()->create(['user_id' => $this->membre()->id, 'content' => $t]);
+        Reaction::create(['user_id' => $auteur->id, 'reactable_type' => Post::class, 'reactable_id' => $seule->id, 'type' => 'love']);
+        foreach (range(1, 5) as $i) $seule->allComments()->create(['user_id' => $auteur->id, 'content' => 'haha '.$i]);
+        app(EngagementRanker::class)->refresh([$drole->id, $plate->id, $seule->id]);
+
+        $this->assertGreaterThan($plate->fresh()->hot_score, $drole->fresh()->hot_score);
+        $this->assertEquals(0.0, (float) $seule->fresh()->hot_score);
+    }
+
     public function test_sans_interaction_le_fil_reste_du_plus_recent_au_plus_ancien(): void
     {
         $moi = $this->membre(); $ami = $this->membre();

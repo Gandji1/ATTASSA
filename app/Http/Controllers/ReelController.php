@@ -35,9 +35,16 @@ class ReelController extends Controller
             if ($tab === 'friends') $q->whereIn('reels.user_id', User::friendIdsOf($me->id));
         }
         if ($tab === 'all') {
-            // « Pour vous » : les reels les plus aimés/commentés/qui étonnent remontent, le temps les fait redescendre
-            $age = \App\Support\Sql::ageHours('reels.created_at');
-            $q->orderByRaw('(((SELECT p.hot_score FROM posts p WHERE p.id = reels.post_id) + 1) / POWER(GREATEST('.$age.', 0) + 2, 1.5)) DESC')->orderByDesc('reels.id');
+            // « Pour vous » : comme le fil, les reels viraux et les nouveaux s'entrelacent ; les déjà vus reculent
+            $ranker = \App\Services\Ranking\EngagementRanker::class;
+            $q->orderByRaw($ranker::orderSql(
+                hot: 'COALESCE((SELECT p.hot_score FROM posts p WHERE p.id = reels.post_id), 0)',
+                age: 'GREATEST('.\App\Support\Sql::ageHours('reels.created_at').', 0)',
+                circle: 'reels.user_id IN ('.($feed->friendIds($me)->merge($feed->followingIds($me))->unique()->map(fn ($i) => (int) $i)->implode(',') ?: '0').')',
+                top: 'reels.user_id = '.(int) $me->id.' AND '.\App\Support\Sql::ageHours('reels.created_at').' < 1',
+                seen: $ranker::seenSql(\App\Models\Post::class, 'reels.post_id', $me->id),
+                id: 'reels.id',
+            ))->orderByDesc('reels.id');
         } else {
             $q->latest('reels.created_at');
         }

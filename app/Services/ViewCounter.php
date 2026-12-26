@@ -24,6 +24,7 @@ class ViewCounter
         $nouveau = DB::table('content_views')->insertOrIgnore([
             'viewable_type' => $type, 'viewable_id' => $viewable->getKey(),
             'user_id' => $viewer->id, 'view_date' => now()->toDateString(),
+            'created_at' => now(),      // l'heure sert au classement du fil (« déjà vu » recule à la visite suivante)
         ]) === 1;
 
         if ($nouveau) {

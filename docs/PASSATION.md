@@ -36,6 +36,15 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2026-12-26 (suite) — Fil : les publications virales remontent
+
+`EngagementRanker` : deux files entrelacées, **tendances** (positions 1, 3, 5…) et **nouveautés** (2, 4, 6…), dans le
+fil, les reels et l'accueil visiteur ; ma publication toute fraîche et les mises à la une restent en tête. Score :
+réactions (cœur, rire et « waouh » pèsent plus), personnes qui commentent, rires écrits (mdr, 😂…), partages,
+enregistrements, élan des 6 h ; les gestes de l'auteur ne comptent plus. Déjà vu depuis 10 min : recule. Virale publique :
+proposée aux inconnus 30 jours. Réglages : `config/feed.php` (`viral_*`, `seen_after_minutes`). Migration additive
+`content_views.created_at`. Le démarrage du service web journalise le nombre de copies d'origine sur le serveur.
+
 ### 2026-12-26 (suite) — Place libérée dans le stockage des médias
 
 Les copies « qualité d'origine » (1,3 Go, jamais diffusées) quittent Neon pour le **disque du serveur** :

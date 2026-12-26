@@ -121,7 +121,7 @@ class VisiteurController extends Controller
                 ->orWhere(fn ($u) => $u->whereNull('posts.published_at')->where('posts.created_at', '>=', now()->subDays(30)))));
 
         $query = ($q === '' && ! $userId)
-            ? $query->orderByRaw(EngagementRanker::rankSql(0, []).' DESC')->orderByDesc('posts.id')
+            ? $query->orderByRaw(EngagementRanker::rankSql(0, []))->orderByDesc('posts.id')
             : $query->orderByRaw('COALESCE(posts.published_at, posts.created_at) DESC')->orderByDesc('posts.id');
 
         $posts = $query->simplePaginate(self::PAR_PAGE, ['posts.*'], 'page', $page);

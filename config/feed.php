@@ -6,6 +6,12 @@ return [
     'fresh_hours'    => (int) env('FEED_FRESH_HOURS', 24),
     // Âge maximal d'une publication proposée à des inconnus.
     'discovery_days' => (int) env('FEED_DISCOVERY_DAYS', 3),
+    // Tendances : score à partir duquel une publication est « virale », durée pendant laquelle elle est proposée aux
+    // inconnus, demi-vie de sa force (heures), et délai après lequel une publication vue recule dans mon fil.
+    'viral_min'          => (float) env('FEED_VIRAL_MIN', 5),
+    'viral_days'         => (int) env('FEED_VIRAL_DAYS', 30),
+    'viral_half_life'    => (int) env('FEED_VIRAL_HALF_LIFE', 48),
+    'seen_after_minutes' => (int) env('FEED_SEEN_AFTER_MINUTES', 10),
     // Sondage de secours du fil (secondes) quand le temps réel est coupé ; 0 = désactivé.
     'poll_seconds'   => (int) env('FEED_POLL_SECONDS', 45),
 

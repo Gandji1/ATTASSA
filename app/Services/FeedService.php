@@ -53,13 +53,14 @@ class FeedService
         $id = $user->id;
         $freshSince = now()->subHours((int) config('feed.fresh_hours', 24));
         $discoverySince = now()->subDays((int) config('feed.discovery_days', 3));
+        $viralSince = now()->subDays((int) config('feed.viral_days', 30));
         return Post::visibleTo($user)->forViewer($user)
             // L'annonce épinglée par la plateforme est servie à part, toujours en première position :
             // on l'écarte du classement pour qu'elle n'apparaisse pas deux fois.
             ->where(fn ($q) => $q->whereNull('posts.attachable_type')->orWhere('posts.attachable_type', '!=', \App\Models\SystemAnnouncement::class))
             ->whereNotIn('posts.id', fn ($q) => $q->select('post_id')->from('hidden_posts')->where('user_id', $id))
             ->whereNotIn('posts.user_id', fn ($q) => $q->select('muted_user_id')->from('muted_users')->where('user_id', $id))
-            ->where(function ($q) use ($id, $freshSince, $discoverySince) {
+            ->where(function ($q) use ($id, $freshSince, $discoverySince, $viralSince) {
                 $q->where(fn ($u) => $u->where('posts.postable_type', User::class)
                         ->where(fn ($w) => $w->where('posts.user_id', $id)
                             ->orWhereIn('posts.user_id', fn ($s) => $s->select('following_id')->from('follows')->where('follower_id', $id))
@@ -68,17 +69,20 @@ class FeedService
                         ->whereIn('posts.postable_id', fn ($s) => $s->select('page_id')->from('page_followers')->where('user_id', $id)))
                   ->orWhere(fn ($g) => $g->where('posts.postable_type', \App\Models\Group::class)
                         ->whereIn('posts.postable_id', fn ($s) => $s->select('group_id')->from('group_members')->where('user_id', $id)->where('status', 'approved')))
-                  // Découverte : publique (visibleTo écarte déjà groupes privés, pages non publiées, publications d'abonnés payants)
-                  ->orWhere(fn ($d) => $d->where('posts.privacy', 'public')
-                        ->where(fn ($t) => $t->where('posts.published_at', '>=', $discoverySince)->orWhere(fn ($u) => $u->whereNull('posts.published_at')->where('posts.created_at', '>=', $discoverySince)))
-                        ->where(fn ($o) => $o->where('posts.hot_score', '>=', EngagementRanker::DISCOVERY_MIN)
-                            ->orWhere('posts.featured_until', '>', now())
-                            ->orWhere(fn ($f) => $f->where(fn ($t) => $t->where('posts.published_at', '>=', $freshSince)->orWhere(fn ($u) => $u->whereNull('posts.published_at')->where('posts.created_at', '>=', $freshSince))))));
+                  // Découverte : publique (visibleTo écarte déjà groupes privés, pages non publiées, publications d'abonnés payants).
+                  // Récente : neuve, remarquée ou à la une. Virale : proposée plus longtemps.
+                  ->orWhere(fn ($d) => $d->where('posts.privacy', 'public')->where(fn ($choix) => $choix
+                        ->where(fn ($r) => $r->whereRaw('COALESCE(posts.published_at, posts.created_at) >= ?', [$discoverySince])
+                            ->where(fn ($o) => $o->where('posts.hot_score', '>=', EngagementRanker::DISCOVERY_MIN)
+                                ->orWhere('posts.featured_until', '>', now())
+                                ->orWhereRaw('COALESCE(posts.published_at, posts.created_at) >= ?', [$freshSince])))
+                        ->orWhere(fn ($v) => $v->where('posts.hot_score', '>=', EngagementRanker::DISCOVERY_MIN)
+                            ->whereRaw('COALESCE(posts.published_at, posts.created_at) >= ?', [$viralSince]))));
             });
     }
 
     /**
-     * Fil d'actualité. $view = 'algo' (« Pour vous » : classé par engagement) ou 'chrono' (« Récent » : du plus récent au plus ancien).
+     * Fil d'actualité. $view = 'algo' (« Pour vous » : tendances et nouveautés entrelacées) ou 'chrono' (« Récent » : du plus récent au plus ancien).
      */
     public function getFeedPosts(User $user, int $page = 1, string $view = 'algo', ?string $sujet = null): \Illuminate\Contracts\Pagination\Paginator
     {
@@ -91,8 +95,8 @@ class FeedService
         if ($view === 'chrono') {
             $q->orderByRaw('COALESCE(posts.published_at, posts.created_at) DESC')->orderByDesc('posts.id');
         } else {
-            // Classement : ce qui est aimé, commenté, partagé ou étonne remonte ; le temps fait redescendre
-            $q->orderByRaw(EngagementRanker::rankSql($user->id, $this->circleIds($user)).' DESC')->orderByDesc('posts.id');
+            // Ce qui est aimé, commenté, partagé, drôle ou étonnant remonte, sans jamais cacher les nouveautés
+            $q->orderByRaw(EngagementRanker::rankSql($user->id, $this->circleIds($user)))->orderByDesc('posts.id');
         }
         // Le nombre de publications envoyées d'un coup est ce qui pèse le plus dans une page de fil.
         // Une page courte coûte moins de données ; la suite arrive au défilement, seulement si la personne descend.

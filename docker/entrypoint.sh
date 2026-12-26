@@ -51,6 +51,11 @@ fi
 mkdir -p storage/logs storage/framework/cache/data storage/framework/sessions storage/framework/views storage/app/public bootstrap/cache
 chown -R www-data:www-data storage bootstrap/cache 2>/dev/null || true
 
+# Copies « qualité d'origine » des vidéos (volume du serveur) : nombre et place restante, lisibles dans les journaux.
+if [ "$ROLE" = "web" ] && [ -d storage/app/originals ]; then
+    log "copies d'origine sur le serveur : $(find storage/app/originals -type f | wc -l) fichier(s), $(du -sh storage/app/originals | cut -f1) ; disque libre : $(df -h --output=avail storage/app/originals | tail -1 | tr -d ' ')"
+fi
+
 # Un conteneur redémarré (variables corrigées sans reconstruction) garde son disque : la configuration
 # mise en cache au démarrage précédent doit disparaître AVANT toute commande (migrations comprises),
 # sinon les nouvelles variables d'environnement sont ignorées.
