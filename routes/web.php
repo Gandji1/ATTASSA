@@ -424,6 +424,7 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::get('/stories', [StoryController::class, 'index'])->name('stories.index');
     Route::post('/stories', [StoryController::class, 'store'])->middleware('throttle:uploads')->name('stories.store');
     Route::get('/stories/create', [StoryController::class, 'create'])->name('stories.create');
+    Route::post('/stories/{story}/reshare', [StoryController::class, 'reshare'])->middleware('throttle:30,1')->name('stories.reshare');
     Route::post('/stories/{story}/reply', [StoryController::class, 'reply'])->middleware('throttle:messages')->name('stories.reply');
     Route::post('/highlights', [StoryHighlightController::class, 'store'])->name('highlights.store');
     Route::get('/highlights/{highlight}', [StoryHighlightController::class, 'show'])->name('highlights.show');

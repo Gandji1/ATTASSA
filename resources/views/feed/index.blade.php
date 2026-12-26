@@ -69,6 +69,9 @@
                     <img src="{{ $group['user']['avatar_url'] ?? asset('images/default-avatar.svg') }}" class="avatar" alt="" loading="lazy">
                 </span>
                 <span class="story-name">{{ $nom }}</span>
+                @if(!empty($group['is_me']))
+                    <span class="story-vues" data-mes-vues><x-icon name="eye" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ $group['vues'] ?? 0 }}</span>
+                @endif
             </button>
             @endforeach
 

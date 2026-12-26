@@ -119,24 +119,6 @@
     "file": "assets/special-elite-latin-400-normal-YjDd9tmf.woff2",
     "src": "node_modules/@fontsource/special-elite/files/special-elite-latin-400-normal.woff2"
   },
-  "node_modules/@sapphi-red/web-noise-suppressor/dist/index.js": {
-    "file": "assets/dist-B7kxnIep.js",
-    "name": "dist",
-    "src": "node_modules/@sapphi-red/web-noise-suppressor/dist/index.js",
-    "isDynamicEntry": true
-  },
-  "node_modules/@sapphi-red/web-noise-suppressor/dist/rnnoise.wasm": {
-    "file": "assets/rnnoise-lVVwgm0Y.wasm",
-    "src": "node_modules/@sapphi-red/web-noise-suppressor/dist/rnnoise.wasm"
-  },
-  "node_modules/@sapphi-red/web-noise-suppressor/dist/rnnoise/workletProcessor.js": {
-    "file": "assets/workletProcessor-CaIOMZQC.js",
-    "src": "node_modules/@sapphi-red/web-noise-suppressor/dist/rnnoise/workletProcessor.js"
-  },
-  "node_modules/@sapphi-red/web-noise-suppressor/dist/rnnoise_simd.wasm": {
-    "file": "assets/rnnoise_simd-BsE3sPy6.wasm",
-    "src": "node_modules/@sapphi-red/web-noise-suppressor/dist/rnnoise_simd.wasm"
-  },
   "node_modules/livekit-client/dist/livekit-client.esm.mjs": {
     "file": "assets/livekit-client.esm-CKYVMMeI.js",
     "name": "livekit-client.esm",
@@ -144,12 +126,12 @@
     "isDynamicEntry": true
   },
   "resources/css/app.css": {
-    "file": "assets/app-BfIkJAV9.css",
+    "file": "assets/app-BnsqvFli.css",
     "src": "resources/css/app.css",
     "isEntry": true
   },
   "resources/js/app.js": {
-    "file": "assets/app-BwWF9dxs.js",
+    "file": "assets/app-cjpeyvb7.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
@@ -159,32 +141,12 @@
     ],
     "dynamicImports": [
       "node_modules/livekit-client/dist/livekit-client.esm.mjs",
+      "node_modules/livekit-client/dist/livekit-client.esm.mjs",
+      "node_modules/livekit-client/dist/livekit-client.esm.mjs",
+      "node_modules/livekit-client/dist/livekit-client.esm.mjs",
       "resources/js/games/arcade.js",
       "node_modules/livekit-client/dist/livekit-client.esm.mjs",
-      "resources/js/call-audio.js",
-      "node_modules/livekit-client/dist/livekit-client.esm.mjs",
-      "node_modules/livekit-client/dist/livekit-client.esm.mjs",
-      "resources/js/call-audio.js"
-    ]
-  },
-  "resources/js/call-audio.js": {
-    "file": "assets/call-audio-D5RIepsP.js",
-    "name": "call-audio",
-    "src": "resources/js/call-audio.js",
-    "isDynamicEntry": true,
-    "imports": [
-      "resources/js/app.js",
-      "_alpine-DO4ZcJ2W.js",
-      "_echo-C5fN8b2I.js"
-    ],
-    "dynamicImports": [
-      "node_modules/@sapphi-red/web-noise-suppressor/dist/index.js",
-      "node_modules/@sapphi-red/web-noise-suppressor/dist/index.js"
-    ],
-    "assets": [
-      "assets/workletProcessor-CaIOMZQC.js",
-      "assets/rnnoise-lVVwgm0Y.wasm",
-      "assets/rnnoise_simd-BsE3sPy6.wasm"
+      "node_modules/livekit-client/dist/livekit-client.esm.mjs"
     ]
   },
   "resources/js/games/arcade.js": {

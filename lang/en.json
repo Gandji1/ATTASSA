@@ -2843,5 +2843,21 @@
     "Épingler la discussion": "Pin chat",
     "à": "at",
     "écrit…": "typing…",
-    "◀ Glisser pour annuler · ▲ verrouiller": "◀ Slide to cancel · ▲ lock"
+    "◀ Glisser pour annuler · ▲ verrouiller": "◀ Slide to cancel · ▲ lock",
+    "Appel": "Call",
+    "Caméra indisponible": "Camera unavailable",
+    "Caméra indisponible : l'appel continue à la voix.": "Camera unavailable: the call continues with voice only.",
+    "Couper le micro": "Mute microphone",
+    "Réactiver le micro": "Unmute microphone",
+    "En attente des participants…": "Waiting for participants…",
+    "Impossible de rejoindre l'appel.": "Unable to join the call.",
+    "Reconnexion…": "Reconnecting…",
+    "liaison directe": "direct link",
+    "Ajouter ce statut au vôtre ? Il restera visible 24 h.": "Add this status to yours? It will stay visible for 24 h.",
+    "Ajouté à votre statut": "Added to your status",
+    "Autoriser les autres à repartager ce statut": "Allow others to reshare this status",
+    "Ce statut ne peut pas être repartagé.": "This status cannot be reshared.",
+    "Repartager dans mon statut": "Reshare to my status",
+    "Repartagé de": "Reshared from",
+    "Vu par": "Seen by"
 }

@@ -19,7 +19,7 @@ class StoryHighlightController extends Controller
         ]);
 
         // Seules ses propres stories (même archivées) peuvent être mises à la une.
-        $ids = Story::withTrashed()->where('user_id', Auth::id())->whereIn('id', $data['story_ids'])->pluck('id');
+        $ids = Story::withTrashed()->where('user_id', Auth::id())->whereNull('reshared_story_id')->whereIn('id', $data['story_ids'])->pluck('id');
         abort_if($ids->isEmpty(), 422, 'Aucune story valide sélectionnée.');
 
         $cover = Story::withTrashed()->whereIn('id', $ids)->whereNotNull('media_path')->value('media_path');
@@ -36,7 +36,7 @@ class StoryHighlightController extends Controller
     {
         abort_unless($highlight->user_id === Auth::id(), 403);
         $request->validate(['story_ids' => 'required|array|min:1', 'story_ids.*' => 'integer']);
-        $ids = Story::withTrashed()->where('user_id', Auth::id())->whereIn('id', $request->story_ids)->pluck('id');
+        $ids = Story::withTrashed()->where('user_id', Auth::id())->whereNull('reshared_story_id')->whereIn('id', $request->story_ids)->pluck('id');
         $highlight->stories()->syncWithoutDetaching($ids->all());
         return response()->json(['count' => $highlight->stories()->count()]);
     }

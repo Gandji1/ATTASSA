@@ -219,4 +219,49 @@ class StoriesTest extends TestCase
         $this->assertStringContainsString('texte de la story', $r->json('errors.text_content.0'));
         $this->actingAs($u)->postJson('/stories', ['type' => 'text', 'text_content' => 'Ma première story', 'background_color' => '#e8590c', 'text_color' => '#ffffff', 'privacy' => 'public'])->assertCreated();
     }
+
+    public function test_qui_a_vu_mon_statut(): void
+    {
+        [$a, $b] = $this->amis();
+        $s = $this->story($a);
+        app(FeedService::class)->getStories($a);                              // carte de l'auteur déjà en mémoire
+        $this->actingAs($b)->postJson("/stories/{$s->id}/view")->assertOk();
+        $this->actingAs($b)->postJson("/stories/{$s->id}/view")->assertOk();  // une personne = une vue
+
+        $this->assertSame(1, app(FeedService::class)->getStories($a)->first()['vues']);
+        $this->actingAs($a)->getJson("/stories/{$s->id}/viewers")->assertOk()->assertJsonPath('total', 1)->assertJsonPath('viewers.0.nom', $b->full_name);
+        $this->actingAs($b)->getJson("/stories/{$s->id}/viewers")->assertForbidden();
+    }
+
+    public function test_repartager_un_statut_dans_le_sien(): void
+    {
+        Storage::fake('public');
+        config(['filesystems.media' => 'public']);
+        [$a, $b] = $this->amis();
+        $this->actingAs($a)->postJson('/stories', ['type' => 'photo', 'media' => UploadedFile::fake()->image('a.jpg'), 'privacy' => 'public'])->assertCreated();
+        $s = Story::firstOrFail();
+
+        $this->actingAs($a)->postJson("/stories/{$s->id}/reshare")->assertForbidden();              // le sien
+        $this->actingAs($b)->postJson("/stories/{$s->id}/reshare")->assertCreated();
+        $this->actingAs($b)->postJson("/stories/{$s->id}/reshare")->assertOk();                     // pas de doublon
+        $copie = Story::where('user_id', $b->id)->sole();
+        $this->assertNull($copie->media_path);                                                      // le fichier n'est pas recopié
+        $this->assertSame($s->media_url, $copie->media_url);
+        $this->assertSame($a->full_name, $copie->reshared['auteur']);
+
+        // Interdit par l'auteur, ou statut réservé aux amis : pas de repartage
+        $ferme = $this->story($a, 'public', ['allow_reshare' => false]);
+        $this->actingAs($b)->postJson("/stories/{$ferme->id}/reshare")->assertForbidden();
+        $amis = $this->story($a, 'friends');
+        $this->actingAs($b)->postJson("/stories/{$amis->id}/reshare")->assertForbidden();
+
+        // Qui est bloqué par l'auteur ne voit pas non plus le repartage
+        $c = User::factory()->create();
+        UserBlock::create(['blocker_id' => $a->id, 'blocked_id' => $c->id]);
+        $this->assertFalse($copie->canBeViewedBy($c));
+
+        // L'auteur supprime son statut : les repartages disparaissent avec lui
+        $this->actingAs($a)->deleteJson("/stories/{$s->id}")->assertOk();
+        $this->assertSame(0, Story::where('user_id', $b->id)->count());
+    }
 }

@@ -41,6 +41,8 @@
                 <div class="flex-1">
                     <p class="text-white text-sm font-semibold" x-text="group?.user?.full_name"></p>
                     <p class="text-white/70 text-xs" x-text="story?.created_at_human"></p>
+                    <p class="text-white/90 text-xs font-semibold" x-show="story?.reshared" data-story-origine
+                       x-text="'↻ ' + trad('Repartagé de') + ' ' + (story?.reshared?.auteur || '')"></p>
                 </div>
                 <button @click="togglePause()" class="text-white/80 hover:text-white">
                     <span x-text="playing ? 'II' : '▶'"></span>
@@ -96,7 +98,15 @@
             <div class="absolute bottom-0 left-0 right-0 p-4 z-20"
                  style="background:linear-gradient(to top,rgba(0,0,0,.6),transparent)">
                 <template x-if="group?.is_me">
-                    <a :href="'/stories/'+story?.id+'/viewers'" class="block text-center text-white text-sm font-semibold py-2"><x-icon name="eye" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> <span x-text="story?.views_count||0"></span> {{ __('vue(s) · voir qui') }}</a>
+                    <button type="button" data-story-vues @click="ouvrirVues()" class="block w-full text-center text-white text-sm font-semibold py-2"><x-icon name="eye" class="inline-block w-[1.3em] h-[1.3em] align-[-0.3em]" /> <span x-text="story?.views_count||0"></span> {{ __('vue(s) · voir qui') }}</button>
+                </template>
+                <template x-if="!group?.is_me && !group?.is_highlight && story?.allow_reshare && story?.privacy === 'public' && !story?.reshared?.mien">
+                    <div class="flex justify-center mb-2">
+                        <button type="button" data-story-repartager @click="repartager()" :disabled="!!story?.repartage"
+                                class="rounded-full bg-white/20 border border-white/30 px-4 py-1.5 text-white text-sm font-semibold">
+                            <span x-text="story?.repartage ? '✓ ' + trad('Ajouté à votre statut') : '↻ ' + trad('Repartager dans mon statut')"></span>
+                        </button>
+                    </div>
                 </template>
                 <template x-if="!group?.is_me && !group?.is_highlight">
                     <div class="flex items-center gap-3">
@@ -106,6 +116,30 @@
                         <span class="text-white text-xs" x-show="replySent" x-cloak>{{ __('Envoyé ✓') }}</span>
                     </div>
                 </template>
+            </div>
+
+            {{-- Qui a vu mon statut : panneau qui monte du bas, le statut attend derrière --}}
+            <div x-show="vues.ouvert" x-cloak data-story-panneau class="absolute inset-0 z-30 flex flex-col justify-end" style="background:rgba(0,0,0,.4)" @click.self="fermerVues()">
+                <div class="card card-flush flex flex-col" style="max-height:70%;border-radius:1rem 1rem 0 0">
+                    <div class="flex items-center justify-between p-3" style="border-bottom:1px solid var(--c-border)">
+                        <b class="text-sm"><x-icon name="eye" class="inline-block w-[1.2em] h-[1.2em] align-[-0.25em]" /> <span x-text="trad('Vu par') + ' ' + (vues.total ?? '…')"></span></b>
+                        <button type="button" @click="fermerVues()" class="text-lg leading-none" aria-label="{{ __('Fermer') }}">✕</button>
+                    </div>
+                    <div class="overflow-y-auto">
+                        <p class="p-6 text-center text-sm text-muted" x-show="vues.total === 0">{{ __('Personne n\'a encore vu cette story.') }}</p>
+                        <p class="p-6 text-center text-sm text-muted" x-show="vues.erreur">{{ __('Contenu indisponible') }}</p>
+                        <template x-for="(v,i) in vues.liste" :key="i">
+                            <a :href="v.url" class="flex items-center gap-3 p-3 hover:bg-hover">
+                                <img :src="v.avatar" alt="" class="avatar avatar-sm">
+                                <span class="flex-1 min-w-0">
+                                    <b class="block text-sm truncate" x-text="v.nom"></b>
+                                    <span class="block text-xs text-muted truncate" x-text="v.reponse ? v.reponse : v.quand"></span>
+                                </span>
+                            </a>
+                        </template>
+                        <a x-show="vues.total > vues.liste.length" :href="'/stories/'+story?.id+'/viewers'" class="block p-3 text-center text-sm text-primary">{{ __('Voir tout') }}</a>
+                    </div>
+                </div>
             </div>
 
             {{-- Navigation précédent --}}

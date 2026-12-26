@@ -213,7 +213,9 @@ class FeedService
                 ->orWhere(fn ($q2) => $q2->whereIn('user_id', $procheIds)->whereIn('privacy', ['public', 'friends']))
                 // Tout le monde : les statuts publics, même d'une personne que je ne connais pas encore
                 ->orWhere('privacy', 'public'))
-            ->with('user', 'sharedPost.user', 'sharedPost.media')
+            // Un repartage ne contourne pas un blocage avec la personne qui a fait le statut d'origine
+            ->where(fn ($q) => $q->whereNull('reshared_story_id')->orWhereDoesntHave('origine', fn ($o) => $o->whereIn('user_id', $blockedIds)))
+            ->with('user', 'sharedPost.user', 'sharedPost.media', 'origine.user')
             // Au-delà de ce nombre, on garde les plus récents : le bandeau reste léger à charger.
             ->latest('id')
             ->limit((int) config('feed.stories_max', 150))
@@ -227,6 +229,9 @@ class FeedService
                 'is_me'        => $stories->first()->user_id === $user->id,
                 'is_close'     => $procheIds->contains($stories->first()->user_id),
                 'has_unseen'   => $stories->contains(fn ($s) => !$s->hasBeenViewedBy($user->id)),
+                // Sur ma carte : combien de personnes différentes ont vu mes statuts en cours
+                'vues'         => $stories->first()->user_id === $user->id
+                    ? \Illuminate\Support\Facades\DB::table('story_views')->whereIn('story_id', $stories->pluck('id'))->distinct()->count('user_id') : null,
             ])
             // Mes stories d'abord, puis mes proches, puis les personnes que je ne suis pas encore ;
             // à l'intérieur de chaque groupe, celles que je n'ai pas encore vues passent devant.

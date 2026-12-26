@@ -192,4 +192,17 @@ class AppelsSonnerieTest extends TestCase
         $this->assertFileExists(public_path('sounds/sonnerie.mp3'));
         $this->assertFileExists(public_path('sounds/retour.mp3'));
     }
+
+    public function test_appel_a_deux_en_liaison_directe_et_mesure_du_delai_au_raccrochage(): void
+    {
+        [$appelant, , $conv] = $this->conversation();
+        $appel = app(CallService::class)->initiate($appelant, $conv, 'video');
+
+        $this->actingAs($appelant)->get("/calls/{$appel->id}")->assertOk()
+            ->assertSee('data-vue="distant"', false)->assertSee('data-vue="moi"', false);
+
+        \Illuminate\Support\Facades\Log::spy();
+        $this->actingAs($appelant)->postJson("/calls/{$appel->id}/end", ['voie' => 'direct', 'rtt' => 48])->assertOk();
+        \Illuminate\Support\Facades\Log::shouldHaveReceived('info')->withArgs(fn ($m) => str_contains($m, 'voie=direct aller-retour=48ms'));
+    }
 }

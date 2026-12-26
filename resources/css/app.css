@@ -1313,6 +1313,7 @@
 /* Toucher l'image passe d'un statut à l'autre : le navigateur ne doit ni faire défiler ni sélectionner */
 .story-zone { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; cursor: pointer; }
 .story-zone img, .story-zone video { -webkit-user-drag: none; }
+.story-vues { position:absolute; top:.4rem; right:.4rem; z-index:3; border-radius:9999px; padding:.1rem .45rem; background:rgba(0,0,0,.6); color:#fff; font-size:.7rem; font-weight:700; }
 .story-nav {
   position: absolute; top: 50%; z-index: 20; transform: translateY(-50%);
   width: 2.25rem; height: 2.25rem; border-radius: 9999px;
@@ -1891,3 +1892,45 @@ body:has([data-cookie-banner]:not([style*="display: none"])) .js-invite-bas { di
 .wa-grille { display: block; aspect-ratio: 1; overflow: hidden; border-radius: .4rem; background: var(--c-hover); }
 .wa-grille img { width: 100%; height: 100%; object-fit: cover; }
 .wa-grille-video { display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; background: #222; color: #fff; }
+
+/* ── APPELS façon WhatsApp ───────────────────────────────── */
+.ap { position:fixed; inset:0; z-index:500; background:#0b141a; color:#fff; overflow:hidden; user-select:none; -webkit-user-select:none; }
+.ap-scene, .ap-portrait { position:absolute; inset:0; }
+.ap-portrait { display:flex; align-items:center; justify-content:center; }
+.ap-portrait img, .ap-entrant-qui img, .ap-fin img { width:9rem; height:9rem; border-radius:50%; object-fit:cover; }
+.ap-vue { position:absolute; overflow:hidden; background:#111b21; }
+.ap-vue video { width:100%; height:100%; object-fit:cover; pointer-events:none; }
+.ap-grand { inset:0; z-index:1; }
+.ap-petit { z-index:3; width:clamp(6.5rem, 28vw, 13rem); aspect-ratio:3/4; border-radius:1rem; box-shadow:0 6px 24px rgba(0,0,0,.5); cursor:pointer; touch-action:none; }
+.ap-coin-hd, .ap-coin-hg { top:calc(5.75rem + env(safe-area-inset-top)); }
+.ap-coin-bd, .ap-coin-bg { bottom:calc(7rem + env(safe-area-inset-bottom)); }
+.ap-coin-hd, .ap-coin-bd { right:.75rem; }
+.ap-coin-hg, .ap-coin-bg { left:.75rem; }
+.ap-cache { visibility:hidden; width:1px; height:1px; }
+.ap-miroir { transform:scaleX(-1); }
+.ap-sans-image { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; background:#1f2c34; }
+.ap-sans-image img { width:40%; max-width:9rem; aspect-ratio:1; border-radius:50%; object-fit:cover; }
+.ap-entete { position:absolute; top:0; left:0; right:0; z-index:4; text-align:center; padding:calc(.75rem + env(safe-area-inset-top)) 1rem 1.75rem; background:linear-gradient(rgba(0,0,0,.6), transparent); pointer-events:none; transition:opacity .2s; }
+.ap-barre { position:absolute; left:0; right:0; bottom:0; z-index:4; display:flex; justify-content:center; align-items:center; gap:1rem; padding:1.5rem 1rem calc(1.25rem + env(safe-area-inset-bottom)); background:linear-gradient(transparent, rgba(0,0,0,.7)); transition:opacity .2s; }
+.ap-bouton { width:3.5rem; height:3.5rem; flex:none; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; background:rgba(255,255,255,.18); color:#fff; }
+.ap-bouton.actif { background:#fff; color:#111b21; }
+.ap-raccrocher, .ap-bouton.ap-raccrocher { background:#ea0038; }
+.ap-decrocher { background:#1fa855; }
+.ap-nu .ap-barre, .ap-nu .ap-entete { opacity:0; pointer-events:none; }
+.ap-son { position:absolute; left:50%; bottom:7rem; transform:translateX(-50%); z-index:5; }
+.ap-fin { position:absolute; inset:0; z-index:6; display:flex; flex-direction:column; gap:.5rem; align-items:center; justify-content:center; text-align:center; padding:1rem; }
+.ap .lk-stage.ap-groupe { position:absolute; inset:0; top:5rem; bottom:6.5rem; padding:0 .5rem; align-content:safe center; overflow-y:auto; }
+.ap-groupe .lk-tile { cursor:pointer; }
+.ap-groupe .lk-tile.ap-vedette { grid-column:1 / -1; order:-1; aspect-ratio:auto; height:52vh; }
+.ap-entrant { z-index:9999; display:flex; flex-direction:column; justify-content:space-between; align-items:center; padding:calc(3rem + env(safe-area-inset-top)) 1rem calc(3rem + env(safe-area-inset-bottom)); }
+.ap-entrant-qui { display:flex; flex-direction:column; align-items:center; gap:.5rem; text-align:center; }
+.ap-entrant-qui img { margin-top:1.5rem; }
+.ap-entrant-choix { display:flex; justify-content:space-around; width:100%; max-width:24rem; }
+.ap-entrant-choix button { display:flex; flex-direction:column; align-items:center; gap:.5rem; font-size:.875rem; color:#fff; }
+.ap-entrant-choix .ap-bouton { width:4.25rem; height:4.25rem; }
+@media (max-width:640px) { .ap-ordinateur { display:none; } }
+@media (min-width:768px) and (orientation:landscape) {
+    .ap-grand video { object-fit:contain; }
+    .ap-petit { aspect-ratio:4/3; }
+}
+

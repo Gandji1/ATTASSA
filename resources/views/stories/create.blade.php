@@ -66,6 +66,10 @@
         <select x-model="privacy" class="input-field" aria-label="{{ __('Qui peut voir cette story') }}">
             <option value="public">{{ __('Public (tout le monde)') }}</option><option value="friends">{{ __('Mes amis') }}</option><option value="only_me">{{ __('Moi uniquement') }}</option>
         </select>
+        <label class="flex items-center gap-2 text-sm cursor-pointer" x-show="privacy==='public'" data-story-repartage>
+            <input type="checkbox" x-model="repartage">
+            <span>{{ __('Autoriser les autres à repartager ce statut') }}</span>
+        </label>
         <p class="text-sm text-red-600" x-show="err" x-text="err"></p>
         <button class="btn-primary w-full py-3" :disabled="busy" x-text="busy ? (items.length>1 ? `Publication… ${faits}/${items.length}` : 'Publication…') : (items.length>1 ? `Publier mes ${items.length} stories` : 'Publier ma story')"></button>
     </form>
@@ -74,7 +78,7 @@
 <script>
 function storyCreate() {
     return {
-        type: 'photo', bg: '#e8590c', fg: '#ffffff', text: '', legende: '', privacy: 'public',
+        type: 'photo', bg: '#e8590c', fg: '#ffffff', text: '', legende: '', privacy: 'public', repartage: true,
         items: [], busy: false, faits: 0, err: '', _n: 0,
 
         /* Le clic sur Photo ou Vidéo ouvre la galerie tout de suite : c'est le geste que
@@ -124,12 +128,14 @@ function storyCreate() {
                     const fd = new FormData();
                     fd.set('type', 'text'); fd.set('text_content', this.text);
                     fd.set('background_color', this.bg); fd.set('text_color', this.fg); fd.set('privacy', this.privacy);
+                    fd.set('allow_reshare', this.repartage ? '1' : '0');
                     await envoyer(fd);
                 } else {
                     // Une story par fichier : la légende est portée par la première
                     for (const [i, it] of this.items.entries()) {
                         const fd = new FormData();
                         fd.set('type', it.kind); fd.set('media', it.file); fd.set('privacy', this.privacy);
+                        fd.set('allow_reshare', this.repartage ? '1' : '0');
                         if (i === 0 && this.legende.trim()) fd.set('text_content', this.legende);
                         await envoyer(fd);
                         this.faits = i + 1;

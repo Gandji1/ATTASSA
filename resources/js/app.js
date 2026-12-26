@@ -23,6 +23,7 @@ import { registerBoostModal } from './boost-modal.js';
 import { registerPwa } from './pwa.js';
 import './profile-images.js';
 import { registerMessagerie } from './messagerie.js';
+import { registerAppel } from './appel.js';
 import Alpine from 'alpinejs';
 import persist  from '@alpinejs/persist';
 import collapse from '@alpinejs/collapse';
@@ -2322,6 +2323,38 @@ Alpine.data('storyViewer', (stories) => ({
         else window.toast?.(trad('Réponse non envoyée'), 'error');
     },
 
+    vues: { ouvert: false, total: null, liste: [], erreur: false },
+
+    /** Qui a vu mon statut : liste fraîche demandée au serveur à chaque ouverture, lecture en pause. */
+    async ouvrirVues() {
+        const st = this.story;
+        this.playing = false;
+        this.vues = { ouvert: true, total: null, liste: [], erreur: false };
+        try {
+            const r = await fetch(`/stories/${st.id}/viewers`, { headers: { Accept: 'application/json' }, cache: 'no-store' });
+            if (!r.ok) throw new Error(r.status);
+            const d = await r.json();
+            st.views_count = d.total;
+            Object.assign(this.vues, { total: d.total, liste: d.viewers });
+        } catch (e) { this.vues.erreur = true; }
+    },
+
+    fermerVues() {
+        this.vues.ouvert = false;
+        this.playing = true;
+    },
+
+    async repartager() {
+        const st = this.story;
+        this.playing = false;
+        if (window.confirm(trad('Ajouter ce statut au vôtre ? Il restera visible 24 h.'))) {
+            const r = await fetch(`/stories/${st.id}/reshare`, { method: 'POST', headers: jsonHeaders() }).catch(() => null);
+            if (r?.ok) { st.repartage = true; window.toast?.(trad('Ajouté à votre statut'), 'success'); }
+            else window.toast?.(trad('Ce statut ne peut pas être repartagé.'), 'error');
+        }
+        this.playing = true;
+    },
+
     /** Ouvre une mise à la une (à la une du profil) dans le même lecteur. */
     async openHighlight(id) {
         const r = await fetch(`/highlights/${id}`, { headers: { 'Accept': 'application/json' } });
@@ -2355,6 +2388,7 @@ Alpine.data('storyViewer', (stories) => ({
     close() {
         clearInterval(this._timer);
         this.isOpen = false;
+        this.vues.ouvert = false;
         this.playing = true;
         // Coupe tout son restant (la vidéo disparaît du DOM avec x-if, ceci est une sécurité)
         document.querySelectorAll('.story-viewer-backdrop video').forEach(v => { try { v.pause(); v.removeAttribute('src'); v.load(); } catch (e) {} });
@@ -2367,6 +2401,7 @@ Alpine.data('storyViewer', (stories) => ({
         clearInterval(this._timer);
         this.progress = 0;
         this.playing = true;          // un statut qu'on vient d'ouvrir n'est jamais en pause
+        this.vues.ouvert = false;
         this.replyText = '';
         // Vidéo : la durée réelle (bornée à 30–90 s) remplace les 30 s par défaut dès qu'elle est connue (@loadedmetadata)
         this.curDur = this.duration;
@@ -2380,9 +2415,10 @@ Alpine.data('storyViewer', (stories) => ({
         }, step);
         // Marquer comme vu
         if (this.story?.id && navigator.onLine) {
-            fetch(`/stories/${this.story.id}/view`, {
+            const st = this.story;
+            fetch(`/stories/${st.id}/view`, {
                 method: 'POST', headers: { 'X-CSRF-TOKEN': window.csrfToken },
-            }).catch(() => {});
+            }).then((r) => (r.ok ? r.json() : null)).then((d) => { if (d) st.views_count = d.views_count; }).catch(() => {});
         }
     },
 
@@ -2481,6 +2517,7 @@ async function lkOpen({ url, token, stage, audioHost, onState, onRemote, onTrack
     // donc les réglages d'origine.
     const eco = !!window.attasaEconomie?.();
     const conversation = tuning === 'call' ? {
+        singlePeerConnection: false,   // notre serveur ne connaît pas l'autre mode : l'essayer d'abord retardait la connexion
         // Sans suppression d'écho, chacun s'entend revenir par le haut-parleur de l'autre.
         // Ces réglages sont demandés au micro lui-même : c'est le matériel ou le système
         // qui traite le signal, bien mieux qu'un filtre logiciel ajouté après coup.
@@ -2494,12 +2531,12 @@ async function lkOpen({ url, token, stage, audioHost, onState, onRemote, onTrack
         // Une image modeste part et arrive vite : c'est l'envoi trop lourd qui crée le retard sur un réseau mobile.
         videoCaptureDefaults: { resolution: { width: 640, height: 360, frameRate: 24 } },
         publishDefaults: {
-            // dtx : rien n'est émis pendant les silences ; red : les paquets de voix sont
+            // Pas de coupure pendant les silences (elle mangeait le début des mots) ; red : les paquets de voix sont
             // envoyés en double, ce qui évite les coupures quand le réseau en perd.
-            dtx: true,
+            dtx: false,
             red: true,
             // La voix passe avant l'image quand le réseau faiblit
-            audioPreset: { ...AudioPresets.speech, priority: 'high' },
+            audioPreset: { ...AudioPresets.speech, maxBitrate: 40_000, priority: 'high' },
             videoEncoding: { maxBitrate: eco ? 300_000 : 500_000, maxFramerate: 24 },
             degradationPreference: 'balanced',
             // À deux, une seule version de l'image est envoyée (les copies réduites servent aux groupes)
@@ -2696,152 +2733,8 @@ async function fermerNotificationAppel(id) {
     } catch { /* facultatif */ }
 }
 
-/* ─────────────────────────────────────────────────────────────
-   COMPOSANT : PAGE D'APPEL (1:1, groupe, salon ouvert) — LiveKit
-───────────────────────────────────────────────────────────── */
-Alpine.data('callRoom', (cfg) => ({
-    id: cfg.id, type: cfg.type, roomToken: cfg.roomToken, status: 'connecting', error: '', endReason: '',
-    room: null, muted: false, videoOff: false, sharing: false, duration: 0, _timer: null, remote: 0, audioBlocked: false,
-    _delai: null, _suivi: null, _micro: null,
-
-    async init() {
-        if (window.Echo && window.authUserId) {
-            window.Echo.private(`user.${window.authUserId}`).listen('.CallStatusChanged', async (e) => {
-                if (e.call_id !== this.id) return;
-                if (['ended', 'missed', 'declined'].includes(e.status)) await this.finish(e.status);
-                else if (e.status === 'active' && this.status === 'ringing') { this.silence(); this.status = 'connecting'; }
-            });
-        }
-        window.addEventListener('pagehide', () => {
-            const fd = new FormData(); fd.append('_token', window.csrfToken);
-            navigator.sendBeacon(`/calls/${this.id}/end`, fd);
-        });
-        ['pointerdown', 'keydown'].forEach(ev => window.addEventListener(ev, () => sons.debloquer(), { passive: true }));
-
-        if (cfg.answer) {   // arrivée par le bouton « Décrocher » de la notification
-            fermerNotificationAppel(this.id);
-            const { ok, data } = await postJson(`/calls/${this.id}/join`);
-            if (!ok) { this.status = 'error'; this.error = data.message || trad('Appel terminé'); return; }
-        }
-        if (cfg.initiator) this.attendre();
-        await this.connect();
-    },
-
-    /** Celui qui appelle entend que ça sonne ; au bout de 45 s sans réponse, l'appel s'arrête. */
-    attendre() {
-        sons.jouer('retour');
-        this._delai = setTimeout(async () => {
-            if (this.remote > 0 || this.status === 'ended') return;
-            await postJson(`/calls/${this.id}/end`);
-            await this.finish('missed');
-        }, 45000);
-        // Filet de sécurité sans temps réel : apprendre quand même que l'appel a été refusé
-        this._suivi = setInterval(async () => {
-            try {
-                const r = await fetch(`/calls/${this.id}/status`, { headers: { Accept: 'application/json' } });
-                const d = r.ok ? await r.json() : null;
-                if (d && ['ended', 'missed', 'declined'].includes(d.status)) await this.finish(d.status);
-            } catch { /* hors ligne : on réessaiera */ }
-        }, 3000);
-    },
-
-    silence() {
-        sons.arreter('retour');
-        clearTimeout(this._delai); clearInterval(this._suivi);
-        this._delai = this._suivi = null;
-    },
-
-    async connect() {
-        const { ok, data } = await postJson(`/calls/${this.id}/token`, this.roomToken ? { room: this.roomToken } : {});
-        if (!ok) { this.silence(); this.status = 'error'; this.error = data.message || 'Impossible de rejoindre l\'appel.'; return; }
-        try {
-            this.room = await lkOpen({
-                tuning: 'call', duo: cfg.duo,
-                url: data.url, token: data.token, stage: this.$refs.stage, audioHost: this.$refs.audio,
-                onState: (k, v) => { if (k === 'audio') this.audioBlocked = !v; if (k === 'connection' && v === 'disconnected' && this.status !== 'ended') this.finish('ended'); },
-                onRemote: () => { this.remote = this.room ? this.room.remoteParticipants.size : 0; this.refreshStatus(); },
-            });
-            await this.ouvrirMicro();
-            if (this.type === 'video') await this.room?.localParticipant.setCameraEnabled(true); else this.videoOff = true;
-            if (!this.room) return;   // l'appel a été refusé ou coupé pendant la connexion
-            this.remote = this.room.remoteParticipants.size;
-            if (cfg.initiator && this.remote === 0) { this.status = 'ringing'; sons.jouer('retour'); }   // le micro autorisé permet désormais le son
-            this.refreshStatus();
-        } catch (e) {
-            this.silence();
-            this.status = 'error'; this.error = lkErrorMessage(e);
-            await this.room?.disconnect().catch(() => {});
-        }
-    },
-
-    /** Micro avec filtre de bruit ; le micro ordinaire si l'appareil ne le permet pas (ou sur iPhone, qui filtre déjà). */
-    async ouvrirMicro() {
-        const salle = this.room;
-        if (!salle) return;
-        if (window.AudioWorkletNode && !/iPad|iPhone|iPod/.test(navigator.userAgent)) {
-            let micro;
-            try {
-                micro = await (await import('./call-audio')).microFiltre();
-                if (this.room !== salle) { micro.fermer(); return; }
-                const { Track } = await import('livekit-client');
-                const pub = await salle.localParticipant.publishTrack(micro.piste, { source: Track.Source.Microphone });
-                this._micro = micro;
-                micro.ctx.onstatechange = async () => {
-                    if (micro.ctx.state === 'running' || micro.ctx.state === 'closed') return;
-                    await micro.ctx.resume().catch(() => {});
-                    setTimeout(async () => {
-                        if (micro.ctx.state === 'running' || this._micro !== micro) return;
-                        try { await pub.track?.replaceTrack(await micro.secours(), true); } catch (e) { console.warn('Micro de secours impossible', e); }
-                    }, 800);
-                };
-                return;
-            } catch (e) {
-                micro?.fermer();
-                if (e?.name === 'NotAllowedError' || e?.name === 'NotFoundError') throw e;
-                console.warn('Filtre de bruit indisponible', e);
-            }
-        }
-        await salle.localParticipant.setMicrophoneEnabled(true);
-    },
-
-    refreshStatus() {
-        if (this.remote > 0 && this.status !== 'ended') {
-            this.silence();
-            this.status = 'active';
-            if (!this._timer) this._timer = setInterval(() => this.duration++, 1000);
-        }
-    },
-
-    async toggleMute() { this.muted = !this.muted; await this.room?.localParticipant.setMicrophoneEnabled(!this.muted); },
-    async toggleVideo() { this.videoOff = !this.videoOff; await this.room?.localParticipant.setCameraEnabled(!this.videoOff); },
-    async shareScreen() {
-        try { this.sharing = !this.sharing; await this.room?.localParticipant.setScreenShareEnabled(this.sharing); }
-        catch { this.sharing = false; }
-    },
-    enableAudio() { this.room?.startAudio(); this.audioBlocked = false; },
-
-    async finish(reason) {
-        this.silence();
-        clearInterval(this._timer); this._timer = null;
-        const r = this.room; this.room = null;
-        if (this.status !== 'ended') { this.status = 'ended'; this.endReason = reason; }
-        if (r) { try { await r.disconnect(); } catch {} }
-        this._micro?.fermer(); this._micro = null;
-    },
-    async hangup() {
-        this.silence();
-        await postJson(`/calls/${this.id}/end`);
-        await this.finish('ended');
-    },
-
-    get durationFormatted() {
-        const m = Math.floor(this.duration / 60), s = this.duration % 60;
-        return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-    },
-    get statusLabel() {
-        return { connecting: trad('Connexion…'), ringing: trad('Ça sonne…'), active: trad('En communication') + ' ' + this.durationFormatted, ended: trad('Appel terminé'), error: trad('Erreur') }[this.status] || '';
-    },
-}));
+/* Page d'appel : voir resources/js/appel.js */
+registerAppel(Alpine, { postJson, lkOpen, lkErrorMessage, sons, fermerNotificationAppel });
 
 /* ─────────────────────────────────────────────────────────────
    COMPOSANT : GESTIONNAIRE D'APPELS (global) — appel entrant + lancement
@@ -2897,7 +2790,6 @@ Alpine.data('callManager', () => ({
         this.incoming = call;
         this.sonnerie();
         import('livekit-client').catch(() => {});
-        import('./call-audio').then((m) => m.preparerFiltre()).catch(() => {});
         this._ring = setInterval(() => this.vibrer(), 2000);
         // L'appelant a raccroché et le temps réel n'est pas là : la sonnerie doit quand même se taire
         this._suivi = setInterval(async () => {

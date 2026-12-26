@@ -8,6 +8,7 @@ use App\Services\Calls\CallService;
 use App\Services\LiveKit\LiveKitService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 class CallController extends Controller
@@ -128,9 +129,13 @@ class CallController extends Controller
         return response()->json(['declined' => true]);
     }
 
-    public function end(Call $call)
+    public function end(Request $request, Call $call)
     {
         abort_unless($this->isParticipant($call), 403);
+        // Diagnostic de la qualité : liaison directe ou par le serveur, temps d'aller-retour. Aucune adresse.
+        if (in_array($request->input('voie'), ['direct', 'relais'], true)) {
+            Log::info(sprintf('[appel] n°%d %s voie=%s aller-retour=%dms', $call->id, $call->type, $request->input('voie'), min(60000, max(0, (int) $request->input('rtt')))));
+        }
         $this->calls->leave($call, Auth::user());
         return response()->json(['ended' => true]);
     }

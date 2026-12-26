@@ -44,6 +44,9 @@ return [
         'api_secret' => env('LIVEKIT_API_SECRET'),
         'token_ttl'  => (int) env('LIVEKIT_TOKEN_TTL', 7200),
         'call_room_max' => (int) env('LIVEKIT_CALL_ROOM_MAX', 12),
+        // Appels à deux : liaison directe entre les deux appareils (le moins de retard). APPEL_DIRECT=false : tout par le serveur.
+        'direct' => (bool) env('APPEL_DIRECT', true),
+        'stun'   => explode(',', (string) env('APPEL_STUN', 'stun:stun.l.google.com:19302,stun:stun.cloudflare.com:3478')),
     ],
     'wallet' => [
         // Recharge simulée (sans paiement réel), autorisée UNIQUEMENT si APP_ENV=local

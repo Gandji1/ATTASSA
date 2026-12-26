@@ -11,14 +11,16 @@ class Story extends Model
     protected $fillable = [
         'user_id','storiable_type','storiable_id','shared_post_id',
         'type','media_path','text_content','background_color','text_color',
-        'privacy','views_count','expires_at','privacy_custom',
+        'privacy','views_count','expires_at','privacy_custom','allow_reshare','reshared_story_id',
     ];
 
     protected $casts = [
         'expires_at' => 'datetime',
+        'allow_reshare' => 'boolean',
     ];
 
-    protected $appends = ['media_url', 'created_at_human', 'shared'];
+    protected $appends = ['media_url', 'created_at_human', 'shared', 'reshared'];
+    protected $hidden = ['origine'];
 
     public function user()         { return $this->belongsTo(User::class); }
     protected static function booted(): void
@@ -60,12 +62,32 @@ class Story extends Model
             'video'  => $media?->type === 'video' ? $media->url : null,
         ];
     }
+    /** Statut d'origine d'un repartage (même archivé : le fichier reste le sien). */
+    public function origine()      { return $this->belongsTo(self::class, 'reshared_story_id')->withTrashed(); }
+
+    /** « Repartagé de … » : de qui vient ce statut, quand c'est un repartage. */
+    public function getResharedAttribute(): ?array
+    {
+        $auteur = $this->reshared_story_id ? $this->origine?->user : null;
+
+        return $auteur ? ['auteur' => $auteur->full_name, 'mien' => $auteur->id === auth()->id()] : null;
+    }
+
+    /** Repartageable par ce membre : statut public d'une autre personne, encore en ligne, et qui l'autorise. */
+    public function canBeReshared(User $membre): bool
+    {
+        return ! $this->reshared_story_id && $this->user_id !== $membre->id && $this->allow_reshare
+            && $this->privacy === 'public' && ! $this->isExpired() && ! $this->trashed() && $this->canBeViewedBy($membre);
+    }
+
     public function views()        { return $this->hasMany(StoryView::class); }
     public function replies()      { return $this->hasMany(StoryReply::class); }
 
     public function getMediaUrlAttribute(): ?string
     {
-        return $this->media_path ? media_url($this->media_path) : null;
+        $chemin = $this->media_path ?? ($this->reshared_story_id ? $this->origine?->media_path : null);
+
+        return $chemin ? media_url($chemin) : null;
     }
 
     public function getCreatedAtHumanAttribute(): string
@@ -89,9 +111,13 @@ class Story extends Model
         if ($viewer->id === $this->user_id) return true;
         if ($this->isExpired() || $this->trashed()) return false;
 
-        $bloque = UserBlock::where(fn ($q) => $q->where('blocker_id', $viewer->id)->where('blocked_id', $this->user_id))
-            ->orWhere(fn ($q) => $q->where('blocker_id', $this->user_id)->where('blocked_id', $viewer->id))->exists();
-        if ($bloque) return false;
+        // Un repartage respecte aussi les blocages de la personne qui a fait le statut d'origine
+        foreach (array_filter([$this->user_id, $this->reshared_story_id ? $this->origine?->user_id : null]) as $auteur) {
+            if ($auteur === $viewer->id) continue;
+            $bloque = UserBlock::where(fn ($q) => $q->where('blocker_id', $viewer->id)->where('blocked_id', $auteur))
+                ->orWhere(fn ($q) => $q->where('blocker_id', $auteur)->where('blocked_id', $viewer->id))->exists();
+            if ($bloque) return false;
+        }
 
         return match ($this->privacy) {
             'public'  => true,

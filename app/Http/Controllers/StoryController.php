@@ -33,6 +33,7 @@ class StoryController extends Controller
             'background_color' => ['nullable', 'string', 'max:20', 'regex:/^#[0-9a-fA-F]{3,8}$/'],
             'text_color'       => ['nullable', 'string', 'max:20', 'regex:/^#[0-9a-fA-F]{3,8}$/'],
             'privacy'          => 'nullable|in:public,friends,only_me',
+            'allow_reshare'    => 'nullable|boolean',
         ]);
 
         // Partage d'une publication dans la story : seulement une publication que l'on a le droit de voir,
@@ -53,6 +54,7 @@ class StoryController extends Controller
             'text_color'       => $data['text_color'] ?? null,
             // Un statut est public par défaut : il est fait pour être vu de tous, pas des seuls amis.
             'privacy'          => $data['privacy'] ?? 'public',
+            'allow_reshare'    => $request->boolean('allow_reshare', true),
             'expires_at'       => now()->addDay(),
         ]);
 
@@ -75,7 +77,10 @@ class StoryController extends Controller
 
         if ($story->user_id !== $me->id) {
             $nouvelle = DB::table('story_views')->insertOrIgnore(['story_id' => $story->id, 'user_id' => $me->id, 'viewed_at' => now()]) === 1;
-            if ($nouvelle) $story->increment('views_count');
+            if ($nouvelle) {
+                $story->increment('views_count');
+                \App\Services\FeedService::forgetStories($story->user_id);   // l'auteur voit le nombre à jour
+            }
         }
         return response()->json(['ok' => true, 'views_count' => $story->fresh()->views_count]);
     }
@@ -105,12 +110,53 @@ class StoryController extends Controller
         return response()->json(['ok' => true, 'conversation_id' => $conv->id], 201);
     }
 
+    /**
+     * Ajoute le statut d'une autre personne au mien, pour 24 h, avec la mention de son auteur. Le fichier n'est pas
+     * recopié : si l'auteur supprime son statut, les repartages disparaissent avec lui.
+     */
+    public function reshare(Story $story)
+    {
+        $me = Auth::user();
+        abort_unless($story->canBeViewedBy($me), 403);
+        $origine = $story->reshared_story_id ? $story->origine : $story;
+        abort_unless($origine && $origine->canBeReshared($me), 403, __('Ce statut ne peut pas être repartagé.'));
+
+        $deja = Story::where('user_id', $me->id)->where('reshared_story_id', $origine->id)->where('expires_at', '>', now())->exists();
+        if (! $deja) {
+            $me->stories()->create([
+                'reshared_story_id' => $origine->id,
+                'shared_post_id'    => $origine->shared_post_id,
+                'type'              => $origine->type,
+                'text_content'      => $origine->text_content,
+                'background_color'  => $origine->background_color,
+                'text_color'        => $origine->text_color,
+                'privacy'           => 'public',
+                'expires_at'        => now()->addDay(),
+            ]);
+            \App\Services\FeedService::forgetStories($me->id);
+        }
+
+        return response()->json(['ok' => true], $deja ? 200 : 201);
+    }
+
     /** Liste des personnes ayant vu une story, et leurs réponses (réservé à son auteur). */
     public function viewers(Story $story)
     {
         abort_unless($story->user_id === Auth::id(), 403);
         $viewers = $story->views()->with('user')->latest('viewed_at')->paginate(50);
         $replies = $story->replies()->with('user', 'message')->latest()->get();
+
+        if (request()->expectsJson()) {
+            return response()->json([
+                'total'   => $viewers->total(),
+                'viewers' => $viewers->getCollection()->filter(fn ($v) => $v->user)->map(fn ($v) => [
+                    'nom' => $v->user->full_name, 'avatar' => $v->user->avatar_url, 'url' => route('profile.show', $v->user->username),
+                    'quand' => $v->viewed_at?->diffForHumans(),
+                    'reponse' => ($r = $replies->firstWhere('user_id', $v->user_id)) ? ($r->emoji ?: $r->message?->content) : null,
+                ])->values(),
+            ]);
+        }
+
         return view('stories.viewers', compact('story', 'viewers', 'replies'));
     }
 
@@ -124,6 +170,11 @@ class StoryController extends Controller
     public function destroy(Story $story)
     {
         abort_unless($story->user_id === Auth::id(), 403);
+        // Les repartages de ce statut disparaissent avec lui
+        foreach (Story::where('reshared_story_id', $story->id)->get() as $repartage) {
+            $repartage->delete();
+            \App\Services\FeedService::forgetStories($repartage->user_id);
+        }
         $story->delete();
         \App\Services\FeedService::forgetStories(Auth::id());
         return response()->json(['ok' => true]);

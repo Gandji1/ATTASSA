@@ -460,18 +460,17 @@ $navLinks = [
 {{-- Appels : lancement (événement start-call) et appel entrant --}}
 @auth
 <div x-data="callManager()" @start-call.window="start($event.detail)">
-    <div x-show="incoming" x-cloak class="modal-backdrop" style="z-index:9999" role="alertdialog" aria-live="assertive">
-        <div class="modal modal-sm text-center">
-            <div class="modal-body space-y-3 py-6">
-                <img :src="incoming?.initiator?.avatar || '/images/default-avatar.svg'" class="avatar avatar-xl mx-auto" alt="">
-                <div class="text-lg font-bold" x-text="incoming?.initiator?.name"></div>
-                <div class="text-sm text-muted" x-text="incoming?.type==='video' ? trad('Appel vidéo entrant…') : trad('Appel audio entrant…')"></div>
-                <div class="text-xs font-semibold text-primary" x-show="muet" x-cloak>{{ __("Touchez l'écran pour entendre la sonnerie") }}</div>
-                <div class="flex gap-3 justify-center pt-2">
-                    <button class="btn btn-danger" @click="decline()">{{ __('Refuser') }}</button>
-                    <button class="btn btn-primary" @click="accept()">{{ __('Décrocher') }}</button>
-                </div>
-            </div>
+    {{-- Appel entrant, en plein écran : photo, nom, Refuser à gauche, Décrocher à droite --}}
+    <div x-show="incoming" x-cloak class="ap ap-entrant" role="alertdialog" aria-live="assertive">
+        <div class="ap-entrant-qui">
+            <p class="text-sm opacity-85" x-text="incoming?.type==='video' ? trad('Appel vidéo entrant…') : trad('Appel audio entrant…')"></p>
+            <p class="text-2xl font-bold" x-text="incoming?.initiator?.name"></p>
+            <img :src="incoming?.initiator?.avatar || '/images/default-avatar.svg'" alt="">
+            <p class="text-xs font-semibold" x-show="muet" x-cloak>{{ __("Touchez l'écran pour entendre la sonnerie") }}</p>
+        </div>
+        <div class="ap-entrant-choix">
+            <button type="button" @click="decline()"><span class="ap-bouton ap-raccrocher"><x-icon name="phone-hangup" class="w-7 h-7" /></span>{{ __('Refuser') }}</button>
+            <button type="button" @click="accept()"><span class="ap-bouton ap-decrocher"><span x-show="incoming?.type==='video'"><x-icon name="video" class="w-7 h-7" /></span><span x-show="incoming?.type!=='video'"><x-icon name="phone" class="w-7 h-7" /></span></span>{{ __('Décrocher') }}</button>
         </div>
     </div>
 </div>
