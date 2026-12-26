@@ -8,7 +8,6 @@ use App\Services\Calls\CallService;
 use App\Services\LiveKit\LiveKitService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 class CallController extends Controller
@@ -54,6 +53,7 @@ class CallController extends Controller
         return response()->json(['call' => [
             'id'              => $call->id,
             'type'            => $call->type,
+            'duo'             => $call->conversation?->type === 'private',
             'conversation_id' => $call->conversation_id,
             'initiator'       => [
                 'id'     => $call->initiator->id,
@@ -105,6 +105,14 @@ class CallController extends Controller
             abort_unless($this->isParticipant($call), 403);
             abort_unless(in_array($call->status, ['ringing', 'active'], true), 409, 'Cet appel est terminé.');
             $p = $call->participants()->where('user_id', $user->id)->first();
+            // Pendant la sonnerie d'un appel à deux, l'appelé peut préparer la liaison, sans droit d'émettre ni de recevoir
+            if ($request->boolean('preparation') && $p && $p->status === 'invited' && $call->status === 'ringing' && $call->conversation?->type === 'private') {
+                return response()->json([
+                    'url'   => $this->livekit->url(),
+                    'token' => $this->livekit->waitingToken($user, $this->livekit->callRoom($call->id)),
+                    'type'  => $call->type,
+                ]);
+            }
             // L'appelé ne peut entrer qu'après avoir décroché
             abort_unless($p && $p->status === 'joined', 403, 'Décrochez d\'abord.');
         }
@@ -116,11 +124,15 @@ class CallController extends Controller
         ]);
     }
 
-    public function join(Call $call)
+    public function join(Request $request, Call $call)
     {
         abort_if($call->is_room, 404);
         $this->calls->accept($call, Auth::user());
-        return response()->json(['joined' => true, 'url' => route('calls.show', $call)]);
+        // La liaison a été préparée pendant la sonnerie : ouvrir les droits d'émettre et de recevoir
+        $admitted = $request->boolean('preparation')
+            ? $this->livekit->admettre($this->livekit->callRoom($call->id), Auth::user())
+            : null;
+        return response()->json(['joined' => true, 'admitted' => $admitted, 'url' => route('calls.show', $call)]);
     }
 
     public function decline(Call $call)
@@ -132,9 +144,13 @@ class CallController extends Controller
     public function end(Request $request, Call $call)
     {
         abort_unless($this->isParticipant($call), 403);
-        // Diagnostic de la qualité : liaison directe ou par le serveur, temps d'aller-retour. Aucune adresse.
+        // Diagnostic de la qualité : liaison directe ou par le serveur, temps d'aller-retour, attente après avoir décroché,
+        // sortie du son. Aucune adresse. error_log : seul canal visible dans les journaux de production (LOG_LEVEL=error).
         if (in_array($request->input('voie'), ['direct', 'relais'], true)) {
-            Log::info(sprintf('[appel] n°%d %s voie=%s aller-retour=%dms', $call->id, $call->type, $request->input('voie'), min(60000, max(0, (int) $request->input('rtt')))));
+            $borne = fn (string $cle) => min(60000, max(0, (int) $request->input($cle)));
+            $sortie = in_array($request->input('sortie'), ['hp', 'ecouteur', 'bluetooth', 'filaire'], true) ? ' sortie='.$request->input('sortie') : '';
+            $attente = $borne('delai') ? ' voix-apres-decrocher='.$borne('delai').'ms' : '';
+            error_log(sprintf('[appel] n°%d %s voie=%s aller-retour=%dms%s%s', $call->id, $call->type, $request->input('voie'), $borne('rtt'), $attente, $sortie));
         }
         $this->calls->leave($call, Auth::user());
         return response()->json(['ended' => true]);

@@ -16,6 +16,7 @@ class CallStarted implements ShouldBroadcastNow {
         $i = $this->call->initiator;
         return ['call' => [
             'id' => $this->call->id, 'type' => $this->call->type, 'conversation_id' => $this->call->conversation_id,
+            'duo' => $this->call->conversation?->type === 'private',
             'initiator' => ['id' => $i->id, 'name' => $i->full_name, 'avatar' => $i->avatar_url],
         ]];
     }

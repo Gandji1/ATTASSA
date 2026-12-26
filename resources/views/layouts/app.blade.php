@@ -459,7 +459,7 @@ $navLinks = [
 
 {{-- Appels : lancement (événement start-call) et appel entrant --}}
 @auth
-<div x-data="callManager()" @start-call.window="start($event.detail)">
+<div x-data="callManager(@js(['direct' => (bool) config('services.livekit.direct', true), 'stun' => array_values(array_filter((array) config('services.livekit.stun', [])))]))" @start-call.window="start($event.detail)" @appel-ferme.window="fermerAppel($event.detail)">
     {{-- Appel entrant, en plein écran : photo, nom, Refuser à gauche, Décrocher à droite --}}
     <div x-show="incoming" x-cloak class="ap ap-entrant" role="alertdialog" aria-live="assertive">
         <div class="ap-entrant-qui">
@@ -468,11 +468,23 @@ $navLinks = [
             <img :src="incoming?.initiator?.avatar || '/images/default-avatar.svg'" alt="">
             <p class="text-xs font-semibold" x-show="muet" x-cloak>{{ __("Touchez l'écran pour entendre la sonnerie") }}</p>
         </div>
-        <div class="ap-entrant-choix">
-            <button type="button" @click="decline()"><span class="ap-bouton ap-raccrocher"><x-icon name="phone-hangup" class="w-7 h-7" /></span>{{ __('Refuser') }}</button>
-            <button type="button" @click="accept()"><span class="ap-bouton ap-decrocher"><span x-show="incoming?.type==='video'"><x-icon name="video" class="w-7 h-7" /></span><span x-show="incoming?.type!=='video'"><x-icon name="phone" class="w-7 h-7" /></span></span>{{ __('Décrocher') }}</button>
+        {{-- Glisser le bouton vers le haut (ou le toucher) pour décrocher ou refuser --}}
+        <div class="ap-entrant-bas">
+            <p class="ap-glisser"><x-icon name="chevron-up" class="w-5 h-5" /> {{ __('Glissez vers le haut') }}</p>
+            <div class="ap-entrant-choix">
+                <button type="button" data-choix="non" @pointerdown="saisirChoix($event, 'non')" @pointermove="suivreChoix($event)" @pointerup="lacherChoix()" @pointercancel="annulerChoix()" @click="toucherChoix('non')">
+                    <span class="ap-bouton ap-raccrocher" :style="{ transform: geste.quoi === 'non' ? `translateY(${geste.dy}px)` : '' }"><x-icon name="phone-hangup" class="w-7 h-7" /></span>{{ __('Refuser') }}</button>
+                <button type="button" data-choix="oui" @pointerdown="saisirChoix($event, 'oui')" @pointermove="suivreChoix($event)" @pointerup="lacherChoix()" @pointercancel="annulerChoix()" @click="toucherChoix('oui')">
+                    <span class="ap-bouton ap-decrocher" :style="{ transform: geste.quoi === 'oui' ? `translateY(${geste.dy}px)` : '' }"><span x-show="incoming?.type==='video'"><x-icon name="video" class="w-7 h-7" /></span><span x-show="incoming?.type!=='video'"><x-icon name="phone" class="w-7 h-7" /></span></span>{{ __('Décrocher') }}</button>
+            </div>
         </div>
     </div>
+    {{-- La conversation s'affiche par-dessus la page : aucun rechargement au moment de décrocher --}}
+    <template x-if="appel">
+        <div x-show="appelVisible" x-data="callRoom(appel)" data-superpose>
+            @include('calls._ecran', ['duo' => true, 'retour' => null, 'rappel' => false])
+        </div>
+    </template>
 </div>
 @endauth
 

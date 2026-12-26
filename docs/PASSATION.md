@@ -36,6 +36,33 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2026-12-26 — Appels : conversation immédiate au décrochage, haut-parleur, glisser pour répondre
+
+Retour du propriétaire après ses essais : « ça doit commencer dès qu'on décroche ». Les journaux montraient la liaison
+directe établie environ 4 s après l'entrée de l'appelé dans la salle (et la page `/calls/{id}` rechargée avant).
+
+- **Préparation pendant la sonnerie** (appel à deux, application ouverte) : l'appelé rejoint la salle avec un jeton
+  « d'attente » (ni émettre, ni recevoir ; données seulement), la liaison directe se monte à vide. Au décrochage :
+  `repondre()` branche le micro, `join` ouvre les droits (`UpdateParticipant`). Secours : reconnexion complète.
+- **Plus de changement de page** : l'écran d'appel (`resources/views/calls/_ecran.blade.php`, partagé avec la page
+  d'appel) s'affiche par-dessus la page en cours (`callManager`, `[data-superpose]`), sauf sur /live, /calls, /rooms.
+- **Mesuré en local** (deux navigateurs, même machine) : voix dans les deux sens 0,1 à 0,4 s après le geste, 0,7 s en
+  arrivant par la notification (application fermée). Sur de vrais réseaux, ajouter le trajet entre les deux téléphones.
+- **Haut-parleur / écouteur / casque** : Chrome Android expose ces sorties comme des micros (« Speakerphone »,
+  « Headset earpiece »…). Audio : écouteur par défaut ; vidéo : haut-parleur. Sur iPhone et ordinateur le bouton ne
+  s'affiche pas. Le volume reste celui des touches du téléphone.
+- À l'écouteur, l'écran passe au noir après 10 s (double toucher pour revenir) : le web n'a pas le capteur de proximité.
+- **Appel entrant** : glisser le bouton vert ou rouge vers le haut (le toucher marche encore).
+- **Webhook LiveKit** : ne raccroche plus quand la connexion est seulement remplacée ou « d'attente ».
+- La ligne `[appel]` passe par `error_log` (avant, `Log::info` n'apparaissait pas en production) et ajoute
+  `voix-apres-decrocher=…ms sortie=…`.
+
+**Pas vérifié** : vrais téléphones et réseaux mobiles ; les noms des sorties du son viennent du code de Chrome, simulés
+dans les essais.
+
+**Par où commencer** : après de vrais appels, lire les lignes `[appel]` d'`attasa-web`. `voie=relais` fréquent → serveur
+relais (TURN) plus proche des utilisateurs, décision de coût à prendre avec le propriétaire.
+
 ### 2026-12-26 — Appels façon WhatsApp en liaison directe ; « Vu par » et repartage des statuts
 
 **Fait et déployé** (commit `ab772ad`, web/queue/scheduler `running:healthy`, CI verte, migration `2027_02_14` appliquée) :

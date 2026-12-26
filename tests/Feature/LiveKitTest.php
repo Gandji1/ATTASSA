@@ -415,7 +415,13 @@ class LiveKitTest extends TestCase
         [$a, $b, $conv] = $this->duo();
         $id = $this->actingAs($a)->postJson('/calls', ['conversation_id' => $conv->id, 'type' => 'audio'])->json('id');
         $this->actingAs($b)->postJson("/calls/{$id}/join")->assertOk();
-        $this->webhook(['event' => 'participant_left', 'room' => ['name' => 'call-'.$id], 'participant' => ['identity' => 'u'.$b->id]])->assertOk();
+        $depart = ['event' => 'participant_left', 'room' => ['name' => 'call-'.$id], 'participant' => ['identity' => 'u'.$b->id]];
+        // Connexion seulement remplacée (la personne rouvre la même salle) : l'appel continue
+        $this->webhook(array_replace_recursive($depart, ['participant' => ['disconnectReason' => 'DUPLICATE_IDENTITY']]))->assertOk();
+        // La présence « en attente » laissée par la sonnerie n'est pas un raccrochage
+        $this->webhook(array_replace_recursive($depart, ['participant' => ['permission' => ['canPublishData' => true]]]))->assertOk();
+        $this->assertSame('active', Call::find($id)->status);
+        $this->webhook($depart)->assertOk();
         $this->assertSame('ended', Call::find($id)->status);
     }
 

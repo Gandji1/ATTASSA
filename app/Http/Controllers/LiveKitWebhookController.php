@@ -35,9 +35,13 @@ class LiveKitWebhookController extends Controller
         } elseif (preg_match('/^call-(\d+)$/', $room, $m)) {
             $call = Call::find((int) $m[1]);
             if ($call && $event === 'participant_left' && $userId && ($user = User::find($userId))) {
-                // Déconnexion détectée par LiveKit : on ne raccroche pas un appelé qui n'a pas encore décroché
+                // Déconnexion détectée par LiveKit : on ne raccroche pas un appelé qui n'a pas encore décroché, ni une personne
+                // dont la connexion vient seulement d'être remplacée (elle est toujours dans la salle)
                 $p = $call->participants()->where('user_id', $userId)->first();
-                if ($p && $p->status === 'joined') {
+                $droits = $payload['participant']['permission'] ?? null;
+                $remplacee = ($payload['participant']['disconnectReason'] ?? null) === 'DUPLICATE_IDENTITY'
+                    || (is_array($droits) && empty($droits['canPublish']));   // simple présence d'attente, pendant la sonnerie
+                if ($p && $p->status === 'joined' && ! $remplacee && ! $livekit->present($room, $userId)) {
                     $calls->leave($call, $user);
                 }
             }

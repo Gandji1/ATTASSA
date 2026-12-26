@@ -2859,5 +2859,12 @@
     "Ce statut ne peut pas être repartagé.": "This status cannot be reshared.",
     "Repartager dans mon statut": "Reshare to my status",
     "Repartagé de": "Reshared from",
-    "Vu par": "Seen by"
+    "Vu par": "Seen by",
+    "Bluetooth": "Bluetooth",
+    "Glissez vers le haut": "Swipe up",
+    "Haut-parleur": "Speaker",
+    "Impossible de changer la sortie du son": "Unable to change the audio output",
+    "Écouteur": "Earpiece",
+    "Écouteurs": "Headphones",
+    "Touchez deux fois pour rallumer l'écran": "Double tap to turn the screen back on"
 }

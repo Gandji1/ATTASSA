@@ -83,6 +83,47 @@ class LiveKitService
     }
 
     /**
+     * Jeton « salle d'attente » d'une personne appelée qui n'a pas encore décroché : elle entre pour établir la liaison,
+     * mais ne peut ni émettre ni recevoir de son ou d'image. admettre() ouvre ces droits au décrochage.
+     */
+    public function waitingToken(User $user, string $room): string
+    {
+        $this->assertConfigured();
+        $now = time();
+
+        return JWT::encode([
+            'iss'   => config('services.livekit.api_key'),
+            'sub'   => $this->identity($user),
+            'name'  => $user->full_name,
+            'nbf'   => $now,
+            'exp'   => $now + 120,
+            'jti'   => $this->identity($user),
+            'video' => ['room' => $room, 'roomJoin' => true, 'canSubscribe' => false, 'canPublish' => false, 'canPublishData' => true, 'canPublishSources' => []],
+        ], (string) config('services.livekit.api_secret'), 'HS256');
+    }
+
+    /** La personne a décroché : sa présence dans la salle d'attente devient une participation complète. */
+    public function admettre(string $room, User|int $user): bool
+    {
+        return $this->twirp('UpdateParticipant', [
+            'room' => $room, 'identity' => $this->identity($user),
+            'permission' => ['canSubscribe' => true, 'canPublish' => true, 'canPublishData' => true],
+        ], ['roomAdmin' => true, 'room' => $room]);
+    }
+
+    /** La personne est-elle (encore) dans la salle ? Faux si le serveur vidéo ne répond pas. */
+    public function present(string $room, User|int $user): bool
+    {
+        if (! $this->isConfigured()) {
+            return false;
+        }
+        $identity = $this->identity($user);
+        $info = $this->twirpJson('GetParticipant', ['room' => $room, 'identity' => $identity], ['roomAdmin' => true, 'room' => $room]);
+
+        return ($info['identity'] ?? null) === $identity;
+    }
+
+    /**
      * Jeton d'un VISITEUR sans compte : il regarde et écoute, c'est tout (ni caméra, ni micro, ni canal de données).
      * Identité « g… » aléatoire : elle n'est jamais confondue avec un membre (« u42 »).
      */

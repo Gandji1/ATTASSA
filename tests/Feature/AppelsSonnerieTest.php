@@ -201,8 +201,31 @@ class AppelsSonnerieTest extends TestCase
         $this->actingAs($appelant)->get("/calls/{$appel->id}")->assertOk()
             ->assertSee('data-vue="distant"', false)->assertSee('data-vue="moi"', false);
 
-        \Illuminate\Support\Facades\Log::spy();
-        $this->actingAs($appelant)->postJson("/calls/{$appel->id}/end", ['voie' => 'direct', 'rtt' => 48])->assertOk();
-        \Illuminate\Support\Facades\Log::shouldHaveReceived('info')->withArgs(fn ($m) => str_contains($m, 'voie=direct aller-retour=48ms'));
+        $journal = tempnam(sys_get_temp_dir(), 'appel');
+        $avant = ini_set('error_log', $journal);
+        $this->actingAs($appelant)->postJson("/calls/{$appel->id}/end", ['voie' => 'direct', 'rtt' => 48, 'delai' => 320, 'sortie' => 'hp'])->assertOk();
+        ini_set('error_log', (string) $avant);
+        $this->assertStringContainsString('voie=direct aller-retour=48ms voix-apres-decrocher=320ms sortie=hp', file_get_contents($journal));
+        unlink($journal);
+    }
+
+    public function test_pendant_la_sonnerie_lappele_prepare_la_liaison_sans_pouvoir_ecouter_ni_parler(): void
+    {
+        \Illuminate\Support\Facades\Http::fake(['*' => \Illuminate\Support\Facades\Http::response([], 200)]);
+        [$appelant, $appele, $conv] = $this->conversation();
+        $appel = app(CallService::class)->initiate($appelant, $conv, 'audio');
+        $this->actingAs($appele)->getJson('/calls/pending')->assertJsonPath('call.duo', true);
+
+        // Sans demander la préparation, on n'entre toujours qu'après avoir décroché
+        $this->actingAs($appele)->postJson("/calls/{$appel->id}/token")->assertForbidden();
+        $jeton = $this->actingAs($appele)->postJson("/calls/{$appel->id}/token", ['preparation' => true])->assertOk()->json('token');
+        $droits = json_decode(base64_decode(strtr(explode('.', $jeton)[1], '-_', '+/')), true)['video'];
+        $this->assertFalse($droits['canPublish']);
+        $this->assertFalse($droits['canSubscribe']);
+
+        // En décrochant, le serveur d'appels ouvre les droits
+        $this->actingAs($appele)->postJson("/calls/{$appel->id}/join", ['preparation' => true])->assertOk()->assertJsonPath('admitted', true);
+        \Illuminate\Support\Facades\Http::assertSent(fn ($r) => str_ends_with($r->url(), '/UpdateParticipant')
+            && $r['identity'] === 'u'.$appele->id && $r['permission']['canPublish'] === true && $r['permission']['canSubscribe'] === true);
     }
 }

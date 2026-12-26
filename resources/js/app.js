@@ -2739,8 +2739,9 @@ registerAppel(Alpine, { postJson, lkOpen, lkErrorMessage, sons, fermerNotificati
 /* ─────────────────────────────────────────────────────────────
    COMPOSANT : GESTIONNAIRE D'APPELS (global) — appel entrant + lancement
 ───────────────────────────────────────────────────────────── */
-Alpine.data('callManager', () => ({
+Alpine.data('callManager', (reglages = {}) => ({
     incoming: null, muet: false, _ring: null, _suivi: null, _dismiss: null, _poll: null, _busy: false, _notif: null,
+    appel: null, appelVisible: false, geste: { quoi: null, y: 0, dy: 0, ignorer: false }, _bloqueur: null,
 
     init() {
         // 1) Temps réel : l'appel arrive immédiatement quand Reverb est joignable.
@@ -2761,8 +2762,10 @@ Alpine.data('callManager', () => ({
         this._poll = setInterval(() => { if (!document.hidden) this.check(); }, periode);
         document.addEventListener('visibilitychange', () => {
             if (document.hidden) return;
-            if (this.incoming) this.sonnerie(); else this.check();
+            if (this.incoming) { this.sonnerie(); this.preparer(this.incoming); } else this.check();
         });
+        // Bouton « retour » du téléphone pendant une conversation : il ne doit pas la couper
+        window.addEventListener('popstate', () => { if (this.appelVisible) history.pushState({ appel: true }, ''); });
 
         // 3) Le son est préparé au premier toucher, pour que la sonnerie suivante soit audible
         ['pointerdown', 'keydown'].forEach(ev => window.addEventListener(ev, () => { sons.debloquer(); if (this.incoming) this.muet = false; }, { passive: true }));
@@ -2790,6 +2793,7 @@ Alpine.data('callManager', () => ({
         this.incoming = call;
         this.sonnerie();
         import('livekit-client').catch(() => {});
+        this.preparer(call);
         this._ring = setInterval(() => this.vibrer(), 2000);
         // L'appelant a raccroché et le temps réel n'est pas là : la sonnerie doit quand même se taire
         this._suivi = setInterval(async () => {
@@ -2828,6 +2832,7 @@ Alpine.data('callManager', () => ({
     stop() {
         if (this.incoming) fermerNotificationAppel(this.incoming.id);
         this.incoming = null; this.muet = false;
+        if (this.appel && !this.appelVisible) this.appel = null;   // la sonnerie s'arrête sans avoir décroché
         sons.arreter('sonnerie');
         clearInterval(this._ring); clearInterval(this._suivi); clearTimeout(this._dismiss);
         this._ring = this._suivi = this._dismiss = null;
@@ -2856,14 +2861,73 @@ Alpine.data('callManager', () => ({
         } catch {}
     },
 
+    /** Pendant la sonnerie d'un appel à deux : préparer la liaison derrière l'écran « appel entrant ». */
+    preparer(call) {
+        // Sur une page d'appel ou de direct, le micro sert déjà : là, décrocher ouvre la page d'appel
+        if (!call.duo || this.appel || document.hidden || /^\/(calls|rooms|live)/.test(location.pathname)) return;
+        this.appel = {
+            id: call.id, type: call.type, duo: true, caller: false, superpose: true, preparation: true,
+            direct: reglages.direct, stun: reglages.stun || [], conversation: call.conversation_id,
+            titre: call.initiator.name, photo: call.initiator.avatar,
+        };
+    },
+
     async accept() {
-        const id = this.incoming.id;
+        const id = this.incoming?.id;
+        if (!id) return;
+        if (this.appel?.id === id) {   // tout est prêt : la conversation commence ici, sans changer de page
+            this.appelVisible = true;
+            window.dispatchEvent(new CustomEvent('appel-decrocher', { detail: id }));
+            this.couvrir();
+            this.stop();
+            return;
+        }
         const { ok, data } = await postJson(`/calls/${id}/join`);
         this.stop();
         if (ok) window.location.href = data.url; else window.toast?.(data.message || trad('Appel terminé'), 'error');
     },
 
+    /** Les vidéos et les sons de la page se taisent tant que la conversation est affichée. */
+    couvrir() {
+        const taire = (m) => { if (!m.closest?.('[data-superpose]')) m.pause(); };
+        document.querySelectorAll('video, audio').forEach(taire);
+        this._bloqueur = (e) => taire(e.target);
+        document.addEventListener('play', this._bloqueur, true);
+        history.pushState({ appel: true }, '');
+    },
+
+    fermerAppel(id) {
+        if (this.appel?.id !== id) return;
+        document.removeEventListener('play', this._bloqueur, true);
+        this.appelVisible = false;
+        this.appel = null;
+        if (history.state?.appel) history.back();
+    },
+
+    /* Glisser le bouton vert (décrocher) ou rouge (refuser) vers le haut ; un simple toucher marche aussi */
+    saisirChoix(e, quoi) {
+        e.currentTarget.setPointerCapture?.(e.pointerId);
+        this.geste = { quoi, y: e.clientY, dy: 0, ignorer: false };
+    },
+    suivreChoix(e) {
+        if (this.geste.quoi) this.geste.dy = Math.max(-140, Math.min(0, e.clientY - this.geste.y));
+    },
+    lacherChoix() {
+        const { quoi, dy } = this.geste;
+        this.geste.quoi = null; this.geste.dy = 0;
+        if (dy > -12) return;              // simple toucher : le « click » s'en charge
+        this.geste.ignorer = true;         // un glissement ne compte pas aussi comme un toucher
+        if (quoi && dy <= -60) this.choisir(quoi);
+    },
+    annulerChoix() { this.geste.quoi = null; this.geste.dy = 0; },
+    toucherChoix(quoi) {
+        if (this.geste.ignorer) { this.geste.ignorer = false; return; }
+        this.choisir(quoi);
+    },
+    choisir(quoi) { if (this.incoming) quoi === 'oui' ? this.accept() : this.decline(); },
+
     async decline() {
+        if (!this.incoming) return;
         const id = this.incoming.id; this.stop();
         await postJson(`/calls/${id}/decline`);
     },

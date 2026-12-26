@@ -1926,8 +1926,16 @@ body:has([data-cookie-banner]:not([style*="display: none"])) .js-invite-bas { di
 .ap-entrant-qui { display:flex; flex-direction:column; align-items:center; gap:.5rem; text-align:center; }
 .ap-entrant-qui img { margin-top:1.5rem; }
 .ap-entrant-choix { display:flex; justify-content:space-around; width:100%; max-width:24rem; }
-.ap-entrant-choix button { display:flex; flex-direction:column; align-items:center; gap:.5rem; font-size:.875rem; color:#fff; }
+.ap-entrant-choix button { display:flex; flex-direction:column; align-items:center; gap:.5rem; font-size:.875rem; color:#fff; touch-action:none; }
 .ap-entrant-choix .ap-bouton { width:4.25rem; height:4.25rem; }
+.ap-entrant-bas { display:flex; flex-direction:column; align-items:center; gap:1.25rem; width:100%; }
+.ap-glisser { display:flex; flex-direction:column; align-items:center; font-size:.8rem; opacity:.8; animation:ap-monte 1.6s ease-in-out infinite; }
+@keyframes ap-monte { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-.5rem); } }
+[data-superpose] .ap { z-index:9000; }
+.ap-sorties { position:absolute; left:50%; bottom:6rem; transform:translateX(-50%); z-index:5; min-width:13rem; padding:.35rem; border-radius:1rem; background:#233138; box-shadow:0 8px 30px rgba(0,0,0,.5); }
+.ap-sorties button { display:flex; align-items:center; gap:.75rem; width:100%; padding:.7rem .9rem; border-radius:.7rem; color:#fff; text-align:left; }
+.ap-sorties button.actif { background:rgba(255,255,255,.16); font-weight:600; }
+.ap-noir { position:absolute; inset:0; z-index:8; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.5rem; background:#000; color:#8696a0; text-align:center; padding:1rem; touch-action:none; }
 @media (max-width:640px) { .ap-ordinateur { display:none; } }
 @media (min-width:768px) and (orientation:landscape) {
     .ap-grand video { object-fit:contain; }
