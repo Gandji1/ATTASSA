@@ -193,4 +193,33 @@ class PostTest extends TestCase
         $this->actingAs($intrus)->deleteJson("/posts/{$post->id}")->assertForbidden();
         $this->assertDatabaseHas('posts', ['id' => $post->id, 'deleted_at' => null]);
     }
+
+    public function test_stockage_en_ligne_plein_la_publication_passe_sur_le_serveur_et_les_anciens_fichiers_restent_lisibles(): void
+    {
+        $dossier = sys_get_temp_dir().'/attasa-volume-'.uniqid();
+        \Illuminate\Support\Facades\Storage::fake('s3', ['url' => 'https://en-ligne.test'])->put('posts/ancienne.jpg', 'ancienne');
+        config(['filesystems.media' => 's3', 'filesystems.volume_serveur' => true, 'filesystems.volume_place_minimale' => 0,
+            'filesystems.disks.medias.racine' => $dossier]);
+        \Illuminate\Support\Facades\Storage::forgetDisk('medias');
+        $disque = \Illuminate\Support\Facades\Storage::disk(media_disk());
+        $this->assertSame('medias', media_disk());
+
+        $membre = User::factory()->create();
+        $this->actingAs($membre)->post('/posts', ['privacy' => 'public', 'attachments' => [UploadedFile::fake()->image('a.jpg', 800, 600)]],
+            ['Accept' => 'application/json'])->assertCreated();
+        $chemin = \App\Models\Post::latest('id')->first()->media()->first()->path;
+
+        // Le neuf est sur le serveur (pas en ligne) et servi par le site ; l'ancien reste lu en ligne
+        $this->assertFileExists("$dossier/$chemin");
+        \Illuminate\Support\Facades\Storage::disk('s3')->assertMissing($chemin);
+        $this->assertStringContainsString('/storage/'.$chemin, media_url($chemin));
+        $this->assertSame('ancienne', $disque->get('posts/ancienne.jpg'));
+        $this->assertSame('https://en-ligne.test/posts/ancienne.jpg', media_url('posts/ancienne.jpg'));
+        $this->assertEqualsCanonicalizing(['posts/ancienne.jpg'], array_values(array_filter($disque->allFiles('posts'), fn ($f) => $f === 'posts/ancienne.jpg')));
+
+        $disque->delete([$chemin, 'posts/ancienne.jpg']);
+        $this->assertFileDoesNotExist("$dossier/$chemin");
+        \Illuminate\Support\Facades\Storage::disk('s3')->assertMissing('posts/ancienne.jpg');
+        \Illuminate\Support\Facades\File::deleteDirectory($dossier);
+    }
 }

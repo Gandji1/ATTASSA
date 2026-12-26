@@ -17,6 +17,18 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Disques « hybrides » : volume du serveur + stockage en ligne (voir App\Support\DisqueHybride)
+        \Illuminate\Support\Facades\Storage::extend('hybride', function ($app, array $config) {
+            $adaptateur = new \App\Support\DisqueHybride(
+                $config['racine'], $config['distant'], (bool) $config['serveur_dabord'],
+                (int) config('filesystems.volume_place_minimale'),
+            );
+
+            return new \Illuminate\Filesystem\FilesystemAdapter(
+                new \League\Flysystem\Filesystem($adaptateur), $adaptateur, $config,
+            );
+        });
+
         // Taux de commission réglés par l'administration (les valeurs du .env sont les valeurs par défaut)
         \App\Services\FinanceRates::apply();
         \Illuminate\Support\Facades\Queue::before(fn () => \App\Services\FinanceRates::apply());

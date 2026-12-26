@@ -11,7 +11,10 @@ if (!function_exists('media_disk')) {
      */
     function media_disk(): string
     {
-        return config('filesystems.media', 'public');
+        $disque = config('filesystems.media', 'public');
+
+        // Stockage en ligne + volume du serveur monté : les deux se partagent les fichiers (voir DisqueHybride).
+        return $disque === 's3' && \App\Support\Volume::monte(storage_path('app/public')) ? 'medias' : $disque;
     }
 }
 
@@ -45,7 +48,9 @@ if (!function_exists('private_disk')) {
     /** Disque des documents privés (CV...), jamais exposé par une URL publique. */
     function private_disk(): string
     {
-        return config('filesystems.private', 'local');
+        $disque = config('filesystems.private', 'local');
+
+        return $disque === 's3_private' && \App\Support\Volume::monte(storage_path('app/prive')) ? 'prive' : $disque;
     }
 }
 

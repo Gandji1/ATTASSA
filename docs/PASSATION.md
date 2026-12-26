@@ -36,14 +36,20 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2026-12-26 — Publication bloquée (Neon plein) : les fichiers passent sur le serveur
+
+Neon refusait tout nouveau fichier (`QuotaExceeded`). Disques hybrides (`App\Support\DisqueHybride`) : les **nouveaux**
+médias vont sur le volume du serveur `/data/attasa/media` (→ `storage/app/public`, servi par nginx sous `/storage/`), les
+**anciens** restent lus chez Neon ; les documents privés et sauvegardes restent chez Neon et passent dans
+`/data/attasa/prive` s'il refuse. Volumes montés sur web, queue, scheduler. Actif seulement si `MEDIA_DISK=s3` **et** volume
+monté ; 8 Go toujours laissés libres. `php artisan stockage:verifier` dit où partent les envois (lancé au démarrage).
+**Attention** : les fichiers du serveur ne sont sauvegardés nulle part ailleurs — à organiser. Rien supprimé chez Neon.
+
 ### 2026-12-26 — Statuts : passer d'un statut à l'autre au toucher
 
 Toucher à droite = suivant, à gauche (premier tiers) = précédent, doigt maintenu = pause, glisser = personne suivante ou
 précédente, tirer vers le bas = fermer. Les flèches n'avaient aucun style (`.story-nav`), d'où l'impression qu'on ne
 pouvait pas naviguer. Vérifié au navigateur en mode tactile.
-
-**Stockage (réponse en attente du propriétaire)** : la base est déjà sur Coolify (PostgreSQL) ; seuls les fichiers
-sont sur Neon. Proposition : débordement automatique des nouveaux fichiers vers un second espace quand Neon refuse.
 
 ### 2026-12-26 (suite) — Fil : les publications virales remontent
 

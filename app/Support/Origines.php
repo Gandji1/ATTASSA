@@ -21,11 +21,7 @@ class Origines
         $force = config('media.video.originals_persistent');
         if ($force !== null) return (bool) $force;
         $dossier = rtrim((string) config('filesystems.disks.originals.root'), '/');
-        $montages = @file('/proc/self/mountinfo') ?: [];
-        foreach ($montages as $ligne) {
-            if ((explode(' ', $ligne)[4] ?? null) === $dossier) return is_writable($dossier);
-        }
-        return false;
+        return Volume::monte($dossier);
     }
 
     /** Efface des copies d'origine, où qu'elles soient (disque du serveur, ou stockage en ligne pour les anciennes). */

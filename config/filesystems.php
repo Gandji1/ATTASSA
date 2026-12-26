@@ -10,6 +10,11 @@ return [
     // 'local' (défaut) ou 's3_private' (bucket S3/R2 distinct, sans accès public).
     'private' => env('PRIVATE_DISK', 'local'),
 
+    // Volumes du serveur : null = détectés (montés par Coolify) ; true/false pour imposer (tests).
+    'volume_serveur' => env('VOLUME_SERVEUR'),
+    // Place à toujours laisser libre sur le serveur (la base de données est sur la même machine).
+    'volume_place_minimale' => (int) env('VOLUME_PLACE_MINIMALE', 8_000_000_000),
+
     'disks' => [
         'local' => [
             'driver' => 'local',
@@ -22,6 +27,22 @@ return [
             'url'        => env('APP_URL').'/storage',
             'visibility' => 'public',
             'throw'      => false,
+        ],
+        // Fichiers des membres : nouveaux sur le volume du serveur, anciens (et secours) chez Neon. Voir DisqueHybride.
+        'medias' => [
+            'driver'         => 'hybride',
+            'racine'         => storage_path('app/public'),
+            'distant'        => 's3',
+            'serveur_dabord' => true,
+            'throw'          => true,
+        ],
+        // Documents privés : restent en ligne (hors du serveur), le volume ne sert que si Neon refuse.
+        'prive' => [
+            'driver'         => 'hybride',
+            'racine'         => storage_path('app/prive'),
+            'distant'        => 's3_private',
+            'serveur_dabord' => false,
+            'throw'          => true,
         ],
         // Copies « qualité d'origine » des vidéos (jamais servies) : volume du serveur, monté ici par Coolify
         'originals' => [

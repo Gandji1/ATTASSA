@@ -48,7 +48,7 @@ if [ -z "${APP_KEY:-}" ]; then
 fi
 
 # Le dossier storage peut être un volume monté (droits parfois root) : on rétablit les droits.
-mkdir -p storage/logs storage/framework/cache/data storage/framework/sessions storage/framework/views storage/app/public bootstrap/cache
+mkdir -p storage/logs storage/framework/cache/data storage/framework/sessions storage/framework/views storage/app/public storage/app/prive bootstrap/cache
 chown -R www-data:www-data storage bootstrap/cache 2>/dev/null || true
 
 # Copies « qualité d'origine » des vidéos (volume du serveur) : nombre et place restante, lisibles dans les journaux.
@@ -98,10 +98,11 @@ case "$ROLE" in
                 fi
             fi
         fi
-        if [ "${MEDIA_DISK:-public}" = "public" ]; then
-            artisan storage:link --force >/dev/null 2>&1 || true
-        fi
+        # Lien public/storage : sert les fichiers enregistrés sur le serveur (volume ou disque local).
+        [ -e public/storage ] || ln -s ../storage/app/public public/storage
         prepare_cache
+        artisan stockage:verifier >&2 || true
+        log "fichiers des membres sur le serveur : $(find storage/app/public -type f | wc -l) ; disque libre : $(df -h --output=avail storage/app/public | tail -1 | tr -d ' ')"
         log "démarrage de PHP-FPM + nginx"
         exec /usr/bin/supervisord -c /etc/supervisor/conf.d/attasa.conf
         ;;
@@ -112,6 +113,7 @@ case "$ROLE" in
         ;;
     queue)
         prepare_cache
+        artisan stockage:verifier >&2 || true
         # La file par défaut de l'application est REDIS_QUEUE (ex. « attasa_queue ») : le worker DOIT l'écouter,
         # sinon toutes les notifications, e-mails et push mis en file ne partent jamais.
         # Les vidéos ont leur propre processus : « media » est retirée de la liste des tâches rapides.
