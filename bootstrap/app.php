@@ -81,6 +81,16 @@ return Application::configure(basePath: dirname(__DIR__))
             }
         });
 
+        // Le stockage des fichiers refuse (plein ou indisponible) : un message clair, pas « erreur serveur ».
+        // L'erreur reste écrite dans les journaux.
+        $exceptions->render(function (\League\Flysystem\FilesystemException $e, $request) {
+            $message = __('Votre fichier n\'a pas pu être enregistré : l\'espace de stockage est plein ou indisponible. Rien n\'a été publié. Publiez sans fichier ou réessayez plus tard.');
+            if ($request->expectsJson()) {
+                return response()->json(['message' => $message], 503);
+            }
+            return back()->withInput()->with('error', $message);
+        });
+
         $exceptions->render(function (\Illuminate\Auth\AuthenticationException $e, $request) {
             if ($request->expectsJson()) {
                 return response()->json(['message' => 'Non authentifié.'], 401);

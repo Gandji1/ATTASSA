@@ -329,14 +329,17 @@ class MarketplaceController extends Controller
         unset($data['images'], $data['remove_images'], $data['status']);
         if ($request->has('price_negotiable')) $data['price_negotiable'] = $request->boolean('price_negotiable');
 
-        DB::transaction(function () use ($listing, $data, $removeIds, $newFiles) {
+        $retires = [];
+        DB::transaction(function () use ($listing, $data, $removeIds, $newFiles, &$retires) {
             $listing->update($data);
             foreach ($listing->images()->whereIn('id', $removeIds)->get() as $img) {
-                Storage::disk(media_disk())->delete($img->path);
+                $retires[] = $img->path;
                 $img->delete();
             }
             $this->storeImages($listing, $newFiles, (int) $listing->images()->max('sort_order') + 1);
         });
+        // Les fichiers retirés ne sont effacés qu'une fois les nouveaux bien enregistrés
+        if ($retires) Storage::disk(media_disk())->delete($retires);
         if ($status && $status !== $listing->status) {
             $this->offers->setStatus($listing, $status);
         }

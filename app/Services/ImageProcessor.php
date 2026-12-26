@@ -82,8 +82,8 @@ class ImageProcessor
                 }
             }
             return $result;
-        } catch (ValidationException $e) {
-            throw $e;
+        } catch (ValidationException | \League\Flysystem\FilesystemException $e) {
+            throw $e;   // le stockage qui refuse n'a rien à voir avec l'image : ne pas la dire « corrompue »
         } catch (Throwable $e) {
             report($e);
             $this->refuse("Cette image n'a pas pu être traitée : elle est peut-être corrompue.");

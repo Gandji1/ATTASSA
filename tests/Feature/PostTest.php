@@ -137,6 +137,31 @@ class PostTest extends TestCase
         $this->assertDatabaseCount('posts', 1);
     }
 
+    public function test_un_stockage_qui_refuse_ne_laisse_ni_publication_vide_ni_photo_perdue(): void
+    {
+        // Un disque qui refuse toute écriture, comme le stockage en ligne une fois son quota atteint
+        $plein = tempnam(sys_get_temp_dir(), 'plein');
+        config(['filesystems.disks.plein' => ['driver' => 'local', 'root' => $plein.'/x', 'throw' => true], 'filesystems.media' => 'plein']);
+        $u = $this->membre();
+        $u->update(['avatar' => 'avatars/ancienne.jpg']);
+
+        foreach ([UploadedFile::fake()->image('photo.jpg'), UploadedFile::fake()->create('clip.mp4', 20, 'video/mp4')] as $fichier) {
+            $this->actingAs($u)->post('/posts', ['content' => 'Ma publication', 'privacy' => 'public', 'attachments' => [$fichier]], ['Accept' => 'application/json'])
+                ->assertStatus(503)->assertJsonFragment(['message' => 'Votre fichier n\'a pas pu être enregistré : l\'espace de stockage est plein ou indisponible. Rien n\'a été publié. Publiez sans fichier ou réessayez plus tard.']);
+        }
+        $this->assertDatabaseCount('posts', 0);
+        $this->actingAs($u)->post('/profile/avatar', ['avatar' => UploadedFile::fake()->image('a.jpg')], ['Accept' => 'application/json'])->assertStatus(503);
+        $this->assertSame('avatars/ancienne.jpg', $u->fresh()->avatar);
+
+        // Les publications déjà restées vides sont retirées, celles qui ont un texte restent
+        $vide = Post::create(['user_id' => $u->id, 'type' => 'video', 'content' => null, 'privacy' => 'public', 'published_at' => now()]);
+        $texte = Post::create(['user_id' => $u->id, 'type' => 'video', 'content' => 'Légende', 'privacy' => 'public', 'published_at' => now()]);
+        Post::query()->whereKey([$vide->id, $texte->id])->update(['created_at' => now()->subHour()]);
+        (require database_path('migrations/2027_02_10_090000_publications_vides.php'))->up();
+        $this->assertSoftDeleted($vide);
+        $this->assertNotSoftDeleted($texte);
+    }
+
     public function test_un_visiteur_ne_peut_pas_publier(): void
     {
         $this->postJson('/posts', ['content' => 'Spam'])->assertUnauthorized();

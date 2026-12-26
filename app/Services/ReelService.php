@@ -34,7 +34,7 @@ class ReelService
             ], [$video]);
             $post->update(['type' => 'reel']);
 
-            $thumb = $thumbnail ? app(ImageProcessor::class)->storePath($thumbnail, 'reels/thumbs/'.date('Y/m'), 'thumb') : null;
+            $thumb = $thumbnail ? rescue(fn () => app(ImageProcessor::class)->storePath($thumbnail, 'reels/thumbs/'.date('Y/m'), 'thumb')) : null;
             $media = $post->media->first();
             $media?->update(['duration' => $d['duration'], 'thumbnail' => $thumb]);
 

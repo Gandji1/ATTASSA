@@ -27,40 +27,53 @@ class PostService
             if (($data['privacy'] ?? null) === 'page_followers') $data['privacy'] = 'friends';
         }
 
-        $post = $user->posts()->create([
-            'content'         => app(WordFilterService::class)->apply($data['content'] ?? null),
-            'type'            => $this->detectType($data, $files),
-            'category'        => $data['category'] ?? null,     // sujet choisi par l'auteur (Sport, Musique…)
-            'privacy'         => $data['privacy'] ?? $user->privacy_posts_default ?? 'public',
-            'comments_disabled'  => (bool) ($data['comments_disabled'] ?? false),
-            'allow_download'     => (bool) ($data['allow_download'] ?? true),
-            'reactions_disabled' => (bool) ($data['reactions_disabled'] ?? false),
-            'feeling'         => $data['feeling'] ?? null,
-            'feeling_emoji'   => $data['feeling_emoji'] ?? null,
-            'activity'        => $data['activity'] ?? null,
-            'location_name'   => $data['location_name'] ?? null,
-            'background_color'=> $data['background_color'] ?? null,
-            'postable_type'   => $data['postable_type'] ?? 'App\\Models\\User',
-            'postable_id'     => $data['postable_id'] ?? $user->id,
-            'subscribers_only'=> (bool) ($data['subscribers_only'] ?? false),
-            'group_section_id'=> $group && ! empty($data['group_section_id']) && $group->sections()->whereKey($data['group_section_id'])->exists() ? (int) $data['group_section_id'] : null,
-            'published_at'    => $data['scheduled_at'] ?? now(),
-        ]);
+        // Tout ou rien : si un fichier ne peut pas être enregistré (stockage indisponible ou plein), aucune
+        // publication vide ne reste derrière, et les fichiers déjà envoyés sont retirés.
+        $envoyes = [];
+        try {
+            $post = \Illuminate\Support\Facades\DB::transaction(function () use ($user, $data, $files, $group, &$envoyes) {
+                $post = $user->posts()->create([
+                    'content'         => app(WordFilterService::class)->apply($data['content'] ?? null),
+                    'type'            => $this->detectType($data, $files),
+                    'category'        => $data['category'] ?? null,     // sujet choisi par l'auteur (Sport, Musique…)
+                    'privacy'         => $data['privacy'] ?? $user->privacy_posts_default ?? 'public',
+                    'comments_disabled'  => (bool) ($data['comments_disabled'] ?? false),
+                    'allow_download'     => (bool) ($data['allow_download'] ?? true),
+                    'reactions_disabled' => (bool) ($data['reactions_disabled'] ?? false),
+                    'feeling'         => $data['feeling'] ?? null,
+                    'feeling_emoji'   => $data['feeling_emoji'] ?? null,
+                    'activity'        => $data['activity'] ?? null,
+                    'location_name'   => $data['location_name'] ?? null,
+                    'background_color'=> $data['background_color'] ?? null,
+                    'postable_type'   => $data['postable_type'] ?? 'App\\Models\\User',
+                    'postable_id'     => $data['postable_id'] ?? $user->id,
+                    'subscribers_only'=> (bool) ($data['subscribers_only'] ?? false),
+                    'group_section_id'=> $group && ! empty($data['group_section_id']) && $group->sections()->whereKey($data['group_section_id'])->exists() ? (int) $data['group_section_id'] : null,
+                    'published_at'    => $data['scheduled_at'] ?? now(),
+                ]);
 
-        // Sondage : la question est le texte de la publication
-        $options = collect($data['poll_options'] ?? [])->map(fn ($o) => trim((string) $o))->filter()->unique(fn ($o) => mb_strtolower($o))->values();
-        if ($options->count() >= 2) {
-            $poll = \App\Models\Poll::create([
-                'post_id' => $post->id, 'question' => \Illuminate\Support\Str::limit((string) $post->content, 255, ''),
-                'multiple_choice' => (bool) ($data['poll_multiple'] ?? false), 'ends_at' => $data['poll_ends_at'] ?? null,
-            ]);
-            foreach ($options as $i => $text) $poll->options()->create(['text' => $text, 'sort_order' => $i]);
-        }
+                // Sondage : la question est le texte de la publication
+                $options = collect($data['poll_options'] ?? [])->map(fn ($o) => trim((string) $o))->filter()->unique(fn ($o) => mb_strtolower($o))->values();
+                if ($options->count() >= 2) {
+                    $poll = \App\Models\Poll::create([
+                        'post_id' => $post->id, 'question' => \Illuminate\Support\Str::limit((string) $post->content, 255, ''),
+                        'multiple_choice' => (bool) ($data['poll_multiple'] ?? false), 'ends_at' => $data['poll_ends_at'] ?? null,
+                    ]);
+                    foreach ($options as $i => $text) $poll->options()->create(['text' => $text, 'sort_order' => $i]);
+                }
 
-        // Médias
-        foreach ($files as $i => $file) {
-            $this->mediaService->attachToPost($post, $file, $i, $i === 0 ? ($data['audio_cover'] ?? null) : null,
-                $i === 0 && isset($data['trim_start'], $data['trim_end']) ? [(float) $data['trim_start'], (float) $data['trim_end']] : null);
+                // Médias
+                foreach ($files as $i => $file) {
+                    $media = $this->mediaService->attachToPost($post, $file, $i, $i === 0 ? ($data['audio_cover'] ?? null) : null,
+                        $i === 0 && isset($data['trim_start'], $data['trim_end']) ? [(float) $data['trim_start'], (float) $data['trim_end']] : null);
+                    array_push($envoyes, ...array_filter([$media->path, $media->thumbnail]));
+                }
+
+                return $post;
+            });
+        } catch (\Throwable $e) {
+            foreach ($envoyes as $chemin) rescue(fn () => \Illuminate\Support\Facades\Storage::disk(media_disk())->delete($chemin));
+            throw $e;
         }
 
         $this->syncHashtags($post);
