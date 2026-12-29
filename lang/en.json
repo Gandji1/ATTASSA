@@ -2912,5 +2912,17 @@
     "Très légère : environ 4 Mo par minute au plus pour ceux qui regardent.": "Very light: about 4 MB per minute at most for viewers.",
     "Valider le choix": "Confirm choice",
     "« Standard » est recommandé. Plus la qualité est haute, plus ceux qui regardent dépensent de données. Elle ne dépasse pas celle de la vidéo de départ.": "“Standard” is recommended. The higher the quality, the more data viewers use. It never exceeds the quality of the original video.",
-    "Économique": "Data saver"
+    "Économique": "Data saver",
+    "Coupé": "Off",
+    "L'écouter aussi dans mon haut-parleur": "Also play it on my speaker",
+    "Les barres bougent quand le son part vers le live.": "The bars move when sound is going out to the live.",
+    "Les bruits autour sont réduits : une musique jouée à côté s'entendra mal.": "Background noise is reduced: music played nearby will be hard to hear.",
+    "Mixeur de son": "Sound mixer",
+    "Mon micro": "My microphone",
+    "Musique et ambiance": "Music and surroundings",
+    "Son du studio": "Studio sound",
+    "Touchez pour entendre le son": "Tap to hear the sound",
+    "Tout s'entend, y compris la musique d'un autre appareil posé à côté.": "Everything is heard, including music from another device nearby.",
+    "Voix seule": "Voice only",
+    "Volume du micro": "Microphone volume"
 }

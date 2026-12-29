@@ -76,8 +76,12 @@ function appliquerSon(actif) {
 }
 window.attasaVideoSon = { actif: sonActif, basculer: () => appliquerSon(!sonActif()) };
 
-/** Les sons du fil (la musique du studio a ses propres commandes : un défilement ne doit pas la couper). */
-const sons = () => document.querySelectorAll('audio:not([data-studio-audio])');
+/**
+ * Les sons du fil. Jamais le son d'un live ou d'un appel (flux en direct, `srcObject`) : un simple défilement, par
+ * exemple à l'arrivée d'un message dans le chat d'un live, le mettait en pause et plus personne n'entendait rien.
+ * La musique du studio a aussi ses propres commandes.
+ */
+const sons = () => [...document.querySelectorAll('audio:not([data-studio-audio])')].filter((a) => !a.srcObject);
 
 /** Arrête toutes les autres : une seule vidéo joue à la fois. */
 function seule(video) {

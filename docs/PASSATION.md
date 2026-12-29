@@ -36,6 +36,21 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2026-12-29 — Son des lives : coupure au chat corrigée, déblocage au toucher, latence, mixeur
+
+**Constats** (reproduits au navigateur) : (1) `video-feed.js` mettait en pause **tous** les `<audio>` de la page à chaque
+défilement : un message dans le chat d'un live coupait le son des spectateurs et de l'animateur, sans rien signaler ;
+(2) son bloqué par le navigateur tant qu'on n'a pas touché la page, bouton peu visible qui disparaissait même en cas
+d'échec ; (3) réserve de lecture de 0,6 s ajoutée aux spectateurs ; (4) réduction de bruit / isolement de la voix qui
+étouffaient la musique d'un autre appareil.
+
+**Fait** : les flux en direct (`srcObject`) ne sont plus jamais mis en pause par le fil ; premier appui n'importe où =
+son débloqué ; réserve retirée (attente mesurée 10 à 50 ms en local, `dtx` coupé) ; micro « Musique et ambiance » par
+défaut (anti-écho seulement quand le téléphone joue un son) ou « Voix seule » ; **mixeur** (bouton « Son » : vumètres,
+volume du micro 0–200 %, volumes du studio, haut-parleur, parler par-dessus) pour l'animateur et les invités
+(`live-sound.js`). Le serveur LiveKit passe bien en UDP (7882) ; la distance au serveur reste le plancher de latence.
+**À vérifier sur de vrais téléphones** (iPhone et Android), surtout la musique d'un autre appareil.
+
 ### 2026-12-29 — Live : arrière-plan et studio son/vidéo ; domaines d'intérêt repliables ; qualité diffusée au choix
 
 **Fait** (à déployer avec ce commit) :

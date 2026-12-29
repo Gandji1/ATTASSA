@@ -49,7 +49,7 @@
         </div>
     </div>
 
-    <button type="button" x-show="audioBlocked" x-cloak class="btn btn-primary" style="position:absolute;top:5.5rem;left:50%;transform:translateX(-50%);z-index:8" @click.stop="enableAudio()"><x-icon name="volume" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ __('Activer le son') }}</button>
+    <button type="button" x-show="audioBlocked" x-cloak class="btn btn-primary" style="position:absolute;top:44%;left:50%;transform:translateX(-50%);z-index:12;white-space:nowrap;border-radius:999px;font-weight:800" @click.stop="enableAudio()"><x-icon name="volume" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ __('Touchez pour entendre le son') }}</button>
 
     <div class="lv-bottom-left">
         <div x-ref="chat" class="lv-chat" data-no-swipe>

@@ -169,6 +169,7 @@
     <div class="lv-rail" data-no-tap data-no-swipe x-show="status==='live'" x-cloak>
         @if($isHost)
         <button class="lv-rb" :class="{ off: !micOn }" x-show="room" @click.stop="toggleMic()" aria-label="{{ __('Micro') }}"><span class="lv-rb-ic"><svg class="lv-i"><use :href="micOn ? '#i-mic' : '#i-mic-off'"/></svg></span><em x-text="micOn ? trad('Micro') : 'Coupé'"></em></button>
+        <button type="button" class="lv-rb" :class="{ on: panel==='mixer' }" x-show="room" @click.stop="openMixer()" aria-label="{{ __('Mixeur de son') }}" data-mixer-btn><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-volume"/></svg></span><em>{{ __('Son') }}</em></button>
         <button class="lv-rb" :class="{ off: !camOn }" x-show="room" @click.stop="toggleCam()" aria-label="{{ __('Caméra') }}"><span class="lv-rb-ic"><svg class="lv-i"><use :href="camOn ? '#i-video' : '#i-video-off'"/></svg></span><em x-text="camOn ? trad('Caméra') : 'Coupée'"></em></button>
         <button class="lv-rb" :class="{ on: panel==='layouts' }" @click.stop="panel='layouts'" aria-label="{{ __('Affichage du live et places des invités') }}" data-layouts-btn><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-layout"/></svg></span><em>{{ __('Affichage') }}</em></button>
         <button class="lv-rb" x-show="status==='live'" @click.stop="openGuests()" aria-label="{{ __('Inviter sur scène') }}" data-invite-btn><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-users"/></svg><b class="lv-badge" x-show="requests.length" x-text="requests.length"></b></span><em>{{ __('Inviter') }}</em></button>
@@ -233,13 +234,14 @@
         <div class="lv-actions-row" x-show="status==='scheduled' && {{ $isHost ? 'true' : 'false' }}"><button class="btn btn-ghost" @click.stop="panel='settings'"><svg class="lv-i"><use href="#i-sliders"/></svg> {{ __('Réglages') }}</button></div>
         <div class="lv-stage-tools" x-show="room && role==='guest'" x-cloak data-stage-tools>
             <button class="lv-chip" @click.stop="toggleMic()"><svg class="lv-i lv-i-sm"><use :href="micOn ? '#i-mic' : '#i-mic-off'"/></svg> <span x-text="micOn?trad('Micro'):trad('Micro coupé')"></span></button>
+            <button type="button" class="lv-chip" @click.stop="openMixer()" data-mixer-btn><svg class="lv-i lv-i-sm"><use href="#i-volume"/></svg> {{ __('Son') }}</button>
             <button class="lv-chip" @click.stop="toggleCam()"><svg class="lv-i lv-i-sm"><use :href="camOn ? '#i-video' : '#i-video-off'"/></svg> <span x-text="camOn?trad('Caméra'):'Caméra coupée'"></span></button>
             <button class="lv-chip" @click.stop="leaveStage()">{{ __('Quitter la scène') }}</button>
         </div>
     </div>
 
     {{-- Son bloqué par le navigateur --}}
-    <button x-show="audioBlocked" x-cloak @click.stop="enableAudio()" class="lv-audio" data-no-tap><svg class="lv-i lv-i-sm"><use href="#i-volume"/></svg> {{ __('Activer le son') }}</button>
+    <button x-show="audioBlocked" x-cloak @click.stop="enableAudio()" class="lv-audio" data-no-tap><svg class="lv-i"><use href="#i-volume"/></svg> {{ __('Touchez pour entendre le son') }}</button>
 
     {{-- Navigation (glisser) --}}
     @unless($isHost)
@@ -395,6 +397,33 @@
             <button @click="modDo('mute')"><svg class="lv-i"><use href="#i-volume-x"/></svg> {{ __('Réduire au silence (10 min)') }}</button>
             <button class="lv-danger" @click="modDo('kick')"><svg class="lv-i"><use href="#i-ban"/></svg> {{ __('Retirer du live') }}</button>
             @if($isHost)<button @click="modDo('moderator')"><svg class="lv-i"><use href="#i-shield"/></svg> <span x-text="modTarget?.is_mod ? 'Retirer des modérateurs' : 'Nommer modérateur'"></span></button>@endif
+        </div>
+    </div>
+
+    {{-- Mixeur de son : ce que le micro capte, à quel volume, et le son du studio --}}
+    <div class="lv-sheet" x-show="panel==='mixer'" x-cloak data-no-tap data-no-swipe @click.stop data-mixer-sheet>
+        <div class="lv-sheet-head"><b>{{ __('Mixeur de son') }}</b><small class="opacity-70">{{ __('Les barres bougent quand le son part vers le live.') }}</small></div>
+        <div class="p-3 space-y-3">
+            <div class="lv-media">
+                <div class="lv-row"><svg class="lv-i lv-i-sm"><use :href="micOn ? '#i-mic' : '#i-mic-off'"/></svg><span class="flex-1">{{ __('Mon micro') }}</span><button type="button" class="lv-chip" :class="{ on: micOn }" @click="toggleMic()" :aria-pressed="micOn" data-mixer-mic x-text="micOn ? trad('Ouvert') : trad('Coupé')"></button></div>
+                <div class="lv-meter" data-meter-mic><i :style="'width:'+Math.round(levels.mic*100)+'%'"></i></div>
+                <label class="lv-vol"><svg class="lv-i lv-i-sm"><use href="#i-volume"/></svg><input type="range" min="0" max="2" step="0.05" :value="micVolume" @input="setMicVolume($event.target.value)" aria-label="{{ __('Volume du micro') }}" data-mic-volume><span class="lv-pct" x-text="Math.round(micVolume*100)+' %'"></span></label>
+                <div class="lv-seg">
+                    <button type="button" :class="{ on: micMode==='tout' }" @click="setMicMode('tout')" data-mic-mode="tout">{{ __('Musique et ambiance') }}</button>
+                    <button type="button" :class="{ on: micMode==='voix' }" @click="setMicMode('voix')" data-mic-mode="voix">{{ __('Voix seule') }}</button>
+                </div>
+                <p class="text-xs opacity-70" x-text="micMode==='voix' ? trad('Les bruits autour sont réduits : une musique jouée à côté s\'entendra mal.') : trad('Tout s\'entend, y compris la musique d\'un autre appareil posé à côté.')"></p>
+            </div>
+            @if($isHost)
+            <div class="lv-media" data-mixer-studio>
+                <div class="lv-row"><svg class="lv-i lv-i-sm"><use href="#i-music"/></svg><span class="flex-1">{{ __('Son du studio') }}</span><button type="button" class="lv-chip" @click="panel='studio'">{{ __('Choisir un fichier') }}</button></div>
+                <div class="lv-meter" data-meter-studio><i :style="'width:'+Math.round(levels.studio*100)+'%'"></i></div>
+                <label class="lv-vol" x-show="studio.audio" x-cloak><svg class="lv-i lv-i-sm"><use href="#i-music"/></svg><input type="range" min="0" max="1" step="0.05" :value="studio.audio?.volume" @input="media.set('audio','volume',$event.target.value)" aria-label="{{ __('Volume du son') }}"><span class="lv-pct" x-text="Math.round((studio.audio?.volume ?? 1)*100)+' %'"></span></label>
+                <label class="lv-vol" x-show="studio.visual?.kind==='video' && studio.visual?.sound" x-cloak><svg class="lv-i lv-i-sm"><use href="#i-image"/></svg><input type="range" min="0" max="1" step="0.05" :value="studio.visual?.volume" @input="media.set('visual','volume',$event.target.value)" aria-label="{{ __('Volume de la vidéo') }}"><span class="lv-pct" x-text="Math.round((studio.visual?.volume ?? 1)*100)+' %'"></span></label>
+                <label class="lv-toggle"><input type="checkbox" :checked="monitorOn" @change="setMonitor($event.target.checked)" data-monitor> {{ __('L\'écouter aussi dans mon haut-parleur') }}</label>
+                <label class="lv-toggle"><input type="checkbox" :checked="voiceOver" @change="setVoiceOver($event.target.checked)" data-mixer-voice-over> {{ __('Parler par-dessus le son (garder mon micro)') }}</label>
+            </div>
+            @endif
         </div>
     </div>
 

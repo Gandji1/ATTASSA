@@ -6,6 +6,7 @@ import { floatHeart, heartBurst, emojiBurst, confetti } from './live-fx.js';
 import { LiveRecorder, recorderSupported } from './live-recorder.js';
 import { LiveCompositor, LiveMixer } from './live-compositor.js';
 import { FILTERS, PUBLISH_VIDEO, publishOptions, cameraPipelineSupported, filtersSupported, FilteredCamera, videoSnapshot } from './live-camera.js';
+import { micCapture, SoundDesk, MicVolume } from './live-sound';
 import { LiveMedia, mediaKind } from './live-media';
 
 const REACTION_EMOJI = { like: '👍', love: '❤️', haha: '😂', wow: '😮', sad: '😢', angry: '😡' };
@@ -141,6 +142,8 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
         mirror: true, zoom: 1, zoomOpen: false, zoomFlash: false, flipping: false, _pinch: null, dual: false, dualBusy: false, canDual: false,
         recState: 'off', recorder: null, recMode: 'solo', _recBusy: false, _soloSince: 0, _remoteAudio: new Map(), _mixOk: true, _mixWarned: false,
         media: null, studio: { visual: null, audio: null }, mediaAudible: false, voiceOver: false, _mediaPub: null, _micCut: false, _recMedia: false, _sync: null,
+        micMode: localStorage.getItem('lv_mic_mode') === 'voix' ? 'voix' : 'tout', micVolume: 1, monitorOn: true, levels: { mic: 0, studio: 0 },
+        _desk: null, _gain: null, _micSig: null, _micChain: null, _meter: null, _recStale: false, _recMix: false,
         cam: null, camTrack: null, countdown: 0, settingsForm: { goal_label: '', goal_amount: '', slow: 0 }, battleForm: { opponents: [], duration: 120, repeat: true }, comboTotal: 0, giftSide: null,
         // ── navigation ───────────────────────────────────────────────
         navLock: false, touch: null,
@@ -173,7 +176,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             if (this.status === 'live' && this.ready) await this.connect();
         },
 
-        destroy() { clearInterval(this._poll); clearInterval(this._tick); this.cam?.stop(); this.media?.close(); },
+        destroy() { clearInterval(this._poll); clearInterval(this._tick); clearInterval(this._meter); this.cam?.stop(); this.media?.close(); this._desk?.close(); },
 
         // ═════════════════════ état serveur ═════════════════════
         applySnapshot(s) {
@@ -712,7 +715,13 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
         },
         /** Active (ou coupe) le micro ; renvoie l'état obtenu. `quiet` : pas de message si ça échoue au démarrage. */
         async enableMic(on, quiet = false) {
-            try { await this.room.localParticipant.setMicrophoneEnabled(on); return on; }
+            try {
+                const lp = this.room.localParticipant;
+                const existed = !!lp.getTrackPublication('microphone'), options = this.micOptions();
+                await lp.setMicrophoneEnabled(on, on ? options : undefined);
+                if (on) { if (!existed) this._micSig = JSON.stringify(options); this.applyMic(); }
+                return on;
+            }
             catch (e) { if (on && /permission/i.test(e?.message || '')) { this.lockedNotice('mic'); return false; }
                 if (on) { this.mediaProblem = lkErrorMessage(e); if (!quiet) window.toast?.(this.mediaProblem, 'error'); else window.toast?.(trad('Micro indisponible : ') + this.mediaProblem, 'warning'); } return false; }
         },
@@ -770,7 +779,61 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
         remoteAudio(identity, track, on) {
             if (on) this._remoteAudio.set(identity, track); else this._remoteAudio.delete(identity);
             this.mixer?.setRemote(identity, on ? track : null);
+            if (this.role !== 'viewer') this.applyMic();    // quelqu'un d'autre sort du haut-parleur : anti-écho
         },
+
+        // ═════════════════════ mixeur de son (hôte et invités) ═════════════════════
+        micOptions() { return micCapture(this.micMode, this._remoteAudio.size > 0 || (!!this.media?.audible && this.monitorOn)); },
+        micTrack() { return this.room?.localParticipant.getTrackPublication('microphone')?.audioTrack; },
+        applyMic() {
+            this._micChain = (this._micChain || Promise.resolve()).then(() => this._applyMic()).catch((e) => console.warn('Micro', e));
+            return this._micChain;
+        },
+        /** Le micro suit le mode choisi, ce que joue le téléphone et le volume réglé ; la rediffusion suit la nouvelle piste. */
+        async _applyMic() {
+            const track = this.micTrack();
+            if (!track || track.isMuted) return;            // micro coupé : appliqué à sa réouverture
+            let changed = false;
+            const options = this.micOptions(), sig = JSON.stringify(options);
+            if (sig !== this._micSig) {
+                try { await track.restartTrack(options); }
+                catch { await track.restartTrack({}); }     // réglage refusé par l'appareil : jamais de micro mort
+                this._micSig = sig; changed = true;
+            }
+            const boost = this.micVolume !== 1 && !!this._desk?.running;
+            if (boost && !track.getProcessor()) {
+                await track.setAudioContext(this._desk.ac);
+                this._gain = window.noReactive(new MicVolume(this.micVolume));
+                await track.setProcessor(this._gain); changed = true;
+            } else if (this.micVolume === 1 && track.getProcessor()) {
+                await track.stopProcessor(); this._gain = null; changed = true;
+            } else this._gain?.set(this.micVolume);
+            if (changed) await this.micReplaced(track.mediaStreamTrack);
+        },
+        /** La rediffusion suit la nouvelle piste du micro : par le mélangeur, pour ne pas la découper à chaque réglage. */
+        async micReplaced(mic) {
+            if (!this.recorder?.active) return;
+            if (this._recMix && this._mixOk && this.mixer) { this.mixer.setMic(mic); return; }
+            this._recMix = true; await this.switchRec(this.recMode);
+        },
+        openMixer() {
+            this._desk ??= window.noReactive(new SoundDesk());
+            this._desk.unlock();
+            this.panel = 'mixer';
+            clearInterval(this._meter);
+            this._meter = setInterval(() => {
+                if (this.panel !== 'mixer') { clearInterval(this._meter); return; }
+                this.levels = { mic: this._desk?.meter('mic', this.micTrack()?.mediaStreamTrack) || 0, studio: this.media?.level() || 0 };
+            }, 120);
+        },
+        setMicMode(mode) { this.micMode = mode; localStorage.setItem('lv_mic_mode', mode); this.applyMic(); },
+        setMicVolume(value) {
+            this.micVolume = Math.min(2, Math.max(0, Number(value) || 0));
+            this._desk?.unlock();
+            this._gain?.set(this.micVolume);
+            if (!this._gain === (this.micVolume !== 1)) this.applyMic();   // brancher ou débrancher le réglage de volume
+        },
+        setMonitor(on) { this.monitorOn = !!on; this.media?.setMonitor(on); this.applyMic(); },
         guestVideos() {
             const host = 'u' + this.hostId;
             return [...(this.$refs.stage?.querySelectorAll('.lk-tile') || [])].filter(t => t.dataset.identity !== host)
@@ -786,6 +849,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
         hostSource() { return this.cam?.canvas || this.$refs.stage?.querySelector(`.lk-tile[data-identity="u${this.hostId}"] video`); },
         async recEvaluate() {
             if (this._recBusy || !this.recorder || this.status !== 'live') return;
+            if (this._recStale) { this._recStale = false; await this.switchRec(this.recMode); }
             if (this.guestVideos().length) {
                 this._soloSince = 0;
                 if (this.recMode !== 'multi') await this.switchRec('multi');
@@ -795,14 +859,15 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             }
         },
         async switchRec(mode) {
-            if (this._recBusy || !this.room) return;
+            if (!this.room) return;
+            if (this._recBusy) { this._recStale = true; return; }   // repris par la surveillance, dans quelques secondes
             this._recBusy = true;
             try {
                 const lp = this.room.localParticipant;
                 const mic = lp.getTrackPublication('microphone')?.audioTrack?.mediaStreamTrack;
                 const camTrack = this.cam ? this.cam.track : lp.getTrackPublication('camera')?.videoTrack?.mediaStreamTrack;
                 let video = camTrack, audio = mic;
-                if (mode === 'multi' || this._recMedia) {
+                if (mode === 'multi' || this._recMedia || this._recMix) {
                     this.mixer ??= window.noReactive(new LiveMixer());
                     this._mixOk = await this.mixer.ensure();
                     if (this._mixOk) {
@@ -845,12 +910,12 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             if (r) { try { await r.disconnect(); } catch {} }
             // La caméra ne doit pas rester allumée quand on quitte la scène (ou qu'on se reconnecte : une nouvelle piste sera créée)
             if (this.cam) { try { this.cam.stop(); } catch {} this.cam = null; }
-            this.camTrack = null; this._hostStarted = false; this._mediaPub = null; this._micCut = false;
+            this.camTrack = null; this._hostStarted = false; this._mediaPub = null; this._micCut = false; this._micSig = null; this._gain = null;
             if (this.$refs.stage) this.$refs.stage.querySelectorAll('.lk-tile').forEach(t => t.remove());
             this.tiles = 0; this.connection = 'idle';
         },
         reconnect() { return this._queue(async () => { await this.disconnect(); await this._connect(); }); },
-        enableAudio() { this.room?.startAudio(); this.audioBlocked = false; },
+        async enableAudio() { await this.room?.startAudio().catch(() => {}); this.audioBlocked = !!this.room && !this.room.canPlaybackAudio; },
 
         // ═════════════════════ studio de l'hôte ═════════════════════
         async toggleMic() {
@@ -917,7 +982,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             this.cam?.setFilter(key);     // le filtre ne change que le dessin : aucune republication, aucune coupure
         },
         // ═════════════════════ studio : arrière-plan et son diffusé ═════════════════════
-        studioMedia() { return this.media ||= window.noReactive(new LiveMedia(() => this.mediaChanged())); },
+        studioMedia() { const m = (this.media ||= window.noReactive(new LiveMedia(() => this.mediaChanged()))); m.setMonitor(this.monitorOn); return m; },
         pickMedia(input) { this.studioMedia().unlock(); this.$refs[input].click(); },
         /** `from` : 'fond' (arrière-plan) ou 'studio' (jouer un son ou une vidéo). */
         async chooseMedia(event, from) {
@@ -978,6 +1043,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             } else if (this._mediaPub) {
                 audible ? await this._mediaPub.unmute() : await this._mediaPub.mute();
             }
+            this.applyMic();    // le téléphone joue (ou ne joue plus) un son : anti-écho ajusté
             // La rediffusion garde aussi ce son : un seul nouveau segment, au premier son diffusé
             if (audible && this.recorder?.active && !this._recMedia) { this._recMedia = true; await this.switchRec(this.recMode); }
         },
@@ -1208,7 +1274,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             if (this.$refs.stage) this.$refs.stage.querySelectorAll('.lk-tile').forEach(t => t.remove());
             this.tiles = 0; this.connection = 'idle';
         },
-        enableAudio() { this.room?.startAudio(); this.audioBlocked = false; },
+        async enableAudio() { await this.room?.startAudio().catch(() => {}); this.audioBlocked = !!this.room && !this.room.canPlaybackAudio; },
         get effLayout() { return this.layout; },
         get gridCols() { return null; },   // les colonnes sont gérées par les carrés (arrangeStage)
         hiddenN: 0, showAll: false,

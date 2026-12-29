@@ -3,6 +3,7 @@
  * Les fichiers restent sur le téléphone. Le son passe par un graphe Web Audio : l'hôte l'entend, il est publié vers les
  * spectateurs (piste « studio ») et mêlé à la rediffusion.
  */
+import { level } from './live-sound';
 const EXT = { image: /\.(jpe?g|png|webp|gif|avif|bmp|heic|heif)$/i, video: /\.(mp4|m4v|mov|webm|mkv|3gp)$/i, audio: /\.(mp3|m4a|aac|wav|ogg|oga|opus|flac|amr|weba)$/i };
 
 export function mediaKind(file) {
@@ -36,7 +37,7 @@ function loadElement(tag, file) {
 }
 
 export class LiveMedia {
-    constructor(onChange) { this.onChange = onChange; this.ac = null; this.dest = null; this.visual = null; this.audio = null; }
+    constructor(onChange) { this.onChange = onChange; this.ac = null; this.dest = null; this.bus = null; this.speaker = null; this.analyser = null; this.monitorOn = true; this.visual = null; this.audio = null; }
 
     /** À appeler pendant un appui : les navigateurs n'autorisent le son qu'après un geste. */
     unlock() {
@@ -44,6 +45,11 @@ export class LiveMedia {
             const AC = window.AudioContext || window.webkitAudioContext;
             if (!AC) return false;
             this.ac = new AC(); this.dest = this.ac.createMediaStreamDestination();
+            // Tout le studio passe par un même bus : vers les spectateurs, vers le vumètre et (au choix) le haut-parleur de l'hôte
+            this.bus = this.ac.createGain(); this.analyser = this.ac.createAnalyser(); this.analyser.fftSize = 512;
+            this.speaker = this.ac.createGain(); this.speaker.gain.value = this.monitorOn ? 1 : 0;
+            this.bus.connect(this.dest); this.bus.connect(this.analyser);
+            this.bus.connect(this.speaker); this.speaker.connect(this.ac.destination);
         }
         if (this.ac.state !== 'running') this.ac.resume().catch(() => {});
         return true;
@@ -83,14 +89,17 @@ export class LiveMedia {
             item.source = this.ac.createMediaElementSource(item.el);
             item.gain = this.ac.createGain();
             item.source.connect(item.gain);
-            item.gain.connect(this.dest);            // vers les spectateurs
-            item.gain.connect(this.ac.destination);  // et dans le haut-parleur de l'hôte
+            item.gain.connect(this.bus);
             this.apply(item);
         } else item.el.muted = true;
         ['play', 'pause', 'ended'].forEach((ev) => item.el.addEventListener(ev, () => this.onChange()));
         await item.el.play().catch(() => {});        // refusé : le bouton « Lecture » le relancera
         this.onChange();
     }
+
+    /** L'hôte veut-il entendre lui-même le son diffusé ? (Les spectateurs l'entendent dans les deux cas.) */
+    setMonitor(on) { this.monitorOn = !!on; if (this.speaker) this.speaker.gain.value = this.monitorOn ? 1 : 0; }
+    level() { return this.analyser ? level(this.analyser) : 0; }
 
     apply(item) { if (item?.gain) item.gain.gain.value = item.sound ? item.volume : 0; }
     playing(item) { return !!item && item.kind !== 'photo' && !item.el.paused && !item.el.ended; }
@@ -142,6 +151,6 @@ export class LiveMedia {
     close() {
         this.remove('visual', true); this.remove('audio', true);
         try { this.ac?.close(); } catch {}
-        this.ac = null; this.dest = null;
+        this.ac = null; this.dest = null; this.bus = null; this.speaker = null; this.analyser = null;
     }
 }

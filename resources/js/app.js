@@ -323,7 +323,8 @@ Alpine.data('audioPlayer', () => ({
         a.addEventListener('play', () => {
             this.playing = true; this.started = true;
             // un seul son à la fois dans le fil
-            document.querySelectorAll('audio,video').forEach(m => { if (m !== a && !m.paused) m.pause(); });
+            // (jamais le son d'un appel ou d'un live en cours : flux en direct)
+            document.querySelectorAll('audio,video').forEach(m => { if (m !== a && !m.paused && !m.srcObject) m.pause(); });
         });
         a.addEventListener('pause', () => { this.playing = false; });
         a.addEventListener('ended', () => { this.playing = false; this.started = false; this.current = 0; });
@@ -2668,7 +2669,9 @@ async function lkOpen({ url, token, stage, audioHost, onState, onRemote, onTrack
     } : {};
 
     // pixelDensity « screen » : sur un écran haute définition, on demande la couche vidéo la plus nette que le cadre peut afficher
-    const room = new Room({ adaptiveStream: { pixelDensity: 'screen' }, dynacast: true, ...conversation });
+    // Live : le micro ne se tait jamais pendant les blancs (le début des mots se perdait) et ses paquets sont doublés
+    const scene = frames && tuning !== 'call' ? { publishDefaults: { dtx: false, red: true } } : {};
+    const room = new Room({ adaptiveStream: { pixelDensity: 'screen' }, dynacast: true, ...scene, ...conversation });
     const tiles = new Map();
 
     // `frames` (lives) : chaque personne sur scène a son cadre dès qu'elle arrive, avec sa photo et son nom, même
@@ -2737,15 +2740,9 @@ async function lkOpen({ url, token, stage, audioHost, onState, onRemote, onTrack
     };
     const dropTile = (identity) => { tiles.get(identity)?.remove(); tiles.delete(identity); onState?.('tiles', tiles.size); };
 
-    // Spectateur d'un live : une petite réserve (0,6 s) absorbe les à-coups d'un réseau mobile, l'image reste fluide.
-    // Sur scène ou en appel : aucune réserve, pour se répondre sans décalage.
-    const reserve = () => (frames && tuning !== 'call' && !room.localParticipant.permissions?.canPublish ? 0.6 : 0);
-    const regler = (track) => { try { track?.setPlayoutDelay?.(reserve()); } catch { /* facultatif */ } };
-    room.on(RoomEvent.ParticipantPermissionsChanged, (_prev, participant) => {
-        if (participant.isLocal) room.remoteParticipants.forEach(p => p.trackPublications.forEach(pub => regler(pub.track)));
-    });
+    // Aucune réserve de lecture n'est ajoutée : le son et l'image arrivent au plus tôt, le navigateur n'attend que ce
+    // que le réseau impose.
     room.on(RoomEvent.TrackSubscribed, (track, _pub, participant) => {
-        regler(track);
         if (track.kind === Track.Kind.Video) {
             const el = track.attach(); el.playsInline = true;
             tileFor(participant).prepend(el);
@@ -2784,6 +2781,15 @@ async function lkOpen({ url, token, stage, audioHost, onState, onRemote, onTrack
         room.on(RoomEvent.ParticipantPermissionsChanged, (_prev, participant) => { if (onStage(participant)) tileFor(participant); });
     }
     room.on(RoomEvent.AudioPlaybackStatusChanged, () => onState?.('audio', room.canPlaybackAudio));
+    // Les navigateurs bloquent le son tant que la page n'a pas été touchée : le premier appui, n'importe où, le libère.
+    const gestes = ['pointerup', 'touchend', 'click', 'keydown'];
+    const debloquer = () => {
+        if (!room.canPlaybackAudio) room.startAudio().catch(() => {});
+        // Un son mis en pause par le téléphone (appel téléphonique, autre application) repart au premier appui
+        else audioHost.querySelectorAll('audio').forEach(a => { if (a.paused && a.srcObject) a.play().catch(() => {}); });
+    };
+    gestes.forEach(ev => document.addEventListener(ev, debloquer, { capture: true, passive: true }));
+    room.once(RoomEvent.Disconnected, () => gestes.forEach(ev => document.removeEventListener(ev, debloquer, { capture: true })));
     room.on(RoomEvent.Reconnecting, () => onState?.('connection', 'reconnecting'));
     room.on(RoomEvent.Reconnected, () => onState?.('connection', 'connected'));
     room.on(RoomEvent.Disconnected, () => onState?.('connection', 'disconnected'));
