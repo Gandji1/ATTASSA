@@ -2,7 +2,7 @@
 @section('title','Lives')
 @section('content')
 @include('partials.live-icons')
-<div class="max-w-5xl mx-auto px-4 py-6" x-data="{ tab: 'all' }">
+<div class="max-w-5xl mx-auto px-4 py-6" x-data="{ tab: location.hash === '#rediffusions' ? 'replay' : 'all' }">
     <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
         <div>
             <h1 class="text-2xl font-bold">{{ __('Lives en direct') }}</h1>
@@ -20,7 +20,10 @@
         <button type="button" class="tab" :class="{ active: tab==='replay' }" @click="tab='replay'"><svg class="lv-i lv-i-sm"><use href="#i-play"/></svg> {{ __('Rediffusions') }}</button>
     </div>
 
-    <div x-show="tab==='replay'" x-cloak data-replays>@include('partials.live-replays-grid')</div>
+    <div x-show="tab==='replay'" x-cloak data-replays>
+        @include('partials.live-my-replays')
+        @include('partials.live-replays-grid')
+    </div>
 
     @if($scheduled->count())
     <div class="card card-body mb-5">

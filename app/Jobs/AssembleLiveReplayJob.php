@@ -113,15 +113,17 @@ class AssembleLiveReplayJob implements ShouldQueue
             if (is_resource($stream)) fclose($stream);
             $size = filesize($final);
 
-            Live::whereKey($live->id)->update([
+            $garde = Live::whereKey($live->id)->whereNotIn('replay_status', ['deleted', 'expired'])->update([
                 'recording_path' => $path, 'replay_status' => 'ready', 'replay_duration' => $duration,
                 'replay_size' => $size, 'replay_thumbnail' => $thumb, 'rec_key' => null,
             ]);
             $disk->deleteDirectory($dir);
+            // Supprimé par l'hôte pendant la préparation : rien ne doit réapparaître
+            if (! $garde) { $disk->delete(array_filter([$path, $thumb])); return; }
             $live->user?->notify(new LiveReplayReady($live->fresh()));
         } catch (Throwable $e) {
             Log::error('Assemblage de la rediffusion échoué', ['live' => $live->id, 'erreur' => $e->getMessage()]);
-            Live::whereKey($live->id)->update(['replay_status' => 'failed']);
+            Live::whereKey($live->id)->where('replay_status', 'processing')->update(['replay_status' => 'failed']);
         } finally {
             foreach (glob($tmp.'/*') ?: [] as $f) @unlink($f);
             @rmdir($tmp);
@@ -132,6 +134,6 @@ class AssembleLiveReplayJob implements ShouldQueue
     private function fail_(Live $live, $disk, string $dir, ?string $why): void
     {
         $disk->deleteDirectory($dir);
-        Live::whereKey($live->id)->update(['replay_status' => null, 'rec_key' => null]);
+        Live::whereKey($live->id)->where('replay_status', 'processing')->update(['replay_status' => null, 'rec_key' => null]);
     }
 }

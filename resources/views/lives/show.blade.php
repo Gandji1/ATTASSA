@@ -622,11 +622,19 @@
         </div>
         <div class="p-3" x-show="summary && summary.top_gifters.length"><p class="text-sm font-semibold mb-1"><svg class="lv-i lv-i-sm lv-c-star"><use href="#i-trophy"/></svg> {{ __('Vos plus grands fans') }}</p>
             <template x-for="(g,i) in (summary?.top_gifters||[])" :key="g.id"><div class="lv-row"><span class="lv-rank" x-text="i+1"></span><img :src="g.avatar" class="lv-row-avatar" alt=""><span class="flex-1" x-text="g.name"></span><b x-text="fmt(g.total)+' XOF'"></b></div></template></div>
-        <div class="p-3" x-show="summary && summary.replay">
+        {{-- L'enregistrement n'est jamais publié tout seul : c'est à l'hôte de choisir --}}
+        <div class="p-3" x-show="summary && summary.replay" data-replay-choice>
             <div class="rounded-xl p-3" style="background:rgba(59,130,246,.14)">
-                <p class="text-sm font-semibold">{{ __('Rediffusion en préparation') }}</p>
-                <p class="text-xs opacity-80 mt-1">{{ __('Elle sera disponible dans quelques minutes dans l\'onglet « Rediffusions » de la page Lives ; vous serez prévenu(e). Vous pourrez y autoriser ou interdire le téléchargement, ou la supprimer.') }}</p>
-                <a :href="summary?.replay_url" class="btn btn-ghost btn-sm mt-2">{{ __('Ouvrir la page de rediffusion') }}</a>
+                <p class="text-sm font-semibold">{{ __('Que faire de l\'enregistrement de ce live ?') }}</p>
+                <p class="text-xs opacity-80 mt-1">{{ __('Personne d\'autre ne le verra tant que vous n\'aurez pas choisi de le rediffuser.') }}</p>
+                <div class="grid gap-2 mt-3" x-show="replayChoice!=='supprime'">
+                    <button type="button" class="btn w-full" :class="replayChoice==='publie' ? 'btn-primary' : 'btn-ghost'" @click="choisirRediffusion('publie')" data-choix="publie">{{ __('Rediffuser') }}</button>
+                    <button type="button" class="btn w-full" :class="replayChoice==='prive' ? 'btn-primary' : 'btn-ghost'" @click="choisirRediffusion('prive')" data-choix="prive">{{ __('Garder pour moi seul') }}</button>
+                    <button type="button" class="btn btn-ghost w-full" style="color:#f87171" @click="choisirRediffusion('supprime')" data-choix="supprime">{{ __('Supprimer définitivement') }}</button>
+                </div>
+                <p class="text-xs mt-2 font-semibold" x-show="replayChoice" x-cloak data-replay-chosen
+                   x-text="replayChoice==='publie' ? trad('Il sera rediffusé dès qu\'il sera prêt (quelques minutes).') : replayChoice==='prive' ? trad('Gardé pour vous seul. Vous pourrez le rediffuser ou le supprimer plus tard.') : trad('Supprimé définitivement.')"></p>
+                <a :href="summary?.replay_url" x-show="replayChoice!=='supprime'" class="btn btn-ghost btn-sm mt-2">{{ __('Voir et enregistrer sur mon téléphone') }}</a>
             </div>
         </div>
         <div class="p-3"><a href="{{ route('lives.index') }}" class="btn btn-primary w-full">{{ __('Terminer') }}</a></div>

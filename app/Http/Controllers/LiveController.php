@@ -35,7 +35,9 @@ class LiveController extends Controller
             ->join('lives', 'lives.id', '=', 'live_favorites.live_id')->pluck('lives.user_id')->unique()->values();
         $favoriteLiveIds = \App\Models\LiveFavorite::where('user_id', Auth::id())->pluck('live_id');
         $replays = Live::replaysFor(Auth::user());
-        return view('lives.index', compact('lives', 'amis', 'scheduled', 'favoriteHosts', 'favoriteLiveIds', 'replays'));
+        // Mes enregistrements, publiés ou non : je les rediffuse, les enregistre ou les supprime
+        $mine = Live::where('user_id', Auth::id())->whereIn('replay_status', ['recording', 'processing', 'ready'])->where('status', 'ended')->latest('ended_at')->limit(40)->get();
+        return view('lives.index', compact('lives', 'amis', 'scheduled', 'favoriteHosts', 'favoriteLiveIds', 'replays', 'mine'));
     }
 
     /** Live suivant / précédent (glisser vers le haut / le bas, façon TikTok). */
@@ -92,7 +94,7 @@ class LiveController extends Controller
 
     private function visitorShow(Live $live) {
         $this->visitorLive($live);
-        if ($live->status === 'ended' && $live->hasReplay()) return redirect()->route('lives.replay', $live);
+        if ($live->status === 'ended' && $live->replayVisibleTo(null)) return redirect()->route('lives.replay', $live);
         $recent = LiveMessageEvent::payloads($live, $live->messages()->reorder()->with('user')->latest('id')->limit(25)->get()->reverse()->values());
         return view('lives.visiteur', ['live' => $live->load('user'), 'ready' => $this->livekit->isConfigured(), 'snapshot' => $this->state->snapshot($live), 'recent' => $recent]);
     }
@@ -117,7 +119,7 @@ class LiveController extends Controller
         abort_unless($live->canBeWatchedBy(Auth::user()), 403, 'Ce live n\'est pas accessible.');
         $me = Auth::user();
         $isHost  = $live->user_id === $me->id;
-        if ($live->status === 'ended' && $live->hasReplay() && ! $isHost) return redirect()->route('lives.replay', $live);
+        if ($live->status === 'ended' && ! $isHost && $live->replayVisibleTo($me)) return redirect()->route('lives.replay', $live);
         $invite  = $isHost ? null : $live->guests()->where('user_id', $me->id)->first();
         $canManage = $live->canModerate($me);
         $guests  = $live->guests()->with('user')->whereIn('status', $canManage ? ['requested', 'invited', 'joined'] : ['invited', 'joined'])->get();

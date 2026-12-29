@@ -53,7 +53,8 @@ class LiveRediffusionTest extends TestCase
     {
         $l = $this->live($host, $o + ['status' => 'ended', 'ended_at' => now()->subHour()]);
         Storage::disk(media_disk())->put('lives/replays/2027/01/x.mp4', 'octets-de-la-video');
-        $l->forceFill(['replay_status' => 'ready', 'recording_path' => 'lives/replays/2027/01/x.mp4', 'replay_duration' => 125, 'replay_size' => 18])->save();
+        // Publié par défaut dans les essais : le choix de l'hôte a son propre essai
+        $l->forceFill($o + ['replay_public' => true, 'replay_status' => 'ready', 'recording_path' => 'lives/replays/2027/01/x.mp4', 'replay_duration' => 125, 'replay_size' => 18])->save();
         return $l->fresh();
     }
 
@@ -226,6 +227,35 @@ class LiveRediffusionTest extends TestCase
         $this->actingAs($ami)->get("/live/{$privee->id}/rediffusion")->assertNotFound();
         $this->actingAs($host)->get("/live/{$privee->id}/rediffusion")->assertOk();
         $this->actingAs($bloque)->get("/live/{$publique->id}/rediffusion")->assertNotFound();
+    }
+
+    public function test_rien_n_est_rediffuse_sans_le_choix_de_l_hote(): void
+    {
+        $hote = User::factory()->create(); $hote->assignRole('user');
+        $autre = User::factory()->create(); $autre->assignRole('user');
+        $l = $this->pret($hote, ['replay_public' => false, 'title' => 'Secret']);
+
+        // Privé : ni les membres ni les visiteurs ne le voient ; l'hôte le retrouve dans « Mes enregistrements »
+        $this->actingAs($autre)->get("/live/{$l->id}/rediffusion")->assertNotFound();
+        $this->actingAs($autre)->get('/live')->assertDontSee('Secret');
+        $this->actingAs($hote)->get('/live')->assertSee('data-my-replay="'.$l->id.'"', false);
+        $this->actingAs($hote)->get("/live/{$l->id}/rediffusion")->assertOk()->assertSee('data-replay-publish', false);
+        $this->actingAs($autre)->patchJson("/live/{$l->id}/rediffusion", ['publish' => true])->assertForbidden();
+
+        // Il choisit de rediffuser, puis retire
+        $this->actingAs($hote)->patchJson("/live/{$l->id}/rediffusion", ['publish' => true])->assertOk()->assertJson(['publish' => true]);
+        $this->actingAs($autre)->get("/live/{$l->id}/rediffusion")->assertOk();
+        $this->actingAs($hote)->patchJson("/live/{$l->id}/rediffusion", ['publish' => false])->assertOk();
+        $this->actingAs($autre)->get("/live/{$l->id}/rediffusion")->assertNotFound();
+
+        // Supprimé pendant la préparation : un morceau en retard ne recrée rien
+        $encours = $this->live($hote, ['status' => 'ended', 'ended_at' => now(), 'record' => true]);
+        $encours->forceFill(['replay_status' => 'recording', 'rec_key' => 'cle'])->save();
+        $this->actingAs($hote)->get("/live/{$encours->id}/rediffusion")->assertOk()->assertSee('data-replay-preparing', false);
+        $this->actingAs($hote)->deleteJson("/live/{$encours->id}/rediffusion")->assertOk();
+        $this->envoyer($hote, $encours, 0, 1)->assertStatus(409);
+        $this->assertSame('deleted', $encours->fresh()->replay_status);
+        $this->actingAs($hote)->patchJson("/live/{$encours->id}/rediffusion", ['publish' => true])->assertStatus(409);
     }
 
     public function test_un_visiteur_voit_les_rediffusions_publiques_seulement(): void

@@ -18,7 +18,9 @@ class LiveReplayReady extends Notification implements ShouldQueue
     {
         return [
             'type' => 'live_replay_ready',
-            'message' => 'La rediffusion de votre live « '.($this->live->title ?: 'Live #'.$this->live->id).' » est prête',
+            'message' => $this->live->replay_public
+                ? 'La rediffusion de votre live « '.($this->live->title ?: 'Live #'.$this->live->id).' » est en ligne'
+                : 'L\'enregistrement de votre live « '.($this->live->title ?: 'Live #'.$this->live->id).' » est prêt : rediffusez-le, gardez-le ou supprimez-le',
             'live_id' => $this->live->id,
             'url' => '/live/'.$this->live->id.'/rediffusion',
         ];

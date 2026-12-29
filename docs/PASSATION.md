@@ -36,6 +36,16 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2026-12-29 — Fin de live : rediffusion seulement si l'hôte le choisit
+
+**Fait** (demande du propriétaire) : un live n'est plus jamais rediffusé de lui-même. À la fin : « Rediffuser », « Garder
+pour moi seul » ou « Supprimer définitivement » ; sans choix, l'enregistrement reste privé. Onglet Lives → Rediffusions →
+**Mes enregistrements** (rediffuser, retirer, télécharger, supprimer), mêmes choix sur la page d'un enregistrement.
+Colonne `lives.replay_public` (migration additive `2027_02_17_090000`) : les rediffusions déjà en ligne restent publiées.
+La durée de conservation ne change pas (`LIVE_REPLAY_DAYS`, 30 jours), elle vaut aussi pour les enregistrements privés.
+Un essai dans `LiveRediffusionTest` ; parcours vérifié au navigateur (fin de live, choix, téléchargement, suppression).
+**Reste** : essai sur un vrai téléphone (lives, son, studio).
+
 ### 2026-12-29 — Son des lives : coupure au chat corrigée, déblocage au toucher, latence, mixeur
 
 **Constats** (reproduits au navigateur) : (1) `video-feed.js` mettait en pause **tous** les `<audio>` de la page à chaque
@@ -49,11 +59,11 @@ son débloqué ; réserve retirée (attente mesurée 10 à 50 ms en local, `dtx`
 défaut (anti-écho seulement quand le téléphone joue un son) ou « Voix seule » ; **mixeur** (bouton « Son » : vumètres,
 volume du micro 0–200 %, volumes du studio, haut-parleur, parler par-dessus) pour l'animateur et les invités
 (`live-sound.js`). Le serveur LiveKit passe bien en UDP (7882) ; la distance au serveur reste le plancher de latence.
-**À vérifier sur de vrais téléphones** (iPhone et Android), surtout la musique d'un autre appareil.
+**Déployé** (`11b27ef`). **À vérifier sur de vrais téléphones** (iPhone et Android), surtout la musique d'un autre appareil.
 
 ### 2026-12-29 — Live : arrière-plan et studio son/vidéo ; domaines d'intérêt repliables ; qualité diffusée au choix
 
-**Fait** (à déployer avec ce commit) :
+**Fait** (déployé, `e8c362e`) :
 - **Studio de l'hôte** (bouton « Studio » du rail) : photo ou vidéo en arrière-plan (devant : découpe de la personne avec
   MediaPipe, fichiers dans `public/detourage/`, ~6 Mo chargés à la demande ; repli « petit » si l'appareil ne peut pas),
   diffusion d'un son ou d'une vidéo (lecture, début, boucle, volume). Le son diffusé coupe le micro (option « Parler
@@ -65,9 +75,7 @@ volume du micro 0–200 %, volumes du studio, haut-parleur, parler par-dessus) p
 - Tests : 1130 verts ; essais au navigateur (hôte + spectateur avec LiveKit local, publication HD puis Standard).
   Pas d'essai sur un vrai téléphone.
 
-**Ensuite (demandé, pas commencé)** : (1) son des lives (spectateurs qui n'entendent rien avant de toucher l'écran,
-latence, musique d'un autre appareil étouffée par la réduction de bruit, mixeur) ; (2) fin de live : ne plus rediffuser
-automatiquement, laisser choisir rediffuser / enregistrer pour soi / supprimer, et gérer les anciens lives.
+**Ensuite** : son des lives et choix de rediffusion, faits le même jour (entrées ci-dessus).
 
 ### 2026-12-29 — Lives fluides : H.264, 540×960, enregistrement allégé, tampon spectateur
 

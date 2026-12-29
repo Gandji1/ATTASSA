@@ -17,6 +17,6 @@
 <div class="card card-body text-center py-14">
     <svg class="lv-i lv-i-xl mx-auto mb-3"><use href="#i-play"/></svg>
     <p class="font-semibold">{{ __('Aucune rediffusion pour le moment') }}</p>
-    <p class="text-muted text-sm">{{ __('Les lives enregistrés par leur hôte apparaissent ici quand ils sont terminés.') }}</p>
+    <p class="text-muted text-sm">{{ __('Les lives que leur hôte choisit de rediffuser apparaissent ici.') }}</p>
 </div>
 @endif

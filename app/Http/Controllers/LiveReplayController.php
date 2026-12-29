@@ -20,6 +20,7 @@ class LiveReplayController extends Controller
     {
         abort_unless($live->user_id === Auth::id(), 403);
         abort_unless($live->record, 409, 'Ce live n\'est pas enregistré.');
+        abort_if(in_array($live->replay_status, ['deleted', 'expired'], true), 409, 'Cet enregistrement a été supprimé.');
         $grace = (int) config('live.replay.grace_minutes', 15);
         $open = $live->status === 'live' || ($live->status === 'ended' && $live->replay_status === 'recording' && $live->ended_at && $live->ended_at->gt(now()->subMinutes($grace)));
         abort_unless($open, 409, 'L\'enregistrement de ce live est clos.');
@@ -50,8 +51,10 @@ class LiveReplayController extends Controller
     public function show(Live $live)
     {
         $me = $this->viewer();
-        abort_unless($live->replayVisibleTo($me), 404);
-        $this->countView($live, $me);
+        // L'hôte peut ouvrir la page pendant que l'enregistrement se prépare (et y faire son choix)
+        $enPreparation = $me?->id === $live->user_id && in_array($live->replay_status, ['recording', 'processing'], true);
+        abort_unless($enPreparation || $live->replayVisibleTo($me), 404);
+        if (! $enPreparation) $this->countView($live, $me);
         $others = Live::replaysFor($me, 7)->where('id', '!=', $live->id)->where('user_id', $live->user_id)->take(6);
         return view('lives.replay', [
             'live' => $live->load('user'), 'isHost' => $me?->id === $live->user_id,
@@ -81,13 +84,18 @@ class LiveReplayController extends Controller
         return $disk->download($live->recording_path, config('app.name').'-live-'.$live->id.'.'.$ext);
     }
 
-    /** L'hôte autorise ou interdit le téléchargement (même après coup). */
+    /** L'hôte choisit de rediffuser (ou de garder pour lui), et autorise ou non le téléchargement, même après coup. */
     public function update(Request $request, Live $live)
     {
         abort_unless($live->user_id === Auth::id(), 403);
-        $data = $request->validate(['allow_download' => 'required|boolean']);
-        $live->update(['allow_download' => (bool) $data['allow_download']]);
-        return response()->json(['allow_download' => $live->allow_download]);
+        $data = $request->validate(['allow_download' => 'required_without:publish|boolean', 'publish' => 'required_without:allow_download|boolean']);
+        if (array_key_exists('publish', $data)) {
+            abort_unless(in_array($live->replay_status, ['recording', 'processing', 'ready'], true), 409, 'Cet enregistrement n\'existe plus.');
+            $live->replay_public = (bool) $data['publish'];
+        }
+        if (array_key_exists('allow_download', $data)) $live->allow_download = (bool) $data['allow_download'];
+        $live->save();
+        return response()->json(['allow_download' => (bool) $live->allow_download, 'publish' => (bool) $live->replay_public]);
     }
 
     /** Suppression de la rediffusion par l'hôte (ou la modération). Le live et ses statistiques restent. */
@@ -107,6 +115,6 @@ class LiveReplayController extends Controller
             if ($p) { try { $disk->delete($p); } catch (\Throwable) {} }
         }
         if ($live->rec_key) { try { $disk->deleteDirectory('live-rec/'.$live->rec_key); } catch (\Throwable) {} }
-        Live::whereKey($live->id)->update(['recording_path' => null, 'replay_thumbnail' => null, 'replay_status' => $status, 'rec_key' => null]);
+        Live::whereKey($live->id)->update(['recording_path' => null, 'replay_thumbnail' => null, 'replay_status' => $status, 'rec_key' => null, 'replay_public' => false]);
     }
 }

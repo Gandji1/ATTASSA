@@ -82,7 +82,7 @@ class StatistiquesPublicationTest extends TestCase
         $audio->media()->create(['type' => 'audio', 'path' => 'audios/a.mp3', 'sort_order' => 0]);
         $live = $auteur->lives()->create(['title' => 'Hier', 'privacy' => 'public', 'status' => 'ended', 'stream_key' => 'cle-hier',
             'liveable_type' => User::class, 'liveable_id' => $auteur->id, 'started_at' => now()->subHour(), 'ended_at' => now()]);
-        $live->forceFill(['replay_status' => 'ready', 'recording_path' => 'lives/replays/x.mp4', 'replay_views' => 2])->save();
+        $live->forceFill(['replay_status' => 'ready', 'recording_path' => 'lives/replays/x.mp4', 'replay_views' => 2, 'replay_public' => true])->save();
 
         $envoi = ['temps' => [
             ['post_id' => $video->id, 'seconds' => 60, 'debut' => true],

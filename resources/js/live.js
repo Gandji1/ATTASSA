@@ -1065,7 +1065,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
         },
         async end() {
             if (!window.confirm(trad('Terminer ce live ?'))) return;
-            if (this.recorder) { clearInterval(this._recWatch); window.toast?.(trad('Envoi de la rediffusion…'), 'info'); await this.recorder.stop(); this.stopRecordingTools(); }
+            if (this.recorder) { clearInterval(this._recWatch); window.toast?.(trad('Envoi de l\'enregistrement…'), 'info'); await this.recorder.stop(); this.stopRecordingTools(); }
             const { ok, data } = await postJson(`/live/${this.id}/end`);
             if (!ok) { window.toast?.(data.message || trad('Impossible de terminer le live'), 'error'); return; }
             clearInterval(this._thumb);
@@ -1074,6 +1074,17 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             this.cam?.stop(); await this.disconnect();
         },
         fmtDuration(s) { s = Number(s) || 0; const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60; return (h ? h + ' h ' : '') + (m || h ? m + ' min ' : '') + (h ? '' : r + ' s'); },
+
+        /** Après le live : rediffuser, garder pour soi ou supprimer. Sans choix, l'enregistrement reste privé. */
+        replayChoice: '',
+        async choisirRediffusion(choix) {
+            if (choix === 'supprime' && !window.confirm(trad('Supprimer définitivement cet enregistrement ? Il sera impossible de le récupérer.'))) return;
+            try {
+                if (choix === 'supprime') await window.act(`/live/${this.id}/rediffusion`, 'DELETE');
+                else await window.act(`/live/${this.id}/rediffusion`, 'PATCH', { publish: choix === 'publie' });
+                this.replayChoice = choix;
+            } catch {}
+        },
 
         async saveSettings() {
             const f = this.settingsForm; const body = { slow_mode_seconds: Number(f.slow), goal_label: f.goal_label || null, goal_amount: f.goal_amount ? Number(f.goal_amount) : null };

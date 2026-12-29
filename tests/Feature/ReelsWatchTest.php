@@ -337,9 +337,9 @@ class ReelsWatchTest extends TestCase
         PostMedia::create(['post_id' => $photo->id, 'type' => 'image', 'path' => 'posts/images/p.jpg']);
         // Live enregistré prêt (public) et un autre privé
         $live = $me->lives()->create(['title' => 'Mon live enregistré', 'privacy' => 'public', 'status' => 'ended', 'stream_key' => bin2hex(random_bytes(8)), 'liveable_type' => User::class, 'liveable_id' => $me->id,
-            'started_at' => now()->subHour(), 'ended_at' => now()->subMinutes(10), 'replay_status' => 'ready', 'recording_path' => 'lives/rec.mp4']);
+            'started_at' => now()->subHour(), 'ended_at' => now()->subMinutes(10), 'replay_status' => 'ready', 'recording_path' => 'lives/rec.mp4', 'replay_public' => true]);
         $me->lives()->create(['title' => 'Live ami seulement', 'privacy' => 'friends', 'status' => 'ended', 'stream_key' => bin2hex(random_bytes(8)), 'liveable_type' => User::class, 'liveable_id' => $me->id,
-            'started_at' => now()->subHour(), 'ended_at' => now()->subMinutes(10), 'replay_status' => 'ready', 'recording_path' => 'lives/rec2.mp4']);
+            'started_at' => now()->subHour(), 'ended_at' => now()->subMinutes(10), 'replay_status' => 'ready', 'recording_path' => 'lives/rec2.mp4', 'replay_public' => true]);
 
         // Le visiteur connecté voit les vidéos (directes, reels) et le live public, pas ce qui est privé ; les onglets sont dans cet ordre
         $r = $this->actingAs($autre)->get("/{$me->username}/videos")->assertOk()

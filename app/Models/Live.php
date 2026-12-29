@@ -2,8 +2,8 @@
 namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 class Live extends Model {
-    protected $fillable = ['user_id','liveable_type','liveable_id','title','description','thumbnail','stream_key','stream_url','playback_url','status','privacy','scheduled_at','started_at','ended_at','recording_path','peak_viewers','total_viewers','reactions_count','allow_comments','allow_reactions','is_multi','gifts_total','goal_label','goal_amount','pinned_message_id','slow_mode_seconds','record','allow_download','rec_key','rec_mime','rec_last_at','replay_status','replay_duration','replay_size','replay_views','replay_thumbnail','layout','layout_focus','layout_slots','allow_join_requests','pinned_listing_id'];
-    protected $casts = ['layout_slots'=>'array','scheduled_at'=>'datetime','started_at'=>'datetime','ended_at'=>'datetime','allow_comments'=>'boolean','allow_reactions'=>'boolean','is_multi'=>'boolean','gifts_total'=>'decimal:2','goal_amount'=>'decimal:2','record'=>'boolean','allow_download'=>'boolean','rec_last_at'=>'datetime','allow_join_requests'=>'boolean','layout_focus'=>'integer'];
+    protected $fillable = ['user_id','liveable_type','liveable_id','title','description','thumbnail','stream_key','stream_url','playback_url','status','privacy','scheduled_at','started_at','ended_at','recording_path','peak_viewers','total_viewers','reactions_count','allow_comments','allow_reactions','is_multi','gifts_total','goal_label','goal_amount','pinned_message_id','slow_mode_seconds','record','allow_download','rec_key','rec_mime','rec_last_at','replay_status','replay_duration','replay_size','replay_views','replay_thumbnail','replay_public','layout','layout_focus','layout_slots','allow_join_requests','pinned_listing_id'];
+    protected $casts = ['layout_slots'=>'array','scheduled_at'=>'datetime','started_at'=>'datetime','ended_at'=>'datetime','allow_comments'=>'boolean','allow_reactions'=>'boolean','is_multi'=>'boolean','gifts_total'=>'decimal:2','goal_amount'=>'decimal:2','record'=>'boolean','allow_download'=>'boolean','replay_public'=>'boolean','rec_last_at'=>'datetime','allow_join_requests'=>'boolean','layout_focus'=>'integer'];
 
     protected static function booted(): void
     {
@@ -39,6 +39,8 @@ class Live extends Model {
     public function replayVisibleTo(?User $viewer): bool
     {
         if (! $this->hasReplay()) return false;
+        // Tant que l'hôte n'a pas choisi de rediffuser, l'enregistrement n'est qu'à lui
+        if (! $this->replay_public) return $viewer !== null && $viewer->id === $this->user_id;
         if (! $this->user || $this->user->is_banned || ! $this->user->is_active) return $viewer?->id === $this->user_id;
         if (! $viewer) return $this->privacy === 'public';
         if ($viewer->id === $this->user_id) return true;
@@ -56,7 +58,7 @@ class Live extends Model {
     /** Rediffusions prêtes que ce membre (ou un visiteur) peut voir, les plus récentes d'abord. */
     public static function replaysFor(?User $me, int $limit = 24)
     {
-        $q = static::where('replay_status', 'ready')->whereNotNull('recording_path')->with('user')
+        $q = static::where('replay_status', 'ready')->where('replay_public', true)->whereNotNull('recording_path')->with('user')
             ->whereIn('user_id', User::query()->where('is_banned', false)->where('is_active', true)->select('id'));
         if (! $me) return $q->where('privacy', 'public')->latest('ended_at')->limit($limit)->get();
         $amis = app(\App\Services\FeedService::class)->friendIds($me);

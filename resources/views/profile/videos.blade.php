@@ -19,6 +19,7 @@
                 <div class="relative bg-black" style="aspect-ratio:16/9">
                     <img src="{{ $live->replay_thumb_url ?: asset('images/placeholder.svg') }}" alt="" class="w-full h-full object-cover" loading="lazy">
                     <span class="absolute top-1.5 left-1.5 bg-red-600 text-white text-[10px] font-bold px-1.5 py-0.5 rounded">{{ __('LIVE') }}</span>
+                    @unless($live->replay_public)<span class="absolute top-1.5 right-1.5 bg-black/70 text-white text-[10px] font-bold px-1.5 py-0.5 rounded">{{ __('Privé') }}</span>@endunless
                     @if($live->started_at && $live->ended_at)
                     <span class="absolute bottom-1.5 right-1.5 bg-black/70 text-white text-xs px-1.5 py-0.5 rounded">{{ gmdate($live->started_at->diffInSeconds($live->ended_at) >= 3600 ? 'G:i:s' : 'i:s', $live->started_at->diffInSeconds($live->ended_at)) }}</span>
                     @endif
