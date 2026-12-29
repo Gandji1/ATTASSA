@@ -49,6 +49,8 @@ et ne revenait jamais ; le live restait « en direct » sans son pour ceux qui e
 - Flux : envoi max 900 kb/s (au lieu de 1,2 Mb/s), couches 120/350, VP8 limité à 24 i/s, enregistrement 450 kb/s, image
   demandée plus petite sur réseau faible, voix prioritaire, entrée plus rapide (`singlePeerConnection: false`).
 
+**Déployé** (`7578cc2`, web + queue + scheduler), CI verte, 1133 tests.
+
 Vérifié en navigateur local (coupure forcée, serveur vidéo tué 75 s puis relancé, aperçu fil/liste/visiteur). **Non mesuré
 sur de vrais téléphones ni sur réseau mobile.** À surveiller : les journaux `attasa-livekit` après quelques vrais lives
 (motifs de départ des animateurs). Toujours à faire côté serveur : tampon UDP (`net.core.rmem_max=5000000`, accès serveur).
