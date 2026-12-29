@@ -40,11 +40,14 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 Demande : « quand on lance un live, les caméras ne sont plus fluides, ça coupe, ça rame ».
 
+**Fait et déployé** (commit `965f773`, web/queue/scheduler `running:healthy`, CI verte, 1129 tests ; première série
+ci-dessous : commit `787e364`, migrations passées).
+
 **Constat** (journaux LiveKit de production + mesures locales, navigateur de l'hôte limité à 1 cœur) : le téléphone
 encodait en VP8 (3 copies, en logiciel) **et** enregistrait la rediffusion en VP9 ; la grande image n'était presque plus
 encodée. Le spectateur recevait 180×320 à 13 images/s. En production : 11 images/s à 130 kbit/s sur un live du 27.
 
-**Fait** (`live-camera.js`, `live.js`, `live-recorder.js`, `app.js`) :
+**Changements** (`live-camera.js`, `live.js`, `live-recorder.js`, `app.js`) :
 - caméra publiée en **H.264** quand le navigateur l'encode (puce du téléphone), sinon VP8 avec une seule copie réduite ;
 - **540×960 à 30 images/s, 1,2 Mbit/s** pour tous (le 720p saturait) ; capture 720p sur téléphone au lieu de 1080p ;
 - rediffusion : H.264 puis VP8, VP9 en dernier, 600 kbit/s ; envoi suspendu (2 min au plus) quand la connexion est faible ;
@@ -55,6 +58,9 @@ encodée. Le spectateur recevait 180×320 à 13 images/s. En production : 11 ima
 
 **Pas vérifié** : vrais téléphones et réseaux mobiles ; encodeurs H.264 matériels (les mesures utilisent un encodeur
 logiciel) ; un réseau montant trop faible ou des pertes (non simulés).
+**Par où commencer** : faire un live sur un vrai téléphone, puis lire les statistiques dans les journaux de
+`attasa-livekit` (images par seconde de l'animateur, `mime` doit être `video/H264`).
+
 **Possible côté serveur** (accès au serveur nécessaire) : LiveKit signale un tampon UDP trop petit
 (`net.core.rmem_max=425984`, conseillé 5000000).
 
