@@ -48,6 +48,10 @@ Décision du propriétaire : rien n'est enregistré sans que l'hôte le demande 
 - `lives:replays-entretien` clôt aussi les lives **non enregistrés** abandonnés : hôte absent de la salle vidéo (LiveKit)
   pendant une dizaine de minutes. Sans réponse du serveur vidéo, rien n'est clos.
 
+**Déployé** (`998a1a7`, web + queue + scheduler `running:healthy`), CI verte, 1136 tests. Effacement constaté en
+production : 9 lives, 104 fichiers, 44,9 Mo. Essai en navigateur local : rien sans demande, démarrage, arrêt, reprise,
+choix de fin. **Pas essayé sur un vrai téléphone.**
+
 ### 2026-12-29 — Lives : animateur toujours entendu, écoute depuis le fil, flux allégé
 
 Cause constatée dans les journaux LiveKit de production : la connexion de l'animateur tombait (`PEER_CONNECTION_DISCONNECTED`)
