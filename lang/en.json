@@ -2954,5 +2954,9 @@
     "en préparation…": "being prepared…",
     "Voir mes :n enregistrements": "See my :n recordings",
     "Envoi de l'enregistrement…": "Sending the recording…",
-    "L'enregistrement garde ce que vous diffusez (votre image et votre micro). Il reste privé tant que vous ne le rediffusez pas, et vous pouvez le supprimer quand vous voulez.": "The recording keeps what you broadcast (your picture and your microphone). It stays private until you rebroadcast it, and you can delete it whenever you want."
+    "L'enregistrement garde ce que vous diffusez (votre image et votre micro). Il reste privé tant que vous ne le rediffusez pas, et vous pouvez le supprimer quand vous voulez.": "The recording keeps what you broadcast (your picture and your microphone). It stays private until you rebroadcast it, and you can delete it whenever you want.",
+    "effacé le :date": "deleted on :date",
+    "Il sera effacé le :date. Téléchargez-le pour le garder.": "It will be deleted on :date. Download it to keep it.",
+    "Vous pouvez le supprimer quand vous voulez.": "You can delete it whenever you want.",
+    "Il sera effacé :n jours après le live : téléchargez-le pour le garder.": "It will be deleted :n days after the live: download it to keep it."
 }

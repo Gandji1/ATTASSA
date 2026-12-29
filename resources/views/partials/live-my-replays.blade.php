@@ -13,7 +13,7 @@
          x-show="!parti">
         <a href="{{ route('lives.replay', $m) }}" class="block">
             <b class="block truncate">{{ $m->title ?: 'Live de '.auth()->user()->first_name }}</b>
-            <small class="text-muted">{{ $m->ended_at?->translatedFormat('j F Y à H:i') }}@if($pret) · {{ gmdate($duree >= 3600 ? 'G:i:s' : 'i:s', $duree) }}@else · {{ __('en préparation…') }}@endif ·
+            <small class="text-muted">{{ $m->ended_at?->translatedFormat('j F Y à H:i') }}@if($pret) · {{ gmdate($duree >= 3600 ? 'G:i:s' : 'i:s', $duree) }}@else · {{ __('en préparation…') }}@endif @if($fin = $m->replayExpiresAt()) · {{ __('effacé le :date', ['date' => $fin->translatedFormat('j F')]) }}@endif ·
                 <span class="font-semibold" x-text="publie ? trad('Rediffusé') : trad('Privé')"></span></small>
         </a>
         <div class="flex flex-wrap gap-2 mt-2">

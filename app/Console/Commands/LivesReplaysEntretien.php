@@ -31,13 +31,11 @@ class LivesReplaysEntretien extends Command
         Live::where('replay_status', 'processing')->where('updated_at', '<', now()->subHour())->update(['replay_status' => 'failed']);
 
         // 4. Conservation limitée
-        $days = (int) config('live.replay.retention_days', 30);
-        if ($days > 0) {
-            Live::where('replay_status', 'ready')->where('ended_at', '<', now()->subDays($days))->get()->each(function (Live $l) {
-                LiveReplayController::purge($l, 'expired');
-                $this->line("Rediffusion du live #{$l->id} supprimée (ancienneté)");
-            });
-        }
+        Live::where('replay_status', 'ready')->where('ended_at', '<', now()->subDay())->lazyById()->each(function (Live $l) {
+            if (! $l->replayExpiresAt()?->isPast()) return;
+            LiveReplayController::purge($l, 'expired');
+            $this->line("Rediffusion du live #{$l->id} supprimée (ancienneté)");
+        });
         return self::SUCCESS;
     }
 }

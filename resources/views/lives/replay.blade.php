@@ -70,7 +70,7 @@
             <input type="checkbox" class="mt-1" :checked="allow" :disabled="busy" @change="toggle()">
             <span><b>{{ __('Autoriser le téléchargement') }}</b><br><span class="text-muted">{{ __('Quand c\'est décoché, les autres ne peuvent plus enregistrer cette rediffusion depuis la plateforme. Vous gardez toujours le droit de la télécharger.') }}</span></span>
         </label>
-        <p class="text-xs text-muted mt-3">{{ __('Conservée') }} {{ (int) config('live.replay.retention_days') ?: 'sans limite de' }} {{ config('live.replay.retention_days') ? 'jours après le live' : 'durée' }}{{ __('. Vous pouvez la supprimer quand vous voulez.') }}</p>
+        <p class="text-xs text-muted mt-3">@if($fin = $live->replayExpiresAt()){{ __('Il sera effacé le :date. Téléchargez-le pour le garder.', ['date' => $fin->translatedFormat('j F Y')]) }} @endif{{ __('Vous pouvez le supprimer quand vous voulez.') }}</p>
         <button type="button" class="btn btn-ghost btn-sm mt-3 self-start" style="color:#dc2626" @click="remove()">{{ __('Supprimer définitivement') }}</button>
     </div>
     @endif

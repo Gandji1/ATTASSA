@@ -37,7 +37,7 @@ return [
 
     /** Rediffusion : le navigateur de l'hôte enregistre son flux et l'envoie par morceaux ; le serveur assemble un MP4. */
     'replay' => [
-        'retention_days'  => (int) env('LIVE_REPLAY_DAYS', 30),   // les rediffusions plus anciennes sont supprimées (0 = jamais)
+        'retention_days'  => (int) env('LIVE_REPLAY_DAYS', 7),    // les enregistrements plus anciens sont supprimés (0 = jamais)
         'min_seconds'     => 3,                                  // en dessous, rien n'est conservé
         'chunk_max_kb'    => 12288,
         'assemble_delay'  => 20,                                 // laisse arriver les derniers morceaux après la fin du live

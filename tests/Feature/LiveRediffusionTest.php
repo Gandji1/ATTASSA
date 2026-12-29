@@ -329,6 +329,9 @@ class LiveRediffusionTest extends TestCase
         $ancien = $this->pret($host, ['ended_at' => now()->subDays(40)]);
         $ancien->forceFill(['ended_at' => now()->subDays(40)])->save();
         $recent = $this->pret($host);
+        // 7 jours pour les nouveaux lives ; ceux d'avant le changement gardent leurs 30 jours
+        $huit = $this->pret($host, ['ended_at' => now()->subDays(8)]);
+        $avant = $this->pret($host, ['ended_at' => now()->subDays(8), 'replay_keep_days' => 30]);
 
         Artisan::call('lives:replays-entretien');
 
@@ -339,6 +342,8 @@ class LiveRediffusionTest extends TestCase
         $this->assertSame('expired', $ancien->fresh()->replay_status);
         Storage::disk(media_disk())->assertMissing('lives/replays/2027/01/x.mp4');
         $this->assertSame('ready', $recent->fresh()->replay_status);
+        $this->assertSame('expired', $huit->fresh()->replay_status);
+        $this->assertSame('ready', $avant->fresh()->replay_status);
     }
 
     public function test_la_page_de_l_hote_propose_l_enregistrement_et_le_bilan_annonce_la_rediffusion(): void

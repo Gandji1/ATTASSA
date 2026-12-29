@@ -626,7 +626,7 @@
         <div class="p-3" x-show="summary && summary.replay" data-replay-choice>
             <div class="rounded-xl p-3" style="background:rgba(59,130,246,.14)">
                 <p class="text-sm font-semibold">{{ __('Que faire de l\'enregistrement de ce live ?') }}</p>
-                <p class="text-xs opacity-80 mt-1">{{ __('Personne d\'autre ne le verra tant que vous n\'aurez pas choisi de le rediffuser.') }}</p>
+                <p class="text-xs opacity-80 mt-1">{{ __('Personne d\'autre ne le verra tant que vous n\'aurez pas choisi de le rediffuser.') }}@if((int) config('live.replay.retention_days') > 0) {{ __('Il sera effacé :n jours après le live : téléchargez-le pour le garder.', ['n' => (int) config('live.replay.retention_days')]) }}@endif</p>
                 <div class="grid gap-2 mt-3" x-show="replayChoice!=='supprime'">
                     <button type="button" class="btn w-full" :class="replayChoice==='publie' ? 'btn-primary' : 'btn-ghost'" @click="choisirRediffusion('publie')" data-choix="publie">{{ __('Rediffuser') }}</button>
                     <button type="button" class="btn w-full" :class="replayChoice==='prive' ? 'btn-primary' : 'btn-ghost'" @click="choisirRediffusion('prive')" data-choix="prive">{{ __('Garder pour moi seul') }}</button>
