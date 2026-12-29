@@ -127,7 +127,7 @@ class LiveKitService
      * Jeton d'un VISITEUR sans compte : il regarde et écoute, c'est tout (ni caméra, ni micro, ni canal de données).
      * Identité « g… » aléatoire : elle n'est jamais confondue avec un membre (« u42 »).
      */
-    public function guestToken(string $room, ?int $ttl = null): string
+    public function guestToken(string $room, ?int $ttl = null, bool $hidden = false): string
     {
         $this->assertConfigured();
         $now = time();
@@ -140,7 +140,8 @@ class LiveKitService
             'nbf'   => $now,
             'exp'   => $now + ($ttl ?? 3600),
             'jti'   => $identity,
-            'video' => ['room' => $room, 'roomJoin' => true, 'canSubscribe' => true, 'canPublish' => false, 'canPublishData' => false, 'canPublishSources' => []],
+            // « hidden » : l'écoute depuis le fil ne s'annonce pas aux personnes du live
+            'video' => ['room' => $room, 'roomJoin' => true, 'canSubscribe' => true, 'canPublish' => false, 'canPublishData' => false, 'canPublishSources' => []] + ($hidden ? ['hidden' => true] : []),
         ], (string) config('services.livekit.api_secret'), 'HS256');
     }
 

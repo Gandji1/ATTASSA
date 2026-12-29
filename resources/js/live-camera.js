@@ -28,7 +28,7 @@ export const FILTERS = {
  * Réglages vidéo envoyés à LiveKit. 540×960 à 30 images/s : net sur un écran de téléphone, et tenable par un appareil modeste
  * sur un réseau mobile (le 720p saturait le processeur et l'envoi : image saccadée, puis floue).
  */
-export const PUBLISH_VIDEO = { width: 540, height: 960, fps: 30, encoding: { maxBitrate: 1_200_000, maxFramerate: 30 } };
+export const PUBLISH_VIDEO = { width: 540, height: 960, fps: 30, encoding: { maxBitrate: 900_000, maxFramerate: 30 } };
 
 /** Le navigateur encode-t-il en H.264 ? Ce format est traité par la puce du téléphone : bien moins de calcul que le VP8. */
 export function h264Supported() {
@@ -42,9 +42,10 @@ export function publishOptions(VideoPreset) {
         simulcast: true,
         // Copies réduites pour les spectateurs au réseau faible ; sans H.264, une seule (le VP8 coûte trop cher à calculer)
         videoSimulcastLayers: h264
-            ? [new VideoPreset(180, 320, 160_000, 15), new VideoPreset(360, 640, 450_000, 24)]   // tailles habituelles : le serveur choisit d'après la hauteur
-            : [new VideoPreset(270, 480, 300_000, 20)],
-        videoEncoding: PUBLISH_VIDEO.encoding,
+            ? [new VideoPreset(180, 320, 120_000, 15), new VideoPreset(360, 640, 350_000, 24)]   // tailles habituelles : le serveur choisit d'après la hauteur
+            : [new VideoPreset(270, 480, 250_000, 20)],
+        // Sans H.264 le calcul est fait par le téléphone lui-même : moins d'images, sinon tout saccade
+        videoEncoding: h264 ? PUBLISH_VIDEO.encoding : { maxBitrate: 700_000, maxFramerate: 24 },
         degradationPreference: 'maintain-framerate',     // réseau faible : on perd de la netteté, pas le mouvement
         ...(h264 ? { videoCodec: 'h264', backupCodec: false } : {}),
     };
@@ -343,6 +344,15 @@ export class FilteredCamera {
     }
 
     /** Avant ⇄ arrière sans toucher à la piste publiée : seul le flux dessiné change. En mode deux caméras : échange simplement les deux. */
+    /** Le téléphone a fermé la caméra pendant qu'on était ailleurs : on la rouvre, la piste diffusée reste la même. */
+    async revive() {
+        const t = this.stream?.getVideoTracks?.()[0];
+        if (this.source || this._stopped || (t && t.readyState !== 'ended')) return false;
+        this.stream = await this.openStream(this.facing, false);
+        await this.attach();
+        return true;
+    }
+
     async flip() {
         if (this.source) return this.facing;
         if (this.dual) { this.swap(); return this.swapped ? this.facing2 : this.facing; }

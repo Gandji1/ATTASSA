@@ -18,6 +18,14 @@
 
     {{-- Vidéo (LiveKit) --}}
     <div x-ref="stage" :data-no-swipe="showAll ? '' : null" class="lk-stage lk-stage-live lv-video" :data-n="slotN || tiles" :data-cols="gridCols" :data-layout="effLayout" :class="{ 'lv-battle-on': battle && battle.status==='active' }"></div>
+    {{-- Coupure : l'animateur doit savoir qu'on ne l'entend plus, pendant que la reprise se fait toute seule --}}
+    <div class="lv-lost" x-show="status==='live' && (recovering || connection==='reconnecting')" x-cloak role="status" data-lost>
+        <span class="lv-lost-dot"></span><span>{{ $isHost ? __('Connexion perdue : vos spectateurs ne vous entendent plus. Reconnexion…') : __('Connexion perdue. Reconnexion…') }}</span>
+    </div>
+    <div class="lv-lost" x-show="elsewhere" x-cloak data-no-tap>
+        <span>{{ __('Ce live est ouvert sur un autre appareil.') }}</span>
+        <button type="button" class="lv-lost-btn" @click="takeBack()">{{ __('Reprendre ici') }}</button>
+    </div>
     <div x-ref="audio" style="display:none"></div>
     <button type="button" class="lv-more" x-show="hiddenN > 0 || showAll" x-cloak data-no-tap data-no-swipe @click.stop="toggleAll()" data-more-btn>
         <svg class="lv-i lv-i-sm"><use :href="showAll ? '#i-chevron-up' : '#i-chevron-down'"/></svg>

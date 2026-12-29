@@ -44,7 +44,7 @@ let aTouche = false;
 const premierContact = () => {
     if (aTouche) return;
     aTouche = true;
-    if (!sonActif()) return;
+    if (!sonPermis()) return;
     videos().forEach((v) => { if (!v.paused && v.muted) v.muted = false; });
 };
 ['pointerdown', 'touchend', 'keydown', 'click'].forEach((e) =>
@@ -69,12 +69,23 @@ function appliquerSon(actif) {
         // Certains navigateurs arrêtent la vidéo quand on lui rend le son : on marque qu'il faudra la relancer,
         // pour que cet arrêt ne soit pas pris pour une pause demandée par la personne.
         if (!v.paused) v.dataset.reprendre = '1';
-        v.muted = !actif;
+        v.muted = !actif || liveAudible;
     });
     window.dispatchEvent(new CustomEvent('video-son', { detail: { actif } }));
     setTimeout(() => window.__attasaVideoElire?.(), 0);
 }
 window.attasaVideoSon = { actif: sonActif, basculer: () => appliquerSon(!sonActif()) };
+
+/* Un live s'écoute depuis le fil : les vidéos continuent sans le son pour ne pas mêler deux voix. */
+let liveAudible = false;
+const sonPermis = () => sonActif() && !liveAudible;
+window.addEventListener('live-apercu-son', (e) => {
+    liveAudible = !!e.detail;
+    videos().forEach((v) => {
+        if (liveAudible) v.muted = true;
+        else if (!v.paused && aTouche && sonActif()) { v.dataset.reprendre = '1'; v.muted = false; }
+    });
+});
 
 /**
  * Les sons du fil. Jamais le son d'un live ou d'un appel (flux en direct, `srcObject`) : un simple défilement, par
@@ -120,7 +131,7 @@ function piloter() {
 
         if (!gagnante || !gagnante.paused) return;
         reprendrePosition(gagnante);
-        gagnante.muted = !sonActif();
+        gagnante.muted = !sonPermis();
         gagnante.play().then(() => { delete gagnante.dataset.reprendre; }).catch(() => {
             // Le navigateur refuse le son avant tout contact : on joue sans le son, et le son revient
             // dès que la personne touche l'écran.
@@ -146,7 +157,7 @@ function piloter() {
             if (v.dataset.pilote) return;
             v.dataset.pilote = '1';
             v.dataset.auto = '1';
-            v.muted = !sonActif();
+            v.muted = !sonPermis();
             v.setAttribute('playsinline', '');
             v.addEventListener('pause', () => {
                 if (v.ended) return;
@@ -159,7 +170,7 @@ function piloter() {
                 else if (!v.muted) { v.dataset.refus = String(maintenant); }
                 setTimeout(elire, 0);
             });
-            v.addEventListener('play', () => { v.dataset.auto = '1'; if (aTouche && sonActif()) v.muted = false; });
+            v.addEventListener('play', () => { v.dataset.auto = '1'; if (aTouche && sonPermis()) v.muted = false; });
             v.addEventListener('timeupdate', () => noter(v));
             v.addEventListener('pause', () => noter(v));
             v.addEventListener('loadedmetadata', () => { reprendrePosition(v); boucler(v); });
@@ -197,7 +208,7 @@ function piloter() {
         if (!scene || e.target.closest('a, button')) return;
         const v = scene.querySelector('video');
         if (!v) return;
-        if (v.paused) { v.dataset.auto = '1'; v.muted = !sonActif(); v.play().catch(() => { v.muted = true; v.play().catch(() => {}); }); }
+        if (v.paused) { v.dataset.auto = '1'; v.muted = !sonPermis(); v.play().catch(() => { v.muted = true; v.play().catch(() => {}); }); }
         else { v.dataset.auto = '0'; v.pause(); }
     });
 }

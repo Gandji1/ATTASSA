@@ -42,7 +42,7 @@
     <div class="lv-grid">
         @foreach($lives as $live)
         @php $fav = $favoriteHosts->contains($live->user_id) || $favoriteLiveIds->contains($live->id); @endphp
-        <a x-show="tab==='all' || {{ $fav ? 'true' : 'false' }}" href="{{ route('lives.show', $live) }}" class="lv-card-grid" @if($live->thumbnail_url) style="background-image:url('{{ $live->thumbnail_url }}')" @else style="background-image:linear-gradient(160deg,#3b0764,#be123c)" @endif>
+        <a x-show="tab==='all' || {{ $fav ? 'true' : 'false' }}" href="{{ route('lives.show', $live) }}" class="lv-card-grid" @if($live->user_id !== auth()->id()) data-live-preview="{{ $live->id }}" @endif @if($live->thumbnail_url) style="background-image:url('{{ $live->thumbnail_url }}')" @else style="background-image:linear-gradient(160deg,#3b0764,#be123c)" @endif>
             <span class="live-badge">{{ __('● EN DIRECT') }}</span>
             <span class="lv-card-count"><svg class="lv-i lv-i-sm"><use href="#i-eye"/></svg> {{ number_format(max($live->watching_count, 0)) }}</span>
             @if($fav)<span class="lv-card-fav"><svg class="lv-i lv-i-sm lv-i-fill"><use href="#i-star"/></svg></span>@endif

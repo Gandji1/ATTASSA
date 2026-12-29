@@ -99,6 +99,26 @@ class LiveController extends Controller
         return view('lives.visiteur', ['live' => $live->load('user'), 'ready' => $this->livekit->isConfigured(), 'snapshot' => $this->state->snapshot($live), 'recent' => $recent]);
     }
 
+    /**
+     * Écoute d'un live croisé dans le fil ou la liste, avant d'y entrer : jeton invisible, en réception seule,
+     * sans compter comme spectateur. Mêmes droits d'accès que pour regarder.
+     */
+    public function previewToken(Live $live) {
+        abort_unless($this->livekit->isConfigured(), 503, 'Les lives ne sont pas encore disponibles.');
+        if ($me = Auth::user()) {
+            abort_unless(! $me->is_banned && $me->is_active !== false && $live->user && ! $live->user->is_banned && $live->canBeWatchedBy($me), 403);
+        } else {
+            $this->visitorLive($live);
+        }
+        abort_unless($live->status === 'live', 409, 'Ce live est terminé.');
+
+        return response()->json([
+            'url'   => $this->livekit->url(),
+            'token' => $this->livekit->guestToken($this->livekit->liveRoom($live->id), 3600, hidden: true),
+            'host'  => $this->livekit->identity($live->user_id),
+        ]);
+    }
+
     /** Jeton « spectateur seul » pour un visiteur. */
     public function visitorToken(Live $live) {
         abort_unless($this->livekit->isConfigured(), 503, 'Les lives ne sont pas encore disponibles.');

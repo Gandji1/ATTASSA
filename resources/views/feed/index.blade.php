@@ -26,7 +26,7 @@
     <section class="feed-lives mb-4" aria-label="{{ __('En direct') }}" data-feed-lives>
         <div class="feed-lives-track">
             @foreach($livesNow as $lv)
-            <a href="{{ route('lives.show', $lv) }}" class="feed-live" @if($lv->thumbnail_url) style="background-image:url('{{ $lv->thumbnail_url }}')" @endif>
+            <a href="{{ route('lives.show', $lv) }}" class="feed-live" @if($lv->user_id !== auth()->id()) data-live-preview="{{ $lv->id }}" @endif @if($lv->thumbnail_url) style="background-image:url('{{ $lv->thumbnail_url }}')" @endif>
                 <span class="live-badge">{{ __('● EN DIRECT') }}</span>
                 <span class="feed-live-meta"><img src="{{ $lv->user->avatar_url }}" alt=""><b>{{ $lv->user->first_name }}</b><small><x-icon name="eye" class="inline-block w-[1em] h-[1em]" /> {{ number_format(max($lv->watching_count, 0)) }}</small></span>
             </a>

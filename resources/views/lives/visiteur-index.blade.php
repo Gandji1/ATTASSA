@@ -18,7 +18,7 @@
     @if($lives->count())
     <div class="lv-grid">
         @foreach($lives as $live)
-        <a href="{{ route('lives.show', $live) }}" class="lv-card-grid" @if($live->thumbnail_url) style="background-image:url('{{ $live->thumbnail_url }}')" @else style="background-image:linear-gradient(160deg,#3b0764,#be123c)" @endif>
+        <a href="{{ route('lives.show', $live) }}" class="lv-card-grid" data-live-preview="{{ $live->id }}" @if($live->thumbnail_url) style="background-image:url('{{ $live->thumbnail_url }}')" @else style="background-image:linear-gradient(160deg,#3b0764,#be123c)" @endif>
             <span class="live-badge">{{ __('● EN DIRECT') }}</span>
             <span class="lv-card-count"><svg class="lv-i lv-i-sm"><use href="#i-eye"/></svg> {{ number_format(max($live->watching_count, 0)) }}</span>
             @unless($live->thumbnail_url)<img src="{{ $live->user->avatar_url }}" class="lv-card-avatar" alt="">@endunless

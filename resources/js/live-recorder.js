@@ -34,7 +34,7 @@ export class LiveRecorder {
         while (this.mimes.length) {
             this.mime = this.mimes[0];
             try {
-                const opts = { videoBitsPerSecond: 600000, audioBitsPerSecond: 48000 };
+                const opts = { videoBitsPerSecond: 450000, audioBitsPerSecond: 48000 };
                 if (this.mime) opts.mimeType = this.mime;
                 const rec = new MediaRecorder(new MediaStream(tracks), opts);
                 rec.ondataavailable = (e) => { if (e.data && e.data.size) this.enqueue(seg, this.seq++, e.data); };

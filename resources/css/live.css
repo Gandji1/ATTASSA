@@ -591,3 +591,20 @@ button.lv-viewers, button.lv-stat { cursor:pointer; border:0; color:inherit; fon
 .lv-actions > .lv-media-bar { pointer-events:none; }
 .lv-root:has(.lv-media-bar:not([style*="display: none"])) .lv-bottom-left { bottom:calc(env(safe-area-inset-bottom) + 7.4rem + var(--kb, 0px)); }
 .lv-root:has(.lv-media-bar:not([style*="display: none"])):has(.lv-joinpill:not([style*="display: none"])) .lv-bottom-left { bottom:calc(env(safe-area-inset-bottom) + 10.4rem + var(--kb, 0px)); }
+
+/* Coupure de connexion pendant un live */
+.lv-lost { position:absolute; left:50%; top:calc(env(safe-area-inset-top) + 4.4rem); transform:translateX(-50%); z-index:40; display:flex; align-items:center; gap:.5rem; width:max-content; max-width:min(92%,24rem); padding:.5rem .8rem; border-radius:.9rem; background:rgba(190,18,60,.94); color:#fff; font-size:.8rem; font-weight:600; line-height:1.3; }
+.lv-lost-dot { flex:none; width:.6rem; height:.6rem; border-radius:50%; background:#fff; animation:lv-clignote 1s ease-in-out infinite; }
+@keyframes lv-clignote { 50% { opacity:.25; } }
+.lv-lost-btn { flex:none; padding:.25rem .6rem; border-radius:999px; background:#fff; color:#9f1239; font-weight:700; }
+
+/* Live qu'on voit et qu'on entend depuis le fil ou la liste */
+.lp-video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; z-index:0; pointer-events:none; }
+.lv-card-grid > .lp-video { z-index:0; }
+.feed-live-meta { position:relative; z-index:1; }
+.feed-live > .live-badge { z-index:1; }
+.lp-on .lv-card-avatar { display:none; }
+.lp-son { position:absolute; z-index:2; display:flex; align-items:center; justify-content:center; gap:.25rem; min-width:2rem; height:2rem; padding:0 .4rem; border:0; border-radius:999px; background:rgba(0,0,0,.65); color:#fff; font-size:.6rem; font-weight:700; line-height:1.15; text-align:left; }
+.lp-son svg { width:1.05rem; height:1.05rem; flex:none; }
+.feed-live > .lp-son { top:2.1rem; right:.35rem; max-width:6.4rem; }
+.lv-card-grid > .lp-son { top:2.3rem; right:.5rem; position:absolute; z-index:2; }

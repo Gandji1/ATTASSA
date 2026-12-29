@@ -18,6 +18,9 @@
       <svg class="lv-i lv-i-sm"><use :href="showAll ? '#i-chevron-up' : '#i-chevron-down'"/></svg>
       <span x-text="showAll ? 'Voir moins' : 'Voir plus (' + hiddenN + ')'"></span>
     </button>
+    <div class="lv-lost" x-show="status==='live' && (recovering || connection==='reconnecting')" x-cloak role="status" data-lost>
+        <span class="lv-lost-dot"></span><span>{{ __('Connexion perdue. Reconnexion…') }}</span>
+    </div>
     <div x-ref="audio" style="display:none"></div>
 
     <div class="lv-poster" x-show="tiles===0" @if($live->thumbnail_url) style="background-image:url('{{ $live->thumbnail_url }}')" @endif>

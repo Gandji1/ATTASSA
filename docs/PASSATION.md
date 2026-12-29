@@ -36,6 +36,23 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2026-12-29 — Lives : animateur toujours entendu, écoute depuis le fil, flux allégé
+
+Cause constatée dans les journaux LiveKit de production : la connexion de l'animateur tombait (`PEER_CONNECTION_DISCONNECTED`)
+et ne revenait jamais ; le live restait « en direct » sans son pour ceux qui entraient.
+- `resources/js/live-link.js` : reprise automatique (attente croissante, au retour sur l'application et au retour du réseau),
+  écran maintenu allumé, caméra rouverte si le téléphone l'a fermée, bandeau « Connexion perdue ». Ce qu'on avait coupé
+  reste coupé. Pas de reprise si le live est fini, si on a été retiré ou si le live est ouvert sur un autre appareil.
+- `resources/js/live-preview.js` + `POST /live/{live}/ecoute` : le live visible dans le fil ou la liste se voit et s'entend
+  sans y entrer (jeton invisible, réception seule, non compté comme spectateur). Un seul à la fois ; voix seule en mode
+  économie ; les vidéos du fil se taisent pendant ce temps. Sur un navigateur neuf : « Toucher pour entendre ».
+- Flux : envoi max 900 kb/s (au lieu de 1,2 Mb/s), couches 120/350, VP8 limité à 24 i/s, enregistrement 450 kb/s, image
+  demandée plus petite sur réseau faible, voix prioritaire, entrée plus rapide (`singlePeerConnection: false`).
+
+Vérifié en navigateur local (coupure forcée, serveur vidéo tué 75 s puis relancé, aperçu fil/liste/visiteur). **Non mesuré
+sur de vrais téléphones ni sur réseau mobile.** À surveiller : les journaux `attasa-livekit` après quelques vrais lives
+(motifs de départ des animateurs). Toujours à faire côté serveur : tampon UDP (`net.core.rmem_max=5000000`, accès serveur).
+
 ### 2026-12-29 — Enregistrements des lives conservés 7 jours
 
 Choix du propriétaire : **7 jours pour tous les lives, anciens compris** (le serveur ne doit pas héberger les vidéos),

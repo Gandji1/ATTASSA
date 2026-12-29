@@ -2958,5 +2958,11 @@
     "effacé le :date": "deleted on :date",
     "Il sera effacé le :date. Téléchargez-le pour le garder.": "It will be deleted on :date. Download it to keep it.",
     "Vous pouvez le supprimer quand vous voulez.": "You can delete it whenever you want.",
-    "Il sera effacé :n jours après le live : téléchargez-le pour le garder.": "It will be deleted :n days after the live: download it to keep it."
+    "Il sera effacé :n jours après le live : téléchargez-le pour le garder.": "It will be deleted :n days after the live: download it to keep it.",
+    "Ce live est ouvert sur un autre appareil.": "This live is open on another device.",
+    "Connexion perdue : vos spectateurs ne vous entendent plus. Reconnexion…": "Connection lost: your viewers can no longer hear you. Reconnecting…",
+    "Connexion perdue. Reconnexion…": "Connection lost. Reconnecting…",
+    "Reprendre ici": "Resume here",
+    "Toucher pour entendre": "Tap to listen",
+    "Couper le son": "Mute"
 }

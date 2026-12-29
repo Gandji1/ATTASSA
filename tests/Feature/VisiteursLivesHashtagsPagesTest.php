@@ -91,6 +91,33 @@ class VisiteursLivesHashtagsPagesTest extends TestCase
         $this->postJson('/live/'.$this->live($this->membre())->id.'/visiteur')->assertStatus(503);
     }
 
+    public function test_ecouter_un_live_depuis_le_fil_reste_invisible_et_ne_compte_pas(): void
+    {
+        $live = $this->live($host = $this->membre());
+        foreach ([null, $this->membre()] as $qui) {
+            if ($qui) $this->actingAs($qui);
+            $r = $this->postJson("/live/{$live->id}/ecoute")->assertOk()->assertJsonPath('host', 'u'.$host->id);
+            $claims = (array) \Firebase\JWT\JWT::decode($r->json('token'), new \Firebase\JWT\Key(config('services.livekit.api_secret'), 'HS256'));
+            $video = (array) $claims['video'];
+            $this->assertTrue($video['hidden']);                 // l'animateur ne voit personne arriver
+            $this->assertFalse($video['canPublish']);
+            $this->assertStringStartsWith('g', $claims['sub']);
+        }
+        $this->assertSame(0, $live->viewers()->count());
+    }
+
+    public function test_ecoute_refusee_sans_acces_au_live(): void
+    {
+        $amis = $this->live($this->membre(), ['privacy' => 'friends']);
+        $this->postJson("/live/{$amis->id}/ecoute")->assertNotFound();
+        $moi = $this->membre();
+        $this->actingAs($moi)->postJson("/live/{$amis->id}/ecoute")->assertForbidden();
+        $bloque = $this->live($host = $this->membre());
+        \App\Models\UserBlock::create(['blocker_id' => $host->id, 'blocked_id' => $moi->id]);
+        $this->postJson("/live/{$bloque->id}/ecoute")->assertForbidden();
+        $this->postJson('/live/'.$this->live($this->membre(), ['status' => 'ended'])->id.'/ecoute')->assertStatus(409);
+    }
+
     public function test_l_apercu_public_donne_compteurs_et_derniers_messages(): void
     {
         $host = $this->membre(); $live = $this->live($host);

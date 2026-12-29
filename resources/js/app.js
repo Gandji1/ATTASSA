@@ -17,6 +17,7 @@ import './bootstrap.js';
 import { registerLive } from './live.js';
 import { registerLiveFeed } from './live-feed.js';
 import { registerVideoFeed } from './video-feed.js';
+import { registerLivePreview } from './live-preview.js';
 import { registerWatchTime } from './watch-time.js';
 import { registerClavier } from './clavier.js';
 import { registerBoostModal } from './boost-modal.js';
@@ -2669,9 +2670,15 @@ async function lkOpen({ url, token, stage, audioHost, onState, onRemote, onTrack
     } : {};
 
     // pixelDensity « screen » : sur un écran haute définition, on demande la couche vidéo la plus nette que le cadre peut afficher
-    // Live : le micro ne se tait jamais pendant les blancs (le début des mots se perdait) et ses paquets sont doublés
-    const scene = frames && tuning !== 'call' ? { publishDefaults: { dtx: false, red: true } } : {};
-    const room = new Room({ adaptiveStream: { pixelDensity: 'screen' }, dynacast: true, ...scene, ...conversation });
+    // Live : le micro ne se tait jamais pendant les blancs (le début des mots se perdait), ses paquets sont doublés et la voix
+    // passe avant l'image quand le réseau faiblit. Notre serveur ne connaît pas la connexion unique : l'essayer d'abord
+    // retardait l'entrée dans le live.
+    const scene = frames && tuning !== 'call' ? { singlePeerConnection: false, publishDefaults: { dtx: false, red: true, audioPreset: { maxBitrate: 48_000, priority: 'high' } } } : {};
+    // Sur un réseau faible ou en mode économie, on demande l'image à la taille de l'écran sans multiplier par sa densité :
+    // bien moins lourde à recevoir, elle ne se fige pas
+    const net = navigator.connection;
+    const faible = eco || (net?.downlink > 0 && net.downlink < 2);
+    const room = new Room({ adaptiveStream: { pixelDensity: faible ? 1 : 'screen' }, dynacast: true, ...scene, ...conversation });
     const tiles = new Map();
 
     // `frames` (lives) : chaque personne sur scène a son cadre dès qu'elle arrive, avec sa photo et son nom, même
@@ -2880,6 +2887,10 @@ Alpine.data('callManager', (reglages = {}) => ({
     appel: null, appelVisible: false, geste: { quoi: null, y: 0, dy: 0, ignorer: false }, _bloqueur: null,
 
     init() {
+        // L'écoute d'un live depuis le fil s'interrompt tant qu'un appel sonne ou est en cours
+        const occupe = () => window.dispatchEvent(new CustomEvent('appel-visible', { detail: !!(this.appelVisible || this.incoming) }));
+        this.$watch('appelVisible', occupe);
+        this.$watch('incoming', occupe);
         // 1) Temps réel : l'appel arrive immédiatement quand Reverb est joignable.
         if (window.Echo && window.authUserId) {
             window.Echo.private(`user.${window.authUserId}`)
@@ -3441,6 +3452,7 @@ window.Alpine = Alpine;
 registerPwa(Alpine);
 registerLiveFeed();
 registerVideoFeed();
+registerLivePreview();
 registerWatchTime();
 registerClavier();
 

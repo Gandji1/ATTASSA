@@ -142,6 +142,7 @@ Route::middleware('throttle:global')->group(function () {
     Route::post('/temps-de-lecture', [\App\Http\Controllers\WatchTimeController::class, 'store'])->middleware('throttle:120,1')->name('watch-time.store');
     Route::get('/live/{live}/rediffusion', [\App\Http\Controllers\LiveReplayController::class, 'show'])->whereNumber('live')->name('lives.replay');
     Route::post('/live/{live}/visiteur', [LiveController::class, 'visitorToken'])->whereNumber('live')->middleware('throttle:calls')->name('lives.visitor.token');
+    Route::post('/live/{live}/ecoute', [LiveController::class, 'previewToken'])->whereNumber('live')->middleware('throttle:live-preview')->name('lives.preview');
     Route::get('/live/{live}/apercu', [LiveController::class, 'visitorPeek'])->whereNumber('live')->middleware('throttle:live-snapshot')->name('lives.visitor.peek');
     Route::get('/hashtag/{name}', [HashtagController::class, 'show'])->name('hashtags.show');
     Route::get('/boosts/{boost}/whatsapp', [AdController::class, 'whatsappClick'])->whereNumber('boost')->middleware('throttle:ads')->name('boosts.whatsapp');
