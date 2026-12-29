@@ -2,21 +2,45 @@
 
 namespace App\Console\Commands;
 
+use App\Events\LiveStateChanged;
 use App\Http\Controllers\LiveReplayController;
 use App\Models\Live;
+use App\Models\LiveViewer;
+use App\Services\LiveKit\LiveKitService;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Cache;
 
 class LivesReplaysEntretien extends Command
 {
     protected $signature = 'lives:replays-entretien';
-    protected $description = 'Clôt les lives enregistrés abandonnés par leur hôte, relance les assemblages en attente et supprime les rediffusions trop anciennes';
+    protected $description = 'Clôt les lives abandonnés par leur hôte, relance les assemblages en attente et supprime les rediffusions trop anciennes';
 
     public function handle(): int
     {
         // 1. Hôte disparu (onglet fermé, batterie) : plus de morceau depuis N minutes → le live est clos, la rediffusion est assemblée
-        $stale = now()->subMinutes((int) config('live.replay.stale_minutes', 10));
-        Live::where('status', 'live')->whereNotNull('rec_key')->where('rec_last_at', '<', $stale)->get()->each(function (Live $l) {
+        $minutes = (int) config('live.replay.stale_minutes', 10);
+        $stale = now()->subMinutes($minutes);
+        $video = app(LiveKitService::class);
+        Live::where('status', 'live')->where('record', true)->whereNotNull('rec_key')->where('rec_last_at', '<', $stale)->get()->each(function (Live $l) use ($video) {
+            if ($video->inRoom($video->liveRoom($l->id), $l->user_id) === true) return;   // toujours là
             $l->update(['status' => 'ended', 'ended_at' => $l->rec_last_at ?? now()]);
+            $this->line("Live #{$l->id} clos (hôte absent)");
+        });
+
+        // 1 bis. Même sans enregistrement : un live dont l'hôte n'est plus dans la salle vidéo depuis N minutes est clos
+        Live::where('status', 'live')->get()->each(function (Live $l) use ($video, $minutes) {
+            $cle = "live:{$l->id}:hote-absent";
+            if ($video->inRoom($video->liveRoom($l->id), $l->user_id) !== false) { Cache::forget($cle); return; }
+            $depuis = Cache::get($cle);
+            if (! $depuis) { Cache::put($cle, now()->getTimestamp(), now()->addDay()); return; }
+            if (now()->getTimestamp() - $depuis < ($minutes - 1) * 60) return;
+
+            $l->update(['status' => 'ended', 'ended_at' => now()]);
+            LiveViewer::where('live_id', $l->id)->whereNull('left_at')->update(['left_at' => now()]);
+            $l->guests()->whereIn('status', ['invited', 'joined'])->update(['status' => 'left']);
+            $video->deleteRoom($video->liveRoom($l->id));
+            broadcast(new LiveStateChanged($l, 'ended'));
+            Cache::forget($cle);
             $this->line("Live #{$l->id} clos (hôte absent)");
         });
 

@@ -2964,5 +2964,13 @@
     "Connexion perdue. Reconnexion…": "Connection lost. Reconnecting…",
     "Reprendre ici": "Resume here",
     "Toucher pour entendre": "Tap to listen",
-    "Couper le son": "Mute"
+    "Couper le son": "Mute",
+    "Enregistrer ce live ?": "Record this live?",
+    "Oui, enregistrer": "Yes, record",
+    "L'enregistrement garde ce que vous diffusez (votre image et votre micro). Il reste privé tant que vous ne le rediffusez pas, puis il est effacé au bout de 7 jours.": "The recording keeps what you broadcast (your picture and your mic). It stays private unless you replay it, and is deleted after 7 days.",
+    "Enregistrer le live": "Record the live",
+    "Ce navigateur ne permet pas d'enregistrer.": "This browser cannot record.",
+    "Enregistrement lancé. À la fin, vous choisirez de le rediffuser ou non.": "Recording started. At the end you will choose whether to replay it.",
+    "Enregistrement arrêté. Ce qui a déjà été enregistré est gardé.": "Recording stopped. What was already recorded is kept.",
+    "Non": "No"
 }

@@ -608,3 +608,9 @@ button.lv-viewers, button.lv-stat { cursor:pointer; border:0; color:inherit; fon
 .lp-son svg { width:1.05rem; height:1.05rem; flex:none; }
 .feed-live > .lp-son { top:2.1rem; right:.35rem; max-width:6.4rem; }
 .lv-card-grid > .lp-son { top:2.3rem; right:.5rem; position:absolute; z-index:2; }
+
+/* Enregistrement à la demande */
+.lv-rec-ask { display:flex; flex-direction:column; gap:.35rem; }
+.lv-rec-ask > b { font-size:.85rem; }
+.lv-rec-details { display:flex; flex-direction:column; gap:.35rem; }
+.lv-rb.lv-rb-rec .lv-rb-ic { background:#e11d48; }

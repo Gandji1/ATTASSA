@@ -52,6 +52,18 @@
             <button type="button" :class="{ on: form.privacy==='friends' }" @click="form.privacy='friends'"><svg class="lv-i lv-i-sm"><use href="#i-users"/></svg> {{ __('Amis') }}</button>
             <button type="button" :class="{ on: form.privacy==='only_me' }" @click="form.privacy='only_me'"><svg class="lv-i lv-i-sm"><use href="#i-lock"/></svg> {{ __('Moi (test)') }}</button>
         </div>
+        {{-- Jamais d'enregistrement sans l'accord de l'hôte : « Non » tant qu'il n'a pas choisi --}}
+        <div class="lv-rec-ask" data-rec-option>
+            <b>{{ __('Enregistrer ce live ?') }}</b>
+            <div class="lv-privacy">
+                <button type="button" :class="{ on: !form.record }" :aria-pressed="!form.record" @click="form.record=false">{{ __('Non') }}</button>
+                <button type="button" :class="{ on: form.record }" :aria-pressed="form.record" @click="form.record=true" data-rec-yes><svg class="lv-i lv-i-sm"><use href="#i-record"/></svg> {{ __('Oui, enregistrer') }}</button>
+            </div>
+        </div>
+        <div x-show="form.record" x-cloak class="lv-rec-details">
+            <label class="lv-switch" data-allow-download><input type="checkbox" x-model="form.allow_download"> {{ __('Autoriser le téléchargement de la rediffusion') }}</label>
+            <p class="text-xs opacity-70">{{ __('L\'enregistrement garde ce que vous diffusez (votre image et votre micro). Il reste privé tant que vous ne le rediffusez pas, puis il est effacé au bout de 7 jours.') }}</p>
+        </div>
         <button type="button" class="lv-more-toggle" @click="more=!more" x-text="more ? '− Moins d\'options' : '+ Plus d\'options (objectif, mode lent, programmation)'"></button>
         <div x-show="more" x-cloak class="lv-more">
             <textarea x-model="form.description" rows="2" maxlength="500" class="lv-input" style="border-radius:.8rem" placeholder="{{ __('Description (optionnel)') }}"></textarea>
@@ -62,9 +74,6 @@
             <select x-model="form.slow_mode_seconds" class="lv-input"><option value="0">{{ __('Mode lent : désactivé') }}</option>@foreach(config('live.slow_mode_options') as $s)@if($s>0)<option value="{{ $s }}">{{ __('Mode lent :') }} {{ $s }} s</option>@endif @endforeach</select>
             <label class="lv-switch"><input type="checkbox" x-model="form.allow_comments"> {{ __('Commentaires') }}</label>
             <label class="lv-switch"><input type="checkbox" x-model="form.allow_reactions"> {{ __('Cœurs') }}</label>
-            <label class="lv-switch" data-rec-option><input type="checkbox" x-model="form.record"> {{ __('Enregistrer ce live (à la fin, vous choisirez de le rediffuser ou non)') }}</label>
-            <label class="lv-switch" data-allow-download x-show="form.record" x-cloak><input type="checkbox" x-model="form.allow_download"> {{ __('Autoriser le téléchargement de la rediffusion') }}</label>
-            <p class="text-xs opacity-70" x-show="form.record" x-cloak>{{ __('L\'enregistrement garde ce que vous diffusez (votre image et votre micro). Il reste privé tant que vous ne le rediffusez pas, et vous pouvez le supprimer quand vous voulez.') }}</p>
             <label class="block text-xs opacity-80">{{ __('Programmer pour plus tard (optionnel)') }}<input x-model="form.scheduled_at" type="datetime-local" class="lv-input"></label>
         </div>
         <p x-show="err" x-text="err" class="text-sm" style="color:#fca5a5"></p>

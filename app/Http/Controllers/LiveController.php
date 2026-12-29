@@ -178,6 +178,7 @@ class LiveController extends Controller
         foreach (['goal_label', 'goal_amount', 'allow_comments', 'allow_reactions', 'slow_mode_seconds', 'record', 'allow_download'] as $k) {
             if (array_key_exists($k, $validated) && $validated[$k] === null) unset($validated[$k]);
         }
+        $validated['record'] = (bool) ($validated['record'] ?? false);   // jamais d'enregistrement sans demande de l'hôte
         $filter = app(\App\Services\WordFilterService::class);
         foreach (['title', 'description', 'goal_label'] as $k) {
             if (! empty($validated[$k])) $validated[$k] = $filter->apply($validated[$k], $k);

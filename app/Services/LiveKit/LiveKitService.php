@@ -123,6 +123,27 @@ class LiveKitService
         return ($info['identity'] ?? null) === $identity;
     }
 
+    /** La personne est-elle dans la salle ? null quand le serveur vidéo ne sait pas répondre (on ne conclut rien). */
+    public function inRoom(string $room, User|int $user): ?bool
+    {
+        if (! $this->isConfigured()) {
+            return null;
+        }
+        $rooms = $this->twirpJson('ListRooms', ['names' => [$room]], ['roomList' => true]);
+        if (! isset($rooms['rooms'])) {
+            return null;
+        }
+        if (! $rooms['rooms']) {
+            return false;
+        }
+        $list = $this->twirpJson('ListParticipants', ['room' => $room], ['roomAdmin' => true, 'room' => $room]);
+        if (! isset($list['participants'])) {
+            return null;
+        }
+
+        return in_array($this->identity($user), array_column($list['participants'], 'identity'), true);
+    }
+
     /**
      * Jeton d'un VISITEUR sans compte : il regarde et écoute, c'est tout (ni caméra, ni micro, ni canal de données).
      * Identité « g… » aléatoire : elle n'est jamais confondue avec un membre (« u42 »).

@@ -19,7 +19,8 @@ class LiveReplayController extends Controller
     public function chunk(Request $request, Live $live)
     {
         abort_unless($live->user_id === Auth::id(), 403);
-        abort_unless($live->record, 409, 'Ce live n\'est pas enregistré.');
+        // « rec_key » : l'hôte vient d'arrêter l'enregistrement, les derniers morceaux déjà filmés arrivent encore
+        abort_unless($live->record || $live->rec_key, 409, 'Ce live n\'est pas enregistré.');
         abort_if(in_array($live->replay_status, ['deleted', 'expired'], true), 409, 'Cet enregistrement a été supprimé.');
         $grace = (int) config('live.replay.grace_minutes', 15);
         $open = $live->status === 'live' || ($live->status === 'ended' && $live->replay_status === 'recording' && $live->ended_at && $live->ended_at->gt(now()->subMinutes($grace)));

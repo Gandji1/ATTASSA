@@ -127,9 +127,57 @@ class LiveRediffusionTest extends TestCase
         $l = Live::findOrFail($id);
         $this->assertFalse($l->record); $this->assertFalse($l->allow_download);
         $id2 = $this->actingAs($host)->postJson('/live', ['privacy' => 'public'])->assertCreated()->json('live_id');
-        $this->assertTrue(Live::findOrFail($id2)->record);
+        $this->assertFalse(Live::findOrFail($id2)->record);   // jamais d'enregistrement sans demande
         $this->assertTrue(Live::findOrFail($id2)->allow_download);
         $this->actingAs($host)->get('/live/create')->assertOk()->assertSee('data-allow-download', false)->assertSee('data-rec-option', false);
+    }
+
+    public function test_l_hote_demarre_et_arrete_l_enregistrement_pendant_le_live(): void
+    {
+        Queue::fake();
+        $host = User::factory()->create();
+        $l = $this->live($host, ['record' => false]);
+        $this->envoyer($host, $l, 0, 0)->assertStatus(409);
+        $this->actingAs($host)->patchJson("/live/{$l->id}/settings", ['record' => true])->assertOk();
+        $this->envoyer($host, $l, 0, 0)->assertOk();
+        $this->actingAs($host)->patchJson("/live/{$l->id}/settings", ['record' => false])->assertOk();
+        $this->envoyer($host, $l, 0, 1)->assertOk();          // la fin de ce qui était déjà filmé
+        $this->actingAs($host)->postJson("/live/{$l->id}/end")->assertOk()->assertJsonPath('summary.replay', true);
+    }
+
+    public function test_un_live_abandonne_est_clos_meme_sans_enregistrement(): void
+    {
+        $host = User::factory()->create();
+        $l = $this->live($host, ['record' => false]);
+        $salles = [['name' => 'live-'.$l->id]]; $gens = [['identity' => 'u'.$host->id]];
+        \Illuminate\Support\Facades\Http::swap(new \Illuminate\Http\Client\Factory());
+        \Illuminate\Support\Facades\Http::fake([
+            '*ListRooms' => function () use (&$salles) { return \Illuminate\Support\Facades\Http::response(['rooms' => $salles]); },
+            '*ListParticipants' => function () use (&$gens) { return \Illuminate\Support\Facades\Http::response(['participants' => $gens]); },
+            '*' => \Illuminate\Support\Facades\Http::response([]),
+        ]);
+        Artisan::call('lives:replays-entretien');
+        $this->travel(15)->minutes(); Artisan::call('lives:replays-entretien');
+        $this->assertSame('live', $l->fresh()->status);        // l'hôte est là
+        $salles = [];
+        Artisan::call('lives:replays-entretien');
+        $this->assertSame('live', $l->fresh()->status);        // une absence d'un instant ne suffit pas
+        $this->travel(10)->minutes(); Artisan::call('lives:replays-entretien');
+        $this->assertSame('ended', $l->fresh()->status);
+    }
+
+    public function test_le_nettoyage_efface_tous_les_enregistrements_et_garde_les_lives(): void
+    {
+        $host = User::factory()->create();
+        $pret = $this->pret($host);
+        $enCours = $this->live($host, ['rec_key' => 'abc', 'replay_status' => 'recording']);
+        Storage::disk(media_disk())->put('live-rec/abc/00-000000.part', 'x');
+        (require database_path('migrations/2027_02_19_090000_enregistrement_des_lives_a_la_demande.php'))->up();
+
+        Storage::disk(media_disk())->assertMissing('lives/replays/2027/01/x.mp4');
+        Storage::disk(media_disk())->assertMissing('live-rec/abc/00-000000.part');
+        $this->assertSame(['deleted', null, false], [$pret->fresh()->replay_status, $pret->fresh()->recording_path, $pret->fresh()->record]);
+        $this->assertSame(['live', null, false], [$enCours->fresh()->status, $enCours->fresh()->replay_status, $enCours->fresh()->record]);
     }
 
     // ── Assemblage ──────────────────────────────────────────────

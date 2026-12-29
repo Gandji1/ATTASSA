@@ -142,7 +142,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
         // ── hôte ─────────────────────────────────────────────────────
         summary: null, ended: false, filterKey: 'none', filters: FILTERS, filtersOk: filtersSupported(), facing: 'user', camPipeline: cameraPipelineSupported(),
         mirror: true, zoom: 1, zoomOpen: false, zoomFlash: false, flipping: false, _pinch: null, dual: false, dualBusy: false, canDual: false,
-        recState: 'off', recorder: null, recMode: 'solo', _recBusy: false, _soloSince: 0, _remoteAudio: new Map(), _mixOk: true, _mixWarned: false,
+        recState: 'off', recWanted: !!cfg.record, recToggling: false, recorder: null, recMode: 'solo', _recBusy: false, _soloSince: 0, _remoteAudio: new Map(), _mixOk: true, _mixWarned: false,
         media: null, studio: { visual: null, audio: null }, mediaAudible: false, voiceOver: false, _mediaPub: null, _micCut: false, _recMedia: false, _sync: null,
         micMode: localStorage.getItem('lv_mic_mode') === 'voix' ? 'voix' : 'tout', micVolume: 1, monitorOn: true, levels: { mic: 0, studio: 0 },
         _desk: null, _gain: null, _micSig: null, _micChain: null, _meter: null, _recStale: false, _recMix: false,
@@ -800,11 +800,31 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
          * Seul : la piste de la caméra + le micro, directement. Avec des invités sur scène : une image composée (grille)
          * et un son mélangé, dans un nouveau segment ; on revient au mode seul 15 s après le départ du dernier invité.
          */
+        /** L'hôte démarre ou arrête l'enregistrement : rien n'est gardé tant qu'il ne l'a pas demandé. */
+        async toggleRecord() {
+            if (!this.isHost || this.recToggling) return;
+            if (!this.recWanted && !recorderSupported()) { window.toast?.(trad('Ce navigateur ne permet pas d\'enregistrer.'), 'warning'); return; }
+            this.recToggling = true;
+            try {
+                const on = !this.recWanted;
+                await window.act(`/live/${this.id}/settings`, 'PATCH', { record: on });
+                this.recWanted = on;
+                if (on) {
+                    await this.startRecording();
+                    window.toast?.(trad('Enregistrement lancé. À la fin, vous choisirez de le rediffuser ou non.'), 'success');
+                } else {
+                    while (this._recBusy) await new Promise(r => setTimeout(r, 100));
+                    await this.recorder?.stopSegment();
+                    this.recState = 'off';
+                    window.toast?.(trad('Enregistrement arrêté. Ce qui a déjà été enregistré est gardé.'), 'info');
+                }
+            } catch (e) { console.warn('Enregistrement', e); } finally { this.recToggling = false; }
+        },
         async startRecording() {
-            if (!cfg.record) return;
+            if (!this.recWanted) return;
             if (!recorderSupported()) { window.toast?.('Ce navigateur ne permet pas d\'enregistrer : ce live n\'aura pas de rediffusion.', 'warning'); return; }
             if (!this.recorder) {
-                this.recorder = window.noReactive(new LiveRecorder({ url: `/live/${this.id}/enregistrement`, csrf: window.csrfToken, onState: (st) => { this.recState = st; }, hold: () => this.netPoor }));
+                this.recorder = window.noReactive(new LiveRecorder({ url: `/live/${this.id}/enregistrement`, csrf: window.csrfToken, onState: (st) => { this.recState = this.recWanted ? st : 'off'; }, hold: () => this.netPoor }));
                 // Un geste de l'hôte suffit à débloquer le mélangeur audio si le navigateur l'avait suspendu
                 const resume = () => { if (this.mixer && !this.mixer.running) this.mixer.ensure().then(ok => { if (ok && !this._mixOk) this.switchRec(this.recMode); }); };
                 ['pointerdown', 'touchend', 'keydown'].forEach(ev => window.addEventListener(ev, resume, { passive: true }));
@@ -897,7 +917,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             }
         },
         async switchRec(mode) {
-            if (!this.room) return;
+            if (!this.room || !this.recWanted) return;
             if (this._recBusy) { this._recStale = true; return; }   // repris par la surveillance, dans quelques secondes
             this._recBusy = true;
             try {
@@ -921,7 +941,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
                     this.comp ??= window.noReactive(new LiveCompositor({ getHost: () => this.hostSource(), getGuests: () => this.guestVideos(), getBattle: () => this.battleForRecording() }));
                     video = this.comp.start();
                 }
-                if (!video) return;
+                if (!video || !this.recWanted) return;
                 const old = this.comp;
                 this.recorder.active ? await this.recorder.restart(video, audio) : this.recorder.start(video, audio);
                 if (mode === 'solo') old?.stop();
@@ -1355,7 +1375,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
     })),
 
     Alpine.data('liveStudio', () => ({
-        form: { title: '', description: '', privacy: 'public', scheduled_at: '', goal_label: '', goal_amount: '', slow_mode_seconds: 0, allow_comments: true, allow_reactions: true, record: true, allow_download: true },
+        form: { title: '', description: '', privacy: 'public', scheduled_at: '', goal_label: '', goal_amount: '', slow_mode_seconds: 0, allow_comments: true, allow_reactions: true, record: false, allow_download: true },
         cam: null, camState: 'loading', camError: '', filters: FILTERS, filtersOk: filtersSupported(), filterKey: sessionStorage.getItem('lv_filter') || 'none',
         facing: sessionStorage.getItem('lv_facing') || 'user', more: false, countdown: 0, starting: false, err: '',
         mirror: true, zoom: 1, zoomOpen: false, zoomFlash: false, _pinch: null, dual: false, dualBusy: false, canDual: false,
@@ -1429,7 +1449,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
                 title: f.title || null, description: f.description || null, privacy: f.privacy, scheduled_at: f.scheduled_at || null,
                 goal_label: f.goal_amount ? (f.goal_label || null) : null, goal_amount: f.goal_amount ? Number(f.goal_amount) : null,
                 slow_mode_seconds: Number(f.slow_mode_seconds), allow_comments: !!f.allow_comments, allow_reactions: !!f.allow_reactions,
-                record: !!f.record, allow_download: !!f.record && !!f.allow_download,
+                record: !!f.record, allow_download: !!f.allow_download,
             };
             const { ok, data } = await postJson('/live', body);
             if (!ok) { this.starting = false; this.err = data.message || (data.errors ? Object.values(data.errors).flat()[0] : trad('Impossible de démarrer le live.')); return; }

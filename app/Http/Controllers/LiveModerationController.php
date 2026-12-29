@@ -174,6 +174,7 @@ class LiveModerationController extends Controller
             'layout'            => ['sometimes', Rule::in(Live::LAYOUTS)],
             'layout_focus'      => 'sometimes|nullable|integer',
             'allow_join_requests' => 'sometimes|boolean',
+            'record'              => 'sometimes|boolean',   // l'enregistrement ne se fait que si l'hôte le demande
         ]);
         // La vedette est l'hôte ou un invité sur scène
         if (! empty($data['layout_focus']) && (int) $data['layout_focus'] !== $live->user_id && ! $live->guests()->where('user_id', $data['layout_focus'])->where('status', 'joined')->exists()) {

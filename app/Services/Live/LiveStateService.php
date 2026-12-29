@@ -128,7 +128,7 @@ class LiveStateService
             'comments' => $live->messages()->reorder()->count(),
             'favorites' => $live->favorites()->count(),
             'top_gifters' => $this->topGifters($live, 5),
-            'replay' => (bool) ($live->record && in_array($live->replay_status, ['recording', 'processing', 'ready'], true)),
+            'replay' => in_array($live->replay_status, ['recording', 'processing', 'ready'], true),   // même arrêté en cours de route
             'replay_url' => route('lives.replay', $live),
         ];
     }

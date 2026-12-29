@@ -132,12 +132,12 @@
     "isDynamicEntry": true
   },
   "resources/css/app.css": {
-    "file": "assets/app-CYfHUdM8.css",
+    "file": "assets/app-rmBGF2d0.css",
     "src": "resources/css/app.css",
     "isEntry": true
   },
   "resources/js/app.js": {
-    "file": "assets/app-VkiITuOZ.js",
+    "file": "assets/app-BKsf6-ss.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,

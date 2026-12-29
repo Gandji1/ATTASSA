@@ -36,6 +36,18 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2026-12-29 — Enregistrement des lives seulement à la demande, anciens enregistrements effacés
+
+Décision du propriétaire : rien n'est enregistré sans que l'hôte le demande (le serveur ne doit pas être chargé pour rien).
+- Au lancement, « Enregistrer ce live ? » (**Non** par défaut) ; pendant le live, bouton « Enregistrer » / « Arrêter »
+  (`record` dans `PATCH /live/{live}/settings`). Le serveur met `record` à faux si rien n'est demandé, quoi que dise la base.
+  Le choix de fin (rediffuser, garder, supprimer) et la conservation 7 jours ne concernent que les lives enregistrés.
+- Migration `2027_02_19_090000` (**effacement définitif**) : tous les enregistrements présents, de tous les hôtes, avec
+  leurs vignettes et morceaux. Les lives, statistiques et cadeaux restent. Le bilan est écrit dans les journaux
+  d'`attasa-web` (« Enregistrements de lives effacés : … »).
+- `lives:replays-entretien` clôt aussi les lives **non enregistrés** abandonnés : hôte absent de la salle vidéo (LiveKit)
+  pendant une dizaine de minutes. Sans réponse du serveur vidéo, rien n'est clos.
+
 ### 2026-12-29 — Lives : animateur toujours entendu, écoute depuis le fil, flux allégé
 
 Cause constatée dans les journaux LiveKit de production : la connexion de l'animateur tombait (`PEER_CONNECTION_DISCONNECTED`)
@@ -53,7 +65,8 @@ et ne revenait jamais ; le live restait « en direct » sans son pour ceux qui e
 
 Vérifié en navigateur local (coupure forcée, serveur vidéo tué 75 s puis relancé, aperçu fil/liste/visiteur). **Non mesuré
 sur de vrais téléphones ni sur réseau mobile.** À surveiller : les journaux `attasa-livekit` après quelques vrais lives
-(motifs de départ des animateurs). Toujours à faire côté serveur : tampon UDP (`net.core.rmem_max=5000000`, accès serveur).
+(motifs de départ des animateurs). Tampon UDP : réglé le 2026-12-29 sur le serveur (`/etc/sysctl.d/99-livekit.conf`,
+5000000), `attasa-livekit` redémarré, avertissement disparu.
 
 ### 2026-12-29 — Enregistrements des lives conservés 7 jours
 
@@ -128,8 +141,7 @@ logiciel) ; un réseau montant trop faible ou des pertes (non simulés).
 **Par où commencer** : faire un live sur un vrai téléphone, puis lire les statistiques dans les journaux de
 `attasa-livekit` (images par seconde de l'animateur, `mime` doit être `video/H264`).
 
-**Possible côté serveur** (accès au serveur nécessaire) : LiveKit signale un tampon UDP trop petit
-(`net.core.rmem_max=425984`, conseillé 5000000).
+Tampon UDP du serveur : réglé depuis (voir en haut du journal « animateur toujours entendu »).
 
 ### 2026-12-29 — Publication rapide avec barre de progression, vidéos jusqu'à 1000 Mo, boutons sur la vidéo
 
