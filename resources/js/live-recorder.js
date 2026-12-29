@@ -8,14 +8,17 @@
  */
 export const recorderSupported = () => typeof window.MediaRecorder === 'function';
 
-const MIMES = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'];
-const pickMime = () => MIMES.find(m => { try { return MediaRecorder.isTypeSupported(m); } catch { return false; } }) || '';
+// H.264 d'abord (encodé par la puce du téléphone), puis VP8. Le VP9, très lourd à calculer pendant un direct, en dernier.
+// Le serveur refait de toute façon un MP4 à la fin du live.
+const MIMES = ['video/mp4;codecs=avc1.42E01F,mp4a.40.2', 'video/mp4;codecs=avc1.42E01F,opus', 'video/webm;codecs=h264,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4', 'video/webm;codecs=vp9,opus'];
+const supportedMimes = () => MIMES.filter(m => { try { return MediaRecorder.isTypeSupported(m); } catch { return false; } });
 
 export class LiveRecorder {
-    constructor({ url, csrf, onState }) {
-        this.url = url; this.csrf = csrf; this.onState = onState || (() => {});
-        this.seg = -1; this.seq = 0; this.queue = []; this.sending = false;
-        this.rec = null; this.mime = pickMime(); this.lost = 0; this.sent = 0; this.dead = false;
+    /** @param hold () => true quand le réseau faiblit : le direct passe alors avant l'envoi de la rediffusion */
+    constructor({ url, csrf, onState, hold }) {
+        this.url = url; this.csrf = csrf; this.onState = onState || (() => {}); this.hold = hold || (() => false);
+        this.seg = -1; this.seq = 0; this.queue = []; this.sending = false; this.closing = false;
+        this.rec = null; this.mimes = [...supportedMimes(), '']; this.mime = this.mimes[0]; this.lost = 0; this.sent = 0; this.dead = false;
     }
 
     get active() { return !!this.rec && this.rec.state !== 'inactive'; }
@@ -26,17 +29,30 @@ export class LiveRecorder {
         const tracks = [videoTrack, audioTrack].filter(t => t && t.readyState === 'live');
         if (!tracks.length || !videoTrack) { this.onState('error'); return false; }
         this.seg++; this.seq = 0;
-        try {
-            const opts = { videoBitsPerSecond: 900000, audioBitsPerSecond: 64000 };
-            if (this.mime) opts.mimeType = this.mime;
-            this.rec = new MediaRecorder(new MediaStream(tracks), opts);
-        } catch (e) { this.onState('error'); return false; }
         const seg = this.seg;
-        this.rec.ondataavailable = (e) => { if (e.data && e.data.size) this.enqueue(seg, this.seq++, e.data); };
-        this.rec.onerror = () => this.onState('error');
-        this.rec.start(5000);
-        this.onState('rec');
-        return true;
+        // Un format annoncé comme géré peut échouer sur certains appareils : on essaie alors le suivant
+        while (this.mimes.length) {
+            this.mime = this.mimes[0];
+            try {
+                const opts = { videoBitsPerSecond: 600000, audioBitsPerSecond: 48000 };
+                if (this.mime) opts.mimeType = this.mime;
+                const rec = new MediaRecorder(new MediaStream(tracks), opts);
+                rec.ondataavailable = (e) => { if (e.data && e.data.size) this.enqueue(seg, this.seq++, e.data); };
+                rec.onerror = () => {
+                    if (this.rec !== rec || this.mimes.length < 2) { this.onState('error'); return; }
+                    this.mimes.shift(); this.start(videoTrack, audioTrack);
+                };
+                rec.start(5000);
+                this.rec = rec;
+                this.onState('rec');
+                return true;
+            } catch (e) {
+                if (this.mimes.length < 2) break;
+                this.mimes.shift();
+            }
+        }
+        this.onState('error');
+        return false;
     }
 
     enqueue(seg, seq, blob) {
@@ -51,6 +67,8 @@ export class LiveRecorder {
         this.sending = true;
         try {
             while (this.queue.length && !this.dead) {
+                // Réseau faible : on laisse la place au direct, sans dépasser deux minutes de retard
+                if (this.hold() && !this.closing && this.queue.length < 24) { await new Promise(r => setTimeout(r, 3000)); continue; }
                 const it = this.queue[0];
                 if (await this.upload(it)) { this.queue.shift(); this.sent++; this.onState(this.queue.length > 6 ? 'warn' : 'rec'); continue; }
                 this.onState('warn');
@@ -83,6 +101,7 @@ export class LiveRecorder {
 
     /** Arrête et attend que tout soit parti (délai maximal : ~45 s). */
     async stop() {
+        this.closing = true;
         await this.stopSegment();
         const until = Date.now() + 45000;
         while ((this.queue.length || this.sending) && Date.now() < until && !this.dead) {

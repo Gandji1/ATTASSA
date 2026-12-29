@@ -39,7 +39,7 @@
 
 /* Haut : hôte, donateurs, audience */
 .lv-top { position:absolute; top:calc(env(safe-area-inset-top) + .6rem); left:.6rem; right:.6rem; display:flex; justify-content:space-between; align-items:center; gap:.5rem; z-index:5; }
-.lv-host { display:flex; align-items:center; gap:.45rem; background:rgba(0,0,0,.42); backdrop-filter:blur(8px); border-radius:999px; padding:.2rem .35rem .2rem .2rem; max-width:62%; min-width:0; }
+.lv-host { display:flex; align-items:center; gap:.45rem; background:rgba(0,0,0,.48); border-radius:999px; padding:.2rem .35rem .2rem .2rem; max-width:62%; min-width:0; }
 .lv-host-avatar { width:36px; height:36px; border-radius:50%; object-fit:cover; border:2px solid #ff2d55; flex:none; }
 .lv-host-meta { display:flex; flex-direction:column; min-width:0; line-height:1.1; }
 .lv-host-name { font-weight:700; font-size:.82rem; color:#fff; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:7.5rem; }

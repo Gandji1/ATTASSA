@@ -2724,9 +2724,15 @@ async function lkOpen({ url, token, stage, audioHost, onState, onRemote, onTrack
     };
     const dropTile = (identity) => { tiles.get(identity)?.remove(); tiles.delete(identity); onState?.('tiles', tiles.size); };
 
+    // Spectateur d'un live : une petite réserve (0,6 s) absorbe les à-coups d'un réseau mobile, l'image reste fluide.
+    // Sur scène ou en appel : aucune réserve, pour se répondre sans décalage.
+    const reserve = () => (frames && tuning !== 'call' && !room.localParticipant.permissions?.canPublish ? 0.6 : 0);
+    const regler = (track) => { try { track?.setPlayoutDelay?.(reserve()); } catch { /* facultatif */ } };
+    room.on(RoomEvent.ParticipantPermissionsChanged, (_prev, participant) => {
+        if (participant.isLocal) room.remoteParticipants.forEach(p => p.trackPublications.forEach(pub => regler(pub.track)));
+    });
     room.on(RoomEvent.TrackSubscribed, (track, _pub, participant) => {
-        // Le moins de mémoire tampon possible à la réception : image et voix arrivent au plus près du direct
-        try { track.setPlayoutDelay?.(0); } catch { /* facultatif */ }
+        regler(track);
         if (track.kind === Track.Kind.Video) {
             const el = track.attach(); el.playsInline = true;
             tileFor(participant).prepend(el);

@@ -25,7 +25,7 @@ export class LiveCompositor {
      * @param getHost () => canvas|video de l'hôte ; @param getGuests () => vidéos prêtes des invités
      * @param getBattle () => null | { hostName, oppName, clock, pct, hostScore, oppScore, result } : duel affiché comme chez les spectateurs
      */
-    constructor({ getHost, getGuests, getBattle, width = 540, height = 960, fps = 24 }) {
+    constructor({ getHost, getGuests, getBattle, width = 540, height = 960, fps = 20 }) {
         this.getHost = getHost; this.getGuests = getGuests; this.getBattle = getBattle || (() => null); this.W = width; this.H = height; this.fps = fps;
         this.canvas = document.createElement('canvas'); this.canvas.width = width; this.canvas.height = height;
         this.ctx = this.canvas.getContext('2d', { alpha: false });

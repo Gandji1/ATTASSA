@@ -36,6 +36,28 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2026-12-29 — Lives fluides : H.264, 540×960, enregistrement allégé, tampon spectateur
+
+Demande : « quand on lance un live, les caméras ne sont plus fluides, ça coupe, ça rame ».
+
+**Constat** (journaux LiveKit de production + mesures locales, navigateur de l'hôte limité à 1 cœur) : le téléphone
+encodait en VP8 (3 copies, en logiciel) **et** enregistrait la rediffusion en VP9 ; la grande image n'était presque plus
+encodée. Le spectateur recevait 180×320 à 13 images/s. En production : 11 images/s à 130 kbit/s sur un live du 27.
+
+**Fait** (`live-camera.js`, `live.js`, `live-recorder.js`, `app.js`) :
+- caméra publiée en **H.264** quand le navigateur l'encode (puce du téléphone), sinon VP8 avec une seule copie réduite ;
+- **540×960 à 30 images/s, 1,2 Mbit/s** pour tous (le 720p saturait) ; capture 720p sur téléphone au lieu de 1080p ;
+- rediffusion : H.264 puis VP8, VP9 en dernier, 600 kbit/s ; envoi suspendu (2 min au plus) quand la connexion est faible ;
+- spectateur : réserve de 0,6 s contre les à-coups (aucune pour les personnes sur scène ni pour les appels) ;
+- message « connexion faible » une fois par live ; `backdrop-filter` retiré sur la vidéo ; composition avec invités à 20 i/s.
+
+**Mesuré après** (1 cœur, enregistrement actif) : 540×960 à 27 images/s reçues, aucun gel ; rediffusion assemblée.
+
+**Pas vérifié** : vrais téléphones et réseaux mobiles ; encodeurs H.264 matériels (les mesures utilisent un encodeur
+logiciel) ; un réseau montant trop faible ou des pertes (non simulés).
+**Possible côté serveur** (accès au serveur nécessaire) : LiveKit signale un tampon UDP trop petit
+(`net.core.rmem_max=425984`, conseillé 5000000).
+
 ### 2026-12-29 — Publication rapide avec barre de progression, vidéos jusqu'à 1000 Mo, boutons sur la vidéo
 
 - **Envoi dès le choix de la vidéo** (`resources/js/televersement.js`, `TeleversementController`, middleware

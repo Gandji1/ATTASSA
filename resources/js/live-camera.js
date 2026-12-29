@@ -21,13 +21,31 @@ export const FILTERS = {
     bw:      { label: 'Noir&blanc', emoji: '🎞️', css: 'grayscale(1) contrast(1.15)' },
 };
 
-/** Réglages vidéo envoyés à LiveKit : assez léger pour tenir sur la 4G, assez net pour un écran de téléphone. */
-const modest = typeof navigator !== 'undefined' && ((navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 3);
-export const PUBLISH_VIDEO = modest
-    // Téléphone d'entrée de gamme : 540p, fluide avant tout
-    ? { width: 540, height: 960, fps: 30, encoding: { maxBitrate: 1_300_000, maxFramerate: 30 } }
-    // Appareil récent : 720p à 30 images/s (les spectateurs reçoivent la taille adaptée à leur écran grâce au « simulcast »)
-    : { width: 720, height: 1280, fps: 30, encoding: { maxBitrate: 2_300_000, maxFramerate: 30 } };
+/**
+ * Réglages vidéo envoyés à LiveKit. 540×960 à 30 images/s : net sur un écran de téléphone, et tenable par un appareil modeste
+ * sur un réseau mobile (le 720p saturait le processeur et l'envoi : image saccadée, puis floue).
+ */
+export const PUBLISH_VIDEO = { width: 540, height: 960, fps: 30, encoding: { maxBitrate: 1_200_000, maxFramerate: 30 } };
+
+/** Le navigateur encode-t-il en H.264 ? Ce format est traité par la puce du téléphone : bien moins de calcul que le VP8. */
+export function h264Supported() {
+    try { return !!RTCRtpSender.getCapabilities?.('video')?.codecs.some(c => c.mimeType.toLowerCase() === 'video/h264'); } catch { return false; }
+}
+
+/** Options de publication de la caméra (hôte et invités). `VideoPreset` vient de livekit-client, chargé à la demande. */
+export function publishOptions(VideoPreset) {
+    const h264 = h264Supported();
+    return {
+        simulcast: true,
+        // Copies réduites pour les spectateurs au réseau faible ; sans H.264, une seule (le VP8 coûte trop cher à calculer)
+        videoSimulcastLayers: h264
+            ? [new VideoPreset(180, 320, 160_000, 15), new VideoPreset(360, 640, 450_000, 24)]   // tailles habituelles : le serveur choisit d'après la hauteur
+            : [new VideoPreset(270, 480, 300_000, 20)],
+        videoEncoding: PUBLISH_VIDEO.encoding,
+        degradationPreference: 'maintain-framerate',     // réseau faible : on perd de la netteté, pas le mouvement
+        ...(h264 ? { videoCodec: 'h264', backupCodec: false } : {}),
+    };
+}
 
 export const ZOOM_MAX = 5;
 
@@ -56,7 +74,7 @@ export class FilteredCamera {
         this.stream = null; this.out = null; this._watch = null; this._vfc = null; this._stopped = false; this._lastDraw = 0;
         this.canvas = document.createElement('canvas');
         this.canvas.width = width; this.canvas.height = height;
-        this.ctx = this.canvas.getContext('2d', { alpha: false, desynchronized: true });
+        this.ctx = this.canvas.getContext('2d', { alpha: false });
         this.video = document.createElement('video');
         this.video.muted = true; this.video.playsInline = true; this.video.autoplay = true;
     }
@@ -67,8 +85,10 @@ export class FilteredCamera {
      */
     async openStream(facing = this.facing, strict = false) {
         if (this.source) return this.source;
-        // Capture un peu plus large que la sortie : le recadrage vertical garde toute sa netteté
-        const base = { width: { ideal: Math.round(this.h * 16 / 9) }, height: { ideal: this.h * 9 / 16 }, frameRate: { ideal: this.fps, max: 30 } };
+        // Téléphone : 720p suffit pour une sortie 540×960 (tourné en portrait, il donne 720×1280). Capturer en 1080p faisait
+        // travailler l'appareil pour rien. Ordinateur (webcam horizontale) : plus large, pour garder la netteté au recadrage.
+        const telephone = !!window.matchMedia?.('(pointer: coarse)').matches;
+        const base = { width: { ideal: telephone ? 1280 : Math.round(this.h * 16 / 9) }, height: { ideal: telephone ? 720 : this.h * 9 / 16 }, frameRate: { ideal: this.fps, max: 30 } };
         const md = navigator.mediaDevices;
         const tries = [{ ...base, facingMode: { exact: facing } }];
         const id = await this.deviceFor(facing);

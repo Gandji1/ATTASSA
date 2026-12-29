@@ -5,7 +5,7 @@
 import { floatHeart, heartBurst, emojiBurst, confetti } from './live-fx.js';
 import { LiveRecorder, recorderSupported } from './live-recorder.js';
 import { LiveCompositor, LiveMixer } from './live-compositor.js';
-import { FILTERS, PUBLISH_VIDEO, cameraPipelineSupported, filtersSupported, FilteredCamera, videoSnapshot } from './live-camera.js';
+import { FILTERS, PUBLISH_VIDEO, publishOptions, cameraPipelineSupported, filtersSupported, FilteredCamera, videoSnapshot } from './live-camera.js';
 
 const REACTION_EMOJI = { like: '👍', love: '❤️', haha: '😂', wow: '😮', sad: '😢', angry: '😡' };
 
@@ -682,8 +682,18 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
                     onState: (k, v) => { if (k === 'tiles') { this.tiles = v; this.$nextTick(() => this.applyLayout()); } if (k === 'connection') this.connection = v; if (k === 'audio') this.audioBlocked = !v; if (k === 'local' && this.room) { this.micOn = v.mic; this.camOn = v.cam; } },
                     onHold: (identity, name) => this.openTileMenu(identity, name), canHold: (identity) => this.canHoldTile(identity),
                 });
+                this.netPoor = false;
+                this.room.on('connectionQualityChanged', (q, p) => { if (p.isLocal) this.networkQuality(q); });
                 if (data.role !== 'viewer') await this.startPublishing();
             } catch (e) { this.error = lkErrorMessage(e); await this.disconnect(); }
+        },
+        /** Qualité de MA connexion, mesurée par le serveur vidéo : l'envoi de la rediffusion s'efface quand elle faiblit. */
+        networkQuality(q) {
+            this.netPoor = q === 'poor' || q === 'lost';
+            if (this.netPoor && this.role !== 'viewer' && !this._netWarned) {
+                this._netWarned = true;
+                window.toast?.(trad('Votre connexion est faible : la vidéo peut ralentir.'), 'warning');
+            }
         },
         async startPublishing() {
             // Micro et caméra sont démarrés séparément : si l'un est refusé ou absent, l'autre fonctionne quand même et le cadre de la personne
@@ -728,8 +738,9 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
                     try { await this.publishCamera(); return true; }
                     catch (e) { this.cam?.stop(); this.cam = null; this.camTrack = null; if (e?.name === 'NotAllowedError' || e?.name === 'NotFoundError') throw e; /* canvas indisponible : caméra directe */ }
                 }
+                const { VideoPreset } = await import('livekit-client');
                 await lp.setCameraEnabled(true, { facingMode: this.facing, resolution: { width: PUBLISH_VIDEO.width, height: PUBLISH_VIDEO.height, frameRate: PUBLISH_VIDEO.fps } },
-                    { videoEncoding: PUBLISH_VIDEO.encoding, simulcast: true });
+                    publishOptions(VideoPreset));
                 return true;
             } catch (e) { if (on && /permission/i.test(e?.message || '')) { this.lockedNotice('cam'); return false; }
                 if (on) { this.mediaProblem = lkErrorMessage(e); window.toast?.(quiet ? trad('Caméra indisponible : ') + this.mediaProblem : this.mediaProblem, quiet ? 'warning' : 'error'); } return false; }
@@ -743,7 +754,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             if (!cfg.record) return;
             if (!recorderSupported()) { window.toast?.('Ce navigateur ne permet pas d\'enregistrer : ce live n\'aura pas de rediffusion.', 'warning'); return; }
             if (!this.recorder) {
-                this.recorder = window.noReactive(new LiveRecorder({ url: `/live/${this.id}/enregistrement`, csrf: window.csrfToken, onState: (st) => { this.recState = st; } }));
+                this.recorder = window.noReactive(new LiveRecorder({ url: `/live/${this.id}/enregistrement`, csrf: window.csrfToken, onState: (st) => { this.recState = st; }, hold: () => this.netPoor }));
                 // Un geste de l'hôte suffit à débloquer le mélangeur audio si le navigateur l'avait suspendu
                 const resume = () => { if (this.mixer && !this.mixer.running) this.mixer.ensure().then(ok => { if (ok && !this._mixOk) this.switchRec(this.recMode); }); };
                 ['pointerdown', 'touchend', 'keydown'].forEach(ev => window.addEventListener(ev, resume, { passive: true }));
@@ -809,9 +820,9 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             } finally { this._recBusy = false; }
         },
         stopRecordingTools() { clearInterval(this._recWatch); this.comp?.stop(); this.mixer?.close(); },
-        /** Une seule piste (flux d'un canvas 540×960 à 24 i/s) publiée pour tout le live : voir live-camera.js. */
+        /** Une seule piste (flux d'un canvas 540×960 à 30 i/s) publiée pour tout le live : voir live-camera.js. */
         async publishCamera() {
-            const { LocalVideoTrack } = await import('livekit-client');
+            const { LocalVideoTrack, VideoPreset } = await import('livekit-client');
             const m = sessionStorage.getItem('lv_mirror');
             this.cam = window.noReactive(new FilteredCamera({ facing: this.facing, filter: this.filterKey, mirror: m === null ? null : m === '1', zoom: Number(sessionStorage.getItem('lv_zoom')) || 1 }));
             await this.cam.start();
@@ -819,8 +830,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             this.detectCams().then(() => { if (this.canDual && sessionStorage.getItem('lv_dual') === '1') this.toggleDual(); });
             this.camTrack = window.noReactive(new LocalVideoTrack(this.cam.track));
             await this.room.localParticipant.publishTrack(this.camTrack, {
-                source: 'camera', name: 'camera', simulcast: true,
-                videoEncoding: PUBLISH_VIDEO.encoding, degradationPreference: 'maintain-framerate',
+                source: 'camera', name: 'camera', ...publishOptions(VideoPreset),
             });
         },
         async disconnect() {
