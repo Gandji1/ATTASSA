@@ -132,12 +132,12 @@
     "isDynamicEntry": true
   },
   "resources/css/app.css": {
-    "file": "assets/app-DldIMj_i.css",
+    "file": "assets/app-i68HVgQA.css",
     "src": "resources/css/app.css",
     "isEntry": true
   },
   "resources/js/app.js": {
-    "file": "assets/app-CI8RnRdt.js",
+    "file": "assets/app-D5w7iURg.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
@@ -146,6 +146,7 @@
       "_echo-C5fN8b2I.js"
     ],
     "dynamicImports": [
+      "node_modules/livekit-client/dist/livekit-client.esm.mjs",
       "node_modules/livekit-client/dist/livekit-client.esm.mjs",
       "node_modules/livekit-client/dist/livekit-client.esm.mjs",
       "node_modules/mediabunny/dist/modules/src/index.js",

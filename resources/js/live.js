@@ -6,6 +6,7 @@ import { floatHeart, heartBurst, emojiBurst, confetti } from './live-fx.js';
 import { LiveRecorder, recorderSupported } from './live-recorder.js';
 import { LiveCompositor, LiveMixer } from './live-compositor.js';
 import { FILTERS, PUBLISH_VIDEO, publishOptions, cameraPipelineSupported, filtersSupported, FilteredCamera, videoSnapshot } from './live-camera.js';
+import { LiveMedia, mediaKind } from './live-media';
 
 const REACTION_EMOJI = { like: '👍', love: '❤️', haha: '😂', wow: '😮', sad: '😢', angry: '😡' };
 
@@ -139,6 +140,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
         summary: null, ended: false, filterKey: 'none', filters: FILTERS, filtersOk: filtersSupported(), facing: 'user', camPipeline: cameraPipelineSupported(),
         mirror: true, zoom: 1, zoomOpen: false, zoomFlash: false, flipping: false, _pinch: null, dual: false, dualBusy: false, canDual: false,
         recState: 'off', recorder: null, recMode: 'solo', _recBusy: false, _soloSince: 0, _remoteAudio: new Map(), _mixOk: true, _mixWarned: false,
+        media: null, studio: { visual: null, audio: null }, mediaAudible: false, voiceOver: false, _mediaPub: null, _micCut: false, _recMedia: false, _sync: null,
         cam: null, camTrack: null, countdown: 0, settingsForm: { goal_label: '', goal_amount: '', slow: 0 }, battleForm: { opponents: [], duration: 120, repeat: true }, comboTotal: 0, giftSide: null,
         // ── navigation ───────────────────────────────────────────────
         navLock: false, touch: null,
@@ -171,7 +173,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             if (this.status === 'live' && this.ready) await this.connect();
         },
 
-        destroy() { clearInterval(this._poll); clearInterval(this._tick); this.cam?.stop(); },
+        destroy() { clearInterval(this._poll); clearInterval(this._tick); this.cam?.stop(); this.media?.close(); },
 
         // ═════════════════════ état serveur ═════════════════════
         applySnapshot(s) {
@@ -404,7 +406,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
 
         onEnded() {
             if (this.status === 'ended' && this.ended) return;
-            this.status = 'ended'; this.ended = true; this.disconnect(); this.cam?.stop();
+            this.status = 'ended'; this.ended = true; this.media?.close(); this.media = null; this.studio = { visual: null, audio: null }; this.disconnect(); this.cam?.stop();
         },
 
         // ═════════════════════ chat ═════════════════════
@@ -701,6 +703,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             this.micOn = await this.enableMic(true, true);
             this.camOn = await this.enableCam(true, true);
             await this.hostExtras();
+            if (this.media) this.mediaChanged();   // reconnexion : le son du studio reprend sa place
         },
         /** Vignette et enregistrement de la rediffusion : démarrés dès que la caméra de l'hôte tourne (une seule fois). */
         async hostExtras() {
@@ -799,16 +802,19 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
                 const mic = lp.getTrackPublication('microphone')?.audioTrack?.mediaStreamTrack;
                 const camTrack = this.cam ? this.cam.track : lp.getTrackPublication('camera')?.videoTrack?.mediaStreamTrack;
                 let video = camTrack, audio = mic;
-                if (mode === 'multi') {
+                if (mode === 'multi' || this._recMedia) {
                     this.mixer ??= window.noReactive(new LiveMixer());
                     this._mixOk = await this.mixer.ensure();
                     if (this._mixOk) {
                         this.mixer.setMic(mic); this._remoteAudio.forEach((t, id) => this.mixer.setRemote(id, t));
+                        if (this._recMedia && this.media?.track) this.mixer.setRemote('studio', this.media.track);
                         audio = this.mixer.track;
-                    } else if (!this._mixWarned) {
+                    } else if (mode === 'multi' && !this._mixWarned) {
                         this._mixWarned = true;
                         window.toast?.('Touchez l\'écran une fois pour enregistrer aussi la voix de vos invités.', 'warning');
                     }
+                }
+                if (mode === 'multi') {
                     this.comp ??= window.noReactive(new LiveCompositor({ getHost: () => this.hostSource(), getGuests: () => this.guestVideos(), getBattle: () => this.battleForRecording() }));
                     video = this.comp.start();
                 }
@@ -827,6 +833,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             this.cam = window.noReactive(new FilteredCamera({ facing: this.facing, filter: this.filterKey, mirror: m === null ? null : m === '1', zoom: Number(sessionStorage.getItem('lv_zoom')) || 1 }));
             await this.cam.start();
             this.mirror = this.cam.mirror; this.zoom = this.cam.zoom;
+            this.applyBackdrop();
             this.detectCams().then(() => { if (this.canDual && sessionStorage.getItem('lv_dual') === '1') this.toggleDual(); });
             this.camTrack = window.noReactive(new LocalVideoTrack(this.cam.track));
             await this.room.localParticipant.publishTrack(this.camTrack, {
@@ -838,7 +845,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             if (r) { try { await r.disconnect(); } catch {} }
             // La caméra ne doit pas rester allumée quand on quitte la scène (ou qu'on se reconnecte : une nouvelle piste sera créée)
             if (this.cam) { try { this.cam.stop(); } catch {} this.cam = null; }
-            this.camTrack = null; this._hostStarted = false;
+            this.camTrack = null; this._hostStarted = false; this._mediaPub = null; this._micCut = false;
             if (this.$refs.stage) this.$refs.stage.querySelectorAll('.lk-tile').forEach(t => t.remove());
             this.tiles = 0; this.connection = 'idle';
         },
@@ -849,6 +856,12 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
         async toggleMic() {
             if (!this.room || this.micBusy) return;
             if (this.myLocks.mic && !this.isHost && await this.stillLocked('mic')) return;
+            // Studio : le son diffusé et le micro s'alternent. Reprendre le micro coupe ce son.
+            if (this.mediaAudible && !this.micOn && !(this.voiceOver && !this.media.backdropAudible)) {
+                this._micCut = true; this.media.silence();
+                window.toast?.(trad('Son du studio coupé : votre micro reprend.'), 'info');
+                return;
+            }
             this.micBusy = true;
             try { this.micOn = await this.enableMic(!this.micOn); } finally { this.micBusy = false; }
         },
@@ -903,6 +916,71 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             this.filterKey = key; sessionStorage.setItem('lv_filter', key);
             this.cam?.setFilter(key);     // le filtre ne change que le dessin : aucune republication, aucune coupure
         },
+        // ═════════════════════ studio : arrière-plan et son diffusé ═════════════════════
+        studioMedia() { return this.media ||= window.noReactive(new LiveMedia(() => this.mediaChanged())); },
+        pickMedia(input) { this.studioMedia().unlock(); this.$refs[input].click(); },
+        /** `from` : 'fond' (arrière-plan) ou 'studio' (jouer un son ou une vidéo). */
+        async chooseMedia(event, from) {
+            const file = event.target.files?.[0]; event.target.value = '';
+            if (!file) return;
+            const kind = mediaKind(file);
+            if (!kind || (from === 'fond' && kind === 'audio') || (from === 'studio' && kind === 'image')) {
+                window.toast?.(from === 'fond' ? trad('Choisissez une photo ou une vidéo.') : trad('Choisissez un son ou une vidéo.'), 'warning');
+                return;
+            }
+            const media = this.studioMedia();
+            try { kind === 'audio' ? await media.openAudio(file) : await media.openVisual(file, from); }
+            catch { window.toast?.(trad('Ce fichier ne peut pas être lu sur cet appareil. Essayez un autre format (MP4, MP3, JPG).'), 'error'); return; }
+            if (kind === 'audio') return;
+            if (!this.cam) { window.toast?.(trad('Ce navigateur ne permet pas d\'afficher une image dans le live ; seul le son est diffusé.'), 'warning'); return; }
+            if (!this.camOn) window.toast?.(trad('Rallumez la caméra pour que l\'image soit vue.'), 'warning');
+            await this.applyBackdrop();
+        },
+        /** Pose la photo ou la vidéo du studio sur l'image envoyée (même piste : rien n'est republié). */
+        async applyBackdrop() {
+            const cam = this.cam, visual = this.media?.visual;
+            if (!cam) return;
+            if (!visual) { cam.setBackdrop(null); return; }
+            cam.onCutoutError = () => this.cutoutFailed();
+            cam.setBackdrop({ el: visual.el, mode: visual.mode });
+            if (visual.mode !== 'derriere' || cam.cutout) return;
+            window.toast?.(trad('Préparation de l\'arrière-plan…'), 'info');
+            try { await cam.prepareCutout(); } catch { this.cutoutFailed(); }
+        },
+        cutoutFailed() {
+            if (this.media?.visual?.mode !== 'derriere') return;
+            window.toast?.(trad('Cet appareil ne peut pas vous placer devant l\'image : vous apparaissez en petit par-dessus.'), 'warning');
+            this.setBackdropMode('petit');
+        },
+        setBackdropMode(mode) { if (!this.media?.visual) return; this.media.set('visual', 'mode', mode); this.applyBackdrop(); },
+        removeMedia(slot) { this.media?.remove(slot); if (slot === 'visual') this.applyBackdrop(); },
+        setVoiceOver(on) { this.voiceOver = !!on; this.mediaChanged(); },
+        mediaChanged() {
+            this.studio = this.media?.snapshot() || { visual: null, audio: null };
+            this._sync = (this._sync || Promise.resolve()).then(() => this.mediaSync()).catch((e) => console.warn('Studio', e));
+        },
+        /** Le micro, la piste « studio » et la rediffusion suivent l'état du son. */
+        async mediaSync() {
+            if (!this.room) return;
+            const audible = !!this.media?.audible;
+            const keepMic = this.voiceOver && !this.media?.backdropAudible;
+            if (audible && !keepMic) {
+                if (this.micOn) { this._micCut = true; this.mediaAudible = true; await this.enableMic(false); this.micOn = false; }
+            } else if (this._micCut) {
+                this._micCut = false; this.micOn = await this.enableMic(true);
+            }
+            this.mediaAudible = audible;
+            if (audible && !this._mediaPub) {
+                const { Track } = await import('livekit-client');
+                this._mediaPub = window.noReactive(await this.room.localParticipant.publishTrack(this.media.track.clone(), {
+                    source: Track.Source.ScreenShareAudio, name: 'studio', dtx: false, red: true, audioPreset: { maxBitrate: 64_000 },
+                }));
+            } else if (this._mediaPub) {
+                audible ? await this._mediaPub.unmute() : await this._mediaPub.mute();
+            }
+            // La rediffusion garde aussi ce son : un seul nouveau segment, au premier son diffusé
+            if (audible && this.recorder?.active && !this._recMedia) { this._recMedia = true; await this.switchRec(this.recMode); }
+        },
         thumbLoop() {
             const snap = async () => {
                 if (this.status !== 'live') return;
@@ -926,6 +1004,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             if (!ok) { window.toast?.(data.message || trad('Impossible de terminer le live'), 'error'); return; }
             clearInterval(this._thumb);
             this.summary = data.summary; this.status = 'ended'; this.ended = true; this.panel = 'summary';
+            this.media?.close(); this.media = null; this.studio = { visual: null, audio: null };
             this.cam?.stop(); await this.disconnect();
         },
         fmtDuration(s) { s = Number(s) || 0; const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60; return (h ? h + ' h ' : '') + (m || h ? m + ' min ' : '') + (h ? '' : r + ' s'); },

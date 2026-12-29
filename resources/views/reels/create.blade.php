@@ -374,6 +374,13 @@
                     <template x-for="(q, k) in qualities" :key="k"><button type="button" class="px-3 py-1 rounded-full border text-sm" :class="quality===k ? 'bg-primary text-white border-primary' : ''" @click="setQuality(k)" x-text="q.label"></button></template>
                 </div>
                 <p class="text-xs text-muted mt-1">{{ __('La vidéo publiée est toujours allégée pour économiser l\'Internet de tous. HD : envoi plus rapide. Full HD : meilleure image de départ, mais plus de données à envoyer.') }}</p>
+                <div class="input-label mt-3">{{ __('Qualité diffusée aux spectateurs') }}</div>
+                <div class="flex gap-2 flex-wrap" data-video-quality>
+                    @foreach(['eco' => [__('Économique'), '360p'], 'standard' => [__('Standard'), '480p'], 'hd' => [__('HD'), '720p'], 'fhd' => [__('Full HD'), '1080p']] as $cle => [$nom, $points])
+                    <button type="button" class="px-3 py-1 rounded-full border text-sm" :class="videoQuality==='{{ $cle }}' ? 'bg-primary text-white border-primary' : ''" @click="videoQuality='{{ $cle }}'" data-quality-choice="{{ $cle }}">{{ $nom }} · {{ $points }}</button>
+                    @endforeach
+                </div>
+                <p class="text-xs text-muted mt-1">{{ __('« Standard » est recommandé. Plus la qualité est haute, plus ceux qui regardent dépensent de données. Elle ne dépasse pas celle de la vidéo de départ.') }}</p>
             </div>
             @if(in_array($mode, ['duet', 'stitch'], true))
             <div data-orientation-edit>

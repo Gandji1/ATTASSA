@@ -65,7 +65,8 @@ class PostService
                 // Médias
                 foreach ($files as $i => $file) {
                     $media = $this->mediaService->attachToPost($post, $file, $i, $i === 0 ? ($data['audio_cover'] ?? null) : null,
-                        $i === 0 && isset($data['trim_start'], $data['trim_end']) ? [(float) $data['trim_start'], (float) $data['trim_end']] : null);
+                        $i === 0 && isset($data['trim_start'], $data['trim_end']) ? [(float) $data['trim_start'], (float) $data['trim_end']] : null,
+                        $data['video_quality'] ?? null);
                     array_push($envoyes, ...array_filter([$media->path, $media->thumbnail]));
                 }
 

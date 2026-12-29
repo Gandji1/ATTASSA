@@ -97,6 +97,7 @@ class ComposeReelJob implements ShouldQueue
                 'duration' => max(1, (int) round($res['duration'])), 'audio_name' => $p['audio_name'] ?? null, 'audio_artist' => $p['audio_artist'] ?? null,
                 'allow_remix' => (bool) ($p['allow_remix'] ?? true), 'allow_duet' => (bool) ($p['allow_duet'] ?? true),
                 'allow_stitch' => (bool) ($p['allow_stitch'] ?? true), 'allow_sound' => (bool) ($p['allow_sound'] ?? true),
+                'video_quality' => $p['video_quality'] ?? null,
             ], new UploadedFile($out, 'reel.mp4', 'video/mp4', null, true), null, $original, $type, $draft->mode === 'sound' ? $draft->sound : null, $replyTo);
 
             $draft->update(['status' => 'done', 'reel_id' => $reel->id, 'error' => null]);

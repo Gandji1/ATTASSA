@@ -31,6 +31,7 @@ class ReelService
                 'privacy' => $d['privacy'] ?? 'public',
                 'allow_download' => $d['allow_download'] ?? true,
                 'trim_start' => $d['trim_start'] ?? null, 'trim_end' => $d['trim_end'] ?? null,
+                'video_quality' => $d['video_quality'] ?? null,
             ], [$video]);
             $post->update(['type' => 'reel']);
 

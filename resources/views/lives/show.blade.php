@@ -174,6 +174,7 @@
         <button class="lv-rb" x-show="status==='live'" @click.stop="openGuests()" aria-label="{{ __('Inviter sur scène') }}" data-invite-btn><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-users"/></svg><b class="lv-badge" x-show="requests.length" x-text="requests.length"></b></span><em>{{ __('Inviter') }}</em></button>
         <button class="lv-rb" x-show="slotN > 1" x-cloak :class="{ on: railOpen }" @click.stop="railOpen=!railOpen" aria-label="{{ __('Plus d\'outils') }}"><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-sliders"/></svg></span><em x-text="railOpen ? 'Moins' : 'Outils'"></em></button>
         <div class="lv-rail-sec" x-show="railOpen || slotN <= 1">
+        <button type="button" class="lv-rb" :class="{ on: studio.visual || studio.audio }" x-show="room" @click.stop="panel='studio'" aria-label="{{ __('Studio : arrière-plan, son et vidéo') }}" data-studio-btn><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-studio"/></svg></span><em>{{ __('Studio') }}</em></button>
         <button class="lv-rb" x-show="room" @click.stop="flipCamera()" aria-label="{{ __('Retourner la caméra') }}"><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-flip-cam"/></svg></span><em>{{ __('Retourner') }}</em></button>
         <button type="button" class="lv-rb" :class="{ on: dual }" x-show="canDual && cam" @click.stop="toggleDual()" aria-label="{{ __('Utiliser les deux caméras') }}"><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-dual-cam"/></svg></span><em x-text="dual ? 'Solo' : '2 caméras'"></em></button>
         <button type="button" class="lv-rb" x-show="dual && cam" x-cloak @click.stop="swapCams()" aria-label="{{ __('Échanger les deux caméras') }}"><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-flip-cam"/></svg></span><em>{{ __('Échanger') }}</em></button>
@@ -208,6 +209,12 @@
         @if($isHost)
         {{-- Match : visible dès que quelqu'un est monté sur scène --}}
         <button type="button" class="lv-joinpill" x-show="status==='live' && guests.some(g=>g.status==='joined')" x-cloak @click.stop="panel='battle'" data-match-btn><svg class="lv-i lv-i-sm"><use href="#i-swords"/></svg> <span x-text="battle?.status==='active' ? trad('Gérer le match') : trad('Match')"></span></button>
+        {{-- Studio : commandes rapides tant qu'un son ou une vidéo est chargé --}}
+        <div class="lv-media-bar" x-show="status==='live' && (studio.audio || studio.visual?.kind==='video')" x-cloak data-media-bar>
+            <button type="button" class="lv-chip" @click.stop="media.toggle(studio.audio ? 'audio' : 'visual')" :aria-label="(studio.audio || studio.visual)?.playing ? trad('Pause') : trad('Lecture')" data-media-play><svg class="lv-i lv-i-sm"><use :href="(studio.audio || studio.visual)?.playing ? '#i-pause' : '#i-play'"/></svg> <span x-text="(studio.audio || studio.visual)?.playing ? trad('Pause') : trad('Lecture')"></span></button>
+            <button type="button" class="lv-chip" x-show="studio.visual?.kind==='video'" @click.stop="media.set('visual','sound',!studio.visual?.sound)" data-media-sound><svg class="lv-i lv-i-sm"><use :href="studio.visual?.sound ? '#i-volume' : '#i-volume-x'"/></svg> <span x-text="studio.visual?.sound ? trad('Son de la vidéo') : trad('Vidéo sans son')"></span></button>
+            <button type="button" class="lv-chip" @click.stop="panel='studio'" aria-label="{{ __('Studio') }}" data-media-open><svg class="lv-i lv-i-sm"><use href="#i-studio"/></svg></button>
+        </div>
         @endif
         @unless($isHost)
         <button type="button" class="lv-joinpill" x-show="canAskToJoin" x-cloak @click.stop="askToJoin()" data-join-pill><svg class="lv-i lv-i-sm"><use href="#i-users"/></svg> {{ __('Demander à rejoindre le live') }}</button>
@@ -392,6 +399,48 @@
     </div>
 
     @if($isHost)
+    {{-- Studio : photo ou vidéo en arrière-plan, son ou vidéo diffusés dans le live --}}
+    <div class="lv-sheet" x-show="panel==='studio'" x-cloak data-no-tap data-no-swipe @click.stop data-studio-sheet>
+        <div class="lv-sheet-head"><b>{{ __('Studio') }}</b><small class="opacity-70">{{ __('Vos fichiers restent sur votre téléphone.') }}</small></div>
+        <div class="p-3 space-y-3">
+            <div class="lv-studio-pick">
+                <button type="button" class="btn btn-ghost" x-show="camPipeline" @click="pickMedia('fondFile')" data-studio-fond><svg class="lv-i"><use href="#i-image"/></svg> {{ __('Arrière-plan (photo ou vidéo)') }}</button>
+                <button type="button" class="btn btn-ghost" @click="pickMedia('sonFile')" data-studio-son><svg class="lv-i"><use href="#i-music"/></svg> {{ __('Jouer un son ou une vidéo') }}</button>
+            </div>
+            <input type="file" x-ref="fondFile" class="hidden" accept="image/*,video/*" @change="chooseMedia($event,'fond')" data-studio-fond-input>
+            <input type="file" x-ref="sonFile" class="hidden" accept="audio/*,video/*" @change="chooseMedia($event,'studio')" data-studio-son-input>
+
+            <div class="lv-media" x-show="studio.visual" x-cloak data-studio-visual>
+                <div class="lv-row"><svg class="lv-i lv-i-sm"><use href="#i-image"/></svg><span class="flex-1 truncate" x-text="studio.visual?.name"></span><button type="button" class="btn btn-ghost btn-sm" @click="removeMedia('visual')" data-studio-remove-visual>{{ __('Retirer') }}</button></div>
+                <div class="lv-seg" x-show="camPipeline">
+                    <button type="button" :class="{ on: studio.visual?.mode==='derriere' }" @click="setBackdropMode('derriere')" data-mode="derriere">{{ __('Derrière moi') }}</button>
+                    <button type="button" :class="{ on: studio.visual?.mode==='petit' }" @click="setBackdropMode('petit')" data-mode="petit">{{ __('Moi en petit') }}</button>
+                    <button type="button" :class="{ on: studio.visual?.mode==='plein' }" @click="setBackdropMode('plein')" data-mode="plein">{{ __('Image seule') }}</button>
+                </div>
+                <div class="lv-media-ctl" x-show="studio.visual?.kind==='video'">
+                    <button type="button" class="lv-chip" @click="media.toggle('visual')"><svg class="lv-i lv-i-sm"><use :href="studio.visual?.playing ? '#i-pause' : '#i-play'"/></svg> <span x-text="studio.visual?.playing ? trad('Pause') : trad('Lecture')"></span></button>
+                    <button type="button" class="lv-chip" @click="media.restart('visual')"><svg class="lv-i lv-i-sm"><use href="#i-rewind"/></svg> {{ __('Début') }}</button>
+                    <button type="button" class="lv-chip" :class="{ on: studio.visual?.loop }" @click="media.set('visual','loop',!studio.visual?.loop)" :aria-pressed="!!studio.visual?.loop" data-loop-visual><svg class="lv-i lv-i-sm"><use href="#i-repeat"/></svg> {{ __('En boucle') }}</button>
+                    <button type="button" class="lv-chip" :class="{ on: studio.visual?.sound }" @click="media.set('visual','sound',!studio.visual?.sound)" :aria-pressed="!!studio.visual?.sound" data-sound-visual><svg class="lv-i lv-i-sm"><use :href="studio.visual?.sound ? '#i-volume' : '#i-volume-x'"/></svg> <span x-text="studio.visual?.sound ? trad('Son activé') : trad('Son coupé')"></span></button>
+                </div>
+                <label class="lv-vol" x-show="studio.visual?.kind==='video' && studio.visual?.sound"><svg class="lv-i lv-i-sm"><use href="#i-volume"/></svg><input type="range" min="0" max="1" step="0.05" :value="studio.visual?.volume" @input="media.set('visual','volume',$event.target.value)" aria-label="{{ __('Volume de la vidéo') }}"></label>
+            </div>
+
+            <div class="lv-media" x-show="studio.audio" x-cloak data-studio-audio>
+                <div class="lv-row"><svg class="lv-i lv-i-sm"><use href="#i-music"/></svg><span class="flex-1 truncate" x-text="studio.audio?.name"></span><button type="button" class="btn btn-ghost btn-sm" @click="removeMedia('audio')" data-studio-remove-audio>{{ __('Retirer') }}</button></div>
+                <div class="lv-media-ctl">
+                    <button type="button" class="lv-chip" @click="media.toggle('audio')" data-play-audio><svg class="lv-i lv-i-sm"><use :href="studio.audio?.playing ? '#i-pause' : '#i-play'"/></svg> <span x-text="studio.audio?.playing ? trad('Pause') : trad('Lecture')"></span></button>
+                    <button type="button" class="lv-chip" @click="media.restart('audio')"><svg class="lv-i lv-i-sm"><use href="#i-rewind"/></svg> {{ __('Début') }}</button>
+                    <button type="button" class="lv-chip" :class="{ on: studio.audio?.loop }" @click="media.set('audio','loop',!studio.audio?.loop)" :aria-pressed="!!studio.audio?.loop" data-loop-audio><svg class="lv-i lv-i-sm"><use href="#i-repeat"/></svg> {{ __('En boucle') }}</button>
+                </div>
+                <label class="lv-vol"><svg class="lv-i lv-i-sm"><use href="#i-volume"/></svg><input type="range" min="0" max="1" step="0.05" :value="studio.audio?.volume" @input="media.set('audio','volume',$event.target.value)" aria-label="{{ __('Volume du son') }}"></label>
+            </div>
+
+            <label class="lv-toggle" x-show="studio.audio || (studio.visual?.kind==='video' && studio.visual?.from==='studio')" x-cloak><input type="checkbox" :checked="voiceOver" @change="setVoiceOver($event.target.checked)" data-voice-over> {{ __('Parler par-dessus le son (garder mon micro)') }}</label>
+            <p class="text-xs opacity-70">{{ __('Quand le son est diffusé, tout le monde l\'entend et votre micro se coupe. Touchez « Micro » pour reprendre la parole.') }}</p>
+        </div>
+    </div>
+
     {{-- Filtres --}}
     <div class="lv-sheet" x-show="panel==='filters'" x-cloak data-no-tap @click.stop>
         <div class="lv-sheet-head"><b>{{ __('Filtres') }}</b><small class="opacity-70" x-show="!filtersOk">{{ __('Non pris en charge par ce navigateur') }}</small></div>

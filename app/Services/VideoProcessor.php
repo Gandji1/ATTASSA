@@ -69,32 +69,48 @@ class VideoProcessor
         if (! is_file($out) || filesize($out) === 0) throw new RuntimeException("Impossible d'extraire l'aperçu de la vidéo.");
     }
 
-    /** Débit vidéo (kbit/s) de la version diffusée : le poids visé réparti sur la durée, borné pour rester regardable. */
-    public function lightKbps(?float $duration): int
+    /**
+     * Réglages de la version diffusée. `$qualite` est le choix de l'auteur (config media.video.qualites) ;
+     * vide ou « standard » : les réglages habituels.
+     *
+     * @return array{side:int, target_kb:int, min_kbps:int, max_kbps:int, audio_kbps:int, crf:int}
+     */
+    private function profil(?string $qualite): array
     {
-        $min = (int) config('media.video.light_min_kbps'); $max = (int) config('media.video.light_max_kbps');
-        if (! $duration || $duration <= 0) return $max;
-        $kbps = (int) floor((int) config('media.video.light_target_kb') * 8 / $duration) - (int) config('media.video.light_audio_kbps');
+        return config('media.video.qualites.'.($qualite ?: 'standard')) ?: [
+            'side' => (int) config('media.video.light_side'), 'target_kb' => (int) config('media.video.light_target_kb'),
+            'min_kbps' => (int) config('media.video.light_min_kbps'), 'max_kbps' => (int) config('media.video.light_max_kbps'),
+            'audio_kbps' => (int) config('media.video.light_audio_kbps'), 'crf' => (int) config('media.video.light_crf'),
+        ];
+    }
 
-        return max($min, min($max, $kbps));
+    /** Débit vidéo (kbit/s) de la version diffusée : le poids visé réparti sur la durée, borné pour rester regardable. */
+    public function lightKbps(?float $duration, ?string $qualite = null): int
+    {
+        $p = $this->profil($qualite);
+        if (! $duration || $duration <= 0) return $p['max_kbps'];
+        $kbps = (int) floor($p['target_kb'] * 8 / $duration) - $p['audio_kbps'];
+
+        return max($p['min_kbps'], min($p['max_kbps'], $kbps));
     }
 
     /** Réduit le plus petit côté à la taille diffusée (portrait comme paysage), sans jamais agrandir ; dimensions paires. */
-    private function lightScale(): string
+    private function lightScale(?string $qualite = null): string
     {
-        $s = (int) config('media.video.light_side');
+        $s = $this->profil($qualite)['side'];
 
         return "scale=w='if(gt(iw,ih),-2,trunc(min({$s},iw)/2)*2)':h='if(gt(iw,ih),trunc(min({$s},ih)/2)*2,-2)'";
     }
 
     /** Réglages d'encodage de la version diffusée (image et son). */
-    private function lightCodecs(?float $duration): array
+    private function lightCodecs(?float $duration, ?string $qualite = null): array
     {
-        $kbps = $this->lightKbps($duration);
+        $p = $this->profil($qualite);
+        $kbps = $this->lightKbps($duration, $qualite);
 
         return ['-c:v', 'libx264', '-preset', (string) config('media.video.light_preset'), '-profile:v', 'main',
-            '-crf', (string) (int) config('media.video.light_crf'), '-maxrate', $kbps.'k', '-bufsize', ($kbps * 2).'k', '-pix_fmt', 'yuv420p',
-            '-c:a', 'aac', '-b:a', ((int) config('media.video.light_audio_kbps')).'k', '-ac', '2', '-movflags', '+faststart'];
+            '-crf', (string) $p['crf'], '-maxrate', $kbps.'k', '-bufsize', ($kbps * 2).'k', '-pix_fmt', 'yuv420p',
+            '-c:a', 'aac', '-b:a', $p['audio_kbps'].'k', '-ac', '2', '-movflags', '+faststart'];
     }
 
     /** MP4 H.264/AAC que tous les navigateurs lisent tel quel. */
@@ -105,12 +121,13 @@ class VideoProcessor
     }
 
     /** Faux seulement pour un MP4 déjà léger : il n'a alors besoin que d'un « démarrage rapide ». */
-    public function needsReencode(array $info): bool
+    public function needsReencode(array $info, ?string $qualite = null): bool
     {
+        $p = $this->profil($qualite);
         if (! $this->playable($info)) return true;
         $cote = min((int) ($info['width'] ?? 0), (int) ($info['height'] ?? 0));
-        if ($cote > (int) config('media.video.light_side')) return true;
-        $plafond = $this->lightKbps($info['duration_f'] ?? null) + (int) config('media.video.light_audio_kbps');
+        if ($cote > $p['side']) return true;
+        $plafond = $this->lightKbps($info['duration_f'] ?? null, $qualite) + $p['audio_kbps'];
 
         return ($info['kbps'] ?? PHP_INT_MAX) > $plafond * 1.25;
     }
@@ -124,16 +141,16 @@ class VideoProcessor
     }
 
     /** Produit la version diffusée : un MP4 léger, lisible partout, sans métadonnées. */
-    public function convert(string $in, string $out, array $info): void
+    public function convert(string $in, string $out, array $info, ?string $qualite = null): void
     {
-        if (! $this->needsReencode($info)) {
+        if (! $this->needsReencode($info, $qualite)) {
             $this->remux($in, $out);
             return;
         }
         // Cadence inconnue ou supérieure à 30 images/s : ramenée à 30 (inutile de payer des images en plus)
-        $filtres = (($info['fps'] ?? null) === null || $info['fps'] > 31 ? 'fps=30,' : '').$this->lightScale();
+        $filtres = (($info['fps'] ?? null) === null || $info['fps'] > 31 ? 'fps=30,' : '').$this->lightScale($qualite);
         $this->run(array_merge([config('media.video.ffmpeg'), '-y', '-v', 'error', '-i', $in, '-map', '0:v:0', '-map', '0:a:0?', '-map_metadata', '-1',
-            '-vf', $filtres], $this->lightCodecs($info['duration_f'] ?? null), [$out]), (int) config('media.video.timeout'));
+            '-vf', $filtres], $this->lightCodecs($info['duration_f'] ?? null, $qualite), [$out]), (int) config('media.video.timeout'));
         if (! is_file($out) || filesize($out) === 0) throw new RuntimeException('La conversion de la vidéo a échoué.');
         // La source était déjà plus légère que le résultat : on la garde telle quelle
         clearstatcache();

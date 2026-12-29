@@ -272,6 +272,7 @@ class ReelController extends Controller
             'ov_out'           => 'nullable|array', 'ov_out.*' => 'in:'.implode(',', ReelComposer::ANIM_OUT),
             'ov_loop'          => 'nullable|array', 'ov_loop.*' => 'in:'.implode(',', ReelComposer::ANIM_LOOP),
             'quality'          => 'nullable|in:'.implode(',', array_keys(ReelComposer::QUALITIES)),
+            'video_quality'    => 'nullable|in:standard,'.implode(',', array_keys(config('media.video.qualites'))),
             'orientation'      => 'nullable|in:portrait,landscape',
             'motion'           => 'nullable|in:'.implode(',', ReelComposer::MOTIONS),
             'voice'            => 'nullable|in:'.implode(',', ReelComposer::VOICES),
@@ -314,6 +315,7 @@ class ReelController extends Controller
                 'content' => $data['content'] ?? null, 'privacy' => $data['privacy'] ?? 'public', 'duration' => $data['duration'],
                 'audio_name' => $data['audio_name'] ?? null, 'audio_artist' => $data['audio_artist'] ?? null,
                 'trim_start' => $data['trim_start'] ?? null, 'trim_end' => $data['trim_end'] ?? null,
+                'video_quality' => $data['video_quality'] ?? null,
             ], $request->file('video'), $request->file('thumbnail'), $original, $replyTo ? 'reply' : null, null, $replyTo);
             return response()->json(['reel_id' => $reel->id, 'url' => route('reels.show', $reel)], 201);
         }
@@ -350,6 +352,7 @@ class ReelController extends Controller
                 'vol_own' => ($data['vol_own'] ?? 100) / 100, 'vol_other' => ($data['vol_other'] ?? 100) / 100,
                 'stitch_start' => $data['stitch_start'] ?? null, 'stitch_end' => $data['stitch_end'] ?? null, 'sound_start' => $data['sound_start'] ?? 0,
                 'overlays' => $overlays, 'reply_comment_id' => $replyTo?->id, 'sequence' => $sequence,
+                'video_quality' => $data['video_quality'] ?? null,
                 'quality' => $data['quality'] ?? 'hd', 'orientation' => $data['orientation'] ?? 'portrait', 'motion' => $data['motion'] ?? 'none', 'voice' => $data['voice'] ?? 'none', 'transition' => $data['transition'] ?? 'none', 'fade_io' => $request->boolean('fade_io'), 'kenburns' => $request->boolean('kenburns'),
             ],
         ]);

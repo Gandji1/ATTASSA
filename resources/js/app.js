@@ -695,7 +695,7 @@ Alpine.data('reelStudio', (cfg) => withTrim({
 
     // montage
     filter: 'none', speed: 1, mirror: false, volOwn: 100, volOther: 100, soundStart: 0, filters: REEL_FILTERS,
-    quality: (() => { try { const q = localStorage.getItem('reelQuality'); return REEL_QUALITIES[q] ? q : 'fhd'; } catch { return 'fhd'; } })(), qualities: REEL_QUALITIES, fadeIo: false, kenburns: false, motion: 'none', voice: 'none', transition: 'none',
+    quality: (() => { try { const q = localStorage.getItem('reelQuality'); return REEL_QUALITIES[q] ? q : 'fhd'; } catch { return 'fhd'; } })(), qualities: REEL_QUALITIES, videoQuality: 'standard', fadeIo: false, kenburns: false, motion: 'none', voice: 'none', transition: 'none',
     fonts: REEL_FONTS, animsIn: REEL_ANIM_IN, animsLoop: REEL_ANIM_LOOP,
     // texte et autocollants posés sur la vidéo
     overlays: [], sel: null, stickersOpen: false, stageW: 320, vidAspect: 9 / 16, nowPct: 0, stickers: REEL_STICKERS, textColors: REEL_TEXT_COLORS, _ovId: 0,
@@ -1186,6 +1186,7 @@ Alpine.data('reelStudio', (cfg) => withTrim({
             fd.append('ov_img[]', v.blob, 'texte.png'); fd.append('ov_start[]', v.a); fd.append('ov_end[]', v.b); fd.append('ov_cx[]', v.cx.toFixed(2)); fd.append('ov_cy[]', v.cy.toFixed(2));
             fd.append('ov_in[]', v.animIn || 'none'); fd.append('ov_out[]', v.animOut || 'none'); fd.append('ov_loop[]', v.animLoop || 'none');
         });
+        if (this.videoQuality !== 'standard') fd.set('video_quality', this.videoQuality); else fd.delete('video_quality');
         fd.set('quality', this.quality); fd.set('orientation', this.orient); fd.set('fade_io', this.fadeIo ? 1 : 0); fd.set('kenburns', this.kenburns ? 1 : 0); fd.set('motion', this.motion); fd.set('voice', this.voice); fd.set('transition', this.transition);
         if (this.isSeq) this.clips.forEach((c, i) => { fd.append(`clips[${i}]`, c.file, c.file.name); fd.append('clip_start[]', c.start.toFixed(2)); fd.append('clip_end[]', c.end.toFixed(2)); });
         else fd.set('video', this.file, this.file.name);
@@ -1369,6 +1370,8 @@ Alpine.data('createPost', () => withTrim({
     allowDownload: true,   // l'auteur autorise (ou non) le téléchargement de ses fichiers
     isSensitive: false,    // « contenu réservé aux adultes » : diffusion restreinte, jamais publique
     category: '',          // sujet de la publication (Sport, Musique, Business…), facultatif
+    sujetsOuverts: false,  // la liste des domaines d'intérêt se déplie quand on la touche
+    videoQuality: 'standard',   // qualité de diffusion des vidéos, choisie par l'auteur
     programmer: false,     // parution différée : on écrit maintenant, ça paraît plus tard
     scheduledAt: '',
     loading:      false,
@@ -1395,9 +1398,16 @@ Alpine.data('createPost', () => withTrim({
         this.$watch('open', o => { if (!o) this.stopMedia(); });
         // La vidéo s'allège et part dès qu'elle est choisie : « Publier » n'a presque plus rien à envoyer
         this.$watch('files', () => this.synchroEnvois());
+        // Autre qualité : la vidéo est préparée de nouveau (l'envoi déjà commencé est annulé)
+        this.$watch('videoQuality', () => {
+            for (const [, h] of envoisPost) h.annuler();
+            envoisPost.clear();
+            this.synchroEnvois();
+        });
     },
 
     libelleEtape,
+    get aUneVideo() { return this.files.some(f => f.type.startsWith('video')); },
     synchroEnvois() {
         const actuels = this.files.map(f => Alpine.raw(f));
         for (const [f, h] of envoisPost) if (!actuels.includes(f)) { h.annuler(); envoisPost.delete(f); }
@@ -1407,7 +1417,7 @@ Alpine.data('createPost', () => withTrim({
     envoiDe(f) {
         let h = envoisPost.get(f);
         if (h && h.etat().etape !== 'echec') return h;
-        h = preparer(f, { genre: 'post' });
+        h = preparer(f, { genre: 'post', qualite: this.videoQuality });
         envoisPost.set(f, h);
         h.suivre(() => this.majBarre());
         return h;
@@ -1504,6 +1514,7 @@ Alpine.data('createPost', () => withTrim({
         Object.assign(this.rec, { mode: '', state: 'idle', max: 60, secs: 0, facing: 'user', error: '', aspect: 0, torch: false, count: 0 });
         this.trimReset(); this.allowDownload = true;
         this.pollOptions=['','']; this.pollEndsAt=''; this.pollMultiple=false; this.tab='text'; this.loading=false;
+        this.videoQuality = 'standard'; this.sujetsOuverts = false;
     },
 
     isAudioFile(f) { return f.type.startsWith('audio/') || /\.(mp3|wav|wave|m4a|aac|ogg|oga|opus|flac|weba|wma|amr|aif|aiff|mid|midi|3gp|mka|ac3|caf)$/i.test(f.name); },
@@ -1753,6 +1764,7 @@ Alpine.data('createPost', () => withTrim({
             if (this.files.length && ['photo', 'video', 'audio'].includes(this.type)) fd.append('allow_download', this.allowDownload ? '1' : '0');
             if (this.isSensitive) fd.append('is_sensitive', '1');
             if (this.category) fd.append('category', this.category);
+            if (this.aUneVideo && this.videoQuality !== 'standard') fd.append('video_quality', this.videoQuality);
             if (this.programmer && this.scheduledAt) fd.append('scheduled_at', this.scheduledAt.replace('T', ' ') + ':00');
             if (this.type === 'video' && this.trimmed) { fd.append('trim_start', this.trim.start.toFixed(2)); fd.append('trim_end', this.trim.end.toFixed(2)); }
             if (this.tab === 'poll') {
@@ -2668,7 +2680,8 @@ async function lkOpen({ url, token, stage, audioHost, onState, onRemote, onTrack
         let cam = false, mic = false;
         participant.trackPublications.forEach((pub) => {
             if (pub.kind === Track.Kind.Video && pub.track && !pub.isMuted) cam = true;
-            if (pub.kind === Track.Kind.Audio && !pub.isMuted && (participant.isLocal || pub.track)) mic = true;
+            // Le son du studio d'un live n'est pas un micro : il ne doit ni masquer « micro coupé » ni changer mes boutons
+            if (pub.kind === Track.Kind.Audio && pub.source !== Track.Source.ScreenShareAudio && !pub.isMuted && (participant.isLocal || pub.track)) mic = true;
         });
         t.classList.toggle('lk-novideo', !cam);
         t.classList.toggle('lk-micoff', !mic);

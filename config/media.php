@@ -57,6 +57,12 @@ return [
         'light_audio_kbps' => (int) env('VIDEO_LIGHT_AUDIO_KBPS', 64),
         'light_crf'        => (int) env('VIDEO_LIGHT_CRF', 28),
         'light_preset'     => env('VIDEO_LIGHT_PRESET', 'faster'),
+        // Qualités de diffusion que l'auteur peut choisir à la publication. « standard » (par défaut) = les réglages « light_* » ci-dessus.
+        'qualites' => [
+            'eco' => ['side' => 360,  'target_kb' => 700,   'min_kbps' => 220,  'max_kbps' => 400,  'audio_kbps' => 64, 'crf' => 28],
+            'hd'  => ['side' => 720,  'target_kb' => 6000,  'min_kbps' => 900,  'max_kbps' => 1800, 'audio_kbps' => 96, 'crf' => 25],
+            'fhd' => ['side' => 1080, 'target_kb' => 12000, 'min_kbps' => 1800, 'max_kbps' => 3500, 'audio_kbps' => 96, 'crf' => 25],
+        ],
         // Garder à part (jamais diffusée) la vidéo en qualité d'origine, sans métadonnées : permet de revenir en arrière.
         // La copie va sur le disque « originals » du serveur, seulement s'il est persistant (null : détecté).
         'keep_original'    => filter_var(env('VIDEO_KEEP_ORIGINAL', true), FILTER_VALIDATE_BOOL),

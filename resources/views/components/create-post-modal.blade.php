@@ -369,15 +369,39 @@
                     <span class="text-sm"><b>{{ __('Autoriser le téléchargement') }}</b><br><span class="text-muted text-xs" x-text="allowDownload ? 'Les membres pourront télécharger ce fichier depuis la publication.' : 'Le bouton Télécharger sera retiré et le fichier ne pourra pas être enregistré depuis la plateforme.'"></span></span>
                 </label>
 
-                {{-- Sujet de la publication : sert à la ranger (Sport, Musique, Business…) et à la montrer aux bonnes personnes --}}
-                <div class="mt-4">
-                    <p class="text-sm font-semibold mb-1">{{ __('Sujet de la publication') }} <span class="text-muted font-normal text-xs">{{ __('(facultatif)') }}</span></p>
-                    <p class="text-muted text-xs mb-2">{{ __('Les personnes qui aiment ce sujet verront davantage votre publication, et elle apparaîtra dans le fil «') }} {{ \Illuminate\Support\Arr::first(config('targeting.interests'))[0] }} {{ __('» et les autres sujets.') }}</p>
+                {{-- Qualité diffusée d'une vidéo : « Standard » reste le réglage habituel --}}
+                <div x-show="aUneVideo" x-cloak class="mt-4" data-video-quality>
+                    <p class="text-sm font-semibold mb-1.5">{{ __('Qualité de la vidéo diffusée') }}</p>
                     <div class="flex flex-wrap gap-1.5">
-                        @foreach(config('targeting.interests') as $cle => $sujet)
-                        <button type="button" class="quick-ask" :class="{ 'is-on': category === '{{ $cle }}' }"
-                                @click="category = (category === '{{ $cle }}' ? '' : '{{ $cle }}')">{{ __($sujet[0]) }}</button>
+                        @foreach(['eco' => [__('Économique'), '360p'], 'standard' => [__('Standard'), '480p'], 'hd' => [__('HD'), '720p'], 'fhd' => [__('Full HD'), '1080p']] as $cle => [$nom, $points])
+                        <button type="button" class="quick-ask" :class="{ 'is-on': videoQuality === '{{ $cle }}' }" :aria-pressed="videoQuality === '{{ $cle }}'"
+                                @click="videoQuality = '{{ $cle }}'" data-quality-choice="{{ $cle }}">{{ $nom }} · {{ $points }}</button>
                         @endforeach
+                    </div>
+                    <p class="text-muted text-xs mt-1.5" x-text="videoQuality === 'eco' ? trad('Très légère : environ 4 Mo par minute au plus pour ceux qui regardent.') : videoQuality === 'hd' ? trad('Image nette : jusqu\'à 15 Mo par minute pour ceux qui regardent.') : videoQuality === 'fhd' ? trad('La plus nette : jusqu\'à 28 Mo par minute. L\'envoi et la préparation sont plus longs.') : trad('Recommandée : environ 5 Mo par minute au plus pour ceux qui regardent.')"></p>
+                </div>
+
+                {{-- Domaine d'intérêt de la publication : sert à la ranger (Sport, Musique, Business…) et à la montrer aux bonnes personnes.
+                     La liste reste repliée ; on la touche pour choisir, puis on la referme sur son choix. --}}
+                @php $sujets = collect(config('targeting.interests'))->map(fn ($s) => __($s[0])); @endphp
+                <div class="mt-4" data-sujets>
+                    <button type="button" class="flex items-center justify-between gap-3 w-full p-3 rounded-xl text-left" style="background:var(--c-hover)"
+                            @click="sujetsOuverts = !sujetsOuverts" :aria-expanded="sujetsOuverts" data-sujets-toggle>
+                        <span class="text-sm font-semibold">{{ __('Domaine d\'intérêt') }} <span class="text-muted font-normal text-xs" x-show="!category">{{ __('(facultatif)') }}</span></span>
+                        <span class="flex items-center gap-2 text-sm">
+                            <span class="font-semibold text-primary" x-show="category" x-text="({{ \Illuminate\Support\Js::from($sujets) }})[category] || ''" data-sujet-choisi></span>
+                            <span class="text-muted" x-text="sujetsOuverts ? '▴' : '▾'"></span>
+                        </span>
+                    </button>
+                    <div x-show="sujetsOuverts" x-cloak class="mt-2" data-sujets-liste>
+                        <p class="text-muted text-xs mb-2">{{ __('Les personnes qui aiment ce sujet verront davantage votre publication, et elle apparaîtra dans le fil «') }} {{ \Illuminate\Support\Arr::first(config('targeting.interests'))[0] }} {{ __('» et les autres sujets.') }}</p>
+                        <div class="flex flex-wrap gap-1.5">
+                            @foreach(config('targeting.interests') as $cle => $sujet)
+                            <button type="button" class="quick-ask" :class="{ 'is-on': category === '{{ $cle }}' }"
+                                    @click="category = (category === '{{ $cle }}' ? '' : '{{ $cle }}')">{{ __($sujet[0]) }}</button>
+                            @endforeach
+                        </div>
+                        <button type="button" class="text-primary text-sm font-semibold mt-2" @click="sujetsOuverts = false" data-sujets-ok>{{ __('Valider le choix') }}</button>
                     </div>
                 </div>
 

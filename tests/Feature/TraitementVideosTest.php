@@ -150,6 +150,28 @@ class TraitementVideosTest extends TestCase
             'trim_start' => 5, 'trim_end' => 3])->assertStatus(422);
     }
 
+    public function test_la_qualite_choisie_par_l_auteur_est_respectee_et_standard_reste_le_reglage_habituel(): void
+    {
+        if (! $this->ffmpegDisponible()) $this->markTestSkipped('ffmpeg absent.');
+        $f = tempnam(sys_get_temp_dir(), 'v').'.mp4';
+        $this->creerVideo($f);
+        $u = User::factory()->create(); $u->assignRole('user');
+        $publier = fn (array $plus) => $this->actingAs($u)->postJson('/posts', ['type' => 'video', 'privacy' => 'public', 'content' => 'v',
+            'attachments' => [new UploadedFile($f, 'v.mp4', 'video/mp4', null, true)]] + $plus);
+
+        foreach (['eco' => 360, 'standard' => 480, 'hd' => 720] as $qualite => $cote) {
+            $publier(['video_quality' => $qualite])->assertCreated();       // file synchrone : la version diffusée est faite
+            $m = PostMedia::latest('id')->firstOrFail();
+            $this->assertSame($cote, $m->height, $qualite);
+            $this->assertSame($qualite === 'standard' ? null : $qualite, $m->quality);
+        }
+        $publier(['video_quality' => '4k'])->assertStatus(422);
+
+        // La même qualité suit un reel publié depuis le studio
+        $this->actingAs($u)->postJson('/reels', ['video' => new UploadedFile($f, 'v.mp4', 'video/mp4', null, true), 'duration' => 2, 'video_quality' => 'fhd'])->assertCreated();
+        $this->assertSame(['fhd', 1080], [($m = PostMedia::latest('id')->firstOrFail())->quality, $m->height]);
+    }
+
     public function test_un_mp4_deja_conforme_n_est_pas_reencode(): void
     {
         if (! $this->ffmpegDisponible()) $this->markTestSkipped('ffmpeg absent.');

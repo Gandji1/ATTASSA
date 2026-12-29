@@ -7,7 +7,7 @@ class PostMedia extends Model
 {
     protected $fillable = [
         'post_id','type','path','thumbnail','original_name',
-        'size','mime_type','duration','trim_start','trim_end','width','height','alt_text','sort_order','path_origine','allegee_at',
+        'size','mime_type','duration','trim_start','trim_end','width','height','alt_text','sort_order','path_origine','allegee_at','quality',
     ];
 
     /** La copie en qualité d'origine n'est jamais donnée au navigateur. */

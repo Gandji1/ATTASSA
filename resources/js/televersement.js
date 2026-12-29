@@ -23,6 +23,10 @@ export function aPreparer(file) {
 /** Réglages d'allègement selon l'usage : petit côté en pixels et débit vidéo. */
 function profil(genre, qualite, duree) {
     if (genre === 'reel') return qualite === 'fhd' ? { cote: 1080, debit: 3_500_000 } : { cote: 720, debit: 1_800_000 };
+    // Publication : selon la qualité de diffusion choisie (le serveur fait ensuite la version finale)
+    if (qualite === 'fhd') return { cote: 1080, debit: 4_500_000 };
+    if (qualite === 'hd') return { cote: 720, debit: 2_300_000 };
+    if (qualite === 'eco') return { cote: 360, debit: 600_000 };
     return { cote: 480, debit: duree > 180 ? 650_000 : 900_000 };
 }
 

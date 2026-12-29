@@ -1,0 +1,3 @@
+MediaPipe Selfie Segmentation (@mediapipe/selfie_segmentation 0.1.1675465747)
+Copyright Google LLC — licence Apache 2.0 : https://www.apache.org/licenses/LICENSE-2.0
+Fichiers repris tels quels du paquet npm ; utilisés par les lives pour placer une image derrière l'animateur.

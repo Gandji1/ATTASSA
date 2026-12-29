@@ -36,6 +36,24 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2026-12-29 — Live : arrière-plan et studio son/vidéo ; domaines d'intérêt repliables ; qualité diffusée au choix
+
+**Fait** (à déployer avec ce commit) :
+- **Studio de l'hôte** (bouton « Studio » du rail) : photo ou vidéo en arrière-plan (devant : découpe de la personne avec
+  MediaPipe, fichiers dans `public/detourage/`, ~6 Mo chargés à la demande ; repli « petit » si l'appareil ne peut pas),
+  diffusion d'un son ou d'une vidéo (lecture, début, boucle, volume). Le son diffusé coupe le micro (option « Parler
+  par-dessus »). Piste LiveKit à part (`screen_share_audio`, nom `studio`) : les anciens clients l'entendent aussi.
+  Modules `live-media.js`, `live-cutout.js`, `live-camera.js`. La rediffusion garde ce son.
+- **Publication** : « Domaine d'intérêt » replié, qui s'ouvre au toucher ; **qualité diffusée** au choix (Économique 360,
+  Standard 480 = réglage habituel, HD 720, Full HD 1080) pour les publications et le studio de reels
+  (`post_media.quality`, migration additive `2027_02_16_090000`, `media.video.qualites`).
+- Tests : 1130 verts ; essais au navigateur (hôte + spectateur avec LiveKit local, publication HD puis Standard).
+  Pas d'essai sur un vrai téléphone.
+
+**Ensuite (demandé, pas commencé)** : (1) son des lives (spectateurs qui n'entendent rien avant de toucher l'écran,
+latence, musique d'un autre appareil étouffée par la réduction de bruit, mixeur) ; (2) fin de live : ne plus rediffuser
+automatiquement, laisser choisir rediffuser / enregistrer pour soi / supprimer, et gérer les anciens lives.
+
 ### 2026-12-29 — Lives fluides : H.264, 540×960, enregistrement allégé, tampon spectateur
 
 Demande : « quand on lance un live, les caméras ne sont plus fluides, ça coupe, ça rame ».

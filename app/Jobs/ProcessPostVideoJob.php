@@ -85,8 +85,17 @@ class ProcessPostVideoJob implements ShouldQueue
             // 2. Conversion
             $oldPath = $media->path;
             try {
-                $reencodee = $ff->needsReencode($info);
-                $ff->convert($src, $tmp.'/out.mp4', $info);
+                $qualite = $media->quality;   // choix de l'auteur à la publication (vide : standard)
+                $reencodee = $ff->needsReencode($info, $qualite);
+                try {
+                    $ff->convert($src, $tmp.'/out.mp4', $info, $qualite);
+                } catch (Throwable $e) {
+                    if (! $qualite) throw $e;
+                    // Haute qualité impossible (vidéo très longue…) : on publie au moins la version standard
+                    Log::warning('Qualité choisie impossible, version standard', ['media' => $media->id, 'qualite' => $qualite, 'erreur' => $e->getMessage()]);
+                    $reencodee = $ff->needsReencode($info);
+                    $ff->convert($src, $tmp.'/out.mp4', $info);
+                }
                 $newPath = $dir.'/'.$name.'.mp4';
                 $disk->put($newPath, file_get_contents($tmp.'/out.mp4'));
                 $out = $ff->probe($tmp.'/out.mp4');
