@@ -51,6 +51,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'role'       => \Spatie\Permission\Middleware\RoleMiddleware::class,
             'permission' => \Spatie\Permission\Middleware\PermissionMiddleware::class,
             'verified'   => \Illuminate\Auth\Middleware\EnsureEmailIsVerified::class,
+            'televersements' => \App\Http\Middleware\JoindreTeleversements::class,
         ]);
 
         // Les rôles et permissions sont contrôlés AVANT la résolution des modèles de la route : sinon un membre sans droit

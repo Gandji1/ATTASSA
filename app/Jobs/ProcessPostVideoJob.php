@@ -97,7 +97,8 @@ class ProcessPostVideoJob implements ShouldQueue
 
                 // La qualité d'origine est mise de côté (sans métadonnées) tant que la version légère est moins bonne
                 clearstatcache();
-                if ($reencodee && config('media.video.keep_original') && \App\Support\Origines::pret() && ! $media->path_origine && filesize($tmp.'/out.mp4') < filesize($src)) {
+                if ($reencodee && config('media.video.keep_original') && \App\Support\Origines::pret() && ! $media->path_origine && filesize($tmp.'/out.mp4') < filesize($src)
+                    && filesize($src) <= (int) config('media.video.originals_max_mb', 300) * 1048576) {
                     try {
                         $ext = strtolower(pathinfo($src, PATHINFO_EXTENSION) ?: pathinfo($oldPath, PATHINFO_EXTENSION)) ?: 'mp4';
                         $ff->remux($src, $tmp.'/origine.'.$ext);

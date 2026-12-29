@@ -428,6 +428,7 @@
             </div>
             <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="allow_download" checked> {{ __('Autoriser le téléchargement de la vidéo') }}</label>
             <p x-show="err" x-cloak x-text="err" class="text-sm" style="color:#dc2626"></p>
+            <x-barre-envoi etat="barre" />
             <div class="flex gap-2">
                 <button type="button" class="btn btn-secondary" :disabled="envoi" @click="redo()">{{ __('Refaire') }}</button>
                 <button class="btn btn-primary flex-1" :disabled="envoi"><span x-text="envoi ? (sendPct < 100 ? 'Envoi… ' + sendPct + ' %' : 'Traitement…') : trad('Publier')">{{ __('Publier') }}</span></button>

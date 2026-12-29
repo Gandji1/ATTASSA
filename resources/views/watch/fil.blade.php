@@ -28,6 +28,11 @@
         <video data-watch-post="{{ $v->id }}" src="{{ $video->url }}" poster="{{ $video->thumbnail_url ?? '' }}" playsinline loop preload="metadata"
                x-on:play.once="fetch('/posts/{{ $v->id }}/view',{method:'POST',headers:{'X-CSRF-TOKEN':window.csrfToken,'Accept':'application/json'}}).catch(()=>{})"></video>
 
+        @if($va = $v->getAttributes()['video_actions'] ?? null)
+        <x-video-actions :va="$va" :post="$v" variant="overlay" />
+        @if($va['original'])<x-video-original :original="$va['original']" />@endif
+        @endif
+
         <div class="video-stage-infos">
             <a href="{{ route('profile.show', $v->user->username) }}" class="flex items-center gap-2">
                 <img src="{{ $v->user->avatar_url ?? '/images/default-avatar.svg' }}" alt="" class="w-9 h-9 rounded-full object-cover">

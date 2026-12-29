@@ -15,7 +15,7 @@ class SettingsSeeder extends Seeder
             ['key'=>'allow_register',           'value'=>'1',                   'type'=>'boolean','group'=>'general', 'label'=>'Inscription ouverte'],
             ['key'=>'require_email_verification','value'=>'0',                  'type'=>'boolean','group'=>'general', 'label'=>'Vérification email'],
             ['key'=>'max_image_size_mb',        'value'=>'10',                  'type'=>'integer','group'=>'media',   'label'=>'Taille max image (Mo)'],
-            ['key'=>'max_video_size_mb',        'value'=>'300',                 'type'=>'integer','group'=>'media',   'label'=>'Taille max vidéo (Mo)'],
+            ['key'=>'max_video_size_mb',        'value'=>'1000',                 'type'=>'integer','group'=>'media',   'label'=>'Taille max vidéo (Mo)'],
             ['key'=>'max_files_per_post',       'value'=>'10',                  'type'=>'integer','group'=>'media',   'label'=>'Fichiers max par post'],
             ['key'=>'lives_enabled',            'value'=>'1',                   'type'=>'boolean','group'=>'features','label'=>'Lives activés'],
             ['key'=>'stories_enabled',          'value'=>'1',                   'type'=>'boolean','group'=>'features','label'=>'Stories activées'],

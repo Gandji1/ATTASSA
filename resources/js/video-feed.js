@@ -177,6 +177,16 @@ function piloter() {
 
     window.addEventListener('video-son-basculer', () => appliquerSon(!sonActif()));
 
+    // Doigt posé sur la vidéo : le rond et le petit carré s'effacent pour ne rien cacher ; ils reviennent au relâchement
+    const effacer = (e) => {
+        const cadre = e.target.closest?.('[data-video-frame], [data-video-stage] .video-stage-item');
+        if (cadre && !e.target.closest('[data-video-rail], [data-video-original], button, .video-stage-infos')) cadre.classList.add('touche');
+    };
+    const remettre = () => document.querySelectorAll('.touche').forEach((c) => c.classList.remove('touche'));
+    document.addEventListener('touchstart', effacer, { passive: true });
+    document.addEventListener('touchend', remettre, { passive: true });
+    document.addEventListener('touchcancel', remettre, { passive: true });
+
     // Dans l'environnement vidéo, toucher la vidéo met en pause ; toucher encore relance (façon TikTok)
     document.addEventListener('click', (e) => {
         const scene = e.target.closest?.('[data-video-stage] .video-stage-item');

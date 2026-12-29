@@ -27,7 +27,7 @@ class ReelController extends Controller
         $tab = in_array($request->query('tab'), ['friends', 'mine'], true) ? $request->query('tab') : 'all';
 
         $q = Reel::visibleTo($me)->inFeed()->with(['user', 'originalReel.user', 'replyComment.user', 'sound' => fn ($q) => $q->withUses(), 'post' => fn ($p) => $p->forViewer($me)->with(['user', 'media', 'postable'])])
-            ->withCount(['remixes', 'duets', 'stitches', 'replies']);
+            ->withCount(['remixes', 'duets', 'stitches', 'replies'])->withCreationsTotal();
         if ($tab === 'mine') $q->where('reels.user_id', $me->id);
         else {
             $q->whereNotIn('reels.post_id', fn ($h) => $h->select('post_id')->from('hidden_posts')->where('user_id', $me->id))
@@ -69,6 +69,7 @@ class ReelController extends Controller
         abort_unless($reel->post && $me->can('view', $reel->post), 404);
         if ($reel->from_post) return redirect()->route('posts.show', $reel->post_id);   // vidéo de publication ordinaire : sa page est celle de la publication
         $reel->load(['user', 'originalReel.user', 'replyComment.user', 'sound' => fn ($q) => $q->withUses(), 'post' => fn ($p) => $p->forViewer($me)->with(['user', 'media', 'postable'])])->loadCount(['remixes', 'duets', 'stitches', 'replies']);
+        $reel->setAttribute('creations_total', Reel::where('original_reel_id', $reel->id)->orWhere('root_reel_id', $reel->id)->count());
         abort_unless($reel->post, 404); // masquée par le membre
         $feed->decorateCollection(collect([$reel->post]), $me);
         $remixes = Reel::visibleTo($me)->where('original_reel_id', $reel->id)->with('user')->latest()->limit(24)->get();
@@ -225,10 +226,10 @@ class ReelController extends Controller
         // (une réponse par vidéo ordinaire sans effet reste une publication directe)
 
         $data = $request->validate([
-            'video'            => 'required_without:clips|file|mimes:mp4,mov,webm|max:204800', // 200 Mo
+            'video'            => 'required_without:clips|file|mimes:mp4,mov,webm|max:1024000', // 1000 Mo
             // Plusieurs vidéos et photos, dans l'ordre où elles s'enchaînent ; extrait gardé (vidéo) ou temps d'affichage (photo)
             'clips'            => 'nullable|array|max:'.ReelComposer::MAX_CLIPS,
-            'clips.*'          => 'file|mimes:mp4,mov,webm,jpg,jpeg,png,webp|max:204800',
+            'clips.*'          => 'file|mimes:mp4,mov,webm,jpg,jpeg,png,webp|max:1024000',
             'clip_start'       => 'nullable|array', 'clip_start.*' => 'numeric|min:0|max:86400',
             'clip_end'         => 'nullable|array', 'clip_end.*'   => 'numeric|min:0|max:86400',
             'thumbnail'        => 'nullable|image|max:2048',
@@ -321,7 +322,7 @@ class ReelController extends Controller
         $sequence = [];
         if ($suite) {
             $fichiers = $request->file('clips');
-            abort_if(array_sum(array_map(fn ($f) => $f->getSize(), $fichiers)) > 300 * 1024 * 1024, 422, 'L\'ensemble dépasse 300 Mo : retirez une vidéo ou raccourcissez-la.');
+            abort_if(array_sum(array_map(fn ($f) => $f->getSize(), $fichiers)) > 1000 * 1024 * 1024, 422, 'L\'ensemble dépasse 1000 Mo : retirez une vidéo ou raccourcissez-la.');
             foreach ($fichiers as $i => $f) {
                 $photo = str_starts_with((string) $f->getMimeType(), 'image/');
                 // Les photos sont redressées (orientation du téléphone), réduites et débarrassées de leurs métadonnées

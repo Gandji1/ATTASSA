@@ -1,8 +1,9 @@
 {{-- Photos, vidéos et sons d'une publication. Le même rendu sert à la carte et à la publication republiée. --}}
-@props(['media', 'postId', 'allowDl' => true, 'estAdulte' => false])
+@props(['media', 'postId', 'allowDl' => true, 'estAdulte' => false, 'source' => null, 'va' => null])
 @php
     $mediaArr = $media;
     $mCount = count($mediaArr);
+    $premiereVideo = collect($mediaArr)->search(fn ($m) => (data_get($m, 'type') ?? '') === 'video');
 @endphp
     <div @if($estAdulte) x-data="{ voile: true }" @endif>
     @if($estAdulte)
@@ -60,6 +61,12 @@
                     <x-icon name="volume-off" class="w-5 h-5" x-show="!son" />
                     <x-icon name="volume" class="w-5 h-5" x-show="son" x-cloak />
                 </button>
+
+                @if($va && $i === $premiereVideo)
+                {{-- Rond « vidéos créées » et « créer » en bas à droite ; l'original en petit carré en bas à gauche --}}
+                <x-video-actions :va="$va" :post="$source" variant="overlay" />
+                @if($va['original'])<x-video-original :original="$va['original']" />@endif
+                @endif
 
                 <a href="{{ route('videos.fil', $postId) }}" data-video-ouvrir
                    class="absolute top-3 right-3 z-20 px-2.5 py-1.5 rounded-full bg-black/55 text-white text-xs font-semibold backdrop-blur-sm hover:bg-black/75 transition flex items-center gap-1">

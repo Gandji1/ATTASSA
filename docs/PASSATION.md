@@ -36,6 +36,25 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2026-12-29 — Publication rapide avec barre de progression, vidéos jusqu'à 1000 Mo, boutons sur la vidéo
+
+- **Envoi dès le choix de la vidéo** (`resources/js/televersement.js`, `TeleversementController`, middleware
+  `televersements`) : la vidéo est allégée sur le téléphone quand le navigateur le permet (WebCodecs, `mediabunny`),
+  puis envoyée par morceaux avec reprise après coupure, pendant que la personne écrit. « Publier » ne fait plus
+  qu'envoyer le texte et les identifiants. Publications, reels/studio et statuts. Ancien envoi direct conservé en repli.
+  Fichiers en attente dans `storage/app/televersements` (purge à 24 h, quota par membre, 2 Go libres exigés) :
+  ils sont sur le disque du conteneur web, donc perdus au redéploiement (l'application répond 410 et la personne
+  touche « Publier » à nouveau).
+- **Barre de progression** (`<x-barre-envoi>`) sur la publication, le studio et le statut.
+- **Limite vidéo 300 → 1000 Mo** (migration `2027_02_15_100000`), toujours recodée en version légère ; au-delà de
+  300 Mo l'original n'est pas conservé (`media.originals_max_mb`).
+- **Cartes vidéo** : boutons collés à la vidéo, bouton rond « vidéos créées » en bas à droite sur la vidéo (masqué
+  pendant le toucher), original en petit carré, créations de créations comptées sur la vidéo principale
+  (`reels.root_reel_id`, migration `2027_02_15_090000`), republication avec auteur et texte d'origine.
+
+**Pas vérifié** : vrais téléphones ; l'allègement sur le téléphone n'a pas pu être essayé avec l'encodeur AAC
+(le navigateur de test n'en a pas : il envoie alors l'original, que le serveur recode).
+
 ### 2026-12-26 — Appels : conversation immédiate au décrochage, haut-parleur, glisser pour répondre
 
 **Fait et déployé** (commit `df6c479`, web/queue/scheduler `running:healthy`, CI verte, 1128 tests).

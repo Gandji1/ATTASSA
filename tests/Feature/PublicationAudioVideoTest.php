@@ -57,6 +57,36 @@ class PublicationAudioVideoTest extends TestCase
         ];
     }
 
+    public function test_video_envoyee_par_morceaux_puis_publiee(): void
+    {
+        Queue::fake();
+        config(['media.televersements' => storage_path('framework/testing/televersements')]);
+        (new \Illuminate\Filesystem\Filesystem)->deleteDirectory(config('media.televersements'));
+        $u = $this->membre();
+        $octets = "\0\0\0\x18ftypisom\0\0\x02\0isomiso2".str_repeat('A', 4000);   // en-tête MP4 : reconnu comme vidéo
+        $id = $this->actingAs($u)->postJson('/televersements', ['nom' => 'ma video.mp4'])->assertCreated()->json('id');
+        $envoyer = fn (string $morceau, int $position) => $this->call('PUT', "/televersements/{$id}?position={$position}", [], [], [],
+            ['CONTENT_TYPE' => 'application/octet-stream', 'CONTENT_LENGTH' => strlen($morceau), 'HTTP_ACCEPT' => 'application/json'], $morceau);
+
+        $envoyer(substr($octets, 0, 1000), 0)->assertOk()->assertJson(['recu' => 1000]);
+        $envoyer(substr($octets, 0, 1000), 0)->assertStatus(409)->assertJson(['recu' => 1000]);   // reprise au bon endroit
+        $envoyer(substr($octets, 1000), 1000)->assertOk()->assertJson(['recu' => strlen($octets)]);
+        $this->postJson("/televersements/{$id}/terminer", ['taille' => strlen($octets)])->assertOk();
+
+        $publication = ['content' => 'Envoyée par morceaux', 'privacy' => 'public', '_televersements' => ['attachments.0' => $id]];
+        // Un autre membre ne peut ni lire ni publier cet envoi
+        $autre = $this->membre();
+        $this->actingAs($autre)->getJson("/televersements/{$id}")->assertNotFound();
+        $this->actingAs($autre)->postJson('/posts', $publication)->assertStatus(410);
+
+        $this->actingAs($u)->postJson('/posts', $publication)->assertCreated();
+        $media = Post::latest('id')->first()->media()->first();
+        $this->assertSame('video', $media->type);
+        $this->assertSame($octets, Storage::disk(media_disk())->get($media->path));
+        $this->getJson("/televersements/{$id}")->assertNotFound();   // le fichier temporaire est effacé
+        Queue::assertPushed(ProcessPostVideoJob::class);
+    }
+
     public function test_pochette_audio_enregistree_comme_miniature(): void
     {
         $u = $this->membre();

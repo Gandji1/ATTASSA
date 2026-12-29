@@ -3,12 +3,10 @@
     $son = $reel->sound;
     if ($son && $son->visibility !== 'public' && (auth()->id() !== $son->user_id)) $son = null;   // son privé de l'auteur : pas de lien vers sa fiche
     $orig = $reel->originalReel;
-    $monReel = auth()->id() === $reel->user_id;   // l'auteur peut toujours créer à partir de sa propre vidéo
-    $peutDuo = $monReel || $reel->allowsDuet(); $peutCollage = $monReel || $reel->allowsStitch(); $peutSon = $son && ($monReel || $reel->allowsSound());
-    $peutCreer = $peutDuo || $peutCollage || $peutSon || $reel->allow_remix;
+    $nbCreees = (int) ($reel->creations_total ?? $reel->remixes_count ?? 0);   // créations de ses créations comprises
     $autresSons = $son ? ($son->uses_count ?? 0) : 0;
 @endphp
-<div class="px-2 -mt-1 text-xs text-muted" x-data="{menu:false}" data-reel-meta>
+<div class="px-2 -mt-1 text-xs text-muted" data-reel-meta>
     <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
         <span><x-icon name="eye" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ number_format($reel->views_count) }} vue(s)</span>
         @if($reel->audio_name && ! $son)<span><x-icon name="music" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ $reel->audio_name }}@if($reel->audio_artist) — {{ $reel->audio_artist }}@endif</span>@endif
@@ -33,26 +31,12 @@
                 @endswitch
             </a>
         @endif
-        @if($reel->remixes_count ?? 0)<a href="{{ route('reels.creations', $reel) }}" class="font-semibold text-primary hover:underline" data-creations-link><x-icon name="clapper" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ $reel->remixes_count }} vidéo{{ $reel->remixes_count > 1 ? 's' : '' }} créée{{ $reel->remixes_count > 1 ? 's' : '' }} à partir de celle-ci</a>@endif
+        @if($nbCreees)<a href="{{ route('reels.creations', $reel) }}" class="font-semibold text-primary hover:underline" data-creations-link><x-icon name="clapper" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ $nbCreees }} vidéo{{ $nbCreees > 1 ? 's' : '' }} créée{{ $nbCreees > 1 ? 's' : '' }} à partir de celle-ci</a>@endif
         @if(($reel->duets_count ?? 0) > 0)<a href="{{ route('reels.creations', [$reel, 'type' => 'duet']) }}" class="hover:underline">{{ $reel->duets_count }} duo{{ $reel->duets_count > 1 ? 's' : '' }}</a>@endif
         @if(($reel->replies_count ?? 0) > 0)<a href="{{ route('reels.creations', [$reel, 'type' => 'reply']) }}" class="hover:underline">{{ $reel->replies_count }} réponse{{ $reel->replies_count > 1 ? 's' : '' }} vidéo</a>@endif
         @if(($reel->stitches_count ?? 0) > 0)<a href="{{ route('reels.creations', [$reel, 'type' => 'stitch']) }}" class="hover:underline">{{ $reel->stitches_count }} collage{{ $reel->stitches_count > 1 ? 's' : '' }}</a>@endif
         @if($autresSons > 0 && $son)<a href="{{ route('sounds.show', $son) }}" class="hover:underline">{{ $autresSons }} vidéo{{ $autresSons > 1 ? 's' : '' }} avec ce son</a>@endif
 
-        {{-- Créer à partir de ce reel : duo, collage, utiliser ce son --}}
-        @if($peutCreer)
-        <div class="relative ml-auto">
-            <button type="button" class="w-9 h-9 rounded-full bg-primary/10 text-primary flex items-center justify-center hover:bg-primary/20 transition" data-create-from-reel @click="menu=!menu" @keydown.escape.window="menu=false" aria-haspopup="true" :aria-expanded="menu" title="{{ __('Créer avec ce reel') }}" aria-label="{{ __('Créer avec ce reel : duo, collage, son') }}">
-                <x-icon name="swoosh" class="w-5 h-5" />
-            </button>
-            <div x-show="menu" x-cloak @click.outside="menu=false" class="absolute right-0 bottom-full mb-1 z-20 w-60 rounded-xl shadow-lg border bg-white dark:bg-gray-800 text-sm text-gray-900 dark:text-gray-100 overflow-hidden" role="menu">
-                @if($peutDuo)<a role="menuitem" style="color:inherit" href="{{ route('reels.create', ['mode' => 'duet', 'of' => $reel->id]) }}" class="block px-4 py-2.5 hover:bg-gray-100 dark:hover:bg-gray-700"><b>{{ __('Duo') }}</b><br><span class="text-xs text-muted">{{ __('Votre vidéo à côté de celle-ci') }}</span></a>@endif
-                @if($peutCollage)<a role="menuitem" style="color:inherit" href="{{ route('reels.create', ['mode' => 'stitch', 'of' => $reel->id]) }}" class="block px-4 py-2.5 hover:bg-gray-100 dark:hover:bg-gray-700"><b>{{ __('Collage') }}</b><br><span class="text-xs text-muted">{{ __('Un extrait de celle-ci, puis la vôtre') }}</span></a>@endif
-                @if($peutSon)<a role="menuitem" style="color:inherit" href="{{ route('reels.create', ['mode' => 'sound', 'sound' => $son->id]) }}" class="block px-4 py-2.5 hover:bg-gray-100 dark:hover:bg-gray-700"><b>{{ __('Utiliser ce son') }}</b><br><span class="text-xs text-muted">{{ __('Filmez avec cette musique') }}</span></a>@endif
-                @if($monReel || $reel->allow_remix)<a role="menuitem" style="color:inherit" href="{{ route('reels.create', ['remix' => $reel->id]) }}" class="block px-4 py-2.5 hover:bg-gray-100 dark:hover:bg-gray-700"><b>{{ __('Remixer') }}</b><br><span class="text-xs text-muted">{{ __('Votre vidéo, créditée à l\'auteur') }}</span></a>@endif
-            </div>
-        </div>
-        @endif
     </div>
 
     {{-- Disque du son : photo de profil qui tourne, comme sur TikTok ; mène à la page du son --}}

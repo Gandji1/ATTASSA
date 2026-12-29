@@ -85,7 +85,7 @@
                 <p class="text-xs text-muted mb-3">{{ __('Appliqué à chaque publication, côté application et côté serveur.') }}</p>
                 <div class="grid sm:grid-cols-3 gap-4">
                     <div><label class="text-sm font-medium" for="set-max_image_size_mb">{{ __('Image : taille max') }}</label><input id="set-max_image_size_mb" type="number" min="1" max="50" name="settings[max_image_size_mb]" value="{{ $v('max_image_size_mb', 10) }}" class="input-field mt-1"><p class="text-xs text-muted mt-1">{{ __('Mo (1 à 50)') }}</p></div>
-                    <div><label class="text-sm font-medium" for="set-max_video_size_mb">{{ __('Vidéo, audio, PDF : taille max') }}</label><input id="set-max_video_size_mb" type="number" min="5" max="300" name="settings[max_video_size_mb]" value="{{ $v('max_video_size_mb', 300) }}" class="input-field mt-1"><p class="text-xs text-muted mt-1">{{ __('Mo (5 à 300, limite du serveur)') }}</p></div>
+                    <div><label class="text-sm font-medium" for="set-max_video_size_mb">{{ __('Vidéo, audio, PDF : taille max') }}</label><input id="set-max_video_size_mb" type="number" min="5" max="1000" name="settings[max_video_size_mb]" value="{{ $v('max_video_size_mb', 1000) }}" class="input-field mt-1"><p class="text-xs text-muted mt-1">{{ __('Mo (5 à 1000 ; les vidéos sont recodées en version légère)') }}</p></div>
                     <div><label class="text-sm font-medium" for="set-max_files_per_post">{{ __('Fichiers par publication') }}</label><input id="set-max_files_per_post" type="number" min="1" max="20" name="settings[max_files_per_post]" value="{{ $v('max_files_per_post', 10) }}" class="input-field mt-1"><p class="text-xs text-muted mt-1">1 à 20</p></div>
                 </div>
             </div>

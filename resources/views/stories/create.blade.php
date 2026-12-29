@@ -71,6 +71,7 @@
             <span>{{ __('Autoriser les autres à repartager ce statut') }}</span>
         </label>
         <p class="text-sm text-red-600" x-show="err" x-text="err"></p>
+        <x-barre-envoi etat="barre" />
         <button class="btn-primary w-full py-3" :disabled="busy" x-text="busy ? (items.length>1 ? `Publication… ${faits}/${items.length}` : 'Publication…') : (items.length>1 ? `Publier mes ${items.length} stories` : 'Publier ma story')"></button>
     </form>
 </div>
@@ -80,11 +81,30 @@ function storyCreate() {
     return {
         type: 'photo', bg: '#e8590c', fg: '#ffffff', text: '', legende: '', privacy: 'public', repartage: true,
         items: [], busy: false, faits: 0, err: '', _n: 0,
+        barre: null, _envois: new Map(),
+
+        /* Les vidéos s'allègent et partent dès qu'elles sont choisies. */
+        envoiDe(f) {
+            const outil = window.attasaEnvoi;
+            let h = this._envois.get(f);
+            if (h && h.etat().etape !== 'echec') return h;
+            h = outil.preparer(f, { genre: 'story' });
+            this._envois.set(f, h);
+            h.suivre(() => this.majBarre());
+            return h;
+        },
+        majBarre() {
+            const etats = this.items.map(i => this._envois.get(Alpine.raw(i.file))?.etat()).filter(Boolean);
+            if (!etats.length) { this.barre = null; return; }
+            const pct = Math.round(etats.reduce((s, e) => s + e.pct, 0) / etats.length);
+            const etape = ['preparation', 'envoi'].find(e => etats.some(x => x.etape === e)) || (this.busy ? 'publication' : 'pret');
+            this.barre = { etape, pct };
+        },
 
         /* Le clic sur Photo ou Vidéo ouvre la galerie tout de suite : c'est le geste que
            le navigateur attend, donc l'appel doit rester dans le gestionnaire de clic. */
         choisir(t) {
-            if (this.type !== t && t !== 'text') this.items = [];   // on ne mélange pas photos et vidéos
+            if (this.type !== t && t !== 'text') this.vider();   // on ne mélange pas photos et vidéos
             this.type = t;
             if (t !== 'text') this.ouvrirGalerie();
         },
@@ -100,10 +120,16 @@ function storyCreate() {
                 if (this.items.length >= max) { this.err = `10 fichiers au maximum à la fois.`; break; }
                 const kind = f.type.startsWith('video') ? 'video' : 'photo';
                 this.items.push({ cle: ++this._n, file: f, kind, url: URL.createObjectURL(f) });
+                if (navigator.onLine && window.attasaEnvoi?.aPreparer(f)) this.envoiDe(f);
             }
             e.target.value = '';
         },
-        retirer(i) { URL.revokeObjectURL(this.items[i]?.url); this.items.splice(i, 1); },
+        vider() { [...this.items.keys()].reverse().forEach(i => this.retirer(i)); },
+        retirer(i) {
+            const f = this.items[i] && Alpine.raw(this.items[i].file);
+            this._envois.get(f)?.annuler(); this._envois.delete(f);
+            URL.revokeObjectURL(this.items[i]?.url); this.items.splice(i, 1); this.majBarre();
+        },
 
         async publier() {
             if (this.busy) return;
@@ -113,14 +139,11 @@ function storyCreate() {
             } else if (!this.items.length) { this.err = 'Choisissez au moins une photo ou une vidéo.'; return; }
             this.busy = true;
 
+            const lacher = window.attasaEnvoi.retenirLaPage();
             const envoyer = async (fd) => {
-                const r = await fetch('{{ route('stories.store') }}', {
-                    method: 'POST',
-                    headers: { Accept: 'application/json', 'X-CSRF-TOKEN': '{{ csrf_token() }}' },
-                    body: fd, credentials: 'same-origin',
-                });
-                const d = await r.json().catch(() => ({}));
-                if (!r.ok) throw new Error(d.message || (d.errors ? Object.values(d.errors)[0][0] : 'Erreur'));
+                const r = await window.attasaEnvoi.publier('{{ route('stories.store') }}', fd, (v) => { if (!this._envois.size) this.barre = { etape: v < 1 ? 'envoi' : 'publication', pct: Math.min(99, Math.round(v * 100)) }; });
+                if (r.status === 410) this._envois.clear();
+                if (!r.ok) throw new Error(r.data.message || (r.data.errors ? Object.values(r.data.errors)[0][0] : 'Erreur'));
             };
 
             try {
@@ -134,15 +157,23 @@ function storyCreate() {
                     // Une story par fichier : la légende est portée par la première
                     for (const [i, it] of this.items.entries()) {
                         const fd = new FormData();
-                        fd.set('type', it.kind); fd.set('media', it.file); fd.set('privacy', this.privacy);
+                        fd.set('type', it.kind); fd.set('privacy', this.privacy);
+                        const f = Alpine.raw(it.file);
+                        if (window.attasaEnvoi.aPreparer(f)) {
+                            const envoi = this.envoiDe(f);
+                            try { fd.set('_televersements[media]', (await envoi.promesse).id); }
+                            catch { fd.set('media', envoi.allege() || f); }
+                        } else fd.set('media', f);
                         fd.set('allow_reshare', this.repartage ? '1' : '0');
                         if (i === 0 && this.legende.trim()) fd.set('text_content', this.legende);
                         await envoyer(fd);
                         this.faits = i + 1;
                     }
                 }
+                lacher();
                 location = '{{ route('feed.index') }}';
             } catch (e) {
+                lacher();
                 this.err = (this.faits ? `${this.faits} story(s) publiée(s), puis : ` : '') + (e.message || 'Réseau indisponible');
                 this.busy = false;
             }

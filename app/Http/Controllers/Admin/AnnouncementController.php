@@ -32,7 +32,7 @@ class AnnouncementController extends Controller
             'media'       => 'nullable|array|max:'.MediaService::limits()['files'],
             // Photos et vidéos de téléphone, tous formats (y compris HEIC et 3GP) : le même filtre
             // que pour une publication ordinaire, au lieu d'une liste qui refuserait un fichier banal.
-            'media.*'     => ['file', 'max:'.(MediaService::limits()['video'] * 1024), function ($attribut, $valeur, $erreur) {
+            'media.*'     => ['file', 'max:'.(min(MediaService::limits()['video'], 500) * 1024), function ($attribut, $valeur, $erreur) {
                 $mime = (string) $valeur->getMimeType();
                 $ext  = strtolower($valeur->getClientOriginalExtension());
                 $ok = str_starts_with($mime, 'image/') || str_starts_with($mime, 'video/')

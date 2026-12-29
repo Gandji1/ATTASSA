@@ -53,11 +53,11 @@ class AdminParametresTest extends TestCase
     public function test_valeurs_hors_limites_refusees_sans_rien_enregistrer(): void
     {
         $admin = $this->admin();
-        $this->actingAs($admin)->putJson('/admin/settings', ['config' => ['star_price' => 999999], 'settings' => ['max_video_size_mb' => 900]])->assertStatus(422)->assertJsonValidationErrors(['config.star_price', 'settings.max_video_size_mb']);
+        $this->actingAs($admin)->putJson('/admin/settings', ['config' => ['star_price' => 999999], 'settings' => ['max_video_size_mb' => 1500]])->assertStatus(422)->assertJsonValidationErrors(['config.star_price', 'settings.max_video_size_mb']);
         $this->actingAs($admin)->putJson('/admin/settings', ['config' => ['topup_min' => 5000, 'topup_max' => 1000]])->assertStatus(422);
         $this->actingAs($admin)->putJson('/admin/settings', ['config' => ['topup_min' => 103]])->assertStatus(422);   // multiple de 5
         $this->assertSame(SiteConfig::defaults()['star_price'], SiteConfig::current()['star_price']);
-        $this->assertSame('300', Setting::where('key', 'max_video_size_mb')->value('value'));
+        $this->assertSame('1000', Setting::where('key', 'max_video_size_mb')->value('value'));
     }
 
     public function test_maintenance_message_et_equipe(): void

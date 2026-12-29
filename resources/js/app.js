@@ -22,6 +22,7 @@ import { registerClavier } from './clavier.js';
 import { registerBoostModal } from './boost-modal.js';
 import { registerPwa } from './pwa.js';
 import './profile-images.js';
+import { aPreparer, preparer, publier, retenirLaPage, libelleEtape } from './televersement.js';
 import { registerMessagerie } from './messagerie.js';
 import { registerAppel } from './appel.js';
 import Alpine from 'alpinejs';
@@ -505,7 +506,40 @@ async function reelClip(file, secs = 0) {
     return clip;
 }
 
+// Envois préparés par le studio : fichier → { envoi, qualite }
+const envoisStudio = new Map();
+
 Alpine.data('reelStudio', (cfg) => withTrim({
+    barre: null,
+    libelleEtape,
+    morceauxVideo() { return (this.isSeq ? this.clips.map(c => c.file) : [this.file]).map(f => f && Alpine.raw(f)); },
+    synchroEnvois() {
+        if (this.envoi) return;
+        const voulus = this.morceauxVideo().filter(f => f && aPreparer(f));
+        for (const [f, e] of envoisStudio) if (!voulus.includes(f) || e.qualite !== this.quality) { e.envoi.annuler(); envoisStudio.delete(f); }
+        if (navigator.onLine) voulus.forEach(f => this.envoiDe(f));
+        this.majBarre();
+    },
+    envoiDe(f) {
+        let e = envoisStudio.get(f);
+        if (e && e.envoi.etat().etape !== 'echec') return e.envoi;
+        e = { envoi: preparer(f, { genre: 'reel', qualite: this.quality }), qualite: this.quality };
+        envoisStudio.set(f, e);
+        e.envoi.suivre(() => this.majBarre());
+        return e.envoi;
+    },
+    majBarre() {
+        const liste = this.morceauxVideo().filter(f => f && envoisStudio.has(f)).map(f => [f, envoisStudio.get(f).envoi.etat()]);
+        if (!liste.length) { if (!this.envoi) this.barre = null; return; }
+        const total = liste.reduce((s, [f]) => s + f.size, 0) || 1;
+        const pct = Math.round(liste.reduce((s, [f, e]) => s + e.pct * f.size, 0) / total);
+        const etapes = liste.map(([, e]) => e.etape);
+        const etape = ['preparation', 'envoi', 'echec'].find(e => etapes.includes(e)) || 'pret';
+        if (this.envoi) {
+            this.barre = { etape: etape === 'pret' ? 'publication' : etape, pct: Math.max(this.barre?.pct || 0, Math.round(pct * 0.95)) };
+            this.sendPct = this.barre.pct;
+        } else this.barre = etape === 'echec' ? null : { etape, pct };
+    },
     cfg, baseMode: null, step: cfg.mode === 'stitch' ? 'segment' : 'capture',
     trimMax: cfg.mode === 'stitch' ? 5 : 0,
     seg: { start: 0, end: 0 },
@@ -535,7 +569,7 @@ Alpine.data('reelStudio', (cfg) => withTrim({
         const video = (f) => /^video\//.test(f.type) || /\.(mp4|mov|webm)$/i.test(f.name);
         const photo = (f) => /^image\/(jpeg|png|webp|heic|heif)$/.test(f.type) || /\.(jpe?g|png|webp)$/i.test(f.name);
         if (files.some(f => !video(f) && !photo(f))) { this.err = trad('Choisissez des vidéos (MP4, MOV, WebM) ou des photos.'); return; }
-        if (files.some(f => f.size > 200 * 1024 * 1024)) { this.err = trad('Une vidéo dépasse 200 Mo.'); return; }
+        if (files.some(f => f.size > (window.__mediaLimits?.video || 1000) * 1048576)) { this.err = trad('Une vidéo est trop lourde.'); return; }
         // Une seule vidéo, sans rien d'autre : la découpe habituelle
         if (!this.isSeq && !this.file && files.length === 1 && video(files[0])) { this.setClip(files[0], 0); return; }
         await this.addClips(files.map(file => ({ file })));
@@ -737,6 +771,10 @@ Alpine.data('reelStudio', (cfg) => withTrim({
     },
 
     init() {
+        // Les vidéos s'allègent et partent dès qu'elles sont choisies ou filmées
+        this.$watch('file', () => this.synchroEnvois());
+        this.$watch('clips.length', () => this.synchroEnvois());
+        this.$watch('quality', () => this.synchroEnvois());
         this.$watch('speed', (v) => { for (const p of [this.$refs.prev, this.$refs.seqVid, this.$refs.prevOrig]) if (p) p.playbackRate = v; });
         this.$watch('volOwn', () => this.applyVolumes());
         this.$watch('volOther', () => this.applyVolumes());
@@ -1139,7 +1177,7 @@ Alpine.data('reelStudio', (cfg) => withTrim({
     async submit(el) {
         if (!this.file && !this.isSeq) { this.err = trad('Filmez ou importez une vidéo.'); return; }
         if (this.finalSecs > 180) { this.err = trad('Le reel dépasse 3 minutes : raccourcissez-le avec la barre de découpe.'); return; }
-        if (this.clips.reduce((s, c) => s + c.file.size, 0) > 300 * 1024 * 1024) { this.err = trad('L\'ensemble dépasse 300 Mo : retirez une vidéo ou raccourcissez-la.'); return; }
+        if (this.clips.reduce((s, c) => s + c.file.size, 0) > 1000 * 1024 * 1024) { this.err = trad('L\'ensemble dépasse 1000 Mo : retirez une vidéo ou raccourcissez-la.'); return; }
         this.envoi = true; this.err = ''; this.sendPct = 0; this.stopPreview(); this.dropEmpty(); this.sel = null;
         let ovs = [];
         try { ovs = await this.renderOverlays(); } catch (e) { this.err = trad('Impossible de préparer les textes et autocollants : ') + (e?.message || 'erreur'); this.envoi = false; return; }
@@ -1149,7 +1187,7 @@ Alpine.data('reelStudio', (cfg) => withTrim({
             fd.append('ov_in[]', v.animIn || 'none'); fd.append('ov_out[]', v.animOut || 'none'); fd.append('ov_loop[]', v.animLoop || 'none');
         });
         fd.set('quality', this.quality); fd.set('orientation', this.orient); fd.set('fade_io', this.fadeIo ? 1 : 0); fd.set('kenburns', this.kenburns ? 1 : 0); fd.set('motion', this.motion); fd.set('voice', this.voice); fd.set('transition', this.transition);
-        if (this.isSeq) this.clips.forEach(c => { fd.append('clips[]', c.file, c.file.name); fd.append('clip_start[]', c.start.toFixed(2)); fd.append('clip_end[]', c.end.toFixed(2)); });
+        if (this.isSeq) this.clips.forEach((c, i) => { fd.append(`clips[${i}]`, c.file, c.file.name); fd.append('clip_start[]', c.start.toFixed(2)); fd.append('clip_end[]', c.end.toFixed(2)); });
         else fd.set('video', this.file, this.file.name);
         fd.set('mode', this.cfg.mode);
         if (this.cfg.originalId) fd.set('original_reel_id', this.cfg.originalId);
@@ -1164,16 +1202,35 @@ Alpine.data('reelStudio', (cfg) => withTrim({
         if (this.isSound) fd.set('sound_start', this.soundStart);
         if (!this.isSeq && this.trimmed) { fd.set('trim_start', this.trim.start.toFixed(2)); fd.set('trim_end', this.trim.end.toFixed(2)); }
         if (!this.isSeq && this.thumbBlob && this.cfg.mode === 'normal') fd.set('thumbnail', this.thumbBlob, 'thumb.jpg');
-        const x = new XMLHttpRequest();
-        x.open('POST', this.cfg.storeUrl); x.setRequestHeader('X-CSRF-TOKEN', window.csrfToken); x.setRequestHeader('Accept', 'application/json');
-        x.upload.onprogress = (ev) => { if (ev.lengthComputable) this.sendPct = Math.round(ev.loaded / ev.total * 100); };
-        x.onload = () => {
-            let d = {}; try { d = JSON.parse(x.responseText); } catch {}
-            if (x.status >= 200 && x.status < 300 && d.url) { location.href = d.url; return; }
-            this.err = d.message || (d.errors ? Object.values(d.errors)[0][0] : 'Erreur pendant l\'envoi, réessayez.'); this.envoi = false;
-        };
-        x.onerror = () => { this.err = 'Connexion perdue pendant l\'envoi : réessayez.'; this.envoi = false; };
-        x.send(fd);
+        const lacher = retenirLaPage();
+        this.barre = { etape: 'publication', pct: 0 };
+        try {
+            // Les vidéos sont déjà parties (ou finissent de partir) : on ne transmet que leur identifiant
+            for (const [i, f] of this.morceauxVideo().entries()) {
+                if (!f || !aPreparer(f)) continue;
+                const champ = this.isSeq ? `clips[${i}]` : 'video';
+                const envoi = this.envoiDe(f);
+                try {
+                    const { id } = await envoi.promesse;
+                    fd.delete(champ);
+                    fd.append(`_televersements[${this.isSeq ? 'clips.' + i : 'video'}]`, id);
+                } catch (e) {
+                    const petit = envoi.allege(); if (petit) fd.set(champ, petit);   // envoi par morceaux impossible : envoi classique
+                }
+            }
+            const depart = this.barre.pct;
+            const r = await publier(this.cfg.storeUrl, fd, (v) => {
+                this.barre = { etape: v < 1 ? 'envoi' : 'publication', pct: Math.min(99, Math.round(depart + (99 - depart) * v)) };
+                this.sendPct = v < 1 ? this.barre.pct : 100;
+            });
+            lacher();
+            if (r.ok && r.data.url) { envoisStudio.clear(); location.href = r.data.url; return; }
+            if (r.status === 410) envoisStudio.clear();
+            this.err = r.data.message || (r.data.errors ? Object.values(r.data.errors)[0][0] : 'Erreur pendant l\'envoi, réessayez.');
+        } catch (e) {
+            this.err = e.message || 'Connexion perdue pendant l\'envoi : réessayez.';
+        }
+        lacher(); this.envoi = false; this.majBarre();
     },
 }));
 
@@ -1289,6 +1346,11 @@ Alpine.data('reelDraft', (statusUrl, initial) => ({
     },
 }));
 
+// Utilisé aussi par les pages qui ont leur propre script (stories)
+window.attasaEnvoi = { aPreparer, preparer, publier, retenirLaPage, libelleEtape };
+// Envois préparés par le composeur, un par fichier choisi (hors des données réactives d'Alpine)
+const envoisPost = new Map();
+
 Alpine.data('createPost', () => withTrim({
     open:         false,
     content:      '',
@@ -1310,6 +1372,7 @@ Alpine.data('createPost', () => withTrim({
     programmer: false,     // parution différée : on écrit maintenant, ça paraît plus tard
     scheduledAt: '',
     loading:      false,
+    barre:        null,   // avancement { etape, pct } de la préparation et de la publication
     charLimit:    63206,
     tab:          'text', // text|photo|video|audio|feeling|checkin|poll|gif
     cover:        null,   // pochette (image) d'une publication audio
@@ -1330,6 +1393,35 @@ Alpine.data('createPost', () => withTrim({
             }
         });
         this.$watch('open', o => { if (!o) this.stopMedia(); });
+        // La vidéo s'allège et part dès qu'elle est choisie : « Publier » n'a presque plus rien à envoyer
+        this.$watch('files', () => this.synchroEnvois());
+    },
+
+    libelleEtape,
+    synchroEnvois() {
+        const actuels = this.files.map(f => Alpine.raw(f));
+        for (const [f, h] of envoisPost) if (!actuels.includes(f)) { h.annuler(); envoisPost.delete(f); }
+        if (navigator.onLine) actuels.filter(aPreparer).forEach(f => this.envoiDe(f));
+        this.majBarre();
+    },
+    envoiDe(f) {
+        let h = envoisPost.get(f);
+        if (h && h.etat().etape !== 'echec') return h;
+        h = preparer(f, { genre: 'post' });
+        envoisPost.set(f, h);
+        h.suivre(() => this.majBarre());
+        return h;
+    },
+    majBarre() {
+        const liste = this.files.map(f => [Alpine.raw(f), envoisPost.get(Alpine.raw(f))]).filter(([, h]) => h);
+        if (!liste.length) { if (!this.loading) this.barre = null; return; }
+        const total = liste.reduce((s, [f]) => s + f.size, 0) || 1;
+        const pct = Math.round(liste.reduce((s, [f, h]) => s + h.etat().pct * f.size, 0) / total);
+        const etapes = liste.map(([, h]) => h.etat().etape);
+        const etape = ['preparation', 'envoi', 'echec'].find(e => etapes.includes(e)) || 'pret';
+        // En cours de publication, la barre réserve ses derniers pour cent à l'enregistrement de la publication
+        if (this.loading) this.barre = { etape: etape === 'pret' ? 'publication' : etape, pct: Math.max(this.barre?.pct || 0, Math.round(pct * 0.95)) };
+        else this.barre = etape === 'echec' ? null : { etape, pct };
     },
 
     /* Onglet choisi dans le composeur : pour Photo et Vidéo, la galerie de l'appareil s'ouvre
@@ -1646,6 +1738,8 @@ Alpine.data('createPost', () => withTrim({
     async submit() {
         if (!this.canSubmit) return;
         this.loading = true;
+        this.barre = { etape: 'publication', pct: 0 };
+        const lacher = retenirLaPage();
         try {
             const fd = new FormData();
             fd.append('content', this.content);
@@ -1668,6 +1762,7 @@ Alpine.data('createPost', () => withTrim({
             }
             if (!navigator.onLine && window.outbox) {
                 // Hors ligne : la publication (texte, photos, vidéo, audio) est gardée et envoyée au retour du réseau
+                this.files.forEach((f, i) => { const petit = envoisPost.get(Alpine.raw(f))?.allege(); if (petit) fd.set(`attachments[${i}]`, petit); });
                 const parts = [];
                 for (const [name, value] of fd.entries()) parts.push({ name, value, filename: value instanceof File ? value.name : undefined });
                 await window.outbox.enqueue({ url: '/posts', method: 'POST', form: parts, kind: 'post',
@@ -1676,23 +1771,37 @@ Alpine.data('createPost', () => withTrim({
                 this.close();
                 return;
             }
-            const r = await fetch('/posts', {
-                method: 'POST',
-                headers: { 'X-CSRF-TOKEN': window.csrfToken, 'Accept': 'application/json' },
-                body: fd,
-            });
-            if (!r.ok) {
-                // Accept: application/json ci-dessus => Laravel renvoie 422 + JSON
-                // au lieu d'une redirection 302 muette.
-                const err = await r.json().catch(() => ({}));
-                throw new Error(err.message || trad('Erreur serveur'));
+            // Les vidéos sont déjà parties (ou finissent de partir) : on ne transmet que leur identifiant
+            const fichiers = this.files.map(f => Alpine.raw(f));
+            for (const [i, f] of fichiers.entries()) {
+                if (!aPreparer(f)) continue;
+                const envoi = this.envoiDe(f);
+                try {
+                    const { id } = await envoi.promesse;
+                    fd.delete(`attachments[${i}]`);
+                    fd.append(`_televersements[attachments.${i}]`, id);
+                } catch (e) {
+                    if (e.annule) return;   // fichier retiré ou composeur fermé pendant l'envoi
+                    fd.set(`attachments[${i}]`, envoi.allege() || f);   // envoi par morceaux impossible : envoi classique
+                }
             }
+            if (!this.open) return;
+            const depart = this.barre?.pct || 0;
+            const r = await publier('/posts', fd, (v) => { this.barre = { etape: v < 1 ? 'envoi' : 'publication', pct: Math.min(99, Math.round(depart + (99 - depart) * v)) }; });
+            if (!r.ok) {
+                if (r.status === 410) envoisPost.clear();
+                // Accept: application/json => Laravel renvoie 422 + JSON au lieu d'une redirection 302 muette.
+                throw new Error(r.data.message || trad('Erreur serveur'));
+            }
+            this.barre = { etape: 'publication', pct: 100 };
+            envoisPost.clear();   // consommés par la publication
+
             window.toast(window.t('post_published') || trad('Publication publiée !'), 'success');
             this.close();
             // Injecter en haut du feed si présent
             const feed = document.getElementById('feed-list');
             if (feed) {
-                const post = await r.json();
+                const post = r.data;
                 const el = document.createElement('div');
                 el.innerHTML = `<div class="animate-slide-down" id="post-${post.id}"></div>`;
                 feed.prepend(el.firstElementChild);
@@ -1702,7 +1811,9 @@ Alpine.data('createPost', () => withTrim({
         } catch (err) {
             window.toast(err.message || trad('Erreur lors de la publication'), 'error');
         } finally {
+            lacher();
             this.loading = false;
+            this.majBarre();
         }
     },
 }));

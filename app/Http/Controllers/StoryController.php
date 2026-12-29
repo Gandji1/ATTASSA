@@ -26,7 +26,9 @@ class StoryController extends Controller
         $data = $request->validate([
             'type'             => 'required|in:photo,image,video,text',
             'shared_post_id'   => 'nullable|integer|exists:posts,id',
-            'media'            => 'required_unless:type,text|nullable|file|mimes:jpg,jpeg,png,gif,webp,mp4,mov,webm|max:51200',
+            'media'            => ['required_unless:type,text', 'nullable', 'file', 'mimes:jpg,jpeg,png,gif,webp,mp4,mov,webm', 'max:'.(\App\Services\MediaService::limits()['video'] * 1024),
+                // Les vidéos sont recodées ensuite ; une image reste limitée à 50 Mo
+                function ($attr, $file, $fail) { if (str_starts_with((string) $file->getMimeType(), 'image/') && $file->getSize() > 50 * 1048576) $fail('Cette image dépasse 50 Mo.'); }],
             // Un texte est exigé pour une story texte, sauf si elle porte une publication partagée
             'text_content'     => ['nullable', 'string', 'max:500', \Illuminate\Validation\Rule::requiredIf(
                 fn () => $request->input('type') === 'text' && ! $request->filled('shared_post_id'))],

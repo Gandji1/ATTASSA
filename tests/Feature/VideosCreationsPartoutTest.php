@@ -136,6 +136,20 @@ class VideosCreationsPartoutTest extends TestCase
         $this->actingAs($tiers)->get(route('posts.show', $post->id))->assertOk()
             ->assertSee('data-creations-link', false)->assertSee(route('reels.creations', $orig), false)->assertSee('1 vidéo créée', false)
             ->assertSee('data-create-from-video', false)->assertSee('rounded-full object-cover', false)->assertSee($auteur->avatar_url ?? '/images/default-avatar.svg', false);
+        // une vidéo créée à partir de ce duo compte aussi pour la vidéo principale, montrée en petit carré
+        $duoReel = Reel::where('original_reel_id', $orig->id)->firstOrFail();
+        $suite = $this->actingAs($tiers)->post('/reels', ['video' => $this->clip(3), 'content' => 'Duo du duo', 'duration' => 3, 'privacy' => 'public', 'mode' => 'duet', 'original_reel_id' => $duoReel->id, 'quality' => 'hd'], ['Accept' => 'application/json']);
+        $this->assertContains($suite->status(), [201, 202], $suite->getContent());
+        $petit = Reel::where('original_reel_id', $duoReel->id)->firstOrFail();
+        $this->assertSame($orig->id, (int) $petit->root_reel_id);
+        $this->actingAs($tiers)->get(route('posts.show', $post->id))->assertOk()->assertSee('2 vidéos créées', false);
+        $this->actingAs($tiers)->get(route('posts.show', $petit->post_id))->assertOk()
+            ->assertSee('data-video-original', false)->assertSee(route('reels.creations', $orig), false);
+        // republiée, la vidéo garde au-dessus d'elle son auteur et son texte
+        $this->actingAs($tiers)->postJson("/posts/{$post->id}/share", ['privacy' => 'public'])->assertSuccessful();
+        $page = $this->actingAs($tiers)->get(route('posts.show', Post::where('shared_post_id', $post->id)->firstOrFail()->id))->assertOk()->getContent();
+        $bloc = substr($page, strpos($page, 'data-publication-partagee'));
+        $this->assertLessThan(strpos($bloc, '<video'), strpos($bloc, e($auteur->full_name)));
         // filtre par type
         $this->actingAs($tiers)->get(route('reels.creations', [$orig, 'type' => 'stitch']))->assertOk()->assertDontSee('data-creation>', false);
         $this->actingAs($tiers)->get(route('reels.creations', [$orig, 'type' => 'duet']))->assertOk()->assertSee('data-creation', false);

@@ -20,7 +20,7 @@ class AdminSettingsController extends Controller
         'allow_register'            => 'in:0,1',
         'require_email_verification' => 'in:0,1',
         'max_image_size_mb'         => 'integer|min:1|max:50',
-        'max_video_size_mb'         => 'integer|min:5|max:300',
+        'max_video_size_mb'         => 'integer|min:5|max:1000',
         'max_files_per_post'        => 'integer|min:1|max:20',
         'word_filter_mode'          => 'in:mask,reject,off',
         'banned_words'              => 'nullable|string|max:20000',

@@ -17,7 +17,7 @@ class MediaService
         $clamp = fn ($v, $min, $max, $def) => max($min, min($max, (int) ($v ?: $def)));
         return [
             'image' => $clamp(\App\Models\Setting::get('max_image_size_mb'), 1, 50, 10),
-            'video' => $clamp(\App\Models\Setting::get('max_video_size_mb'), 5, 300, 300),
+            'video' => $clamp(\App\Models\Setting::get('max_video_size_mb'), 5, 1000, 1000),
             'files' => $clamp(\App\Models\Setting::get('max_files_per_post'), 1, 20, 10),
         ];
     }

@@ -422,7 +422,8 @@
             </div>
 
             {{-- Footer --}}
-            <div class="modal-footer">
+            <div class="modal-footer" style="flex-direction:column;gap:0">
+                <x-barre-envoi etat="barre" />
                 <button @click="submit()" :disabled="!canSubmit"
                         class="btn btn-primary btn-full btn-lg"
                         :class="loading?'opacity-75':''">

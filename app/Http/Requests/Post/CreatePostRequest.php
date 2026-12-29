@@ -40,8 +40,8 @@ class CreatePostRequest extends FormRequest
             'poll_multiple'    => 'nullable|boolean',
             'scheduled_at'     => 'nullable|date|after:now',
             'attachments'      => 'nullable|array|max:'.\App\Services\MediaService::limits()['files'],
-            // Photos, vidéos (dont l'enregistrement caméra), tous formats audio, PDF. 300 Mo : 10 min de caméra ≈ 90 Mo.
-            'attachments.*'    => ['file', 'max:307200', function ($attr, $file, $fail) {
+            // Photos, vidéos (dont l'enregistrement caméra), tous formats audio, PDF. Jusqu'à 1000 Mo (envoyés par morceaux, puis recodés).
+            'attachments.*'    => ['file', 'max:1024000', function ($attr, $file, $fail) {
                 if (! $file instanceof \Illuminate\Http\UploadedFile || ! \App\Services\MediaService::isAccepted($file)) {
                     $fail('Format de fichier non pris en charge (photo, vidéo, audio ou PDF).');
                     return;

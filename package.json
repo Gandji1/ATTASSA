@@ -39,6 +39,7 @@
         "flatpickr": "^4.6.13",
         "laravel-echo": "^1.16.1",
         "livekit-client": "^2.26.3",
+        "mediabunny": "^1.66.8",
         "pusher-js": "^8.4.0",
         "wavesurfer.js": "^7.8.4"
     }

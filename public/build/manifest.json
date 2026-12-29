@@ -125,13 +125,19 @@
     "src": "node_modules/livekit-client/dist/livekit-client.esm.mjs",
     "isDynamicEntry": true
   },
+  "node_modules/mediabunny/dist/modules/src/index.js": {
+    "file": "assets/src-BTWjO9M9.js",
+    "name": "src",
+    "src": "node_modules/mediabunny/dist/modules/src/index.js",
+    "isDynamicEntry": true
+  },
   "resources/css/app.css": {
-    "file": "assets/app-DHVKhwPz.css",
+    "file": "assets/app-Bhr3gSyU.css",
     "src": "resources/css/app.css",
     "isEntry": true
   },
   "resources/js/app.js": {
-    "file": "assets/app-CH_ZeIbF.js",
+    "file": "assets/app-DcCdE5uP.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
@@ -141,6 +147,7 @@
     ],
     "dynamicImports": [
       "node_modules/livekit-client/dist/livekit-client.esm.mjs",
+      "node_modules/mediabunny/dist/modules/src/index.js",
       "node_modules/livekit-client/dist/livekit-client.esm.mjs",
       "node_modules/livekit-client/dist/livekit-client.esm.mjs",
       "node_modules/livekit-client/dist/livekit-client.esm.mjs",

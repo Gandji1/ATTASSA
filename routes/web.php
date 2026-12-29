@@ -177,7 +177,15 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::get('/saved', [FeedController::class, 'saved'])->name('feed.saved');
 
     // ─── Publications ─────────────────────────────────────────────────────
-    Route::post('/posts', [PostController::class, 'store'])->middleware('throttle:posts')->name('posts.store');
+    Route::post('/posts', [PostController::class, 'store'])->middleware(['throttle:posts', 'televersements'])->name('posts.store');
+    // Gros fichiers : envoyés par morceaux (reprise après coupure) avant la publication
+    Route::prefix('televersements')->middleware('throttle:1200,1,televersements')->group(function () {
+        Route::post('/', [\App\Http\Controllers\TeleversementController::class, 'store'])->name('televersements.store');
+        Route::get('/{id}', [\App\Http\Controllers\TeleversementController::class, 'show'])->name('televersements.show');
+        Route::put('/{id}', [\App\Http\Controllers\TeleversementController::class, 'morceau'])->name('televersements.morceau');
+        Route::post('/{id}/terminer', [\App\Http\Controllers\TeleversementController::class, 'terminer'])->name('televersements.terminer');
+        Route::delete('/{id}', [\App\Http\Controllers\TeleversementController::class, 'destroy'])->name('televersements.destroy');
+    });
     Route::get('/posts/saved', [PostController::class, 'saved'])->name('posts.saved');
     Route::get('/posts/{post}/stats', [PostStatsController::class, 'show'])->name('posts.stats');
     Route::put('/posts/{post}', [PostController::class, 'update'])->name('posts.update');
@@ -422,7 +430,7 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
 
     // ─── Stories ──────────────────────────────────────────────────────────
     Route::get('/stories', [StoryController::class, 'index'])->name('stories.index');
-    Route::post('/stories', [StoryController::class, 'store'])->middleware('throttle:uploads')->name('stories.store');
+    Route::post('/stories', [StoryController::class, 'store'])->middleware(['throttle:uploads', 'televersements'])->name('stories.store');
     Route::get('/stories/create', [StoryController::class, 'create'])->name('stories.create');
     Route::post('/stories/{story}/reshare', [StoryController::class, 'reshare'])->middleware('throttle:30,1')->name('stories.reshare');
     Route::post('/stories/{story}/reply', [StoryController::class, 'reply'])->middleware('throttle:messages')->name('stories.reply');
@@ -438,7 +446,7 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
 
     // ─── Reels ────────────────────────────────────────────────────────────
     Route::get('/reels/create', [ReelController::class, 'create'])->name('reels.create');
-    Route::post('/reels', [ReelController::class, 'store'])->middleware('throttle:uploads')->name('reels.store');
+    Route::post('/reels', [ReelController::class, 'store'])->middleware(['throttle:uploads', 'televersements'])->name('reels.store');
     Route::get('/reels/drafts/{draft}', [ReelController::class, 'draft'])->name('reels.draft');
     Route::get('/reels/drafts/{draft}/status', [ReelController::class, 'draftStatus'])->name('reels.draft.status');
     Route::get('/comments/{comment}/reply-avatar', [ReelController::class, 'replyAvatar'])->whereNumber('comment')->name('reels.reply-avatar');

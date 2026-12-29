@@ -2678,7 +2678,6 @@
     "Choisissez une ou plusieurs vidéos et photos : elles s'enchaînent dans l'ordre. 3 minutes au maximum.": "Choose one or more videos and photos: they play one after another in order. 3 minutes at most.",
     "Filmer la suite": "Record the next part",
     "Importer vidéos et photos": "Import videos and photos",
-    "L'ensemble dépasse 300 Mo : retirez une vidéo ou raccourcissez-la.": "The total is over 300 MB: remove a video or make it shorter.",
     "La durée maximale est atteinte : raccourcissez ou retirez un morceau.": "You've reached the maximum length: shorten or remove a clip.",
     "La musique continue encore": "The music goes on for another",
     "La vidéo d'origine commence en même temps que la vôtre.": "The original video starts at the same time as yours.",
@@ -2866,5 +2865,12 @@
     "Impossible de changer la sortie du son": "Unable to change the audio output",
     "Écouteur": "Earpiece",
     "Écouteurs": "Headphones",
-    "Touchez deux fois pour rallumer l'écran": "Double tap to turn the screen back on"
+    "Touchez deux fois pour rallumer l'écran": "Double tap to turn the screen back on",
+    "L'ensemble dépasse 1000 Mo : retirez une vidéo ou raccourcissez-la.": "The total exceeds 1000 MB: remove a video or shorten it.",
+    "Mo (5 à 1000 ; les vidéos sont recodées en version légère)": "MB (5 to 1000; videos are re-encoded into a light version)",
+    "Une vidéo est trop lourde.": "A video is too large.",
+    "Vidéo d'origine de": "Original video by",
+    "Préparation de la vidéo…": "Preparing the video…",
+    "Prête à publier": "Ready to publish",
+    "Publication…": "Publishing…"
 }

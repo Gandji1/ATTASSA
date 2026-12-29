@@ -1114,6 +1114,27 @@
 .post-header { padding: 0.875rem 1rem 0; }
 .post-body   { padding: 0 1rem; }
 .post-media  { margin: 0.5rem 0; }
+.post-card--video .post-media { margin-bottom: 0; }
+.post-card--video .post-stats { padding-top: 0.25rem; padding-bottom: 0; }
+.post-card--video .post-footer { margin-top: 0.125rem; }
+.post-card--video [data-publication-partagee] { margin-bottom: 0.25rem; }
+/* Sur la vidéo, façon TikTok : rond « vidéos créées » et « créer » en bas à droite, original en petit carré en bas à gauche.
+   Un doigt posé sur la vidéo les efface ; ils reviennent dès qu'on relâche. */
+.video-rail { position: absolute; right: 0.75rem; bottom: 3.75rem; z-index: 20; display: flex; flex-direction: column; align-items: center; gap: 0.625rem; }
+.video-rail-item { display: flex; flex-direction: column; align-items: center; }
+.video-rail-item img, .photo-grid-1 .video-rail-item img { width: 2.75rem; height: 2.75rem; border-radius: 9999px; }
+.photo-grid-1 .video-original img { border-radius: 0; max-height: none; height: 100%; }
+.video-rail-compte { color: #fff; font-size: 0.75rem; font-weight: 700; text-shadow: 0 1px 3px rgba(0,0,0,.9); }
+.video-rail-btn { display: flex; align-items: center; justify-content: center; width: 2.75rem; height: 2.75rem; border-radius: 9999px; background: rgba(0,0,0,.55); color: #fff; }
+.video-original { position: absolute; left: 0.75rem; bottom: 3.75rem; z-index: 20; width: 3.5rem; height: 3.5rem; border: 2px solid #fff; border-radius: 0.625rem; overflow: hidden; background: #000; box-shadow: 0 2px 8px rgba(0,0,0,.45); }
+.video-original img, .video-original video { width: 100%; height: 100%; object-fit: cover; }
+.video-original span { position: absolute; inset-inline: 0; bottom: 0; background: rgba(0,0,0,.65); color: #fff; font-size: 0.5625rem; font-weight: 700; text-align: center; line-height: 1.5; }
+.video-rail, .video-original { transition: opacity .15s; }
+.touche .video-rail, .touche .video-original { opacity: 0; pointer-events: none; }
+.video-stage-item .video-rail { bottom: calc(9rem + env(safe-area-inset-bottom)); }
+.video-stage-item .video-original { left: auto; right: 0.75rem; bottom: calc(5rem + env(safe-area-inset-bottom)); }
+.video-feuille-fond { position: fixed; inset: 0; z-index: 9500; display: flex; align-items: flex-end; justify-content: center; background: rgba(0,0,0,.45); }
+.video-feuille { width: 100%; max-width: 30rem; max-height: 80vh; overflow-y: auto; border-radius: 1rem 1rem 0 0; background: var(--c-card); color: var(--c-text); padding-bottom: env(safe-area-inset-bottom); font-size: 0.875rem; }
 .post-footer {
   padding: 0 1rem 0.25rem;
   border-top: 1px solid var(--c-border);
@@ -1942,3 +1963,7 @@ body:has([data-cookie-banner]:not([style*="display: none"])) .js-invite-bas { di
     .ap-petit { aspect-ratio:4/3; }
 }
 
+
+/* Avancement d'un envoi (publication, reel, story) */
+.barre-envoi { height: .5rem; border-radius: 9999px; background: var(--c-hover); overflow: hidden; }
+.barre-envoi > i { display: block; height: 100%; border-radius: inherit; background: var(--c-primary); transition: width .25s linear; }

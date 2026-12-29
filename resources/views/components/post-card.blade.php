@@ -72,9 +72,15 @@ $canStats = $me && $isModel && ($isMine || $me->hasRole(['super-admin', 'admin']
 $isSaved = $me && $isModel
     ? (array_key_exists('is_saved', $post->getAttributes()) ? (bool) $post->is_saved : \App\Models\SavedPost::where(['user_id' => $me->id, 'post_id' => $postId])->exists())
     : false;
+// Vidéo ou audio : rond « vidéos créées » et bouton créer (sur la vidéo ; en ligne pour un audio ou quand la vidéo est affichée ailleurs)
+$va = $me && $isModel && ! $isShared && collect($mediaArr)->contains(fn ($mm) => in_array(data_get($mm, 'type'), ['video', 'audio'], true))
+    ? app(\App\Services\VideoActions::class)->pour($post, $me) : null;
+$aVideo = collect($mediaArr)->contains(fn ($mm) => data_get($mm, 'type') === 'video');
+$surVideo = $va && $aVideo && ! $hideMedia;
+$carteVideo = ! $hideMedia && ($aVideo || ($isShared && $sharedPost && collect(data_get($sharedPost, 'media') ?? [])->contains(fn ($mm) => data_get($mm, 'type') === 'video')));
 @endphp
 
-<article class="post-card mb-3" id="post-{{ $postId }}" data-view-post="{{ $postId }}"@if($isMine) data-mine="1"@endif
+<article class="post-card mb-3 {{ $carteVideo ? 'post-card--video' : '' }}" id="post-{{ $postId }}" data-view-post="{{ $postId }}"@if($isMine) data-mine="1"@endif
          x-data="{...postManager({id:{{ $postId }}, content:@js($content), editedAt:@js($editedAt ? (string) $editedAt : null), privacy:@js($privacy), commentsDisabled:@js($commentsOff), reactionsDisabled:@js($reactionsOff), allowDownload:@js($allowDl), canChangePrivacy:@js($isMine && $isProfilePost), lists:@js(array_map('intval', $custom['lists'] ?? [])), except:@js(array_map('intval', $custom['except'] ?? [])), defaultPrivacy:@js($me?->privacy_posts_default ?? 'friends'), saved:@js($isSaved)}),
                   showComments:false, showShareMenu:false, rxnTotal:{{ $rxnCount }}, cmtTotal:{{ $cmtCount }}, shares:{{ $shCount }}, views:{{ $viewCount }},
                   get privIcon(){ return ({public:'globe',friends:'users',only_me:'lock',custom:'settings'})[this.privacy] || '{{ $privIcon }}' } }"
@@ -203,40 +209,12 @@ $isSaved = $me && $isModel
 
     {{-- Médias --}}
     @if($mCount > 0 && ! $hideMedia)
-    <x-post-media :media="$mediaArr" :post-id="$postId" :allow-dl="$allowDl" :est-adulte="$estAdulte" />
+    <x-post-media :media="$mediaArr" :post-id="$postId" :allow-dl="$allowDl" :est-adulte="$estAdulte" :source="$post" :va="$surVideo ? $va : null" />
     @endif
 
-    {{-- Créer à partir d'une vidéo ou d'un audio : duo, collage, utiliser le son — pour toute vidéo ou tout audio publié (pas seulement les reels), et lien vers les vidéos déjà créées --}}
-    @php
-        $publie = $isModel && ! $isShared && $post->type !== 'reel' ? collect($mediaArr)->pluck('type') : collect();
-        $aVideo = $publie->contains('video') || $publie->contains('audio');
-        $audioSeul = $aVideo && ! $publie->contains('video');
-        $peutCreer = $aVideo && $me && ($allowDl || $isMine);
-        $nbCreations = (int) data_get($post, 'creations_count', 0);
-        $reelOrig = data_get($post, 'creations_reel_id');
-    @endphp
-    @if($aVideo && ($peutCreer || ($nbCreations > 0 && $reelOrig)))
-    <div class="px-4 py-2 flex items-center gap-2 text-sm" data-video-creations x-data="{ cm:false, prep:false }">
-        @if($nbCreations > 0 && $reelOrig)
-        <a href="{{ route('reels.creations', $reelOrig) }}" class="inline-flex items-center gap-2 rounded-full pr-3 hover:bg-hover transition" data-creations-link title="{{ $nbCreations }} vidéo{{ $nbCreations > 1 ? 's' : '' }} créée{{ $nbCreations > 1 ? 's' : '' }} à partir de celle-ci" aria-label="{{ $nbCreations }} vidéo{{ $nbCreations > 1 ? 's' : '' }} créée{{ $nbCreations > 1 ? 's' : '' }} à partir de celle-ci">
-            <img src="{{ data_get($user, 'avatar_url') ?? data_get($user, 'avatar') ?? '/images/default-avatar.svg' }}" alt="{{ data_get($user, 'full_name') ?? data_get($user, 'name') }}" class="w-7 h-7 rounded-full object-cover ring-2 ring-white dark:ring-gray-800" loading="lazy">
-            <span class="font-semibold text-primary">{{ $nbCreations }}</span>
-        </a>
-        @endif
-        @if($peutCreer)
-        @if($audioSeul)<span class="text-xs text-muted ml-auto" x-show="prep" x-cloak role="status">{{ __('Préparation de l\'audio…') }}</span>@endif
-        <div class="relative ml-auto">
-            <button type="button" class="{{ $audioSeul ? 'h-9 px-3 gap-2 text-sm font-semibold' : 'w-9 h-9' }} rounded-full bg-primary/10 text-primary flex items-center justify-center hover:bg-primary/20 transition" data-create-from-video @click="cm=!cm" @keydown.escape.window="cm=false" aria-haspopup="true" :aria-expanded="cm" title="{{ $audioSeul ? __('Créer avec cet audio') : __('Créer avec cette vidéo') }}" aria-label="{{ $audioSeul ? __('Créer avec cet audio : duo, collage, son') : __('Créer avec cette vidéo : duo, collage, son') }}">
-                <x-icon name="swoosh" class="w-5 h-5" />@if($audioSeul)<span>{{ __('Créer une vidéo') }}</span>@endif
-            </button>
-            <div x-show="cm" x-cloak @click.outside="cm=false" class="absolute right-0 bottom-full mb-1 z-20 w-60 rounded-xl shadow-lg border bg-white dark:bg-gray-800 text-sm text-gray-900 dark:text-gray-100 overflow-hidden" role="menu">
-                <a role="menuitem" style="color:inherit" href="{{ route('reels.create', ['mode' => 'duet', 'post' => $postId]) }}" @click="prep=true; cm=false" class="block px-4 py-2.5 hover:bg-gray-100 dark:hover:bg-gray-700"><b>{{ __('Duo') }}</b><br><span class="text-xs text-muted">{{ $audioSeul ? __('Votre vidéo à côté de cet audio') : __('Votre vidéo à côté de celle-ci') }}</span></a>
-                <a role="menuitem" style="color:inherit" href="{{ route('reels.create', ['mode' => 'stitch', 'post' => $postId]) }}" @click="prep=true; cm=false" class="block px-4 py-2.5 hover:bg-gray-100 dark:hover:bg-gray-700"><b>{{ __('Collage') }}</b><br><span class="text-xs text-muted">{{ $audioSeul ? __('Un extrait de cet audio, puis votre vidéo') : __('Un extrait de celle-ci, puis la vôtre') }}</span></a>
-                <a role="menuitem" style="color:inherit" href="{{ route('reels.create', ['mode' => 'sound', 'post' => $postId]) }}" @click="prep=true; cm=false" class="block px-4 py-2.5 hover:bg-gray-100 dark:hover:bg-gray-700"><b>{{ __('Utiliser ce son') }}</b><br><span class="text-xs text-muted">{{ $audioSeul ? __('Filmez avec cet audio') : __('Filmez avec le son de cette vidéo') }}</span></a>
-            </div>
-        </div>
-        @endif
-    </div>
+    {{-- Audio (ou vidéo affichée ailleurs sur la page) : la ligne « créer à partir de… » reste sous le lecteur --}}
+    @if($va && ! $surVideo)
+    <x-video-actions :va="$va" :post="$post" />
     @endif
 
     {{-- Publication partagée : les photos, vidéos et sons d'origine, puis leur auteur et son texte --}}
@@ -256,9 +234,6 @@ $isSaved = $me && $isModel
             $sTexte = (string) data_get($sharedPost, 'content');
             $sFond = data_get($sharedPost, 'background_color');
         @endphp
-        @if(count($sMediaArr) && ! $hideMedia)
-        <x-post-media :media="$sMediaArr" :post-id="$sId" :allow-dl="(bool) data_get($sharedPost, 'allow_download', true)" :est-adulte="(bool) data_get($sharedPost, 'is_sensitive')" />
-        @endif
         <a href="/posts/{{ $sId }}" class="block p-3 bg-surface hover:bg-hover transition">
             @if($su)
             <span class="flex items-center gap-2">
@@ -275,6 +250,10 @@ $isSaved = $me && $isModel
             <span class="block text-sm mt-2 whitespace-pre-line line-clamp-4" style="color:var(--c-text)">{{ \Illuminate\Support\Str::limit($sTexte, 400) }}</span>
             @endif
         </a>
+        @if(count($sMediaArr) && ! $hideMedia)
+        {{-- Sous l'auteur et son texte : la vidéo telle qu'elle a été publiée --}}
+        <x-post-media :media="$sMediaArr" :post-id="$sId" :allow-dl="(bool) data_get($sharedPost, 'allow_download', true)" :est-adulte="(bool) data_get($sharedPost, 'is_sensitive')" :source="$sharedPost" :va="$me && $sharedPost instanceof \App\Models\Post ? app(\App\Services\VideoActions::class)->pour($sharedPost, $me) : null" />
+        @endif
         @if($sharedPost instanceof \App\Models\Post && in_array($sharedPost->type, \App\Services\FeedAnnouncementService::TYPES, true))
         <x-post-attachment :post="$sharedPost" />
         @endif
@@ -334,28 +313,6 @@ $isSaved = $me && $isModel
             <span x-show="shares > 0"><span x-text="shares">{{ $shCount }}</span> {{ __('partage') }}<span x-show="shares > 1">s</span></span>
         </div>
     </div>
-
-    {{-- Ses propres publications vidéo ou audio : durée réellement jouée par les autres, et le total de tous ses contenus --}}
-    @php
-        $contientVideo = collect($mediaArr)->contains(fn ($mm) => data_get($mm, 'type') === 'video');
-        $contientAudio = collect($mediaArr)->contains(fn ($mm) => data_get($mm, 'type') === 'audio');
-    @endphp
-    @if($isMine && $isModel && ($contientVideo || $contientAudio))
-    @php
-        $cartes = app(\App\Services\WatchTimeService::class)->pourCartes($me->id);
-        $ici = $cartes['posts'][$postId] ?? ['seconds' => 0, 'plays' => 0];
-        $tous = $cartes['totaux'];
-    @endphp
-    <p class="px-4 pb-1 text-xs text-muted" data-watch-summary>
-        @if($contientVideo)
-            <b>{{ __('Vidéo') }}</b> · {{ \App\Services\WatchTimeService::humain($ici['seconds']) }} {{ __('de visionnage') }} · {{ number_format($ici['plays'], 0, ',', ' ') }} {{ __('lectures') }}
-            <span class="block">{{ __('Total de toutes vos vidéos') }} : <b>{{ number_format($tous['video_minutes'], 0, ',', ' ') }}</b> {{ __('minutes de visionnage') }} · <b>{{ number_format($tous['video_views'], 0, ',', ' ') }}</b> {{ __('vues') }}</span>
-        @else
-            <b>{{ __('Audio') }}</b> · {{ number_format($ici['plays'], 0, ',', ' ') }} {{ __('écoutes') }} · {{ \App\Services\WatchTimeService::humain($ici['seconds']) }} {{ __('d\'écoute') }}
-            <span class="block">{{ __('Total de tous vos audios') }} : <b>{{ number_format($tous['audio_minutes'], 0, ',', ' ') }}</b> {{ __('minutes d\'écoute') }} · <b>{{ number_format($tous['audio_plays'], 0, ',', ' ') }}</b> {{ __('écoutes') }}</span>
-        @endif
-    </p>
-    @endif
 
     {{-- Actions --}}
     <div class="post-footer">
@@ -473,6 +430,28 @@ $isSaved = $me && $isModel
             </button>
             @endauth
         </div>
+
+        {{-- Ses propres publications vidéo ou audio : durée réellement jouée par les autres, et le total de tous ses contenus --}}
+        @php
+            $contientVideo = collect($mediaArr)->contains(fn ($mm) => data_get($mm, 'type') === 'video');
+            $contientAudio = collect($mediaArr)->contains(fn ($mm) => data_get($mm, 'type') === 'audio');
+        @endphp
+        @if($isMine && $isModel && ($contientVideo || $contientAudio))
+        @php
+            $cartes = app(\App\Services\WatchTimeService::class)->pourCartes($me->id);
+            $ici = $cartes['posts'][$postId] ?? ['seconds' => 0, 'plays' => 0];
+            $tous = $cartes['totaux'];
+        @endphp
+        <p class="pb-1 text-xs text-muted" data-watch-summary>
+            @if($contientVideo)
+                <b>{{ __('Vidéo') }}</b> · {{ \App\Services\WatchTimeService::humain($ici['seconds']) }} {{ __('de visionnage') }} · {{ number_format($ici['plays'], 0, ',', ' ') }} {{ __('lectures') }}
+                <span class="block">{{ __('Total de toutes vos vidéos') }} : <b>{{ number_format($tous['video_minutes'], 0, ',', ' ') }}</b> {{ __('minutes de visionnage') }} · <b>{{ number_format($tous['video_views'], 0, ',', ' ') }}</b> {{ __('vues') }}</span>
+            @else
+                <b>{{ __('Audio') }}</b> · {{ number_format($ici['plays'], 0, ',', ' ') }} {{ __('écoutes') }} · {{ \App\Services\WatchTimeService::humain($ici['seconds']) }} {{ __('d\'écoute') }}
+                <span class="block">{{ __('Total de tous vos audios') }} : <b>{{ number_format($tous['audio_minutes'], 0, ',', ' ') }}</b> {{ __('minutes d\'écoute') }} · <b>{{ number_format($tous['audio_plays'], 0, ',', ' ') }}</b> {{ __('écoutes') }}</span>
+            @endif
+        </p>
+        @endif
 
         {{-- Zone de commentaires --}}
         @if(! $commentsOff)

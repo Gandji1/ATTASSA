@@ -61,6 +61,7 @@ return [
         // La copie va sur le disque « originals » du serveur, seulement s'il est persistant (null : détecté).
         'keep_original'    => filter_var(env('VIDEO_KEEP_ORIGINAL', true), FILTER_VALIDATE_BOOL),
         'originals_persistent' => env('ORIGINALS_PERSISTENT'),
+        'originals_max_mb' => (int) env('VIDEO_ORIGINALS_MAX_MB', 300),   // au-delà, pas de copie d'origine : le disque se remplirait
         'originals_min_free'   => (int) env('ORIGINALS_MIN_FREE_BYTES', 5_000_000_000),   // place toujours laissée libre
         'timeout'     => (int) env('VIDEO_TIMEOUT', 1800),   // secondes, par vidéo
         'threads'     => (int) env('VIDEO_THREADS', 2),      // cœurs laissés à ffmpeg (0 : tous)
