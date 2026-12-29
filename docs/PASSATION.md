@@ -41,7 +41,7 @@ vérifier la première sauvegarde nocturne `db:backup`.
 Choix du propriétaire : **7 jours pour tous les lives, anciens compris** (le serveur ne doit pas héberger les vidéos),
 rediffusés ou non (`LIVE_REPLAY_DAYS`, défaut 7). Les morceaux des assemblages en échec sont effacés au même délai. La date
 d'effacement est affichée à l'hôte (fin de live, « Mes enregistrements », page de lecture). La colonne
-`lives.replay_keep_days` (migration `2027_02_18_090000`) n'est plus utilisée.
+`lives.replay_keep_days` (migration `2027_02_18_090000`) n'est plus utilisée. **Déployé** (`92c7c37`), CI verte.
 
 ### 2026-12-29 — Fin de live : rediffusion seulement si l'hôte le choisit
 
@@ -51,7 +51,7 @@ pour moi seul » ou « Supprimer définitivement » ; sans choix, l'enregistreme
 Colonne `lives.replay_public` (migration additive `2027_02_17_090000`) : les rediffusions déjà en ligne restent publiées.
 La durée de conservation ne change pas (`LIVE_REPLAY_DAYS`, 30 jours), elle vaut aussi pour les enregistrements privés.
 Un essai dans `LiveRediffusionTest` ; parcours vérifié au navigateur (fin de live, choix, téléchargement, suppression).
-**Reste** : essai sur un vrai téléphone (lives, son, studio).
+**Déployé** (`f11bdab`). **Reste** : essai sur un vrai téléphone (lives, son, studio).
 
 ### 2026-12-29 — Son des lives : coupure au chat corrigée, déblocage au toucher, latence, mixeur
 
