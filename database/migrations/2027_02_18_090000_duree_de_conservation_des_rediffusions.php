@@ -10,6 +10,9 @@ return new class extends Migration
     /**
      * La conservation des enregistrements passe à 7 jours pour les nouveaux lives. Ceux qui existaient déjà gardent les
      * 30 jours annoncés à leur hôte : rien n'est effacé par surprise. (null = durée réglée dans config/live.php)
+     *
+     * Colonne abandonnée le jour même : le propriétaire a demandé 7 jours pour tous les lives, anciens compris. Elle n'est
+     * plus lue (elle reste en base, les migrations ne retirent rien).
      */
     public function up(): void
     {

@@ -38,9 +38,10 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ### 2026-12-29 — Enregistrements des lives conservés 7 jours
 
-Choix du propriétaire : 7 jours (au lieu de 30), rediffusés ou non (`LIVE_REPLAY_DAYS`, défaut 7). Les enregistrements qui
-existaient déjà gardent leurs 30 jours (`lives.replay_keep_days`, migration additive `2027_02_18_090000`) pour que rien ne
-disparaisse d'un coup. La date d'effacement est affichée à l'hôte (fin de live, « Mes enregistrements », page de lecture).
+Choix du propriétaire : **7 jours pour tous les lives, anciens compris** (le serveur ne doit pas héberger les vidéos),
+rediffusés ou non (`LIVE_REPLAY_DAYS`, défaut 7). Les morceaux des assemblages en échec sont effacés au même délai. La date
+d'effacement est affichée à l'hôte (fin de live, « Mes enregistrements », page de lecture). La colonne
+`lives.replay_keep_days` (migration `2027_02_18_090000`) n'est plus utilisée.
 
 ### 2026-12-29 — Fin de live : rediffusion seulement si l'hôte le choisit
 

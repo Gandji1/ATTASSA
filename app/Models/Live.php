@@ -2,7 +2,7 @@
 namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 class Live extends Model {
-    protected $fillable = ['user_id','liveable_type','liveable_id','title','description','thumbnail','stream_key','stream_url','playback_url','status','privacy','scheduled_at','started_at','ended_at','recording_path','peak_viewers','total_viewers','reactions_count','allow_comments','allow_reactions','is_multi','gifts_total','goal_label','goal_amount','pinned_message_id','slow_mode_seconds','record','allow_download','rec_key','rec_mime','rec_last_at','replay_status','replay_duration','replay_size','replay_views','replay_thumbnail','replay_public','replay_keep_days','layout','layout_focus','layout_slots','allow_join_requests','pinned_listing_id'];
+    protected $fillable = ['user_id','liveable_type','liveable_id','title','description','thumbnail','stream_key','stream_url','playback_url','status','privacy','scheduled_at','started_at','ended_at','recording_path','peak_viewers','total_viewers','reactions_count','allow_comments','allow_reactions','is_multi','gifts_total','goal_label','goal_amount','pinned_message_id','slow_mode_seconds','record','allow_download','rec_key','rec_mime','rec_last_at','replay_status','replay_duration','replay_size','replay_views','replay_thumbnail','replay_public','layout','layout_focus','layout_slots','allow_join_requests','pinned_listing_id'];
     protected $casts = ['layout_slots'=>'array','scheduled_at'=>'datetime','started_at'=>'datetime','ended_at'=>'datetime','allow_comments'=>'boolean','allow_reactions'=>'boolean','is_multi'=>'boolean','gifts_total'=>'decimal:2','goal_amount'=>'decimal:2','record'=>'boolean','allow_download'=>'boolean','replay_public'=>'boolean','rec_last_at'=>'datetime','allow_join_requests'=>'boolean','layout_focus'=>'integer'];
 
     protected static function booted(): void
@@ -34,7 +34,7 @@ class Live extends Model {
     /** Date à laquelle l'enregistrement sera effacé (null = jamais, ou live pas encore terminé). */
     public function replayExpiresAt(): ?\Illuminate\Support\Carbon
     {
-        $days = (int) ($this->replay_keep_days ?? config('live.replay.retention_days'));
+        $days = (int) config('live.replay.retention_days');
         return $days > 0 && $this->ended_at ? $this->ended_at->copy()->addDays($days) : null;
     }
 
