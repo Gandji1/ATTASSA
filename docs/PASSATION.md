@@ -50,6 +50,8 @@ Pendant l'absence, les spectateurs voient maintenant une image figée ou saccad�
 **À savoir pour les essais** : un navigateur d'ordinateur ne montre pas ce défaut. Imiter un téléphone (agent Android,
 `isMobile`) et simuler `visibilitychange` (page cachée plus de 5 s) avant de charger un fichier.
 
+**Déployé** : commit `74ed546` sur web, queue, scheduler (running:healthy, CI verte). 1 145 essais, 1 ignoré.
+
 **Reste** : essai sur un vrai téléphone.
 
 ### 2026-12-30 (6) — Lives fluides avec arrière-plan, reprise des coupures ; Studio créateur complet
