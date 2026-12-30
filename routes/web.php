@@ -638,6 +638,10 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
         Route::get('/', [Admin\DashboardController::class, 'index'])->name('dashboard');
         Route::get('/users', [Admin\UserManagerController::class, 'index'])->name('users.index');
         Route::get('/users/{user}', [Admin\UserManagerController::class, 'show'])->middleware('role:super-admin|admin')->name('users.show');
+        // Liste des membres en fichier, et message à tous les membres : administrateurs seulement
+        Route::get('/users-export/{format}', [Admin\UserManagerController::class, 'export'])->whereIn('format', ['xlsx', 'pdf'])->middleware('role:super-admin|admin')->name('users.export');
+        Route::get('/messages', [Admin\DiffusionController::class, 'index'])->middleware('role:super-admin|admin')->name('messages.index');
+        Route::post('/messages', [Admin\DiffusionController::class, 'store'])->middleware(['role:super-admin|admin', 'throttle:10,1'])->name('messages.store');
         Route::post('/users/{user}/ban', [Admin\UserManagerController::class, 'ban'])->name('users.ban');
         Route::post('/users/{user}/unban', [Admin\UserManagerController::class, 'unban'])->name('users.unban');
         Route::post('/users/{user}/role', [Admin\UserManagerController::class, 'role'])->middleware('role:super-admin|admin')->name('users.role');

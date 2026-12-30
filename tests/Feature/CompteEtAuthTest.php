@@ -650,4 +650,28 @@ class CompteEtAuthTest extends TestCase
         }
         $this->assertTrue(Setting::enabled('reglage_inexistant', true));
     }
+
+    public function test_un_nouvel_inscrit_recoit_le_message_de_bienvenue_sans_remplir_la_messagerie_de_l_equipe(): void
+    {
+        $equipe = $this->membre(['first_name' => 'Équipe']);
+        \Spatie\Permission\Models\Role::findOrCreate('super-admin', 'web');
+        $equipe->assignRole('super-admin');
+        $this->post('/register', ['first_name' => 'Awa', 'last_name' => 'K', 'password' => 'abcdefgh1', 'password_confirmation' => 'abcdefgh1', 'country' => 'BJ', 'phone' => '0197000001'])
+            ->assertRedirect(route('feed.index'));
+        $awa = User::where('first_name', 'Awa')->firstOrFail();
+
+        $message = \App\Models\Message::where('sender_id', $equipe->id)->firstOrFail();
+        $this->assertStringContainsString('Bonjour Awa', $message->content);
+        $this->assertStringContainsString(route('installer'), $message->content);
+        $this->assertTrue($message->conversation->participants()->where('users.id', $awa->id)->exists());
+        // La discussion n'encombre pas la liste de l'équipe tant que le membre n'a pas répondu
+        $this->actingAs($equipe)->getJson('/messages/liste')->assertOk()->assertJsonCount(0);
+        $this->actingAs($awa)->getJson('/messages/liste')->assertOk()->assertJsonCount(1);
+
+        // Coupé depuis l'administration : plus aucun message
+        \App\Models\Setting::set('welcome_message_enabled', '0');
+        \Illuminate\Support\Facades\Auth::logout();
+        $this->post('/register', ['first_name' => 'Kofi', 'last_name' => 'K', 'password' => 'abcdefgh1', 'password_confirmation' => 'abcdefgh1', 'country' => 'BJ', 'phone' => '0197000002']);
+        $this->assertSame(1, \App\Models\Message::where('sender_id', $equipe->id)->count());
+    }
 }

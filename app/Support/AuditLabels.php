@@ -17,6 +17,7 @@ class AuditLabels
         'suspend_group' => 'Groupe suspendu', 'restore_group' => 'Groupe rétabli', 'delete_group' => 'Groupe supprimé',
         'withdrawal_paid' => 'Retrait payé', 'withdrawal_rejected' => 'Retrait refusé', 'withdrawal_retry' => 'Retrait relancé', 'payment_provider_update' => 'Passerelle de paiement modifiée', 'sound_library_add' => 'Son ajouté à la bibliothèque', 'sound_library_delete' => 'Son retiré de la bibliothèque', 'payment_provider_test' => 'Passerelle de paiement testée', 'wallet_grant' => 'Crédit accordé', 'verification_approved' => 'Badge vérifié accordé', 'verification_rejected' => 'Demande de badge refusée', 'verification_document_view' => 'Pièce d\'identité consultée', 'finance_export' => 'Export des transactions', 'audit_export' => 'Export du journal',
         'campaign_approved' => 'Campagne pub approuvée', 'campaign_rejected' => 'Campagne pub refusée', 'boost_approved' => 'Boost approuvé', 'boost_rejected' => 'Boost refusé', 'boost_stopped' => 'Boost arrêté',
+        'members_export' => 'Liste des membres téléchargée', 'members_message' => 'Message envoyé aux membres',
         'announcement_create' => 'Annonce créée', 'announcement_update' => 'Annonce modifiée', 'announcement_delete' => 'Annonce supprimée',
     ];
 

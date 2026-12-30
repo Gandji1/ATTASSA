@@ -120,4 +120,82 @@ class AdminRolesTest extends TestCase
         $this->actingAs($modo)->get("/admin/users/{$membre->id}")->assertForbidden();
         $this->actingAs($membre)->get("/admin/users/{$membre->id}")->assertForbidden();
     }
+
+    public function test_la_liste_se_telecharge_et_un_message_part_a_tous_les_membres_avec_leur_nom(): void
+    {
+        $super = $this->compte('super-admin'); $mod = $this->compte('moderator');
+        $awa = User::factory()->create(['first_name' => 'Awa', 'last_name' => 'Koné', 'phone' => '+2250707123456', 'country' => 'CI']);
+        $kofi = User::factory()->create(['first_name' => 'Kofi', 'last_name' => 'Mensah', 'phone' => '+22997000000', 'country' => 'BJ', 'language' => 'fr']);
+        $banni = User::factory()->create(['is_banned' => true, 'country' => 'CI']);
+
+        $this->actingAs($mod)->get('/admin/users-export/xlsx')->assertForbidden();
+        $this->actingAs($mod)->get('/admin/messages')->assertForbidden();
+        $this->actingAs($mod)->post('/admin/messages', ['content' => 'x'])->assertForbidden();
+
+        $xlsx = $this->actingAs($super)->get('/admin/users-export/xlsx?country=CI')->assertOk();
+        $zip = new \ZipArchive();
+        $this->assertTrue($zip->open($xlsx->baseResponse->getFile()->getPathname()) === true);
+        $feuille = $zip->getFromName('xl/worksheets/sheet1.xml');
+        $this->assertStringContainsString('+2250707123456', $feuille);
+        $this->assertStringNotContainsString('+22997000000', $feuille);
+        $this->assertNotFalse(simplexml_load_string($feuille));
+        $pdf = $this->actingAs($super)->get('/admin/users-export/pdf')->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $contenu = file_get_contents($pdf->baseResponse->getFile()->getPathname());
+        $this->assertStringStartsWith('%PDF-1.4', $contenu);
+        $this->assertStringContainsString('+22997000000', $contenu);
+        $this->assertDatabaseHas('activity_logs', ['action' => 'admin_members_export']);
+
+        $this->actingAs($super)->get('/admin/messages')->assertOk()->assertSee('name="content"', false);
+        $this->actingAs($super)->post('/admin/messages', ['content' => 'Nouveauté ce soir', 'country' => 'CI', 'greet' => '1'])->assertRedirect('/admin/messages');
+        $recus = \App\Models\Message::where('sender_id', $super->id)->get();
+        $this->assertSame(["Bonjour Awa,\n\nNouveauté ce soir"], $recus->pluck('content')->all());   // pays choisi, compte banni exclu
+
+        $this->actingAs($super)->post('/admin/messages', ['content' => '{prenom} {nom}, merci !', 'greet' => '1']);
+        $this->assertDatabaseHas('messages', ['content' => 'Kofi Mensah, merci !']);
+        $this->assertDatabaseHas('messages', ['content' => 'Awa Koné, merci !']);
+        $this->assertSame(0, \App\Models\Message::whereHas('conversation.participants', fn ($q) => $q->where('users.id', $banni->id))->count());
+        $diffusion = \App\Models\Diffusion::latest('id')->first();
+        $this->assertNotNull($diffusion->finished_at);
+        $this->assertSame(3, $diffusion->sent);   // Awa, Kofi, le modérateur
+
+        // La même demande renvoyée aussitôt ne repart pas
+        $this->actingAs($super)->post('/admin/messages', ['content' => '{prenom} {nom}, merci !', 'greet' => '1']);
+        $this->assertSame(1, \App\Models\Message::where('content', 'Kofi Mensah, merci !')->count());
+    }
+
+    public function test_le_systeme_met_a_l_honneur_le_meilleur_membre_le_mercredi_pendant_six_heures(): void
+    {
+        $this->travelTo(now()->next('Wednesday')->setTime(18, 0));
+        $admin = $this->compte('admin');
+        $star = User::factory()->create(['first_name' => 'Sika']);
+        $autre = User::factory()->create(['first_name' => 'Yao']);
+        $veille = now()->subDay();
+        $publier = function (User $u, int $vues, int $secondes, string $privacy = 'public') use ($veille) {
+            $post = \App\Models\Post::create(['user_id' => $u->id, 'postable_type' => User::class, 'postable_id' => $u->id, 'type' => 'video', 'content' => 'v', 'privacy' => $privacy]);
+            foreach (User::factory()->count($vues)->create() as $spectateur) {
+                \Illuminate\Support\Facades\DB::table('content_views')->insert(['viewable_type' => 'post', 'viewable_id' => $post->id, 'user_id' => $spectateur->id, 'view_date' => $veille->toDateString(), 'created_at' => $veille]);
+            }
+            \App\Models\MediaWatchStat::create(['post_id' => $post->id, 'owner_id' => $u->id, 'day' => $veille->toDateString(), 'kind' => 'video', 'seconds' => $secondes, 'member_seconds' => $secondes, 'plays' => 1]);
+        };
+        $publier($star, 3, 600);
+        $publier($autre, 2, 120);
+        $publier($autre, 4, 9000, 'friends');   // non publique : ne compte pas
+        $publier($admin, 5, 9000);              // l'équipe ne concourt pas
+
+        $this->artisan('membres:meilleur')->assertSuccessful();
+        $this->artisan('membres:meilleur')->assertSuccessful();
+        $d = \App\Models\Distinction::sole();
+        $this->assertSame([$star->id, 3, 600], [$d->user_id, $d->views, $d->seconds]);
+        $this->assertSame(1, $star->notifications()->count());
+
+        $this->actingAs($autre)->get('/')->assertOk()->assertSee('data-meilleur-membre', false)->assertSee('Sika');
+        \Illuminate\Support\Facades\Auth::logout();
+        $this->get('/')->assertOk()->assertSee('data-meilleur-membre', false);
+        // Six heures plus tard, il disparaît, et rien n'est republié avant le mercredi suivant
+        $this->travel(6)->hours();
+        $this->actingAs($autre)->get('/')->assertOk()->assertDontSee('data-meilleur-membre', false);
+        $this->travel(2)->days();
+        $this->artisan('membres:meilleur')->assertSuccessful();
+        $this->assertSame(1, \App\Models\Distinction::count());
+    }
 }

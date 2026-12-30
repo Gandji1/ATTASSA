@@ -30,6 +30,12 @@ class SettingsSeeder extends Seeder
             ['key'=>'rooms_enabled',            'value'=>'1',                   'type'=>'boolean','group'=>'features','label'=>'Rooms activées'],
             ['key'=>'word_filter_mode',         'value'=>'mask',                'type'=>'string', 'group'=>'moderation','label'=>'Filtre de mots interdits (mask = masquer, reject = refuser, off = désactivé)'],
             ['key'=>'banned_words',             'value'=>'[]',                  'type'=>'json',   'group'=>'moderation','label'=>'Mots interdits'],
+            ['key'=>'welcome_message_enabled',  'value'=>'1',                   'type'=>'boolean','group'=>'automatique','label'=>'Message de bienvenue'],
+            ['key'=>'welcome_message',          'value'=>'',                    'type'=>'text',   'group'=>'automatique','label'=>'Texte du message de bienvenue'],
+            ['key'=>'best_member_enabled',      'value'=>'1',                   'type'=>'boolean','group'=>'automatique','label'=>'Meilleur membre de la semaine'],
+            ['key'=>'best_member_day',          'value'=>'3',                   'type'=>'integer','group'=>'automatique','label'=>'Jour de parution (1 = lundi)'],
+            ['key'=>'best_member_hour',         'value'=>'18',                  'type'=>'integer','group'=>'automatique','label'=>'Heure de parution'],
+            ['key'=>'best_member_duration',     'value'=>'6',                   'type'=>'integer','group'=>'automatique','label'=>'Durée d\'affichage (heures)'],
         ];
 
         foreach ($settings as $s) {

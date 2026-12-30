@@ -1744,6 +1744,23 @@ body:has([data-cookie-banner]:not([style*="display: none"])) .js-invite-bas { di
    MESSAGERIE : liste des discussions + conversation
 ═══════════════════════════════════════════════════════════ */
 .main-content:has(> .wa) { margin-right: 0; }
+
+/* Tableaux d'administration : toute la largeur, une ligne par enregistrement */
+.main-content:has(> .adm-large) { margin-right: 0; }
+/* La colonne de droite, vide ici, recouvrait la partie droite de l'écran et interceptait les clics */
+.main-content:has(> .adm-large) ~ .sidebar-right,
+.main-content:has(> .wa) ~ .sidebar-right { display: none; }
+.adm-tableau { width: 100%; font-size: .8125rem; border-collapse: collapse; }
+.adm-tableau th { text-align: left; padding: .6rem .4rem; background: var(--c-hover); font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; white-space: nowrap; }
+.adm-tableau td { padding: .35rem .4rem; border-top: 1px solid var(--c-border); white-space: nowrap; vertical-align: middle; }
+.adm-tableau tbody tr:nth-child(even) { background: rgba(127, 127, 127, .06); }
+.adm-tableau tbody tr:hover { background: var(--c-hover); }
+.adm-nom { display: inline-block; max-width: 9rem; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
+.adm-act { display: flex; align-items: center; gap: .2rem; }
+.adm-btn { display: inline-flex; align-items: center; justify-content: center; width: 1.6rem; height: 1.6rem; flex-shrink: 0; border-radius: .5rem; border: 1px solid var(--c-border); background: var(--c-card); }
+.adm-btn:hover { background: var(--c-hover); }
+.adm-role { position: relative; cursor: pointer; }
+.adm-role select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: .8rem; }
 .wa { display: flex; height: calc(100vh - var(--navbar-h)); height: calc(100dvh - var(--navbar-h) - var(--kb, 0px)); overflow: hidden; background: var(--c-card); --wa-lu: #34b7f1; --wa-bulle-moi: #ffe4cc; --wa-fond: #efe7de; }
 [data-theme^="dark"] .wa, [data-theme^="dark"] .wa-voile, [data-theme^="dark"] .wa-infos { --wa-bulle-moi: #6b3410; --wa-fond: #12100e; }
 .wa-liste { display: flex; flex-direction: column; flex-shrink: 0; min-width: 0; border-right: 1px solid var(--c-border); }

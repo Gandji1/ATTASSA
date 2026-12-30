@@ -27,6 +27,12 @@ class AdminSettingsController extends Controller
         'lives_enabled' => 'in:0,1', 'stories_enabled' => 'in:0,1', 'reels_enabled' => 'in:0,1', 'watch_enabled' => 'in:0,1',
         'rooms_enabled' => 'in:0,1', 'games_enabled' => 'in:0,1', 'marketplace_enabled' => 'in:0,1', 'jobs_enabled' => 'in:0,1',
         'ads_enabled' => 'in:0,1', 'wallet_enabled' => 'in:0,1', 'creator_program_enabled' => 'in:0,1',
+        'welcome_message_enabled'   => 'in:0,1',
+        'welcome_message'           => 'nullable|string|max:2000',
+        'best_member_enabled'       => 'in:0,1',
+        'best_member_day'           => 'integer|min:1|max:7',
+        'best_member_hour'          => 'integer|min:0|max:23',
+        'best_member_duration'      => 'integer|min:1|max:72',
     ];
 
     public function index()
@@ -35,7 +41,8 @@ class AdminSettingsController extends Controller
         $config = SiteConfig::current();
         $defaults = SiteConfig::defaults();
         $recent = ActivityLog::with('user:id,first_name,last_name,username')->where('action', 'admin_settings_update')->latest()->limit(8)->get();
-        return view('admin.settings.index', compact('values', 'config', 'defaults', 'recent'));
+        $meilleur = \App\Models\Distinction::with('user')->latest('visible_from')->first();
+        return view('admin.settings.index', compact('values', 'config', 'defaults', 'recent', 'meilleur'));
     }
 
     public function update(Request $request)
@@ -109,7 +116,9 @@ class AdminSettingsController extends Controller
     private function attributes(): array
     {
         $a = ['settings.site_name' => 'nom du site', 'settings.max_image_size_mb' => 'taille maximale d\'une image', 'settings.max_video_size_mb' => 'taille maximale d\'une vidéo',
-              'settings.max_files_per_post' => 'nombre de fichiers par publication', 'settings.maintenance_message' => 'message de maintenance'];
+              'settings.max_files_per_post' => 'nombre de fichiers par publication', 'settings.maintenance_message' => 'message de maintenance',
+              'settings.welcome_message' => 'message de bienvenue', 'settings.best_member_day' => 'jour de parution',
+              'settings.best_member_hour' => 'heure de parution', 'settings.best_member_duration' => 'durée d\'affichage'];
         foreach (SiteConfig::CATALOG as $k => $def) $a['config.'.$k] = mb_strtolower($def[1]);
         return $a;
     }

@@ -25,6 +25,8 @@
         </div>
     </section>
 
+    <x-meilleur-membre />
+
     @include('visiteur._recherche', ['q' => ''])
 
     @if($tags->isNotEmpty())

@@ -28,10 +28,9 @@ class UserManagerController extends Controller
         return ! $target->hasRole('admin') || $actor->hasRole('super-admin');
     }
 
-    public function index(Request $request) {
+    /** La liste telle que filtrée à l'écran (recherche, pays, état, rôle) : sert à l'affichage et au téléchargement. */
+    private function filtree(Request $request, bool $coordonnees) {
         $query = User::query()->withCount('warnings')->with('roles');
-        // Coordonnées (numéro, e-mail en fiche) : administrateurs seulement, pas les modérateurs
-        $coordonnees = $request->user()->hasRole(['super-admin', 'admin']);
         if ($request->filled('q')) {
             $q = trim((string) $request->q);
             $chiffres = ltrim(preg_replace('/\D+/', '', $q), '0');
@@ -53,11 +52,58 @@ class UserManagerController extends Controller
             };
         }
         if ($request->filled('role') && in_array($request->role, self::ROLES, true)) $query->role($request->role);
+        return $query;
+    }
+
+    public function index(Request $request) {
+        // Coordonnées (numéro, e-mail en fiche) : administrateurs seulement, pas les modérateurs
+        $coordonnees = $request->user()->hasRole(['super-admin', 'admin']);
+        $query = $this->filtree($request, $coordonnees);
         $users = $query->latest()->paginate(30)->withQueryString();
         // Pays représentés, avec le nombre de membres de chacun
         $pays = User::query()->whereNotNull('country')->selectRaw('country, count(*) as total')->groupBy('country')->orderByDesc('total')->pluck('total', 'country');
         $totalMembres = User::count();
         return view('admin.users.index', compact('users', 'pays', 'totalMembres', 'coordonnees'));
+    }
+
+    /** La liste des membres en Excel ou en PDF, avec les filtres de l'écran. Administrateurs seulement. */
+    public function export(Request $request, string $format) {
+        @set_time_limit(300);
+        $query = $this->filtree($request, true);
+        $total = (clone $query)->count();
+        $genres = ['male' => 'Homme', 'female' => 'Femme', 'other' => 'Autre', 'prefer_not_to_say' => 'Non précisé'];
+        $roles = ['super-admin' => 'Super-administrateur', 'admin' => 'Administrateur', 'moderator' => 'Modérateur', 'user' => 'Membre'];
+        $region = function (User $u) {
+            $cles = AudienceTargeting::regionsDe($u->current_city);
+            return $cles ? (string) config("targeting.regions.{$cles[0]}.0") : '';
+        };
+        $statut = fn (User $u) => $u->is_banned ? 'Suspendu' : (! $u->is_active ? 'Désactivé' : ($u->is_verified ? 'Vérifié' : 'Normal'));
+        $membres = fn () => (clone $query)->latest('id')->lazy(500);
+        $nom = 'membres-attasa-'.now()->format('Y-m-d');
+        Audit::log('members_export', null, ['format' => $format, 'membres' => $total]);
+
+        if ($format === 'xlsx') {
+            $fichier = \App\Support\Xlsx::ecrire(
+                ['N°', 'Prénom', 'Nom', 'Pseudo', 'Téléphone', 'E-mail', 'Pays', 'Région', 'Ville actuelle', 'Ville natale', 'Genre', 'Date de naissance', 'Inscrit le', 'Statut', 'Rôle'],
+                [6, 18, 18, 18, 18, 28, 18, 18, 18, 18, 12, 16, 16, 12, 18],
+                (function () use ($membres, $genres, $roles, $region, $statut) {
+                    $i = 0;
+                    foreach ($membres() as $u) yield [++$i, $u->first_name, $u->last_name, $u->username, $u->phone, $u->email, Pays::nom($u->country, 'fr'), $region($u),
+                        $u->current_city, $u->hometown, $genres[$u->gender] ?? '', $u->birth_date?->format('d/m/Y'), $u->created_at?->format('d/m/Y H:i'), $statut($u),
+                        $roles[$u->roles->first()?->name ?? 'user'] ?? $u->roles->first()?->name];
+                })(), 'Membres');
+
+            return response()->download($fichier, $nom.'.xlsx', ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'])->deleteFileAfterSend(true);
+        }
+
+        $fichier = \App\Support\PdfTableau::ecrire('Attasa — Liste des membres au '.now()->format('d/m/Y'),
+            ['N°' => 34, 'Nom' => 160, 'Téléphone' => 100, 'E-mail' => 138, 'Pays' => 100, 'Région / Ville' => 130, 'Inscrit le' => 60, 'Statut' => 64],
+            (function () use ($membres, $region, $statut) {
+                $i = 0;
+                foreach ($membres() as $u) yield [++$i, $u->full_name, $u->phone, $u->email, Pays::nom($u->country, 'fr'), $region($u) ?: $u->current_city, $u->created_at?->format('d/m/Y'), $statut($u)];
+            })(), $total);
+
+        return response()->download($fichier, $nom.'.pdf', ['Content-Type' => 'application/pdf'])->deleteFileAfterSend(true);
     }
 
     /** Fiche complète d'un membre (administrateurs seulement). Jamais le mot de passe ni les secrets de connexion. */

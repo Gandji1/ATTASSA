@@ -36,6 +36,25 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2026-12-30 (2) — Bienvenue, meilleur membre de la semaine, message à tous, export Excel / PDF
+
+Demandes du propriétaire : message automatique aux nouveaux inscrits ; meilleur membre publié par le système chaque
+mercredi pendant 6 heures ; liste des membres plus lisible (une ligne par membre), téléchargeable en Excel et PDF ;
+message à tous les membres avec leur nom. Les annonces écrites à la main ne changent pas.
+- Bienvenue (`app/Services/Bienvenue.php`) : message privé envoyé par le premier super-administrateur ; la discussion
+  reste hors de sa liste tant que le membre n'a pas répondu. Texte modifiable dans Administration → Paramètres.
+- Meilleur membre (`app/Services/MeilleurMembre.php`, commande `membres:meilleur` toutes les 15 min) : moyenne des vues,
+  minutes regardées et revenu des 7 jours précédant la parution, chacun rapporté au maximum (publications publiques ;
+  équipe exclue). Encadré en tête du fil, membres et visiteurs. Jour, heure, durée réglables (défaut : mercredi 18 h, 6 h).
+  La commande et les règles du planificateur font qu'une semaine sans activité ne publie rien.
+- Message aux membres (`/admin/messages`, table `diffusions`, job `EnvoyerDiffusion` par lots de 50) : tous ou un pays,
+  `{prenom}` `{nom}` `{nom_complet}`, « Bonjour Prénom, » par défaut.
+- Liste (`/admin/users`) : une ligne par membre, actions en icônes ; la colonne de droite vide ne recouvre plus le contenu
+  (tableau et messagerie). Export `.xlsx` et `.pdf` sans dépendance (`app/Support/Xlsx.php`, `PdfTableau.php`), avec les
+  filtres de l'écran, administrateurs seulement, inscrit au journal d'audit.
+- Migration `2027_02_21` (tables `distinctions`, `diffusions`, réglages).
+- Entrée précédente (pays, fiche des membres) : commit `a10f541`, déployé et vérifié.
+
 ### 2026-12-30 — Pays à l'inscription, sans adresse e-mail ; fiche des membres dans l'administration
 
 Demande du propriétaire : voir tous les membres et leurs informations (numéro, région) ; ajouter le pays ; retirer l'adresse

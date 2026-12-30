@@ -135,7 +135,7 @@ class AccountEraser
                 'payment_methods' => 'user_id', 'social_accounts' => 'user_id', 'trusted_devices' => 'user_id',
                 'announcement_dismissals' => 'user_id', 'birthday_wishes' => ['sender_id', 'recipient_id'],
                 'user_work_education' => 'user_id', 'content_views' => 'user_id', 'ad_events' => 'user_id',
-                'sessions' => 'user_id',
+                'sessions' => 'user_id', 'distinctions' => 'user_id',
             ] as $table => $cols) {
                 foreach ((array) $cols as $col) {
                     DB::table($table)->where($col, $id)->delete();

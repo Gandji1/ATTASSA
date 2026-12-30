@@ -17,7 +17,7 @@
         'wallet_enabled' => ['wallet', __('Portefeuille'), __('Recharges, envois, étoiles, retraits')],
         'creator_program_enabled' => ['sparkles', __('Programme créateur'), __('Rémunération des vues')],
     ];
-    $nav = ['general' => ['settings', __('Général')], 'modules' => ['sliders', __('Modules')], 'media' => ['image', __('Médias')], 'moderation' => ['shield', __('Modération')]];
+    $nav = ['general' => ['settings', __('Général')], 'modules' => ['sliders', __('Modules')], 'media' => ['image', __('Médias')], 'moderation' => ['shield', __('Modération')], 'automatique' => ['sparkles', __('Messages automatiques')]];
     foreach (\App\Services\SiteConfig::SECTIONS as $k => $lib) $nav['cfg-'.$k] = ['wallet', $lib];
     $units = fn ($u) => $u ? ' <span class="text-muted">'.e($u).'</span>' : '';
 @endphp
@@ -106,6 +106,39 @@
                         <textarea id="set-banned_words" name="settings[banned_words]" rows="5" class="input-field mt-1" placeholder="{{ __('Un mot ou une expression par ligne') }}">{{ implode("\n", (array) json_decode((string) $v('banned_words', '[]'), true)) }}</textarea>
                         <p class="text-xs text-muted mt-1">{{ __('Mots entiers, sans tenir compte de la casse (500 maximum).') }}</p>
                     </div>
+                </div>
+            </div>
+
+            <div class="card card-body" id="automatique">
+                <h2 class="font-bold mb-1">{{ __('Messages automatiques') }}</h2>
+                <p class="text-xs text-muted mb-3">{{ __('Envoyés et publiés par le système, sans intervention. Les annonces que vous écrivez vous-même ne changent pas.') }}</p>
+                <div class="space-y-4">
+                    <div class="flex items-start justify-between gap-4">
+                        <div><div class="text-sm font-medium">{{ __('Message de bienvenue') }}</div><p class="text-xs text-muted">{{ __('Envoyé dans la messagerie de chaque nouvel inscrit, au nom du compte administrateur principal.') }}</p></div>
+                        <label class="toggle w-12 flex-shrink-0"><input type="hidden" name="settings[welcome_message_enabled]" value="0"><input type="checkbox" name="settings[welcome_message_enabled]" value="1" @checked($on('welcome_message_enabled')) aria-label="{{ __('Message de bienvenue') }}"><div class="toggle-track"></div><div class="toggle-thumb"></div></label>
+                    </div>
+                    <div>
+                        <label class="text-sm font-medium" for="set-welcome_message">{{ __('Texte du message') }}</label>
+                        <textarea id="set-welcome_message" name="settings[welcome_message]" rows="9" maxlength="2000" class="input-field mt-1" placeholder="{{ \App\Services\Bienvenue::TEXTE }}">{{ $v('welcome_message') }}</textarea>
+                        <p class="text-xs text-muted mt-1">{{ __('Vide = le texte affiché en gris. {prenom} est remplacé par le prénom, {lien} par la page d\'installation.') }}</p>
+                    </div>
+                    <div class="flex items-start justify-between gap-4 border-t pt-4">
+                        <div><div class="text-sm font-medium">{{ __('Meilleur membre de la semaine') }}</div><p class="text-xs text-muted">{{ __('Choisi d\'après les vues, les minutes regardées et le revenu des sept jours précédents, puis affiché en tête du fil.') }}</p></div>
+                        <label class="toggle w-12 flex-shrink-0"><input type="hidden" name="settings[best_member_enabled]" value="0"><input type="checkbox" name="settings[best_member_enabled]" value="1" @checked($on('best_member_enabled')) aria-label="{{ __('Meilleur membre de la semaine') }}"><div class="toggle-track"></div><div class="toggle-thumb"></div></label>
+                    </div>
+                    <div class="grid sm:grid-cols-3 gap-4">
+                        <div><label class="text-sm font-medium" for="set-best_member_day">{{ __('Jour') }}</label>
+                            <select id="set-best_member_day" name="settings[best_member_day]" class="input-field mt-1">
+                                @foreach([1 => __('Lundi'), 2 => __('Mardi'), 3 => __('Mercredi'), 4 => __('Jeudi'), 5 => __('Vendredi'), 6 => __('Samedi'), 7 => __('Dimanche')] as $n => $nom)
+                                    <option value="{{ $n }}" @selected((int) $v('best_member_day', 3) === $n)>{{ $nom }}</option>
+                                @endforeach
+                            </select></div>
+                        <div><label class="text-sm font-medium" for="set-best_member_hour">{{ __('Heure de parution') }}</label><input id="set-best_member_hour" type="number" min="0" max="23" name="settings[best_member_hour]" value="{{ $v('best_member_hour', 18) }}" class="input-field mt-1"><p class="text-xs text-muted mt-1">{{ __('0 à 23, heure d\'Abidjan') }}</p></div>
+                        <div><label class="text-sm font-medium" for="set-best_member_duration">{{ __('Durée d\'affichage') }}</label><input id="set-best_member_duration" type="number" min="1" max="72" name="settings[best_member_duration]" value="{{ $v('best_member_duration', 6) }}" class="input-field mt-1"><p class="text-xs text-muted mt-1">{{ __('en heures') }}</p></div>
+                    </div>
+                    @if($meilleur)
+                        <p class="text-sm">{{ __('Dernière parution') }} : <strong>{{ $meilleur->user?->full_name }}</strong> — {{ $meilleur->visible_from?->format('d/m/Y H:i') }}</p>
+                    @endif
                 </div>
             </div>
 
