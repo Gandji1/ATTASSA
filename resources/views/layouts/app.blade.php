@@ -9,7 +9,7 @@
     @guest<meta name="attasa-guest" content="1">@endguest
     <meta name="apple-mobile-web-app-capable"          content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
-    <meta name="theme-color" content="{{ config('installers.theme_color') }}">
+    <meta name="theme-color" content="{{ str_starts_with(auth()->user()?->theme ?? 'orange', 'dark') ? '#000000' : config('installers.theme_color') }}">
     <meta name="mobile-web-app-capable"                content="yes">
     <meta name="apple-mobile-web-app-title"            content="{{ config('app.name') }}">
     <link rel="manifest" href="/manifest.webmanifest">

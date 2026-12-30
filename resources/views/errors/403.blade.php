@@ -7,7 +7,7 @@
     @vite(['resources/css/app.css'])
     <style>
         body{min-height:100vh;display:flex;align-items:center;justify-content:center;background:var(--color-bg,#F0F2F5)}
-        .gradient-text{background:linear-gradient(135deg,#ef4444,#f97316);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+        .gradient-text{background:linear-gradient(135deg,#ef4444,var(--c-primary,#f97316));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
     </style>
 </head>
 <body>

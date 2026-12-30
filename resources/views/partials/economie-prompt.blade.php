@@ -33,7 +33,7 @@
          class="fixed z-[84] left-3 right-3 bottom-[calc(env(safe-area-inset-bottom)+4.5rem)] lg:left-auto lg:right-6 lg:bottom-6 lg:w-96 card shadow-2xl border border-orange-200"
          role="dialog" aria-label="{{ __('Économiser vos données') }}" data-economie-prompt>
         <div class="p-4 flex gap-3 items-start">
-            <span class="shrink-0 text-orange-500" aria-hidden="true"><x-icon name="radio" class="w-7 h-7" /></span>
+            <span class="shrink-0 text-primary" aria-hidden="true"><x-icon name="radio" class="w-7 h-7" /></span>
             <div class="min-w-0 flex-1">
                 <p class="font-bold leading-tight">{{ __('Économisez votre forfait Internet') }}</p>
                 <p class="text-xs text-muted mt-0.5">{{ __('Les vidéos ne démarrent plus toutes seules, les photos arrivent en version légère et rien n\'est téléchargé en avance. Vous gardez tout Attasa, en consommant beaucoup moins.') }}</p>

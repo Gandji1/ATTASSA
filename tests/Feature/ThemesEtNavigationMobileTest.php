@@ -66,6 +66,16 @@ class ThemesEtNavigationMobileTest extends TestCase
         $this->actingAs($u)->get('/')->assertOk()->assertSee('data-theme="dark-purple"', false);
     }
 
+    public function test_les_bandes_du_telephone_restent_neutres_quelle_que_soit_la_couleur(): void
+    {
+        $u = $this->membre();
+        foreach (['blue' => '#FFFFFF', 'orange' => '#FFFFFF', 'dark-green' => '#000000'] as $theme => $bande) {
+            $u->update(['theme' => $theme]);
+            $this->actingAs($u)->get('/')->assertSee('<meta name="theme-color" content="'.$bande.'">', false);
+        }
+        $this->getJson('/manifest.webmanifest')->assertJsonPath('theme_color', '#FFFFFF');
+    }
+
     public function test_les_parametres_proposent_toutes_les_couleurs(): void
     {
         $r = $this->actingAs($this->membre())->get('/settings')->assertOk();

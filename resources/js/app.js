@@ -78,10 +78,10 @@ Alpine.store('theme', {
         if (!THEME_COLORS[theme]) theme = 'orange';
         this.current = theme;
         document.documentElement.setAttribute('data-theme', theme);
-        // Couleur de la barre du navigateur mobile (meta theme-color)
+        // Barre du téléphone (meta theme-color) : neutre, blanche en clair et noire en sombre
         let meta = document.querySelector('meta[name="theme-color"]');
         if (!meta) { meta = document.createElement('meta'); meta.name='theme-color'; document.head.appendChild(meta); }
-        meta.content = THEME_COLORS[theme];
+        meta.content = theme.startsWith('dark') ? '#000000' : '#FFFFFF';
     },
 
     isDark() { return this.current.startsWith('dark'); },
@@ -952,7 +952,7 @@ Alpine.data('reelStudio', (cfg) => withTrim({
                 const ax = -bw / 2 + padX, ay = -bh / 2 + padY;
                 g.save(); g.beginPath(); g.arc(ax + av / 2, ay + av / 2, av / 2, 0, Math.PI * 2); g.clip();
                 if (img) g.drawImage(img, ax, ay, av, av);
-                else { g.fillStyle = '#f97316'; g.fillRect(ax, ay, av, av); g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 ' + av * 0.5 + 'px system-ui, sans-serif'; g.fillText(o.initial || '?', ax + av / 2, ay + av / 2 + av * 0.03); }
+                else { g.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--c-primary').trim() || '#f97316'; g.fillRect(ax, ay, av, av); g.fillStyle = '#ffffff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '700 ' + av * 0.5 + 'px system-ui, sans-serif'; g.fillText(o.initial || '?', ax + av / 2, ay + av / 2 + av * 0.03); }
                 g.restore();
                 const tx = ax + av + gap;
                 g.textAlign = 'left'; g.textBaseline = 'top';

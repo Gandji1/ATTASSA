@@ -36,6 +36,20 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2026-12-30 (3) — Bandes du téléphone neutres, orange plus jamais figé
+
+Demande du propriétaire : la couleur de l'en-tête ne doit pas couvrir la bande de l'heure, ni le bas ; haut et bas
+identiques (blanc en clair, noir en sombre) ; l'orange ne doit pas rester quand on a choisi une autre couleur.
+- `meta theme-color` neutre (serveur, `app.js`, `partials/theme-precoce` pour les pages sans compte), manifeste blanc.
+  Sur un site vérifié, la couleur de la page l'emporte sur celle de l'application Android : pas de nouvel APK nécessaire.
+- Variables `--c-bar`, `--c-grad-a/b`, `--c-primary-rgb` par thème ; bandes CSS si la page passe sous les barres
+  (`env(safe-area-inset-*)`). Thèmes sombres : `--c-primary-l/xl` définis (les annonces gardaient un fond orangé).
+- L'orange reste là où c'est un code couleur (catégorie Marketplace, courbes, camps d'un match, avatars) et sur le logo.
+- Sources Android à jour (barre blanche) : prise en compte à la prochaine version de l'application ; d'ici là l'écran de
+  démarrage garde la bande orange une seconde.
+- À vérifier sur un vrai téléphone, surtout en thème sombre avec la barre à trois boutons (sa couleur vient de
+  l'application installée, blanche).
+
 ### 2026-12-30 (2) — Bienvenue, meilleur membre de la semaine, message à tous, export Excel / PDF
 
 Demandes du propriétaire : message automatique aux nouveaux inscrits ; meilleur membre publié par le système chaque

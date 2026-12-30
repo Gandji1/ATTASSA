@@ -14,7 +14,7 @@
 <div class="max-w-2xl mx-auto px-3 sm:px-4 py-4 space-y-4">
 
     {{-- Invitation --}}
-    <section class="card overflow-hidden" style="background:linear-gradient(135deg,#FB923C,var(--c-primary),#E11D48);color:#fff;border:0">
+    <section class="card overflow-hidden" style="background:linear-gradient(135deg,var(--c-grad-a),var(--c-primary),var(--c-grad-b));color:#fff;border:0">
         <div class="p-5 sm:p-6">
             <h1 class="text-xl sm:text-2xl font-extrabold leading-tight">{{ __('Bienvenue sur') }} {{ config('app.name') }}</h1>
             <p class="text-sm opacity-95 mt-1">{{ __('Parcourez librement ce que la communauté partage. Créez un compte gratuit pour aimer, commenter, publier, vendre et discuter.') }}</p>

@@ -61,6 +61,6 @@ return [
         'macos'   => (bool) env('INSTALLERS_MACOS_SIGNED', false),
     ],
 
-    'theme_color'      => '#F97316',
+    'theme_color'      => '#FFFFFF',   // barre du téléphone : neutre, jamais la couleur d'un thème
     'background_color' => '#FFFFFF',
 ];

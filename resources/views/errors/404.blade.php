@@ -9,7 +9,7 @@
         body{min-height:100vh;display:flex;align-items:center;justify-content:center;background:var(--color-bg,#F0F2F5)}
         .error-icon{font-size:6rem;animation:float 3s ease-in-out infinite}
         @keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-12px)}}
-        .gradient-text{background:linear-gradient(135deg,var(--color-primary,#F97316),var(--color-accent,#1877F2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+        .gradient-text{background:linear-gradient(135deg,var(--c-primary,#F97316),var(--color-accent,#1877F2));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
     </style>
 </head>
 <body>
@@ -31,7 +31,7 @@
         </button>
     </div>
     <div class="mt-10 text-sm" style="color:var(--color-muted,#65676B)">
-        <a href="/" style="color:var(--color-primary,#F97316);font-weight:600">{{ __('attasa') }}</a>
+        <a href="/" style="color:var(--c-primary,#F97316);font-weight:600">{{ __('attasa') }}</a>
     </div>
 </div>
 </body>

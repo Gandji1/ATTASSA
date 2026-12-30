@@ -41,7 +41,7 @@
     {{-- À traiter --}}
     <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2 mb-5" data-admin-tasks>
         @foreach($tasks as [$ico, $label, $count, $url])
-        <a href="{{ $url }}" class="card px-3 py-2 flex items-center gap-2 hover:shadow-card-hover transition {{ $count ? 'ring-2 ring-orange-300' : '' }}">
+        <a href="{{ $url }}" class="card px-3 py-2 flex items-center gap-2 hover:shadow-card-hover transition {{ $count ? 'ring-2 ring-primary' : '' }}">
             <span class="text-primary"><x-icon :name="$ico" class="w-6 h-6" /></span>
             <span class="min-w-0"><span class="block text-xl font-black leading-none {{ $count ? 'text-primary' : 'text-muted' }}">{{ $count }}</span><span class="block text-[11px] text-muted truncate">{{ $label }}</span></span>
         </a>
