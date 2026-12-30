@@ -45,6 +45,11 @@ vérifier la première sauvegarde nocturne `db:backup`.
 - Profil du titulaire : compteurs en cadres, carte « Mes revenus d'abonnés » (**non actif** = virtuel à valider,
   **actif** = versé), conditions avec barres, visionnage total, puis carte « Mes statistiques ». Cadres partagés avec
   l'espace créateur : `resources/views/creator/_tuiles_abonnes.blade.php`.
+- **Déployé** : commit `295732d` sur web, queue, scheduler (running:healthy, CI verte, migration appliquée).
+  1 143 essais, 1 ignoré.
+
+**Reste**
+- Essai des lives sur un vrai téléphone (retour du son chez l'animateur, iPhone et Android).
 
 ## 2026-12-30 (4) — Gains d'abonnés virtuels puis validés ; lives : fond visible caméra coupée, retour son de l'animateur
 
