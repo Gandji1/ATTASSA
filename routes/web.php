@@ -393,6 +393,7 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::post('/live/{live}/start', [LiveController::class, 'start'])->name('lives.start');
     Route::post('/live/{live}/token', [LiveController::class, 'token'])->middleware('throttle:calls')->name('lives.token');
     Route::post('/live/{live}/leave', [LiveController::class, 'leave'])->name('lives.leave');
+    Route::post('/live/{live}/incident', [LiveController::class, 'incident'])->middleware('throttle:10,1')->name('lives.incident');
     Route::post('/live/{live}/guest/accept', [LiveController::class, 'acceptGuest'])->name('lives.guest.accept');
     Route::post('/live/{live}/guest/decline', [LiveController::class, 'declineGuest'])->name('lives.guest.decline');
     Route::get('/live/invitations', [LiveController::class, 'invitations'])->middleware('throttle:live-snapshot')->name('lives.invitations');

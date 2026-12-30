@@ -78,7 +78,7 @@ export class FilteredCamera {
         this.stream = null; this.out = null; this._watch = null; this._vfc = null; this._stopped = false; this._lastDraw = 0;
         this.backdrop = null;          // { el, mode: 'derriere' | 'petit' | 'plein' } : image ou vidéo du studio
         this.noPerson = false;         // caméra « coupée » : la personne n'est plus dessinée, seul le fond du studio part
-        this.cutout = null; this._cutting = 0;
+        this.cutout = null;
         this.canvas = document.createElement('canvas');
         this.canvas.width = width; this.canvas.height = height;
         this.ctx = this.canvas.getContext('2d', { alpha: false });
@@ -257,6 +257,8 @@ export class FilteredCamera {
 
     // ── arrière-plan (studio) ───────────────────────────────────────
     setBackdrop(backdrop) {
+        // Un masque ancien ne correspond plus à la personne : on en attend un neuf
+        if (this.cutout && backdrop?.mode !== this.backdrop?.mode) this.cutout.ready = false;
         this.backdrop = backdrop;
         if (!this._stopped) this.draw();
     }
@@ -264,14 +266,35 @@ export class FilteredCamera {
     /** Prépare le détourage (quelques Mo la première fois). Rejette si l'appareil ne sait pas le faire. */
     async prepareCutout() {
         if (this.cutout) return;
-        const mask = await loadCutout();
+        const segment = await loadCutout();
         const canvas = (w, h, alpha) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d', { alpha })]; };
-        const [frame, frameCtx] = canvas(this.w, this.h, false);      // l'image de la caméra analysée (gardée jusqu'au résultat)
-        const [small, smallCtx] = canvas(this.w / 2, this.h / 2, false);
+        // Image analysée et masque : au tiers de la taille. Le calcul est plus léger et l'agrandissement adoucit le bord.
+        const [small, smallCtx] = canvas(Math.round(this.w / 3), Math.round(this.h / 3), false);
+        const [mask, maskCtx] = canvas(small.width, small.height, true);
         const [person, personCtx] = canvas(this.w, this.h, true);     // la personne seule
-        this.cutout = { mask, frame, frameCtx, small, smallCtx, person, personCtx };
+        smallCtx.setTransform(small.width / this.w, 0, 0, small.height / this.h, 0, 0);
+        this.cutout = { segment, small, smallCtx, mask, maskCtx, person, personCtx, ready: false, busy: 0, next: 0 };
         // Premier passage à vide : s'il échoue (carte graphique refusée…), on le saura tout de suite
-        await mask(small);
+        await segment(small);
+    }
+
+    /**
+     * Nouveau découpage, au rythme que l'appareil supporte : après chaque calcul on lui laisse au moins autant de temps
+     * pour dessiner. L'image, elle, ne l'attend jamais : la caméra reste à sa cadence.
+     */
+    refreshMask(c) {
+        const t = performance.now();
+        if ((c.busy && t - c.busy < 3000) || t < c.next) return;
+        c.busy = t;
+        this.drawMain(c.smallCtx);
+        c.segment(c.small).then((result) => {
+            const end = performance.now();
+            c.busy = 0; c.next = end + Math.max(33, end - t);
+            if (this._stopped || !result) return;
+            c.maskCtx.globalCompositeOperation = 'copy';
+            c.maskCtx.drawImage(result, 0, 0, c.mask.width, c.mask.height);
+            c.ready = true;
+        }).catch((e) => { c.busy = 0; this.cutout = null; this.onCutoutError?.(e); });
     }
 
     /** Photo ou vidéo du studio : « cover » derrière la personne, « contain » (rien de coupé) quand elle est montrée. */
@@ -294,26 +317,18 @@ export class FilteredCamera {
             return;
         }
         const c = this.cutout;
-        if (!c) { this.drawMain(this.ctx); this.drawInset(); return; }   // le détourage se prépare : la caméra reste visible
-        if (this._cutting && performance.now() - this._cutting < 3000) return;   // le précédent n'est pas fini
-        this._cutting = performance.now();
-        this.drawMain(c.frameCtx);
-        c.smallCtx.drawImage(c.frame, 0, 0, c.small.width, c.small.height);
-        c.mask(c.small).then((mask) => {
-            this._cutting = 0;
-            if (this._stopped || this.noPerson || this.backdrop?.mode !== 'derriere' || !mask) return;
-            const p = c.personCtx;
-            p.clearRect(0, 0, this.w, this.h);
-            p.filter = 'blur(3px)';           // bord adouci (ignoré là où le navigateur ne sait pas)
-            p.drawImage(mask, 0, 0, this.w, this.h);
-            p.filter = 'none';
-            p.globalCompositeOperation = 'source-in';
-            p.drawImage(c.frame, 0, 0);
-            p.globalCompositeOperation = 'source-over';
-            this.drawMedia('cover');
-            this.ctx.drawImage(c.person, 0, 0);
-            this.drawInset();
-        }).catch((e) => { this._cutting = 0; this.cutout = null; this.onCutoutError?.(e); });
+        if (c) this.refreshMask(c);
+        if (!c?.ready) { this.drawMain(this.ctx); this.drawInset(); return; }   // le détourage se prépare : la caméra reste visible
+        // L'image actuelle de la personne, découpée avec le dernier masque connu, posée sur le fond
+        const p = c.personCtx;
+        p.globalCompositeOperation = 'copy';
+        p.drawImage(c.mask, 0, 0, this.w, this.h);
+        p.globalCompositeOperation = 'source-in';
+        this.drawMain(p);
+        p.globalCompositeOperation = 'source-over';
+        this.drawMedia('cover');
+        this.ctx.drawImage(c.person, 0, 0);
+        this.drawInset();
     }
 
     /** Dessine une vidéo recadrée « cover » dans le rectangle (x, y, rw, rh), éventuellement en miroir. */

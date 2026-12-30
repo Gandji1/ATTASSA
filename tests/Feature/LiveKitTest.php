@@ -215,6 +215,34 @@ class LiveKitTest extends TestCase
         $this->assertSame(2, $live->peak_viewers);
     }
 
+    /** Une reconnexion n'est pas une nouvelle arrivée ; une coupure signalée laisse une ligne dans les journaux, sans donnée personnelle. */
+    public function test_reconnexion_non_reannoncee_et_coupure_journalisee(): void
+    {
+        Event::fake([LiveStateChanged::class, \App\Events\LiveSignal::class]);
+        [$hote, $fan] = User::factory()->count(2)->create();
+        $live = $this->live($hote);
+        $arrivees = fn () => Event::dispatched(\App\Events\LiveSignal::class, fn ($e) => $e->type === 'joined')->count();
+
+        $this->actingAs($fan)->postJson("/live/{$live->id}/token")->assertOk();
+        $this->travel(2)->seconds();
+        $this->actingAs($fan)->postJson("/live/{$live->id}/leave")->assertOk();
+        $this->travel(2)->seconds();
+        $this->actingAs($fan)->postJson("/live/{$live->id}/token")->assertOk();
+        $this->assertSame(1, $arrivees());
+
+        $journal = tempnam(sys_get_temp_dir(), 'live');
+        $avant = ini_set('error_log', $journal);
+        try {
+            $this->actingAs($fan)->withHeader('User-Agent', 'Mozilla/5.0 (Linux; Android 10) Chrome/119.0 Mobile')
+                ->postJson("/live/{$live->id}/incident", ['type' => 'coupure', 'reason' => 3, 'ms' => 45000])->assertNoContent();
+            $this->postJson("/live/{$live->id}/incident", ['type' => 'autre', 'ms' => 1])->assertStatus(422);
+        } finally {
+            ini_set('error_log', (string) $avant);
+        }
+        $this->assertStringContainsString("[live] coupure live={$live->id} membre={$fan->id} motif=3 duree=45.0s navigateur=Chrome/119 Android", file_get_contents($journal));
+        unlink($journal);
+    }
+
     public function test_fin_du_live_ferme_la_salle_et_les_spectateurs(): void
     {
         Http::fake(['lk.test/*' => Http::response([], 200)]);

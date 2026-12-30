@@ -8,7 +8,7 @@ import { LiveCompositor, LiveMixer } from './live-compositor.js';
 import { FILTERS, PUBLISH_VIDEO, publishOptions, cameraPipelineSupported, filtersSupported, FilteredCamera, videoSnapshot } from './live-camera.js';
 import { micCapture, SoundDesk, MicVolume } from './live-sound';
 import { LiveMedia, mediaKind } from './live-media';
-import { liveLink, COUPURE } from './live-link';
+import { liveLink, watchReception, COUPURE } from './live-link';
 
 const REACTION_EMOJI = { like: '👍', love: '❤️', haha: '😂', wow: '😮', sad: '😢', angry: '😡' };
 
@@ -174,6 +174,11 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
                 heal: () => this.heal(),
                 onState: (v) => { this.recovering = v; },
             }));
+            // Invité ou spectateur connecté mais qui ne reçoit plus rien : on rejoint. Jamais l'animateur, ce serait couper tout le monde.
+            this._watch = watchReception({
+                room: () => (!this.isHost && this.status === 'live' ? this.room : null),
+                onStall: () => { this.noteCut('fige'); this.reconnect(); },
+            });
             window.addEventListener('pageshow', () => { this._leaving = false; });
             window.addEventListener('pagehide', () => {
                 this._leaving = true;
@@ -188,7 +193,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             if (this.status === 'live' && this.ready) await this.connect();
         },
 
-        destroy() { this._link?.stop(); clearInterval(this._poll); clearInterval(this._tick); clearInterval(this._meter); this.cam?.stop(); this.media?.close(); this._desk?.close(); },
+        destroy() { this._watch?.(); this._link?.stop(); clearInterval(this._poll); clearInterval(this._tick); clearInterval(this._meter); this.cam?.stop(); this.media?.close(); this._desk?.close(); },
 
         // ═════════════════════ état serveur ═════════════════════
         applySnapshot(s) {
@@ -704,6 +709,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
                 room.on('connectionQualityChanged', (q, p) => { if (p.isLocal) this.networkQuality(q); });
                 room.on('disconnected', (reason) => this.roomLost(room, reason));
                 this._link?.awake();
+                this.reportCut();
                 if (data.role !== 'viewer') await this.startPublishing();
             } catch (e) { this.error = lkErrorMessage(e); await this.disconnect(); this._link?.retry(); }
         },
@@ -711,10 +717,17 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
         roomLost(room, reason) {
             if (this.room !== room) return;          // c'est nous qui avons quitté
             if (reason === COUPURE.FINI) return;     // live terminé : annoncé par ailleurs
+            if (reason !== COUPURE.DOUBLON && reason !== COUPURE.RETIRE) this.noteCut('coupure', reason);
             this.disconnect().then(() => {
                 if (reason === COUPURE.DOUBLON) { this.elsewhere = true; return; }
                 if (reason !== COUPURE.RETIRE) this._link?.retry();
             });
+        },
+        /** Note le début d'une coupure ; elle est signalée au serveur une fois revenu, avec sa durée. */
+        noteCut(type, reason) { this._cut ||= { type, reason: reason ?? null, at: Date.now() }; },
+        reportCut() {
+            const c = this._cut; if (!c) return; this._cut = null;
+            postJson(`/live/${this.id}/incident`, { type: c.type, reason: c.reason, ms: Date.now() - c.at }).catch(() => {});
         },
         /** « Reprendre ici » : le live avait été ouvert sur un autre appareil. */
         takeBack() { this.elsewhere = false; this.reconnect(); },
@@ -1344,9 +1357,13 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
                 reconnect: async () => { await this.disconnect(); await this.connect(); },
                 onState: (v) => { this.recovering = v; },
             }));
+            this._watch = watchReception({
+                room: () => (this.status === 'live' ? this.room : null),
+                onStall: async () => { await this.disconnect(); await this.connect(); },
+            });
             if (this.status === 'live' && this.ready) await this.connect();
         },
-        destroy() { this._link?.stop(); clearInterval(this._poll); this.disconnect(); },
+        destroy() { this._watch?.(); this._link?.stop(); clearInterval(this._poll); this.disconnect(); },
         fmt(n) { n = Number(n) || 0; if (n >= 1e6) return (n / 1e6).toFixed(1).replace('.0', '') + ' M'; if (n >= 1e4) return (n / 1e3).toFixed(1).replace('.0', '') + ' k'; return n.toLocaleString('fr-FR'); },
         scrollChat() { const c = this.$refs.chat; if (c) c.scrollTop = c.scrollHeight; },
 

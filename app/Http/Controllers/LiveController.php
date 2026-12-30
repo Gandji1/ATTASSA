@@ -237,15 +237,33 @@ class LiveController extends Controller
         return response()->json(['ok' => true]);
     }
 
+    /**
+     * Une coupure vécue par un participant, signalée après son retour : une ligne « [live] » dans les journaux du serveur
+     * (durée, motif, navigateur) pour comprendre ensuite ce qui s'est passé. Aucune adresse ni donnée personnelle.
+     */
+    public function incident(Request $request, Live $live) {
+        $data = $request->validate(['type' => 'required|in:coupure,fige', 'reason' => 'nullable|integer|min:0|max:99', 'ms' => 'required|integer|min:0|max:3600000']);
+        abort_unless($live->canBeWatchedBy(Auth::user()), 403);
+        preg_match('~(SamsungBrowser|EdgA?|OPR|Firefox|CriOS|Chrome|Version)/(\d+)~', (string) $request->userAgent(), $nav);
+        // « Linux; Android » : Android doit être reconnu avant Linux
+        $systeme = collect(['Android', 'iPhone', 'iPad', 'Windows', 'Macintosh', 'Linux'])->first(fn ($s) => str_contains((string) $request->userAgent(), $s), '?');
+        error_log(sprintf('[live] %s live=%d membre=%d motif=%s duree=%.1fs navigateur=%s/%s %s',
+            $data['type'], $live->id, Auth::id(), $data['reason'] ?? '-', $data['ms'] / 1000, $nav[1] ?? '?', $nav[2] ?? '?', $systeme));
+        return response()->noContent();
+    }
+
     public function closeViewer(int $liveId, int $userId): void {
         LiveViewer::where('live_id', $liveId)->where('user_id', $userId)->whereNull('left_at')->update(['left_at' => now()]);
     }
 
     private function trackViewer(Live $live, User $me): void {
-        DB::transaction(function () use ($live, $me) {
+        $retour = false;
+        DB::transaction(function () use ($live, $me, &$retour) {
             $open = LiveViewer::where('live_id', $live->id)->where('user_id', $me->id)->whereNull('left_at')->exists();
             if ($open) return;
             $deja = LiveViewer::where('live_id', $live->id)->where('user_id', $me->id)->exists();
+            // Reconnexion, ou montée sur scène : la personne n'a pas vraiment quitté le live, on ne la réannonce pas
+            $retour = LiveViewer::where('live_id', $live->id)->where('user_id', $me->id)->where('left_at', '>=', now()->subMinutes(3))->exists();
             LiveViewer::create(['live_id' => $live->id, 'user_id' => $me->id, 'joined_at' => now()]);
             if (! $deja) {
                 $live->increment('total_viewers');
@@ -253,7 +271,7 @@ class LiveController extends Controller
             $now = $live->viewers()->whereNull('left_at')->count();
             Live::whereKey($live->id)->where('peak_viewers', '<', $now)->update(['peak_viewers' => $now]);
         });
-        $this->signalAudience($live, $me);
+        $this->signalAudience($live, $retour ? null : $me);
     }
 
     /** Compteur d'audience + « X a rejoint » (au plus un signal par seconde et par live, pour ne pas inonder le canal). */
