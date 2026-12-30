@@ -36,6 +36,14 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2026-12-30 (8) — Guide de présentation en PDF (aucun changement de l'application)
+
+- Remis au propriétaire : un guide PDF en français (fonctions, mode d'emploi, scripts vidéo, captures faites sur une base
+  de démonstration avec des dessins originaux). Le document n'est **pas** dans le dépôt ; rien à déployer.
+- En vérifiant le code : l'inscription demande le **numéro de téléphone**, pas d'adresse e-mail.
+- Reste : avant de promouvoir recharge et retrait, faire un petit essai réel (clés dans Administration → Passerelles de
+  paiement). Confirmer sur un vrai téléphone que l'image du Studio s'affiche en live (voir l'entrée 7).
+
 ### 2026-12-30 (7) — Lives : image noire après le choix d'un fichier dans le Studio (corrigé)
 
 **Signalé** : en chargeant une photo ou une vidéo, écran noir chez l'animateur, seul le son passe ; rallumer la caméra ne change rien.
