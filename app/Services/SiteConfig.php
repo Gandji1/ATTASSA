@@ -9,10 +9,19 @@ use App\Models\Setting;
  * Les valeurs de .env / config/monetization.php sont les valeurs PAR DÉFAUT ; un réglage enregistré les remplace aussitôt
  * (appliqué au démarrage de chaque requête et avant chaque tâche de file d'attente), comme FinanceRates.
  * Les taux de commission, frais de retrait et tarifs publicitaires restent dans Administration → Finances (FinanceRates).
+ * Les montants des créateurs (SHARED) se règlent aux deux endroits : une seule valeur, enregistrée par FinanceRates.
  */
 class SiteConfig
 {
     public const KEY = 'site.config';
+
+    /** Réglages aussi présents dans Finances : clé ici → clé de FinanceRates, seul endroit où ils sont enregistrés. */
+    public const SHARED = [
+        'creator_rate_follower' => 'creator_rate_follower',
+        'creator_follower_min'  => 'creator_follower_min',
+        'creator_watch_minutes' => 'creator_watch_minutes',
+        'creator_rate'          => 'creator_rate_1000_views',
+    ];
 
     /**
      * clé → section, libellé, aide, type (int|float|bool), chemin de config, min, max, unité, pas.
@@ -34,7 +43,10 @@ class SiteConfig
         'marketplace_min_amount' => ['marketplace', 'Paiement sécurisé : montant minimum', 'En dessous, l\'achat sécurisé n\'est pas proposé.', 'int', 'monetization.marketplace.min_amount', 100, 1000000, 'XOF', 50],
         'marketplace_delivery_days' => ['marketplace', 'Délai de remise de l\'article', 'Au-delà, l\'acheteur peut être remboursé.', 'int', 'monetization.marketplace.delivery_deadline_days', 1, 60, 'jours', 1],
         // Créateurs
-        'creator_rate'  => ['creators', 'Rémunération des vues', 'Montant versé aux créateurs éligibles pour 1 000 vues.', 'float', 'monetization.creator.rate_per_1000_views', 1, 100000, 'XOF', 1],
+        'creator_rate_follower' => ['creators', 'Gain par abonné', 'Affiché en virtuel à chaque membre, versé après votre validation. Même réglage que dans Finances.', 'float', 'monetization.creator.rate_per_follower', 0, 10000, 'XOF', 1],
+        'creator_follower_min'  => ['creators', 'Gain d\'abonnés : abonnés requis', 'Nombre d\'abonnés à atteindre pour pouvoir demander son argent.', 'int', 'monetization.creator.follower_min', 1, 10000000, 'abonnés', 100],
+        'creator_watch_minutes' => ['creators', 'Gain d\'abonnés : visionnage éligible requis', 'Minutes regardées par des membres inscrits, à atteindre pour pouvoir demander son argent.', 'int', 'monetization.creator.follower_min_minutes', 0, 10000000, 'minutes', 100],
+        'creator_rate'  => ['creators', 'Rémunération des vues', 'Montant versé aux créateurs éligibles pour 1 000 vues.', 'float', 'monetization.creator.rate_per_1000_views', 0, 100000, 'XOF', 1],
         'creator_min_followers' => ['creators', 'Programme créateur : abonnés requis', 'Nombre minimum d\'abonnés pour être éligible.', 'int', 'monetization.creator.min_followers', 0, 1000000, 'abonnés', 100],
         'creator_min_views' => ['creators', 'Programme créateur : vues requises (60 jours)', 'Nombre minimum de vues sur les 60 derniers jours.', 'int', 'monetization.creator.min_views_60_days', 0, 10000000, 'vues', 500],
         // Publicité dans les vidéos et boost
@@ -59,7 +71,7 @@ class SiteConfig
     {
         if (self::$defaults === null) {
             $d = [];
-            foreach (self::CATALOG as $k => $def) $d[$k] = self::cast($def[3], config($def[4]));
+            foreach (self::CATALOG as $k => $def) $d[$k] = self::cast($def[3], isset(self::SHARED[$k]) ? FinanceRates::defaults()[self::SHARED[$k]] : config($def[4]));
             self::$defaults = $d;
         }
         return self::$defaults;
@@ -69,14 +81,17 @@ class SiteConfig
     public static function current(): array
     {
         $saved = Setting::get(self::KEY);
-        return array_replace(self::defaults(), is_array($saved) ? array_intersect_key($saved, self::defaults()) : []);
+        $values = array_replace(self::defaults(), is_array($saved) ? array_diff_key(array_intersect_key($saved, self::defaults()), self::SHARED) : []);
+        $finance = FinanceRates::current();
+        foreach (self::SHARED as $k => $f) $values[$k] = self::cast(self::CATALOG[$k][3], $finance[$f]);
+        return $values;
     }
 
     public static function apply(): void
     {
         try {
             self::defaults();                       // mémorise les valeurs par défaut AVANT de les remplacer
-            foreach (self::current() as $k => $v) config([self::CATALOG[$k][4] => self::cast(self::CATALOG[$k][3], $v)]);
+            foreach (array_diff_key(self::current(), self::SHARED) as $k => $v) config([self::CATALOG[$k][4] => self::cast(self::CATALOG[$k][3], $v)]);
             if ($name = trim((string) Setting::get('site_name', ''))) config(['app.name' => $name]);
         } catch (\Throwable $e) {
             // Base indisponible au démarrage (migrations en cours, build) : valeurs par défaut.
@@ -87,14 +102,21 @@ class SiteConfig
     public static function save(array $values): void
     {
         $defaults = self::defaults();
-        $diff = [];
+        $current = self::current();
+        $diff = $finance = [];
         foreach ($values as $k => $v) {
             if (! isset(self::CATALOG[$k])) continue;
+            if (isset(self::SHARED[$k])) {
+                $v = self::cast(self::CATALOG[$k][3], $v);
+                if ($v !== $current[$k]) $finance[self::SHARED[$k]] = $v;
+                continue;
+            }
             $v = self::cast(self::CATALOG[$k][3], $v);
             if ($v !== $defaults[$k]) $diff[$k] = $v;
         }
         $row = Setting::firstOrNew(['key' => self::KEY]);
         $row->fill(['value' => json_encode($diff), 'type' => 'json', 'group' => 'config', 'label' => 'Réglages d\'exploitation'])->save();
+        if ($finance) { FinanceRates::save($finance); FinanceRates::apply(); }
     }
 
     public static function rules(): array

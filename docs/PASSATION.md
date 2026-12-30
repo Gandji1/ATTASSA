@@ -36,7 +36,17 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
-### 2026-12-30 (4) — Gains d'abonnés virtuels puis validés ; lives : fond visible caméra coupée, retour son de l'animateur
+### 2026-12-30 (5) — Réglage des gains d'abonnés dans Paramètres ; profil en petits cadres
+
+**Fait**
+- Administration → Paramètres → **Programme créateur** : gain par abonné, abonnés requis, visionnage éligible requis,
+  gain pour 1 000 vues. Ce sont les mêmes valeurs que dans Finances, enregistrées une seule fois (`SiteConfig::SHARED`
+  → `FinanceRates`). Migration `2026_12_30_000002` : reporte dans Finances un ancien `creator_rate` saisi dans Paramètres.
+- Profil du titulaire : compteurs en cadres, carte « Mes revenus d'abonnés » (**non actif** = virtuel à valider,
+  **actif** = versé), conditions avec barres, visionnage total, puis carte « Mes statistiques ». Cadres partagés avec
+  l'espace créateur : `resources/views/creator/_tuiles_abonnes.blade.php`.
+
+## 2026-12-30 (4) — Gains d'abonnés virtuels puis validés ; lives : fond visible caméra coupée, retour son de l'animateur
 
 **Rémunération par abonné** (demande du propriétaire) :
 - Tout membre voit, sur `/creator` et sur son profil, ce que ses abonnés lui rapportent en **virtuel** (hors portefeuille,

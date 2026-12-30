@@ -60,6 +60,25 @@ class AdminParametresTest extends TestCase
         $this->assertSame('1000', Setting::where('key', 'max_video_size_mb')->value('value'));
     }
 
+    /** Les montants des créateurs : réglables dans Paramètres comme dans Finances, une seule valeur enregistrée. */
+    public function test_le_gain_par_abonne_se_regle_dans_les_parametres(): void
+    {
+        $admin = $this->admin();
+        $this->actingAs($admin)->get('/admin/settings')->assertOk()->assertSee('Gain par abonné', false)->assertSee('name="config[creator_rate_follower]" value="2"', false);
+        $this->actingAs($admin)->putJson('/admin/settings', ['config' => ['creator_rate_follower' => 3, 'creator_rate' => 150]])->assertOk();
+
+        $finance = \App\Services\FinanceRates::current();
+        $this->assertEquals([3, 150], [$finance['creator_rate_follower'], $finance['creator_rate_1000_views']]);
+        $this->assertSame(3.0, config('monetization.creator.rate_per_follower'));
+
+        // Un changement fait ensuite dans Finances n'est pas écrasé par les Paramètres
+        \App\Services\FinanceRates::save(['creator_rate_follower' => 5, 'creator_rate_1000_views' => 200]);
+        \App\Services\FinanceRates::apply();
+        SiteConfig::apply();
+        $this->assertSame([5.0, 200.0], [config('monetization.creator.rate_per_follower'), config('monetization.creator.rate_per_1000_views')]);
+        $this->assertSame(5.0, SiteConfig::current()['creator_rate_follower']);
+    }
+
     public function test_maintenance_message_et_equipe(): void
     {
         $admin = $this->admin();

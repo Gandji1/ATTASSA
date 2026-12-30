@@ -14,7 +14,7 @@
         @endif
     </div>
 
-    @include('creator._abonnes', ['earnings_followers' => $earnings['followers']])
+    @include('creator._abonnes')
 
     @if($program && $program->status === 'active')
     {{-- Statistiques revenus --}}

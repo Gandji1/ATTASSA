@@ -33,52 +33,23 @@
                     @if($profile->is_verified)<span class="text-accent text-xl">✓</span>@endif
                 </h1>
                 @if($profile->bio)<p class="text-muted text-sm mt-1">{{ $profile->bio }}</p>@endif
-                {{-- Abonnés, abonnements, amis : les trois chiffres du compte --}}
+                {{-- Abonnés, abonnements, amis : les trois chiffres du compte, chacun dans son cadre --}}
                 @php $ident = $profile->username ?? $profile->id; @endphp
-                <p class="text-sm mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <a href="{{ route('profile.followers', $ident) }}" class="hover:underline">
-                        <b data-followers-count="{{ $profile->id }}">{{ $followers_count }}</b>
-                        <span class="text-muted">abonné{{ $followers_count > 1 ? 's' : '' }}</span>
+                <div class="grid grid-cols-3 gap-2 mt-3 text-center max-w-sm">
+                    <a href="{{ route('profile.followers', $ident) }}" class="border rounded-2xl px-2 py-2 hover:bg-hover transition" style="border-color:var(--c-border)">
+                        <b class="block text-lg leading-tight" data-followers-count="{{ $profile->id }}">{{ $followers_count }}</b>
+                        <span class="text-xs text-muted">{{ __($followers_count > 1 ? 'abonnés' : 'abonné') }}</span>
                     </a>
-                    <a href="{{ route('profile.following', $ident) }}" class="hover:underline">
-                        <b>{{ $following_count }}</b> <span class="text-muted">abonnement{{ $following_count > 1 ? 's' : '' }}</span>
+                    <a href="{{ route('profile.following', $ident) }}" class="border rounded-2xl px-2 py-2 hover:bg-hover transition" style="border-color:var(--c-border)">
+                        <b class="block text-lg leading-tight">{{ $following_count }}</b>
+                        <span class="text-xs text-muted">{{ __($following_count > 1 ? 'abonnements' : 'abonnement') }}</span>
                     </a>
-                    <a href="{{ route('profile.friends', $ident) }}" class="hover:underline">
-                        <b>{{ $friends_count ?? 0 }}</b> <span class="text-muted">ami{{ ($friends_count ?? 0) > 1 ? 's' : '' }}</span>
-                    </a>
-                    @if($mutual_friends->count())<span class="text-muted">· {{ $mutual_friends->count() }} ami{{ $mutual_friends->count()>1?'s':'' }} en commun</span>@endif
-                </p>
-                {{-- Statistiques de tous ses contenus : visibles par le titulaire du compte seulement --}}
-                @if(auth()->id() === $profile->id)
-                @php $t = app(\App\Services\WatchTimeService::class)->totals($profile->id); $nb = fn ($v) => number_format($v, 0, ',', ' '); @endphp
-                <div class="mt-3 text-sm" data-profile-stats>
-                    <div class="grid sm:grid-cols-2 gap-2">
-                        <div class="border rounded-xl px-3 py-2" style="border-color:var(--c-border)">
-                            <div class="font-bold">{{ __('Vidéos, reels et lives republiés') }}</div>
-                            <div><b class="text-lg">{{ $nb($t['video_minutes']) }}</b> <span class="text-muted">{{ __('minutes de visionnage') }}</span></div>
-                            <div><b class="text-lg">{{ $nb($t['video_views']) }}</b> <span class="text-muted">{{ __('vues') }}</span></div>
-                        </div>
-                        <div class="border rounded-xl px-3 py-2" style="border-color:var(--c-border)">
-                            <div class="font-bold">{{ __('Audios') }}</div>
-                            <div><b class="text-lg">{{ $nb($t['audio_minutes']) }}</b> <span class="text-muted">{{ __('minutes d\'écoute') }}</span></div>
-                            <div><b class="text-lg">{{ $nb($t['audio_plays']) }}</b> <span class="text-muted">{{ __('écoutes') }}</span></div>
-                            <div><b class="text-lg">{{ $nb($t['audio_views']) }}</b> <span class="text-muted">{{ __('vues') }}</span></div>
-                        </div>
-                    </div>
-                    <p class="text-xs text-muted mt-1">
-                        {{ __('Vos propres lectures ne sont jamais comptées.') }}
-                        @if($t['since']) {{ __('Les durées et les écoutes sont mesurées depuis le :date ; les vues, depuis toujours.', ['date' => $t['since']]) }} @endif
-                        <a href="{{ route('creator.dashboard') }}" class="text-primary font-semibold">{{ __('Mon espace créateur') }}</a>
-                    </p>
-                    {{-- Ce que rapportent les abonnés : virtuel tant que ce n'est pas validé --}}
-                    @php $g = app(\App\Services\CreatorEarningsService::class)->followerProgress($profile->id, $profile->followers()->count()); @endphp
-                    <a href="{{ route('creator.dashboard') }}#abonnes" class="block border rounded-xl px-3 py-2 mt-2" style="border-color:var(--c-border)" data-profile-gains>
-                        <div class="font-bold">{{ __('Ce que vos abonnés vous rapportent') }}</div>
-                        <div><b class="text-lg text-primary">{{ $nb($g['pending_amount']) }} XOF</b> <span class="text-muted">{{ __('en virtuel, à valider') }}</span></div>
-                        <div class="text-xs text-muted">{{ __('Abonnés') }} : {{ $nb($g['followers']) }} / {{ $nb($g['min_followers']) }} · {{ __('Visionnage total') }} : {{ $nb($g['total_minutes']) }} {{ __('min') }} · {{ __('Visionnage éligible') }} : {{ $nb($g['minutes']) }} / {{ $nb($g['min_minutes']) }} {{ __('min') }}</div>
+                    <a href="{{ route('profile.friends', $ident) }}" class="border rounded-2xl px-2 py-2 hover:bg-hover transition" style="border-color:var(--c-border)">
+                        <b class="block text-lg leading-tight">{{ $friends_count ?? 0 }}</b>
+                        <span class="text-xs text-muted">{{ __(($friends_count ?? 0) > 1 ? 'amis' : 'ami') }}</span>
                     </a>
                 </div>
-                @endif
+                @if($mutual_friends->count())<p class="text-sm text-muted mt-2">{{ $mutual_friends->count() }} ami{{ $mutual_friends->count()>1?'s':'' }} en commun</p>@endif
                 {{-- Avatars amis communs --}}
                 @if(isset($mutual_friends) && $mutual_friends->count())
                 <div class="flex -space-x-2 mt-2">
@@ -124,6 +95,46 @@
 
         @include('profile._tabs')
     </div>
+
+    {{-- Revenus et statistiques : visibles par le titulaire du compte seulement --}}
+    @if(auth()->id() === $profile->id)
+    @php
+        $t = app(\App\Services\WatchTimeService::class)->totals($profile->id);
+        $g = app(\App\Services\CreatorEarningsService::class)->followerProgress($profile->id, $profile->followers()->count());
+        $nb = fn ($v) => number_format($v, 0, ',', ' ');
+    @endphp
+    <div class="card card-body mt-4" data-profile-gains>
+        <h3 class="section-title mb-3"><x-icon name="wallet" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ __('Mes revenus d\'abonnés') }}</h3>
+        @include('creator._tuiles_abonnes', ['g' => $g])
+        <a href="{{ route('creator.dashboard') }}#abonnes" class="btn-primary w-full mt-3 text-center">{{ __('Voir le détail') }}</a>
+    </div>
+    <div class="card card-body mt-4" data-profile-stats>
+        <h3 class="section-title mb-3"><x-icon name="eye" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ __('Mes statistiques') }}</h3>
+        <div class="grid md:grid-cols-5 gap-3">
+            @foreach([
+                [__('Vidéos, reels et lives republiés'), 'md:col-span-2', 'grid-cols-2', [[$t['video_minutes'], __('minutes de visionnage')], [$t['video_views'], __('vues')]]],
+                [__('Audios'), 'md:col-span-3', 'grid-cols-3', [[$t['audio_minutes'], __('minutes d\'écoute')], [$t['audio_plays'], __('écoutes')], [$t['audio_views'], __('vues')]]],
+            ] as [$titre, $largeur, $colonnes, $cadres])
+            <div class="{{ $largeur }}">
+                <p class="text-sm font-semibold mb-1">{{ $titre }}</p>
+                <div class="grid {{ $colonnes }} gap-2 text-center">
+                    @foreach($cadres as [$valeur, $libelle])
+                    <div class="border rounded-2xl px-2 py-2" style="border-color:var(--c-border)">
+                        <b class="block text-lg leading-tight">{{ $nb($valeur) }}</b>
+                        <span class="block text-xs leading-tight text-muted">{{ $libelle }}</span>
+                    </div>
+                    @endforeach
+                </div>
+            </div>
+            @endforeach
+        </div>
+        <p class="text-xs text-muted mt-2">
+            {{ __('Vos propres lectures ne sont jamais comptées.') }}
+            @if($t['since']) {{ __('Les durées et les écoutes sont mesurées depuis le :date ; les vues, depuis toujours.', ['date' => $t['since']]) }} @endif
+            <a href="{{ route('creator.dashboard') }}" class="text-primary font-semibold">{{ __('Mon espace créateur') }}</a>
+        </p>
+    </div>
+    @endif
 
     {{-- Contenu --}}
     @if(!$can_view)

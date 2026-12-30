@@ -57,6 +57,7 @@ class CreatorEarningsService
             'payable'         => $followers >= $seuilAbo && $minutes >= $seuilMin,
             'pending'         => $attente,
             'pending_amount'  => round($attente * $taux, 2),
+            'validated'       => (float) CreatorEarning::where('user_id', $userId)->where('source', 'followers')->sum('amount'),
             'request'         => $derniere?->status === 'pending' ? $derniere : null,
             'rejected'        => $derniere?->status === 'rejected' ? $derniere : null,
             'followers_pct'   => $seuilAbo > 0 ? min(100, (int) floor($followers / $seuilAbo * 100)) : 100,
