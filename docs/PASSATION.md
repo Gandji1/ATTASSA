@@ -49,6 +49,13 @@ identiques (blanc en clair, noir en sombre) ; l'orange ne doit pas rester quand 
   démarrage garde la bande orange une seconde.
 - À vérifier sur un vrai téléphone, surtout en thème sombre avec la barre à trois boutons (sa couleur vient de
   l'application installée, blanche).
+- **Déployé** : commit `31bd169` sur web, queue, scheduler (running:healthy, CI verte). 1 142 essais, 1 ignoré.
+  L'application Android compile et passe `lintDebug` avec les nouveaux styles (non publiée).
+- **En attente d'une décision du propriétaire (rien modifié dans le code)** : rémunération des créateurs. Proposition faite :
+  gains virtuels visibles par tous ; versement *demandé* à 1 000 abonnés et 4 000 minutes regardées par des membres
+  inscrits, validé par l'administration ; 2 XOF par abonné (une fois) et 100 XOF les 1 000 vues ; plafond mensuel.
+  Aujourd'hui (`CreatorEarningsService`) : versement automatique la nuit, gains visibles aux seuls inscrits au programme,
+  valeurs par défaut 1 XOF et 1 000 minutes (réglables dans Administration → Finances).
 
 ### 2026-12-30 (2) — Bienvenue, meilleur membre de la semaine, message à tous, export Excel / PDF
 
