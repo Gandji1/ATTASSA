@@ -58,6 +58,8 @@ vérifier la première sauvegarde nocturne `db:backup`.
   Web Audio, souvent muette sur téléphone.
 - Essais au navigateur avec LiveKit local (hôte + spectateur, avec et sans caméra). **À vérifier sur un vrai téléphone**,
   surtout que l'animateur entend bien sa musique (iPhone et Android) : le navigateur d'essai ne reproduit pas ce défaut.
+- **Déployé** : commit `d4b2514` sur web, queue, scheduler (running:healthy, CI verte, migration `2026_12_30_000001`
+  appliquée). 1 142 essais, 1 ignoré.
 
 ### 2026-12-30 (3) — Bandes du téléphone neutres, orange plus jamais figé
 
