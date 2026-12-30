@@ -70,6 +70,13 @@
                         @if($t['since']) {{ __('Les durées et les écoutes sont mesurées depuis le :date ; les vues, depuis toujours.', ['date' => $t['since']]) }} @endif
                         <a href="{{ route('creator.dashboard') }}" class="text-primary font-semibold">{{ __('Mon espace créateur') }}</a>
                     </p>
+                    {{-- Ce que rapportent les abonnés : virtuel tant que ce n'est pas validé --}}
+                    @php $g = app(\App\Services\CreatorEarningsService::class)->followerProgress($profile->id, $profile->followers()->count()); @endphp
+                    <a href="{{ route('creator.dashboard') }}#abonnes" class="block border rounded-xl px-3 py-2 mt-2" style="border-color:var(--c-border)" data-profile-gains>
+                        <div class="font-bold">{{ __('Ce que vos abonnés vous rapportent') }}</div>
+                        <div><b class="text-lg text-primary">{{ $nb($g['pending_amount']) }} XOF</b> <span class="text-muted">{{ __('en virtuel, à valider') }}</span></div>
+                        <div class="text-xs text-muted">{{ __('Abonnés') }} : {{ $nb($g['followers']) }} / {{ $nb($g['min_followers']) }} · {{ __('Visionnage total') }} : {{ $nb($g['total_minutes']) }} {{ __('min') }} · {{ __('Visionnage éligible') }} : {{ $nb($g['minutes']) }} / {{ $nb($g['min_minutes']) }} {{ __('min') }}</div>
+                    </a>
                 </div>
                 @endif
                 {{-- Avatars amis communs --}}

@@ -17,6 +17,7 @@
         if ($m !== null) {
             $tasks[] = ['✔️', __('Vérifications'), $q['verifications'], route('admin.verification.index')];
             $tasks[] = ['💸', __('Retraits'), $q['withdrawals'], route('admin.finance.index')];
+            $tasks[] = ['👥', __('Gains d\'abonnés à valider'), $q['follower_payouts'], route('admin.finance.index').'#abonnes'];
             $tasks[] = ['🛡️', __('Litiges Marketplace'), $q['disputes'], route('admin.marketplace-orders.index')];
         }
         $chart = function (array $serie, string $color = 'var(--c-primary,#f97316)') {

@@ -3,6 +3,7 @@ namespace App\Services;
 
 use App\Models\CreatorEarning;
 use App\Models\CreatorProgram;
+use App\Models\FollowerPayoutRequest;
 use App\Models\Post;
 use App\Models\Reel;
 use App\Models\Wallet;
@@ -10,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Gains des créateurs : vues valides depuis le dernier versement × taux pour 1000 vues,
- * versées sur le portefeuille. Idempotent par jour et par source.
+ * versées sur le portefeuille (la part « abonnés » est versée sur demande, voir FollowerPayoutService). Idempotent par jour et par source.
  */
 class CreatorEarningsService
 {
@@ -27,30 +28,39 @@ class CreatorEarningsService
     }
 
     /**
-     * Rémunération par abonné : où en est ce créateur.
-     * `payable` reste faux tant que les deux seuils ne sont pas atteints — c'est la règle qui protège
-     * la caisse : des abonnés sans temps de visionnage ne rapportent rien.
+     * Rémunération par abonné : où en est ce créateur. Les gains « en attente » sont virtuels : ils n'entrent
+     * au portefeuille qu'après une demande validée par l'administration (FollowerPayoutService).
+     * `payable` reste faux tant que les deux seuils ne sont pas atteints (abonnés ET visionnage éligible, celui
+     * des membres inscrits) — c'est la règle qui protège la caisse.
      */
     public function followerProgress(int $userId, int $followers): array
     {
-        $minutes   = app(WatchTimeService::class)->totals($userId)['member_minutes'];
+        $temps     = app(WatchTimeService::class)->totals($userId);
+        $minutes   = $temps['member_minutes'];
         $seuilAbo  = (int) config('monetization.creator.follower_min');
         $seuilMin  = (int) config('monetization.creator.follower_min_minutes');
         $taux      = (float) config('monetization.creator.rate_per_follower');
-        $payes     = (int) (CreatorProgram::where('user_id', $userId)->value('followers_paid') ?? 0);
+        // Déjà payés : anciens versements automatiques ou demandes validées — un abonné n'est jamais payé deux fois
+        $payes     = max((int) CreatorProgram::where('user_id', $userId)->value('followers_paid'),
+                         (int) FollowerPayoutRequest::where('user_id', $userId)->where('status', 'approved')->max('followers_total'));
+        $derniere  = FollowerPayoutRequest::where('user_id', $userId)->latest('id')->first();
+        $attente   = max(0, $followers - $payes);
 
         return [
             'followers'       => $followers,
             'followers_paid'  => $payes,
-            'minutes'         => $minutes,
+            'minutes'         => $minutes,          // visionnage éligible
+            'total_minutes'   => $temps['minutes'], // visionnage total (visiteurs compris)
             'min_followers'   => $seuilAbo,
             'min_minutes'     => $seuilMin,
             'rate'            => $taux,
             'payable'         => $followers >= $seuilAbo && $minutes >= $seuilMin,
-            'pending'         => max(0, $followers - $payes),
-            'pending_amount'  => round(max(0, $followers - $payes) * $taux, 2),
-            'followers_pct'   => $seuilAbo > 0 ? min(100, (int) round($followers / $seuilAbo * 100)) : 100,
-            'minutes_pct'     => $seuilMin > 0 ? min(100, (int) round($minutes / $seuilMin * 100)) : 100,
+            'pending'         => $attente,
+            'pending_amount'  => round($attente * $taux, 2),
+            'request'         => $derniere?->status === 'pending' ? $derniere : null,
+            'rejected'        => $derniere?->status === 'rejected' ? $derniere : null,
+            'followers_pct'   => $seuilAbo > 0 ? min(100, (int) floor($followers / $seuilAbo * 100)) : 100,
+            'minutes_pct'     => $seuilMin > 0 ? min(100, (int) floor($minutes / $seuilMin * 100)) : 100,
         ];
     }
 
@@ -126,46 +136,9 @@ class CreatorEarningsService
                 $versé += $amount;
             }
 
-            $versé += $this->accrueFollowers($p, $today);
-
             $p->total_earnings = (float) $p->total_earnings + $versé;
             $p->save();
             return $versé;
         });
-    }
-
-    /**
-     * Part « abonnés » : chaque abonné non encore payé vaut `rate_per_follower` XOF, à condition que le
-     * créateur ait atteint le nombre d'abonnés ET le temps de visionnage exigés. `followers_paid` ne
-     * recule jamais : un abonné qui part puis revient n'est pas payé deux fois.
-     * Appelé à l'intérieur de la transaction de accrue(), sur une ligne déjà verrouillée.
-     */
-    private function accrueFollowers(CreatorProgram $p, string $today): float
-    {
-        $followers = $p->user->followers()->count();
-        $etat = $this->followerProgress($p->user_id, $followers);
-        if (! $etat['payable']) return 0.0;
-
-        $nouveaux = $followers - (int) $p->followers_paid;
-        if ($nouveaux <= 0) return 0.0;
-
-        $amount = round($nouveaux * $etat['rate'], 2);
-        $ligne = CreatorEarning::firstOrCreate(
-            ['user_id' => $p->user_id, 'source' => 'followers', 'accrued_on' => $today],
-            ['views' => 0, 'rate_per_1000' => $etat['rate'], 'amount' => 0]
-        );
-        $ligne->views += $nouveaux;            // ici : nombre d'abonnés payés ce jour-là
-        $ligne->amount = (float) $ligne->amount + $amount;
-        $ligne->save();
-
-        if ($amount > 0) {
-            $ref = 'CREATOR-'.$p->user_id.'-followers-'.$today.'-'.$ligne->id.'-'.$ligne->views;
-            Wallet::forUser($p->user)->credit($amount, 'Gains créateur (abonnés) — '.number_format($nouveaux, 0, ',', ' ').' abonnés', $ref);
-            \App\Models\PlatformRevenue::inscrire('gains_createurs', $ref, [
-                'gross' => 0, 'payee_amount' => $amount, 'commission' => -1 * $amount,
-            ], null, $p->user_id);
-        }
-        $p->followers_paid = $followers;
-        return $amount;
     }
 }

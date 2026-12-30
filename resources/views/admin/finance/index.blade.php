@@ -54,7 +54,7 @@
             <label class="text-xs text-muted">{{ __('Créateurs : gain par abonné (XOF)') }}<input type="number" step="any" min="0" name="creator_rate_follower" value="{{ old('creator_rate_follower', $rates['creator_rate_follower']) }}" class="input-field w-full"></label>
             <label class="text-xs text-muted">{{ __('Créateurs : abonnés minimum pour être payé') }}<input type="number" step="1" min="1" name="creator_follower_min" value="{{ old('creator_follower_min', $rates['creator_follower_min']) }}" class="input-field w-full"></label>
             <label class="text-xs text-muted">{{ __('Créateurs : minutes de visionnage minimum') }}<input type="number" step="1" min="0" name="creator_watch_minutes" value="{{ old('creator_watch_minutes', $rates['creator_watch_minutes']) }}" class="input-field w-full"></label>
-            <p class="text-xs text-muted col-span-2 md:col-span-4 -mt-1">{{ __('Rémunération par abonné : chaque abonné vaut le montant ci-dessus, versé seulement quand le créateur a atteint LES DEUX seuils (abonnés et minutes réellement regardées par des membres). Un abonné n\'est jamais payé deux fois.') }}</p>
+            <p class="text-xs text-muted col-span-2 md:col-span-4 -mt-1">{{ __('Rémunération par abonné : chaque abonné vaut le montant ci-dessus. Le créateur voit ce montant en virtuel ; quand il atteint LES DEUX seuils (abonnés et minutes regardées par des membres), il en demande le versement, que vous validez plus bas. Un abonné n\'est jamais payé deux fois.') }}</p>
             <label class="text-xs text-muted col-span-2 flex items-center gap-2"><input type="hidden" name="boost_auto" value="0"><input type="checkbox" name="boost_auto" value="1" @checked(old('boost_auto', $rates['boost_auto']))> {{ __('Les boosts démarrent seuls quand les contrôles automatiques passent') }}</label>
             <button class="btn btn-primary">{{ __('Enregistrer les taux') }}</button>
         </form>
@@ -119,6 +119,29 @@
             <button class="btn-primary">{{ __('Offrir') }}</button>
         </form>
         @error('member')<p class="text-sm text-red-600 mt-2">{{ $message }}</p>@enderror
+    </div>
+    <div class="card overflow-x-auto mb-6" id="abonnes">
+        <h3 class="font-bold mb-1">{{ __('Gains d\'abonnés à valider') }} ({{ $follower_requests->count() }})</h3>
+        <p class="text-xs text-muted mb-4">{{ __('Les créateurs qui ont atteint les deux conditions demandent leur argent ici. « Valider » l\'ajoute à leur portefeuille ; « Refuser » ne verse rien.') }}</p>
+        <table class="w-full text-sm">
+            <thead><tr class="border-b text-muted" style="border-color:var(--c-border)"><th class="text-left p-3">{{ __('Membre') }}</th><th class="text-left p-3">{{ __('Montant') }}</th><th class="text-left p-3">{{ __('Audience') }}</th><th class="p-3">{{ __('Actions') }}</th></tr></thead>
+            <tbody>
+            @forelse($follower_requests as $d)
+                @php $now = $follower_now[$d->id]; @endphp
+                <tr class="border-b" style="border-color:var(--c-border)">
+                    <td class="p-3">{{ $d->user->full_name ?? '—' }}<br><span class="text-xs text-muted">{{ $d->created_at->format('d/m/Y H:i') }}</span></td>
+                    <td class="p-3"><b>{{ number_format($d->amount, 0, ',', ' ') }} XOF</b><br><span class="text-xs text-muted">{{ number_format($d->followers, 0, ',', ' ') }} × {{ number_format($d->rate, 0, ',', ' ') }} XOF</span></td>
+                    <td class="p-3 text-xs">@if($now)<div>{{ __('Abonnés actuels') }} : {{ number_format($now['followers'], 0, ',', ' ') }}</div><div>{{ __('Visionnage éligible') }} : {{ number_format($now['minutes'], 0, ',', ' ') }} {{ __('min') }}</div><div class="text-muted">{{ __('Visionnage total') }} : {{ number_format($now['total_minutes'], 0, ',', ' ') }} {{ __('min') }}</div>@endif</td>
+                    <td class="p-3">
+                        <form method="POST" action="{{ route('admin.finance.followers.approve', $d) }}" class="mb-2" onsubmit="return confirm(@js(__('Ajouter ce montant au portefeuille du membre ?')))">@csrf<button class="btn-primary text-xs px-3">{{ __('Valider') }}</button></form>
+                        <form method="POST" action="{{ route('admin.finance.followers.reject', $d) }}" class="flex gap-1">@csrf<input name="reason" required maxlength="500" class="input-field text-xs" placeholder="{{ __('Motif du refus') }}"><button class="btn-secondary text-xs px-3">{{ __('Refuser') }}</button></form>
+                    </td>
+                </tr>
+            @empty
+                <tr><td colspan="4" class="p-4 text-center text-muted">{{ __('Aucune demande en attente.') }}</td></tr>
+            @endforelse
+            </tbody>
+        </table>
     </div>
     <div class="card overflow-x-auto mb-6" id="retraits">
         <h3 class="font-bold mb-1">Retraits à traiter ({{ $pending_withdrawals->count() }})</h3>

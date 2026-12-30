@@ -36,6 +36,29 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2026-12-30 (4) — Gains d'abonnés virtuels puis validés ; lives : fond visible caméra coupée, retour son de l'animateur
+
+**Rémunération par abonné** (demande du propriétaire) :
+- Tout membre voit, sur `/creator` et sur son profil, ce que ses abonnés lui rapportent en **virtuel** (hors portefeuille,
+  donc ni retirable ni utilisable en cadeaux), et le **visionnage total** à côté du **visionnage éligible** (membres
+  inscrits, abonnés ou non, hors lui-même). Aucune inscription au programme créateur requise pour cette part.
+- À 1 000 abonnés ET 4 000 minutes éligibles, il demande le versement ; l'administration valide ou refuse dans
+  Finances → « Gains d'abonnés à valider » (`FollowerPayoutService`, table `follower_payout_requests`). Le versement
+  automatique de nuit des abonnés est supprimé ; les abonnés déjà payés ne le sont pas de nouveau.
+- 2 XOF par abonné : la migration `2026_12_30_000001` écrit 2 / 1 000 / 4 000 dans le réglage `finance.rates`
+  (modifiable dans Administration → Finances).
+- **Inchangé** : paiement des vues (100 XOF les 1 000, programme créateur, automatique). Pas de plafond mensuel
+  (aucun montant donné) : la validation par l'administration sert de garde-fou.
+
+**Lives** :
+- Caméra coupée (ou absente/refusée), la photo ou la vidéo du studio continue d'être envoyée, sans la personne
+  (`FilteredCamera.noPerson` / `startBlank`) ; avant, l'image devenait noire.
+- L'arrière-plan n'a plus jamais de son (bouton retiré pour lui) ; « Jouer un son ou une vidéo » montre et fait entendre.
+- Retour son de l'animateur : lecteur `<audio>` (même chemin que les voix des invités) au lieu de la sortie directe
+  Web Audio, souvent muette sur téléphone.
+- Essais au navigateur avec LiveKit local (hôte + spectateur, avec et sans caméra). **À vérifier sur un vrai téléphone**,
+  surtout que l'animateur entend bien sa musique (iPhone et Android) : le navigateur d'essai ne reproduit pas ce défaut.
+
 ### 2026-12-30 (3) — Bandes du téléphone neutres, orange plus jamais figé
 
 Demande du propriétaire : la couleur de l'en-tête ne doit pas couvrir la bande de l'heure, ni le bas ; haut et bas
@@ -51,11 +74,7 @@ identiques (blanc en clair, noir en sombre) ; l'orange ne doit pas rester quand 
   l'application installée, blanche).
 - **Déployé** : commit `31bd169` sur web, queue, scheduler (running:healthy, CI verte). 1 142 essais, 1 ignoré.
   L'application Android compile et passe `lintDebug` avec les nouveaux styles (non publiée).
-- **En attente d'une décision du propriétaire (rien modifié dans le code)** : rémunération des créateurs. Proposition faite :
-  gains virtuels visibles par tous ; versement *demandé* à 1 000 abonnés et 4 000 minutes regardées par des membres
-  inscrits, validé par l'administration ; 2 XOF par abonné (une fois) et 100 XOF les 1 000 vues ; plafond mensuel.
-  Aujourd'hui (`CreatorEarningsService`) : versement automatique la nuit, gains visibles aux seuls inscrits au programme,
-  valeurs par défaut 1 XOF et 1 000 minutes (réglables dans Administration → Finances).
+- La proposition de rémunération faite ensuite a été acceptée et appliquée : entrée ci-dessus.
 
 ### 2026-12-30 (2) — Bienvenue, meilleur membre de la semaine, message à tous, export Excel / PDF
 

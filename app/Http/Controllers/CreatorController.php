@@ -77,6 +77,14 @@ class CreatorController extends Controller
         return response()->json(['status' => $program->status]);
     }
 
+    /** Demande de versement des gains d'abonnés : l'administration la valide avant tout crédit. */
+    public function followerPayout(\App\Services\FollowerPayoutService $payouts)
+    {
+        $demande = $payouts->request(Auth::user());
+
+        return response()->json(['success' => true, 'amount' => (float) $demande->amount], 201);
+    }
+
     /** Les revenus créateur sont versés sur le portefeuille ; le retrait se demande depuis celui-ci. */
     public function withdraw(Request $request, \App\Services\WithdrawalService $withdrawals)
     {

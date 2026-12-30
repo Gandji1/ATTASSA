@@ -77,6 +77,7 @@ export class FilteredCamera {
         this.video2.muted = true; this.video2.playsInline = true; this.video2.autoplay = true;
         this.stream = null; this.out = null; this._watch = null; this._vfc = null; this._stopped = false; this._lastDraw = 0;
         this.backdrop = null;          // { el, mode: 'derriere' | 'petit' | 'plein' } : image ou vidéo du studio
+        this.noPerson = false;         // caméra « coupée » : la personne n'est plus dessinée, seul le fond du studio part
         this.cutout = null; this._cutting = 0;
         this.canvas = document.createElement('canvas');
         this.canvas.width = width; this.canvas.height = height;
@@ -144,6 +145,13 @@ export class FilteredCamera {
         return this;
     }
 
+    /** Sans caméra (absente ou refusée) : la piste ne porte que la photo ou la vidéo du studio. */
+    startBlank() {
+        this._stopped = false; this.noPerson = true;
+        this.loop();
+        return this;
+    }
+
     /** Branche le flux caméra courant sur la vidéo cachée et détecte le zoom matériel. */
     async attach() {
         this.video.srcObject = this.stream;
@@ -190,15 +198,20 @@ export class FilteredCamera {
             const raf = () => { if (this._stopped) return; this.draw(); this._raf = requestAnimationFrame(raf); };
             this._raf = requestAnimationFrame(raf);
         }
-        // Veille : si le navigateur ne signale pas les images de la caméra (ou pas en arrière-plan), on dessine à intervalle régulier
-        this._watch = setInterval(() => { if (performance.now() - this._lastDraw > 150) this.draw(); }, 100);
+        // Veille : si la caméra ne donne pas d'images (coupée, absente, application en arrière-plan), on dessine à intervalle
+        // régulier — à la cadence normale tant qu'un fond du studio doit être vu, sinon juste de quoi rester en vie
+        this._watch = setInterval(() => { if (performance.now() - this._lastDraw > (this.backdrop ? 45 : 150)) this.draw(); }, 33);
     }
 
     draw() {
         const v = this.video;
-        if (!v.videoWidth) return;
+        // La photo ou la vidéo du studio se voit que la caméra soit allumée, coupée ou absente
+        const fondSeul = !!this.backdrop && (this.noPerson || !v.videoWidth || this.backdrop.mode === 'plein');
+        if (!v.videoWidth && !fondSeul) return;
         // Une image dessinée par image de caméra reçue : aucun saut d'image, aucun retard ajouté
         this._lastDraw = performance.now();
+        if (fondSeul) { this.drawMedia(this.backdrop.mode === 'derriere' ? 'cover' : 'contain'); this.inset = null; return; }
+        if (this.noPerson) { this.ctx.fillStyle = '#000'; this.ctx.fillRect(0, 0, this.w, this.h); return; }
         if (this.backdrop) { this.drawBackdrop(); return; }
         this.drawMain(this.ctx);
         this.drawInset();
@@ -274,7 +287,6 @@ export class FilteredCamera {
 
     drawBackdrop() {
         const mode = this.backdrop.mode;
-        if (mode === 'plein') { this.drawMedia('contain'); this.inset = null; return; }
         if (mode === 'petit') {
             this.drawMedia('contain');
             this.window(this.video, this.mirror, this.hwZoom ? 1 : this.zoom, FILTERS[this.filter]?.css || '');
@@ -289,7 +301,7 @@ export class FilteredCamera {
         c.smallCtx.drawImage(c.frame, 0, 0, c.small.width, c.small.height);
         c.mask(c.small).then((mask) => {
             this._cutting = 0;
-            if (this._stopped || this.backdrop?.mode !== 'derriere' || !mask) return;
+            if (this._stopped || this.noPerson || this.backdrop?.mode !== 'derriere' || !mask) return;
             const p = c.personCtx;
             p.clearRect(0, 0, this.w, this.h);
             p.filter = 'blur(3px)';           // bord adouci (ignoré là où le navigateur ne sait pas)

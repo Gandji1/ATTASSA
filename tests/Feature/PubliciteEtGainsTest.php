@@ -344,31 +344,50 @@ class PubliciteEtGainsTest extends TestCase
         $this->assertSame(2, (int) $reel->fresh()->views_count);
     }
 
-    /** Rémunération par abonné : les deux seuils (abonnés ET minutes de visionnage) commandent le versement. */
-    public function test_les_abonnes_sont_payes_une_fois_les_deux_seuils_atteints(): void
+    /** Rémunération par abonné : virtuelle jusqu'à la validation, et seulement avec les deux seuils. */
+    public function test_les_gains_d_abonnes_restent_virtuels_jusqu_a_la_validation(): void
     {
-        config(['monetization.creator.rate_per_follower' => 1, 'monetization.creator.follower_min' => 3,
-                'monetization.creator.follower_min_minutes' => 2]);
-        [$c, $p] = $this->createur();
+        // La migration applique la décision du propriétaire : 2 XOF, 1000 abonnés, 4000 minutes éligibles
+        $r = \App\Services\FinanceRates::current();
+        $this->assertEquals([2, 1000, 4000], [$r['creator_rate_follower'], $r['creator_follower_min'], $r['creator_watch_minutes']]);
+        // Seuils abaissés pour le test, comme le ferait l'administration
+        \App\Services\FinanceRates::save(['creator_follower_min' => 3, 'creator_watch_minutes' => 2]);
+        \App\Services\FinanceRates::apply();
+        $c = $this->membre();                        // aucun programme créateur nécessaire
+        $admin = $this->membre(0, 'admin');
         $svc = app(CreatorEarningsService::class);
+        $suivre = fn () => \DB::table('follows')->insert(['follower_id' => $this->membre()->id, 'following_id' => $c->id, 'created_at' => now(), 'updated_at' => now()]);
+        for ($i = 0; $i < 3; $i++) $suivre();
 
-        // Trois abonnés, mais aucune minute regardée : rien n'est versé
-        for ($i = 0; $i < 3; $i++) \DB::table('follows')->insert(['follower_id' => $this->membre()->id, 'following_id' => $c->id, 'created_at' => now(), 'updated_at' => now()]);
-        $this->assertEquals(0, $svc->accrue($p->fresh()));
-        $this->assertEquals(0, $this->solde($c));
+        // Trois abonnés, aucune minute : le montant s'affiche en virtuel mais ne peut pas être demandé
+        $this->actingAs($c)->get('/creator')->assertOk()->assertSee('6 XOF')->assertSee('Visionnage éligible')->assertSee('Visionnage total');
+        $this->actingAs($c)->postJson('/creator/follower-payout')->assertStatus(422);
 
-        // Un membre regarde 3 minutes une vidéo du créateur : les seuils sont franchis
+        // Le temps d'un visiteur sans compte compte au total, pas au visionnage éligible
         $video = Post::factory()->create(['user_id' => $c->id, 'type' => 'video', 'privacy' => 'public']);
-        $this->actingAs($this->membre())->postJson('/temps-de-lecture', ['temps' => [['post_id' => $video->id, 'seconds' => 180, 'debut' => true]]])
-            ->assertOk()->assertJson(['secondes' => 180]);
+        auth()->logout();
+        $this->postJson('/temps-de-lecture', ['temps' => [['post_id' => $video->id, 'seconds' => 300, 'debut' => true]]])->assertOk();
+        $this->assertSame([5, 0], [$svc->followerProgress($c->id, 3)['total_minutes'], $svc->followerProgress($c->id, 3)['minutes']]);
+        $this->actingAs($this->membre())->postJson('/temps-de-lecture', ['temps' => [['post_id' => $video->id, 'seconds' => 180, 'debut' => true]]])->assertOk();
 
-        $this->assertEquals(3, $svc->accrue($p->fresh()));      // 3 abonnés × 1 XOF
-        $this->assertEquals(3, $this->solde($c));
-        $this->assertEquals(0, $svc->accrue($p->fresh()));      // aucun nouvel abonné : pas de doublon
+        $this->actingAs($c)->postJson('/creator/follower-payout')->assertCreated()->assertJson(['amount' => 6]);
+        $this->actingAs($c)->postJson('/creator/follower-payout')->assertStatus(422);      // une seule demande à la fois
+        $this->assertEquals(0, $this->solde($c));                                          // rien sur le portefeuille
+        $this->actingAs($this->membre())->post('/admin/finance/abonnes/'.\App\Models\FollowerPayoutRequest::first()->id.'/valider')->assertForbidden();
 
-        \DB::table('follows')->insert(['follower_id' => $this->membre()->id, 'following_id' => $c->id, 'created_at' => now(), 'updated_at' => now()]);
-        $this->assertEquals(1, $svc->accrue($p->fresh()));      // le quatrième abonné seulement
-        $this->assertEquals(4, $this->solde($c));
+        $demande = \App\Models\FollowerPayoutRequest::first();
+        $this->actingAs($admin)->get('/admin/finance')->assertOk()->assertSee('Gains d&#039;abonnés à valider', false);
+        $this->actingAs($admin)->postJson("/admin/finance/abonnes/{$demande->id}/valider")->assertOk();
+        $this->actingAs($admin)->postJson("/admin/finance/abonnes/{$demande->id}/valider")->assertStatus(422);
+        $this->assertEquals(6, $this->solde($c));
+
+        // Un nouvel abonné : seul celui-là est à payer ; un refus ne verse rien
+        $suivre();
+        $this->actingAs($c->fresh())->postJson('/creator/follower-payout')->assertCreated()->assertJson(['amount' => 2]);
+        $seconde = \App\Models\FollowerPayoutRequest::latest('id')->first();
+        $this->actingAs($admin)->postJson("/admin/finance/abonnes/{$seconde->id}/refuser", ['reason' => 'Comptes douteux'])->assertOk();
+        $this->assertEquals(6, $this->solde($c));
+        $this->assertEquals(2, $svc->followerProgress($c->id, 4)['pending_amount']);
     }
 
     public function test_versement_des_gains_une_fois_sans_doublon(): void

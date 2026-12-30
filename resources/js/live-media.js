@@ -1,7 +1,9 @@
 /**
- * Studio de l'hôte : photo ou vidéo en arrière-plan, son ou vidéo diffusés dans le live.
- * Les fichiers restent sur le téléphone. Le son passe par un graphe Web Audio : l'hôte l'entend, il est publié vers les
- * spectateurs (piste « studio ») et mêlé à la rediffusion.
+ * Studio de l'hôte : photo ou vidéo en arrière-plan (image seule, jamais de son), son ou vidéo diffusés dans le live
+ * (image et son). Les fichiers restent sur le téléphone. Le son passe par un graphe Web Audio : il est publié vers les
+ * spectateurs (piste « studio »), mêlé à la rediffusion, et rejoué à l'hôte par un lecteur audio ordinaire — le même chemin
+ * que les voix des invités, car sur téléphone la sortie directe Web Audio reste souvent muette (mode silencieux de l'iPhone,
+ * Android en « communication » pendant que le micro est ouvert).
  */
 import { level } from './live-sound';
 const EXT = { image: /\.(jpe?g|png|webp|gif|avif|bmp|heic|heif)$/i, video: /\.(mp4|m4v|mov|webm|mkv|3gp)$/i, audio: /\.(mp3|m4a|aac|wav|ogg|oga|opus|flac|amr|weba)$/i };
@@ -37,7 +39,7 @@ function loadElement(tag, file) {
 }
 
 export class LiveMedia {
-    constructor(onChange) { this.onChange = onChange; this.ac = null; this.dest = null; this.bus = null; this.speaker = null; this.analyser = null; this.monitorOn = true; this.visual = null; this.audio = null; }
+    constructor(onChange) { this.onChange = onChange; this.ac = null; this.dest = null; this.bus = null; this.speaker = null; this.analyser = null; this.player = null; this.monitorOn = true; this.visual = null; this.audio = null; }
 
     /** À appeler pendant un appui : les navigateurs n'autorisent le son qu'après un geste. */
     unlock() {
@@ -49,15 +51,31 @@ export class LiveMedia {
             this.bus = this.ac.createGain(); this.analyser = this.ac.createAnalyser(); this.analyser.fftSize = 512;
             this.speaker = this.ac.createGain(); this.speaker.gain.value = this.monitorOn ? 1 : 0;
             this.bus.connect(this.dest); this.bus.connect(this.analyser);
-            this.bus.connect(this.speaker); this.speaker.connect(this.ac.destination);
+            this.bus.connect(this.speaker);
+            const retour = this.ac.createMediaStreamDestination();
+            this.speaker.connect(retour);
+            this.player = document.createElement('audio');
+            this.player.srcObject = retour.stream;
         }
         if (this.ac.state !== 'running') this.ac.resume().catch(() => {});
+        this.hear();
         return true;
+    }
+
+    /** (Re)lance le retour son de l'hôte ; si le lecteur est refusé, sortie directe Web Audio. */
+    hear() {
+        const player = this.player;
+        if (!player || !player.paused) return;
+        player.play().catch((e) => {
+            if (this.player !== player || e?.name !== 'NotAllowedError' || !this.speaker) return;
+            console.warn('Retour son', e);
+            try { this.speaker.disconnect(); this.speaker.connect(this.ac.destination); this.player = null; } catch {}
+        });
     }
 
     get track() { return this.dest?.stream.getAudioTracks()[0] || null; }
 
-    /** `from` : 'fond' (arrière-plan : en boucle, muet au départ) ou 'studio' (vidéo diffusée : avec le son). */
+    /** `from` : 'fond' (arrière-plan : en boucle, toujours muet) ou 'studio' (vidéo diffusée : image et son). */
     async openVisual(file, from) {
         const kind = mediaKind(file);
         if (kind === 'image') {
@@ -71,6 +89,10 @@ export class LiveMedia {
         if (!el.videoWidth) { URL.revokeObjectURL(url); throw new Error('media'); }
         this.remove('visual', true);
         el.loop = from === 'fond';
+        // Posée dans la page (invisible) : certains téléphones ne décodent pas l'image d'une vidéo restée hors de la page
+        el.setAttribute('aria-hidden', 'true'); el.setAttribute('data-studio-video', '');
+        el.style.cssText = 'position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:0.01;pointer-events:none';
+        document.documentElement.appendChild(el);
         this.visual = { kind: 'video', el, url, name: file.name, from, mode: from === 'fond' ? 'derriere' : 'plein', sound: from !== 'fond', volume: 1 };
         await this.start(this.visual);
         return this.visual;
@@ -85,7 +107,9 @@ export class LiveMedia {
     }
 
     async start(item) {
-        if (this.unlock()) {
+        // Une vidéo d'arrière-plan n'a jamais de son : muette, elle démarre sans condition sur tous les téléphones
+        if (item.from === 'fond') item.el.muted = true;
+        else if (this.unlock()) {
             item.source = this.ac.createMediaElementSource(item.el);
             item.gain = this.ac.createGain();
             item.source.connect(item.gain);
@@ -107,9 +131,6 @@ export class LiveMedia {
 
     /** Un son sort-il vers les spectateurs ? */
     get audible() { return this.emits(this.visual) || this.emits(this.audio); }
-    /** Le son de l'arrière-plan : le micro se coupe toujours dans ce cas. */
-    get backdropAudible() { return this.visual?.from === 'fond' && this.emits(this.visual); }
-
     toggle(slot) {
         const item = this[slot]; if (!item || item.kind === 'photo') return;
         if (this.playing(item)) item.el.pause();
@@ -119,7 +140,7 @@ export class LiveMedia {
     restart(slot) { const item = this[slot]; if (!item || item.kind === 'photo') return; item.el.currentTime = 0; this.unlock(); item.el.play().catch(() => {}); }
 
     set(slot, key, value) {
-        const item = this[slot]; if (!item) return;
+        const item = this[slot]; if (!item || (key === 'sound' && item.from === 'fond')) return;
         if (key === 'loop') item.el.loop = !!value;
         else item[key] = key === 'volume' ? Math.min(1, Math.max(0, Number(value) || 0)) : value;
         if (key === 'sound' && value) this.unlock();
@@ -137,7 +158,7 @@ export class LiveMedia {
     remove(slot, quiet = false) {
         const item = this[slot]; if (!item) return;
         this[slot] = null;
-        if (item.kind !== 'photo') { item.el.pause(); item.source?.disconnect(); item.gain?.disconnect(); item.el.removeAttribute('src'); item.el.load(); }
+        if (item.kind !== 'photo') { item.el.pause(); item.source?.disconnect(); item.gain?.disconnect(); item.el.removeAttribute('src'); item.el.load(); item.el.remove(); }
         if (item.url) URL.revokeObjectURL(item.url);
         if (!quiet) this.onChange();
     }
@@ -150,6 +171,7 @@ export class LiveMedia {
 
     close() {
         this.remove('visual', true); this.remove('audio', true);
+        if (this.player) { this.player.pause(); this.player.srcObject = null; this.player = null; }
         try { this.ac?.close(); } catch {}
         this.ac = null; this.dest = null; this.bus = null; this.speaker = null; this.analyser = null;
     }

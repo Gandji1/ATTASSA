@@ -222,7 +222,7 @@
         {{-- Studio : commandes rapides tant qu'un son ou une vidéo est chargé --}}
         <div class="lv-media-bar" x-show="status==='live' && (studio.audio || studio.visual?.kind==='video')" x-cloak data-media-bar>
             <button type="button" class="lv-chip" @click.stop="media.toggle(studio.audio ? 'audio' : 'visual')" :aria-label="(studio.audio || studio.visual)?.playing ? trad('Pause') : trad('Lecture')" data-media-play><svg class="lv-i lv-i-sm"><use :href="(studio.audio || studio.visual)?.playing ? '#i-pause' : '#i-play'"/></svg> <span x-text="(studio.audio || studio.visual)?.playing ? trad('Pause') : trad('Lecture')"></span></button>
-            <button type="button" class="lv-chip" x-show="studio.visual?.kind==='video'" @click.stop="media.set('visual','sound',!studio.visual?.sound)" data-media-sound><svg class="lv-i lv-i-sm"><use :href="studio.visual?.sound ? '#i-volume' : '#i-volume-x'"/></svg> <span x-text="studio.visual?.sound ? trad('Son de la vidéo') : trad('Vidéo sans son')"></span></button>
+            <button type="button" class="lv-chip" x-show="studio.visual?.kind==='video' && studio.visual?.from==='studio'" @click.stop="media.set('visual','sound',!studio.visual?.sound)" data-media-sound><svg class="lv-i lv-i-sm"><use :href="studio.visual?.sound ? '#i-volume' : '#i-volume-x'"/></svg> <span x-text="studio.visual?.sound ? trad('Son de la vidéo') : trad('Vidéo sans son')"></span></button>
             <button type="button" class="lv-chip" @click.stop="panel='studio'" aria-label="{{ __('Studio') }}" data-media-open><svg class="lv-i lv-i-sm"><use href="#i-studio"/></svg></button>
         </div>
         @endif
@@ -447,6 +447,7 @@
             </div>
             <input type="file" x-ref="fondFile" class="hidden" accept="image/*,video/*" @change="chooseMedia($event,'fond')" data-studio-fond-input>
             <input type="file" x-ref="sonFile" class="hidden" accept="audio/*,video/*" @change="chooseMedia($event,'studio')" data-studio-son-input>
+            <p class="text-xs opacity-70" x-show="camPipeline">{{ __('Arrière-plan : on voit seulement, sans son, même caméra coupée. « Jouer » : tout le monde voit et entend, vous aussi.') }}</p>
 
             <div class="lv-media" x-show="studio.visual" x-cloak data-studio-visual>
                 <div class="lv-row"><svg class="lv-i lv-i-sm"><use href="#i-image"/></svg><span class="flex-1 truncate" x-text="studio.visual?.name"></span><button type="button" class="btn btn-ghost btn-sm" @click="removeMedia('visual')" data-studio-remove-visual>{{ __('Retirer') }}</button></div>
@@ -459,7 +460,7 @@
                     <button type="button" class="lv-chip" @click="media.toggle('visual')"><svg class="lv-i lv-i-sm"><use :href="studio.visual?.playing ? '#i-pause' : '#i-play'"/></svg> <span x-text="studio.visual?.playing ? trad('Pause') : trad('Lecture')"></span></button>
                     <button type="button" class="lv-chip" @click="media.restart('visual')"><svg class="lv-i lv-i-sm"><use href="#i-rewind"/></svg> {{ __('Début') }}</button>
                     <button type="button" class="lv-chip" :class="{ on: studio.visual?.loop }" @click="media.set('visual','loop',!studio.visual?.loop)" :aria-pressed="!!studio.visual?.loop" data-loop-visual><svg class="lv-i lv-i-sm"><use href="#i-repeat"/></svg> {{ __('En boucle') }}</button>
-                    <button type="button" class="lv-chip" :class="{ on: studio.visual?.sound }" @click="media.set('visual','sound',!studio.visual?.sound)" :aria-pressed="!!studio.visual?.sound" data-sound-visual><svg class="lv-i lv-i-sm"><use :href="studio.visual?.sound ? '#i-volume' : '#i-volume-x'"/></svg> <span x-text="studio.visual?.sound ? trad('Son activé') : trad('Son coupé')"></span></button>
+                    <button type="button" class="lv-chip" x-show="studio.visual?.from==='studio'" :class="{ on: studio.visual?.sound }" @click="media.set('visual','sound',!studio.visual?.sound)" :aria-pressed="!!studio.visual?.sound" data-sound-visual><svg class="lv-i lv-i-sm"><use :href="studio.visual?.sound ? '#i-volume' : '#i-volume-x'"/></svg> <span x-text="studio.visual?.sound ? trad('Son activé') : trad('Son coupé')"></span></button>
                 </div>
                 <label class="lv-vol" x-show="studio.visual?.kind==='video' && studio.visual?.sound"><svg class="lv-i lv-i-sm"><use href="#i-volume"/></svg><input type="range" min="0" max="1" step="0.05" :value="studio.visual?.volume" @input="media.set('visual','volume',$event.target.value)" aria-label="{{ __('Volume de la vidéo') }}"></label>
             </div>

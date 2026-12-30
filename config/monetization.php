@@ -83,12 +83,13 @@ return [
         'rate_per_1000_views' => (float) env('CREATOR_RATE_PER_1000_VIEWS', 100),
         'min_followers'       => (int) env('CREATOR_MIN_FOLLOWERS', 1000),
         'min_views_60_days'   => (int) env('CREATOR_MIN_VIEWS_60_DAYS', 10000),
-        // Rémunération par abonné : chaque nouvel abonné vaut `rate_per_follower` XOF, versés seulement
-        // une fois les deux seuils atteints — un nombre d'abonnés ET un temps de visionnage, pour que
-        // l'argent récompense de vraies audiences. Tout se règle dans Administration → Finances.
-        'rate_per_follower'    => (float) env('CREATOR_RATE_PER_FOLLOWER', 1),
+        // Rémunération par abonné : chaque abonné vaut `rate_per_follower` XOF, affichés en « virtuel » et versés
+        // sur demande validée par l'administration, une fois les deux seuils atteints — un nombre d'abonnés ET un
+        // temps de visionnage des membres, pour que l'argent récompense de vraies audiences. Réglable dans
+        // Administration → Finances.
+        'rate_per_follower'    => (float) env('CREATOR_RATE_PER_FOLLOWER', 2),
         'follower_min'         => (int) env('CREATOR_FOLLOWER_MIN', 1000),
-        'follower_min_minutes' => (int) env('CREATOR_FOLLOWER_MIN_MINUTES', 1000),
+        'follower_min_minutes' => (int) env('CREATOR_FOLLOWER_MIN_MINUTES', 4000),
     ],
 
     // Publicité : budget payé d'avance depuis le portefeuille, dépensé à l'impression ou au clic.

@@ -14,6 +14,8 @@
         @endif
     </div>
 
+    @include('creator._abonnes', ['earnings_followers' => $earnings['followers']])
+
     @if($program && $program->status === 'active')
     {{-- Statistiques revenus --}}
     <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
@@ -95,53 +97,6 @@
         </div>
     </div>
 
-    {{-- Rémunération par abonné : deux conditions, abonnés et minutes réellement regardées --}}
-    <div class="card card-body mb-6">
-        <h3 class="font-bold mb-1"><x-icon name="users" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ __('Rémunération par abonné') }}</h3>
-        <p class="text-sm text-muted mb-4">
-            {{ __('Chaque abonné vous rapporte') }} <b>{{ rtrim(rtrim(number_format($abonnes['rate'], 2, ',', ' '), '0'), ',') }} XOF</b>.
-            {{ __('Le versement commence quand vous atteignez les deux seuils : les abonnés et la durée de visionnage. Les minutes comptées sont celles des membres connectés.') }}
-        </p>
-
-        <div class="space-y-4">
-            <div>
-                <div class="flex justify-between text-sm mb-1">
-                    <span class="text-muted">{{ __('Abonnés') }}</span>
-                    <span class="font-semibold">{{ number_format($abonnes['followers'], 0, ',', ' ') }} / {{ number_format($abonnes['min_followers'], 0, ',', ' ') }}</span>
-                </div>
-                <div class="h-2 rounded-full overflow-hidden" style="background:#e5e7eb">
-                    <div class="h-full" style="background:var(--c-primary,#f97316);width:{{ $abonnes['followers_pct'] }}%"></div>
-                </div>
-            </div>
-            <div>
-                <div class="flex justify-between text-sm mb-1">
-                    <span class="text-muted">{{ __('Minutes de visionnage') }}</span>
-                    <span class="font-semibold">{{ number_format($abonnes['minutes'], 0, ',', ' ') }} / {{ number_format($abonnes['min_minutes'], 0, ',', ' ') }} {{ __('min') }}</span>
-                </div>
-                <div class="h-2 rounded-full overflow-hidden" style="background:#e5e7eb">
-                    <div class="h-full" style="background:#9333ea;width:{{ $abonnes['minutes_pct'] }}%"></div>
-                </div>
-            </div>
-        </div>
-
-        <div class="grid grid-cols-2 gap-4 mt-4 text-center">
-            <div><p class="text-2xl font-bold">{{ number_format($earnings['followers'] ?? 0, 0, ',', ' ') }}</p><p class="text-xs text-muted">{{ __('XOF déjà versés (abonnés)') }}</p></div>
-            <div><p class="text-2xl font-bold text-primary">{{ number_format($abonnes['pending_amount'], 0, ',', ' ') }}</p><p class="text-xs text-muted">{{ __('XOF en attente') }}</p></div>
-        </div>
-
-        @if($abonnes['payable'])
-        <p class="text-sm mt-3" style="color:#16a34a">{{ __('Les deux seuils sont atteints : vos abonnés sont payés chaque jour sur votre portefeuille.') }}</p>
-        @else
-        <p class="text-sm text-muted mt-3">
-            {{ __('Il vous manque') }}
-            @if($abonnes['followers'] < $abonnes['min_followers'])<b>{{ number_format($abonnes['min_followers'] - $abonnes['followers'], 0, ',', ' ') }} {{ __('abonnés') }}</b>@endif
-            @if($abonnes['followers'] < $abonnes['min_followers'] && $abonnes['minutes'] < $abonnes['min_minutes']) {{ __('et') }} @endif
-            @if($abonnes['minutes'] < $abonnes['min_minutes'])<b>{{ number_format($abonnes['min_minutes'] - $abonnes['minutes'], 0, ',', ' ') }} {{ __('minutes de visionnage') }}</b>@endif
-            {{ __('pour commencer à être payé.') }}
-        </p>
-        @endif
-    </div>
-
     {{-- Étoiles (Stars) --}}
     <div class="card card-body mb-6">
         <h3 class="font-bold mb-3"><x-icon name="star" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ __('Étoiles reçues') }}</h3>
@@ -164,13 +119,6 @@
         </div>
         <p class="text-xs text-muted">
             {{ __('Critères : :abo abonnés minimum · :vues vues les 60 derniers jours', ['abo' => number_format(config('monetization.creator.min_followers'), 0, ',', ' '), 'vues' => number_format(config('monetization.creator.min_views_60_days'), 0, ',', ' ')]) }}
-        </p>
-        <p class="text-xs text-muted mt-1">
-            {{ __('Rémunération par abonné : :taux XOF par abonné, versés à partir de :abo abonnés et :min minutes de visionnage.', [
-                'taux' => rtrim(rtrim(number_format($abonnes['rate'], 2, ',', ' '), '0'), ','),
-                'abo'  => number_format($abonnes['min_followers'], 0, ',', ' '),
-                'min'  => number_format($abonnes['min_minutes'], 0, ',', ' '),
-            ]) }}
         </p>
     </div>
     @endif

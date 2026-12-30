@@ -565,6 +565,7 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     // ─── Monétisation & portefeuille ──────────────────────────────────────
     Route::get('/creator', [CreatorController::class, 'dashboard'])->name('creator.dashboard');
     Route::post('/creator/apply', [CreatorController::class, 'apply'])->name('creator.apply');
+    Route::post('/creator/follower-payout', [CreatorController::class, 'followerPayout'])->middleware('throttle:wallet')->name('creator.follower-payout');
     Route::post('/creator/withdraw', [CreatorController::class, 'withdraw'])->middleware('throttle:wallet')->name('creator.withdraw');
     Route::post('/stars', [StarController::class, 'send'])->middleware('throttle:wallet')->name('stars.send');
     Route::post('/tips', [TipController::class, 'store'])->middleware('throttle:wallet')->name('tips.store');
@@ -674,6 +675,8 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
             Route::post('/marketplace-orders/{order}/resolve', [Admin\MarketplaceOrderManagerController::class, 'resolve'])->name('marketplace-orders.resolve');
             Route::post('/finance/rates', [Admin\FinanceController::class, 'updateRates'])->name('finance.rates');
             Route::post('/finance/grant', [Admin\FinanceController::class, 'grantCredit'])->middleware('throttle:wallet')->name('finance.grant');
+            Route::post('/finance/abonnes/{demande}/valider', [Admin\FinanceController::class, 'approveFollowerPayout'])->name('finance.followers.approve');
+            Route::post('/finance/abonnes/{demande}/refuser', [Admin\FinanceController::class, 'rejectFollowerPayout'])->name('finance.followers.reject');
             Route::get('/finance/transactions', [Admin\FinanceController::class, 'transactions'])->name('finance.transactions');
             // Comptabilité : registre de tout ce qu'un membre a payé et de ce que la plateforme garde
             Route::get('/comptabilite', [Admin\ComptabiliteController::class, 'index'])->name('comptabilite.index');

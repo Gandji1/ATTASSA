@@ -38,6 +38,10 @@ class FinanceController extends Controller
 
         $pending_withdrawals = WithdrawalRequest::with('user', 'paymentMethod')->whereIn('status', ['pending', 'processing'])->oldest()->get();
         $payout_auto = app(WithdrawalService::class)->autoEnabled();
+        // Gains d'abonnés demandés par les créateurs : rien n'est crédité sans validation
+        $follower_requests = \App\Models\FollowerPayoutRequest::with('user')->where('status', 'pending')->oldest()->get();
+        $follower_now = $follower_requests->mapWithKeys(fn ($d) => [$d->id => $d->user
+            ? app(\App\Services\CreatorEarningsService::class)->followerProgress($d->user_id, $d->user->followers()->count()) : null]);
         $processed_withdrawals = WithdrawalRequest::with('user', 'reviewer')->whereNotIn('status', ['pending', 'processing'])->latest('reviewed_at')->limit(15)->get();
         $recent_payments = PaymentTransaction::with('user')->latest()->limit(15)->get();
 
@@ -69,7 +73,7 @@ class FinanceController extends Controller
         $stats['ads_en_cours'] = (int) (clone $boostsVivants)->count() + (int) (clone $campsVivantes)->count();
         $rates = \App\Services\FinanceRates::current();
 
-        return view('admin.finance.index', compact('integrity', 'payout_auto', 'rates', 'stats','commissions_by_source','recent_transactions','pending_withdrawals','processed_withdrawals','recent_payments'));
+        return view('admin.finance.index', compact('follower_requests', 'follower_now', 'integrity', 'payout_auto', 'rates', 'stats','commissions_by_source','recent_transactions','pending_withdrawals','processed_withdrawals','recent_payments'));
     }
 
     /** Le retrait a été envoyé au membre (Mobile Money, virement...) : on le marque payé. */
@@ -104,6 +108,23 @@ class FinanceController extends Controller
         $rejected->user->notify(new \App\Notifications\WithdrawalProcessed($rejected));
         \App\Support\Audit::log('withdrawal_rejected', $rejected, ['amount' => $rejected->amount, 'reason' => $data['reason']]);
         return $request->expectsJson() ? response()->json(['status' => $rejected->status]) : back()->with('success', 'Retrait refusé et membre remboursé.');
+    }
+
+    public function approveFollowerPayout(Request $request, \App\Models\FollowerPayoutRequest $demande, \App\Services\FollowerPayoutService $service)
+    {
+        $d = $service->approve($demande, $request->user());
+        $d->user->notify(new \App\Notifications\FollowerPayoutProcessed($d));
+        \App\Support\Audit::log('follower_payout_approved', $d, ['amount' => (float) $d->amount, 'followers' => $d->followers]);
+        return $request->expectsJson() ? response()->json(['status' => $d->status]) : back()->with('success', 'Gains validés et ajoutés au portefeuille du membre.');
+    }
+
+    public function rejectFollowerPayout(Request $request, \App\Models\FollowerPayoutRequest $demande, \App\Services\FollowerPayoutService $service)
+    {
+        $data = $request->validate(['reason' => 'required|string|max:500']);
+        $d = $service->reject($demande, $request->user(), $data['reason']);
+        $d->user->notify(new \App\Notifications\FollowerPayoutProcessed($d));
+        \App\Support\Audit::log('follower_payout_rejected', $d, ['amount' => (float) $d->amount, 'reason' => $data['reason']]);
+        return $request->expectsJson() ? response()->json(['status' => $d->status]) : back()->with('success', 'Demande refusée : rien n\'a été versé.');
     }
 
     /**

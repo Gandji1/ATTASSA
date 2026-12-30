@@ -77,6 +77,7 @@ class AdminStats
             'appeals'       => Appeal::where('status', 'pending')->count(),
             'boosts'        => PostBoost::where('status', 'pending_review')->count(),
             'withdrawals'   => WithdrawalRequest::whereIn('status', ['pending', 'processing'])->count(),
+            'follower_payouts' => \App\Models\FollowerPayoutRequest::where('status', 'pending')->count(),
             'disputes'      => MarketplaceOrder::where('status', 'disputed')->count(),
         ];
 
