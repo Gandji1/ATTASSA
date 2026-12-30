@@ -60,6 +60,8 @@ n'a pas l'air implémenté »)
 - Avant : cadeaux/pourboires/étoiles affichés bruts, « Vues (30j) » = total depuis toujours. Corrigé.
 - Ajout de `lang/*/pagination.php` (les boutons de page affichaient « pagination.next » partout).
 
+- **Déployé** : commits `0b993bf` et `8fe1a6b` sur web, queue, scheduler (running:healthy, CI verte). 1 145 essais, 1 ignoré.
+
 **Reste**
 - Essai des lives sur de vrais téléphones (arrière-plan, son du studio chez l'animateur, iPhone et Android).
 - Pas de relais TURN et serveur loin des utilisateurs (125–300 ms) : dépense à décider par le propriétaire.
