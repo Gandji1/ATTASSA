@@ -54,6 +54,11 @@ message à tous les membres avec leur nom. Les annonces écrites à la main ne c
   filtres de l'écran, administrateurs seulement, inscrit au journal d'audit.
 - Migration `2027_02_21` (tables `distinctions`, `diffusions`, réglages).
 - Entrée précédente (pays, fiche des membres) : commit `a10f541`, déployé et vérifié.
+- **Déployé** : commit `5432d5b` sur web, queue, scheduler (running:healthy, CI verte, migration passée, la commande
+  `membres:meilleur` tourne chez le planificateur). 1 141 essais, 1 ignoré.
+- **À suivre** : première parution possible ce mercredi 30/12 à 18 h (rien si aucune activité ; voir « Dernière parution »
+  dans les paramètres). Sans adresse e-mail à l'inscription, un membre qui oublie son mot de passe ne peut pas le
+  retrouver : proposer au propriétaire un bouton de réinitialisation dans l'administration.
 
 ### 2026-12-30 — Pays à l'inscription, sans adresse e-mail ; fiche des membres dans l'administration
 
