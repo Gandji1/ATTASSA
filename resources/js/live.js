@@ -5,7 +5,7 @@
 import { floatHeart, heartBurst, emojiBurst, confetti } from './live-fx.js';
 import { LiveRecorder, recorderSupported } from './live-recorder.js';
 import { LiveCompositor, LiveMixer } from './live-compositor.js';
-import { FILTERS, PUBLISH_VIDEO, publishOptions, cameraPipelineSupported, filtersSupported, FilteredCamera, videoSnapshot } from './live-camera.js';
+import { FILTERS, PUBLISH_VIDEO, publishOptions, cameraPipelineSupported, filtersSupported, FilteredCamera, videoSnapshot, keepAlight } from './live-camera.js';
 import { micCapture, SoundDesk, MicVolume } from './live-sound';
 import { LiveMedia, mediaKind } from './live-media';
 import { liveLink, watchReception, COUPURE } from './live-link';
@@ -980,7 +980,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             this.mirror = this.cam.mirror; this.zoom = this.cam.zoom;
             this.applyBackdrop();
             this.detectCams().then(() => { if (this.canDual && sessionStorage.getItem('lv_dual') === '1') this.toggleDual(); });
-            this.camTrack = window.noReactive(new LocalVideoTrack(this.cam.track));
+            this.camTrack = window.noReactive(keepAlight(new LocalVideoTrack(this.cam.track)));
             await this.room.localParticipant.publishTrack(this.camTrack, {
                 source: 'camera', name: 'camera', ...publishOptions(VideoPreset),
             });

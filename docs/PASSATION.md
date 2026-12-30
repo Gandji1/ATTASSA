@@ -36,6 +36,22 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2026-12-30 (7) — Lives : image noire après le choix d'un fichier dans le Studio (corrigé)
+
+**Signalé** : en chargeant une photo ou une vidéo, écran noir chez l'animateur, seul le son passe ; rallumer la caméra ne change rien.
+
+**Cause** (reproduite en imitant un Android) : après 5 s en arrière-plan sur téléphone, `livekit-client` met
+`enabled=false` sur la piste « caméra » et ne la rétablit pas quand elle vient d'un canvas. Le sélecteur de fichiers
+suffit. Touchait aussi les invités, et quiconque changeait d'application pendant un live.
+
+**Fait** : `keepAlight()` (`live-camera.js`) sur la piste publiée ; la vidéo cachée de la caméra est relancée au retour.
+Pendant l'absence, les spectateurs voient maintenant une image figée ou saccadée au lieu du noir.
+
+**À savoir pour les essais** : un navigateur d'ordinateur ne montre pas ce défaut. Imiter un téléphone (agent Android,
+`isMobile`) et simuler `visibilitychange` (page cachée plus de 5 s) avant de charger un fichier.
+
+**Reste** : essai sur un vrai téléphone.
+
 ### 2026-12-30 (6) — Lives fluides avec arrière-plan, reprise des coupures ; Studio créateur complet
 
 **Constat de départ** (demande : « images fluides, sons clairs, arrière-plan, live très fluide » ; « le studio de créateur

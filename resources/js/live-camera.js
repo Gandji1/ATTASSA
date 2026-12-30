@@ -51,6 +51,17 @@ export function publishOptions(VideoPreset) {
     };
 }
 
+/**
+ * Sur téléphone, livekit éteint toute piste « caméra » restée 5 s en arrière-plan (le temps de choisir un fichier dans le
+ * studio) et ne la rallume que s'il a ouvert la caméra lui-même. La nôtre vient d'un canvas : elle restait noire jusqu'à la
+ * fin du live, chez l'animateur comme chez les spectateurs. On la laisse allumée, sauf si elle a été coupée exprès.
+ */
+export function keepAlight(track) {
+    const base = track.handleAppVisibilityChanged?.bind(track);
+    if (base) track.handleAppVisibilityChanged = async () => { await base(); track.mediaStreamTrack.enabled = !track.isMuted; };
+    return track;
+}
+
 export const ZOOM_MAX = 5;
 
 /** Le canvas + captureStream sont-ils disponibles ? (nécessaire pour le zoom numérique, le miroir et le flux stable) */
@@ -374,6 +385,8 @@ export class FilteredCamera {
     /** Le téléphone a fermé la caméra pendant qu'on était ailleurs : on la rouvre, la piste diffusée reste la même. */
     async revive() {
         const t = this.stream?.getVideoTracks?.()[0];
+        // Le téléphone a pu mettre la vidéo cachée en pause pendant l'absence : sans elle, l'image resterait figée
+        for (const v of [this.video, this.video2]) if (v.srcObject && v.paused) v.play().catch(() => {});
         if (this.source || this._stopped || (t && t.readyState !== 'ended')) return false;
         this.stream = await this.openStream(this.facing, false);
         await this.attach();
