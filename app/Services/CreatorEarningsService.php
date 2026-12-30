@@ -15,11 +15,17 @@ use Illuminate\Support\Facades\DB;
  */
 class CreatorEarningsService
 {
-    public function eligibility(int $userId, int $followers): array
+    /** Vues prises en compte pour l'entrée au programme : celles des vidéos publiées ces 60 derniers jours. */
+    public function recentViews(int $userId): int
     {
         $depuis = now()->subDays(60);
-        $vues = (int) Reel::where('user_id', $userId)->where('created_at', '>=', $depuis)->sum('views_count')
-              + (int) Post::where('user_id', $userId)->where('type', 'video')->where('created_at', '>=', $depuis)->sum('views_count');
+        return (int) Reel::where('user_id', $userId)->where('created_at', '>=', $depuis)->sum('views_count')
+             + (int) Post::where('user_id', $userId)->where('type', 'video')->where('created_at', '>=', $depuis)->sum('views_count');
+    }
+
+    public function eligibility(int $userId, int $followers): array
+    {
+        $vues = $this->recentViews($userId);
 
         return [
             'followers'    => $followers >= config('monetization.creator.min_followers'),

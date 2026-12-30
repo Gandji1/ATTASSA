@@ -438,4 +438,21 @@ class PubliciteEtGainsTest extends TestCase
         app(CreatorEarningsService::class)->accrue($c->creatorProgram);
         $this->actingAs($c)->get('/creator')->assertOk()->assertSee('Solde créateur');
     }
+
+    /** Le studio est ouvert à tous ; l'argent affiché est celui réellement reçu, pas la somme payée par le public. */
+    public function test_studio_createur_ouvert_a_tous_avec_montants_nets(): void
+    {
+        [$c, $fan] = [$this->membre(), $this->membre(5000)];
+        $post = Post::create(['user_id' => $c->id, 'type' => 'video', 'content' => 'Ma première vidéo', 'privacy' => 'public', 'views_count' => 12]);
+        $post->media()->create(['type' => 'video', 'path' => 'videos/essai.mp4']);
+        Wallet::transfer(Wallet::forUser($fan), Wallet::forUser($c), 1000, 800, 'Cadeau', 'Cadeau reçu', 'BADGE-ESSAI', 'cadeau_live');
+        Wallet::transfer(Wallet::forUser($fan), Wallet::forUser($c), 200, 190, 'Pourboire', 'Pourboire reçu', 'TIP-ESSAI', 'pourboire');
+
+        $page = $this->actingAs($c)->get('/creator')->assertOk();
+        $page->assertSee('Pas encore inscrit')->assertSee('Ma première vidéo')->assertSee('Total reçu : 990 XOF');
+        $this->assertEquals([800, 190], [$page->viewData('earnings')['badges'], $page->viewData('earnings')['tips']]);
+
+        CreatorProgram::create(['user_id' => $c->id, 'status' => 'pending', 'total_earnings' => 0]);
+        $this->actingAs($c->fresh())->get('/creator')->assertOk()->assertSee('En attente')->assertDontSee('Pending');
+    }
 }

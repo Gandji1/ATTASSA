@@ -36,6 +36,34 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2026-12-30 (6) — Lives fluides avec arrière-plan, reprise des coupures ; Studio créateur complet
+
+**Constat de départ** (demande : « images fluides, sons clairs, arrière-plan, live très fluide » ; « le studio de créateur
+n'a pas l'air implémenté »)
+- Arrière-plan derrière soi : 14 images/s au lieu de 30. Cause : le découpage bloquait le navigateur ~50 ms par masque.
+- Live n° 32 : un invité (Chrome 119) coupé 45 s puis ~1 min 30. **Cause non prouvée**, non reproduite avec Chrome 119.
+
+**Fait — lives**
+- Découpage sur un fil à part : `public/detourage/v2/` (MediaPipe Tasks 1.5.0, `fil.js` est à nous), ~4 Mo compressés,
+  chargés seulement par l'animateur qui met un arrière-plan. L'ancien moteur reste en secours (navigateur sans
+  OffscreenCanvas, ou échec). Mesuré en laboratoire : 30 images/s avec photo, 29 avec vidéo ; processeur ralenti ×4 :
+  12–14 au lieu de 6.
+- `live-link.js` `watchReception` : invité ou spectateur connecté qui ne reçoit plus un octet → reconnexion
+  (12 s, puis 45 s, puis 2 min, puis on arrête). Jamais l'animateur. Reprise après coupure : 8 s au plus entre essais.
+- `POST /live/{live}/incident` : chaque coupure subie laisse une ligne `[live] coupure|fige live= membre= motif= duree=
+  navigateur=` dans les journaux de `attasa-web`. **Les lire après un live signalé comme mauvais.**
+- « X a rejoint » non répété à la reconnexion ; bouton Studio visible même avec des invités.
+
+**Fait — Studio créateur** (`/creator`, affichage seulement, aucun mouvement d'argent modifié)
+- Ouvert à tous : audience, **argent reçu net** (lu sur le portefeuille : références `BADGE|TIP|STAR-…-CR`), derniers
+  versements, liste des vidéos et audios avec leurs chiffres, avancement vers les critères, statut en français.
+- Avant : cadeaux/pourboires/étoiles affichés bruts, « Vues (30j) » = total depuis toujours. Corrigé.
+- Ajout de `lang/*/pagination.php` (les boutons de page affichaient « pagination.next » partout).
+
+**Reste**
+- Essai des lives sur de vrais téléphones (arrière-plan, son du studio chez l'animateur, iPhone et Android).
+- Pas de relais TURN et serveur loin des utilisateurs (125–300 ms) : dépense à décider par le propriétaire.
+
 ### 2026-12-30 (5) — Réglage des gains d'abonnés dans Paramètres ; profil en petits cadres
 
 **Fait**
@@ -205,7 +233,7 @@ volume du micro 0–200 %, volumes du studio, haut-parleur, parler par-dessus) p
 
 **Fait** (déployé, `e8c362e`) :
 - **Studio de l'hôte** (bouton « Studio » du rail) : photo ou vidéo en arrière-plan (devant : découpe de la personne avec
-  MediaPipe, fichiers dans `public/detourage/`, ~6 Mo chargés à la demande ; repli « petit » si l'appareil ne peut pas),
+  MediaPipe, fichiers dans `public/detourage/`, voir `v2/` (entrée 2026-12-30 (6)) ; repli « petit » si l'appareil ne peut pas),
   diffusion d'un son ou d'une vidéo (lecture, début, boucle, volume). Le son diffusé coupe le micro (option « Parler
   par-dessus »). Piste LiveKit à part (`screen_share_audio`, nom `studio`) : les anciens clients l'entendent aussi.
   Modules `live-media.js`, `live-cutout.js`, `live-camera.js`. La rediffusion garde ce son.
