@@ -2,9 +2,11 @@
 @section('title','Gestion des utilisateurs')
 @section('content')
 <div class="max-w-6xl mx-auto px-4 py-6">
-    <h1 class="text-2xl font-bold mb-6"><x-icon name="users" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ __('Gestion des utilisateurs') }}</h1>
-    <form method="GET" class="card card-body mb-4 flex gap-3">
-        <input type="text" name="q" value="{{ request('q') }}" placeholder="{{ __('Nom, email…') }}" class="input-field flex-1">
+    <h1 class="text-2xl font-bold mb-1"><x-icon name="users" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ __('Gestion des utilisateurs') }}</h1>
+    <p class="text-sm text-muted mb-6" data-total-membres>{{ $totalMembres }} {{ __('membres inscrits') }}@if($users->total() !== $totalMembres) · {{ $users->total() }} {{ __('affichés par ce filtre') }}@endif</p>
+    <form method="GET" class="card card-body mb-4 flex flex-wrap gap-3">
+        <input type="text" name="q" value="{{ request('q') }}" placeholder="{{ $coordonnees ? __('Nom, numéro, email…') : __('Nom, email…') }}" class="input-field flex-1" style="min-width:14rem">
+        <select name="country" class="input-field w-48" aria-label="{{ __('Pays') }}"><option value="">{{ __('Tous les pays') }}</option>@foreach($pays as $iso => $n)<option value="{{ $iso }}" @selected(request('country')===$iso)>{{ \App\Support\Pays::nom($iso) }} ({{ $n }})</option>@endforeach</select>
         <select name="status" class="input-field w-40"><option value="">{{ __('Tous') }}</option><option value="banned" {{ request('status')==='banned'?'selected':'' }}>{{ __('Bannis') }}</option><option value="verified" {{ request('status')==='verified'?'selected':'' }}>{{ __('Vérifiés') }}</option><option value="new" {{ request('status')==='new'?'selected':'' }}>{{ __('Nouveaux') }}</option><option value="warned" {{ request('status')==='warned'?'selected':'' }}>{{ __('Avertis') }}</option><option value="staff" {{ request('status')==='staff'?'selected':'' }}>{{ __('Équipe') }}</option></select>
         <select name="role" class="input-field w-44" aria-label="{{ __('Rôle') }}"><option value="">{{ __('Tous les rôles') }}</option>@foreach(['user'=>'Membres','moderator'=>'Modérateurs','admin'=>'Administrateurs'] as $r=>$l)<option value="{{ $r }}" @selected(request('role')===$r)>{{ __($l) }}</option>@endforeach</select>
         <button type="submit" class="btn-primary">{{ __('Filtrer') }}</button>
@@ -12,14 +14,14 @@
     <div class="card overflow-x-auto">
         <table class="w-full text-sm">
             <thead><tr class="border-b text-muted" style="border-color:var(--c-border)">
-                <th class="text-left p-3">{{ __('Utilisateur') }}</th><th class="text-left p-3">{{ __('Email') }}</th><th class="text-left p-3">{{ __('Inscrit') }}</th><th class="text-left p-3">{{ __('Statut') }}</th><th class="text-left p-3">{{ __('Actions') }}</th>
+                <th class="text-left p-3">{{ __('Utilisateur') }}</th><th class="text-left p-3">{{ __('Contact') }}</th><th class="text-left p-3">{{ __('Pays / Région') }}</th><th class="text-left p-3">{{ __('Statut') }}</th><th class="text-left p-3">{{ __('Actions') }}</th>
             </tr></thead>
             <tbody class="divide-y" style="--tw-divide-color:var(--c-border)">
                 @forelse($users as $user)
                 <tr class="hover:bg-surface transition">
-                    <td class="p-3"><div class="flex items-center gap-2"><img src="{{ $user->avatar_url }}" class="avatar avatar-sm"><div><p class="font-semibold">{{ $user->full_name }}</p><p class="text-xs text-muted">{{ '@'.$user->username }}</p></div></div></td>
-                    <td class="p-3">{{ $user->email }}</td>
-                    <td class="p-3 text-muted">{{ $user->created_at->format('d/m/Y') }}</td>
+                    <td class="p-3"><div class="flex items-center gap-2"><img src="{{ $user->avatar_url }}" class="avatar avatar-sm"><div><p class="font-semibold">{{ $user->full_name }}</p><p class="text-xs text-muted">{{ '@'.$user->username }}</p><p class="text-xs text-muted">{{ __('Inscrit') }} {{ $user->created_at->format('d/m/Y') }}</p>@if($coordonnees)<a href="{{ route('admin.users.show', $user) }}" class="text-xs text-primary" data-fiche>{{ __('Voir la fiche') }}</a>@endif</div></div></td>
+                    <td class="p-3">@if($coordonnees)<p class="whitespace-nowrap font-semibold">@if($user->phone)<a href="tel:{{ $user->phone }}" class="text-primary">{{ $user->phone }}</a>@else — @endif</p>@endif<p class="text-xs text-muted">{{ $user->email }}</p></td>
+                    <td class="p-3">@php $regions = \App\Services\Ads\AudienceTargeting::regionsDe($user->current_city); @endphp {{ \App\Support\Pays::nom($user->country) ?? '—' }}@if($user->current_city)<p class="text-xs text-muted">{{ $regions ? config("targeting.regions.{$regions[0]}.0") : $user->current_city }}</p>@endif</td>
                     <td class="p-3">
                         @if($user->hasRole(['super-admin','admin','moderator']))<span class="badge" style="background:#6366f1">{{ ['super-admin'=>'Super-admin','admin'=>'Administrateur','moderator'=>'Modérateur'][$user->roles->first()?->name] ?? $user->roles->first()?->name }}</span>@endif
                         @if($user->warnings_count)<span class="badge" style="background:#f59e0b">{{ $user->warnings_count }} avert.</span>@endif
@@ -29,7 +31,7 @@
                     </td>
                     <td class="p-3">
                         @php $staff = $user->hasRole(['super-admin','admin','moderator']); @endphp
-                        <div class="flex flex-wrap gap-1" x-data="userActions({{ $user->id }})">
+                        <div class="flex flex-wrap gap-1" style="min-width:9rem" x-data="userActions({{ $user->id }})">
                             @if(!$staff || auth()->user()->hasRole('super-admin'))
                             @unless($user->id === auth()->id())
                             @if(!$user->is_banned)

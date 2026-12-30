@@ -24,7 +24,7 @@ class User extends Authenticatable
     }
 
     protected $fillable = [
-        'first_name','last_name','username','email','phone','password',
+        'first_name','last_name','username','email','phone','country','password',
         'avatar','cover_photo','bio','gender','birth_date','relationship_status',
         'website','current_city','hometown','language','theme','profile_frame',
         'is_verified','is_active','is_banned','ban_reason','banned_until',

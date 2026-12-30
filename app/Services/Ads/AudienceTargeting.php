@@ -121,15 +121,7 @@ class AudienceTargeting
                 if ($phone !== '' && str_starts_with($phone, $dial) && strlen($dial) > $best) { $country = $code; $best = strlen($dial); }
             }
             $city = self::norm($u->current_city);
-            $regions = [];
-            if ($city !== '') {
-                foreach ($c['regions'] as $key => [$label, $cities]) {
-                    foreach ($cities as $t) {
-                        $t = self::norm($t);
-                        if ($city === $t || preg_match('/(^|[^a-z])'.preg_quote($t, '/').'($|[^a-z])/', $city)) { $regions[] = $key; break; }
-                    }
-                }
-            }
+            $regions = self::regionsDe($u->current_city);
             $rel = self::norm($u->relationship_status);
             $flags = [
                 'students'      => isset($edu[$u->id]),
@@ -155,6 +147,22 @@ class AudienceTargeting
             ];
         }
         return $out;
+    }
+
+    /** Régions (clés de config/targeting.php) reconnues d'après la ville du profil. @return list<string> */
+    public static function regionsDe(?string $ville): array
+    {
+        $city = self::norm($ville);
+        $regions = [];
+        if ($city === '') return $regions;
+        foreach (config('targeting.regions') as $key => [$label, $cities]) {
+            foreach ($cities as $t) {
+                $t = self::norm($t);
+                if ($city === $t || preg_match('/(^|[^a-z])'.preg_quote($t, '/').'($|[^a-z])/', $city)) { $regions[] = $key; break; }
+            }
+        }
+
+        return $regions;
     }
 
     // ─── Correspondance ─────────────────────────────────────────────────────────────────────

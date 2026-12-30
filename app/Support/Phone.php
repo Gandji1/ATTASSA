@@ -11,8 +11,8 @@ namespace App\Support;
  */
 class Phone
 {
-    /** Forme canonique, ou null si la saisie ne ressemble pas à un numéro. */
-    public static function normalize(?string $raw): ?string
+    /** Forme canonique, ou null si la saisie ne ressemble pas à un numéro. $indicatif : celui du pays du membre. */
+    public static function normalize(?string $raw, ?string $indicatif = null): ?string
     {
         $raw = trim((string) $raw);
         if ($raw === '') return null;
@@ -28,12 +28,12 @@ class Phone
         }
 
         if (! $plus) {
-            $cc = (string) config('app.phone_country_code', '229');
+            $cc = $indicatif ?: (string) config('app.phone_country_code', '229');
             // Déjà écrit avec l'indicatif mais sans « + » (ex. 2290197441542)
             if ($cc !== '' && str_starts_with($digits, $cc) && strlen($digits) >= strlen($cc) + 8) {
                 // laissé tel quel
             } else {
-                $digits = $cc.$digits;
+                $digits = $cc.(Pays::zeroRetire($cc) ? ltrim($digits, '0') : $digits);
             }
         }
 

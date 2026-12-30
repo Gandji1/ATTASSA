@@ -10,6 +10,7 @@ use App\Models\TrustedDevice;
 use App\Models\User;
 use App\Models\Wallet;
 use App\Services\TwoFactorService;
+use App\Support\Pays;
 use App\Support\Phone;
 use App\Support\SocialAuth;
 use Illuminate\Auth\Events\PasswordReset;
@@ -57,6 +58,7 @@ class AuthController extends Controller
                 'last_name'  => $request->last_name,
                 'email'      => $request->email,
                 'phone'      => $request->phone,
+                'country'    => $request->country,
                 'password'   => Hash::make($request->password),
                 'gender'     => $request->gender,
                 'birth_date' => $request->birth_date,
@@ -84,11 +86,12 @@ class AuthController extends Controller
     {
         // Identifiant : le numéro de téléphone (avec ou sans indicatif, espaces tolérés) ; l'e-mail et le pseudo restent acceptés.
         $login = trim((string) $request->login);
-        $user  = $this->findByLogin($login);
         $credentials = ['password' => $request->password];
-
         // On vérifie le mot de passe SANS ouvrir de session : tant que la 2FA n'est pas passée, personne n'est connecté.
-        if (! $user || ! Auth::guard()->getProvider()->validateCredentials($user, $credentials)) {
+        // Deux pays peuvent avoir le même numéro local : c'est le mot de passe qui désigne le compte.
+        $user = $this->comptesPour($login)->first(fn (User $u) => Auth::guard()->getProvider()->validateCredentials($u, $credentials));
+
+        if (! $user) {
             return back()->withErrors(['login' => __('auth.failed')])->onlyInput('login');
         }
 
@@ -183,7 +186,8 @@ class AuthController extends Controller
     {
         $request->validate(['email' => 'required|string|max:255']);
         // On peut saisir son numéro de téléphone ou son e-mail ; le lien part toujours à l'adresse e-mail enregistrée sur le compte
-        $user = $this->findByLogin(trim((string) $request->input('email')));
+        $comptes = $this->comptesPour(trim((string) $request->input('email')));
+        $user = $comptes->first(fn (User $u) => (bool) $u->email) ?? $comptes->first();
         if ($user && $user->email) {
             Password::sendResetLink(['email' => $user->email]);
         }
@@ -301,7 +305,7 @@ class AuthController extends Controller
 
         // 3) Première connexion avec ce fournisseur : on s'appuie sur l'e-mail, uniquement s'il est confirmé par le fournisseur
         $email = $socialUser->getEmail();
-        if (! $email) return $back('Le fournisseur n\'a communiqué aucune adresse e-mail : inscrivez-vous avec un e-mail ou un téléphone.');
+        if (! $email) return $back('Le fournisseur n\'a communiqué aucune adresse e-mail : inscrivez-vous avec votre numéro de téléphone.');
         $raw      = (array) ($socialUser->user ?? []);
         $verified = filter_var($raw['email_verified'] ?? $raw['verified_email'] ?? true, FILTER_VALIDATE_BOOLEAN);
         if (! $verified) return $back('Votre adresse e-mail n\'est pas confirmée chez '.SocialAuth::label($provider).'.');
@@ -398,16 +402,22 @@ class AuthController extends Controller
     }
 
     // ─── Helpers ─────────────────────────────────────────────────────────────
-    /** Compte correspondant à l'identifiant saisi : e-mail, sinon téléphone, sinon pseudo. */
-    private function findByLogin(string $login): ?User
+    /** Comptes pouvant correspondre à l'identifiant saisi : e-mail, sinon téléphone, sinon pseudo. */
+    private function comptesPour(string $login): \Illuminate\Support\Collection
     {
-        if ($login === '') return null;
+        if ($login === '') return collect();
         if (filter_var($login, FILTER_VALIDATE_EMAIL)) {
-            return User::where('email', mb_strtolower($login))->first();
+            return User::where('email', mb_strtolower($login))->limit(1)->get();
         }
         $candidates = Phone::candidates($login);
-        if ($candidates && ($user = User::whereIn('phone', $candidates)->first())) return $user;
-        return User::where('username', ltrim($login, '@'))->first();
+        $comptes = $candidates ? User::whereIn('phone', $candidates)->limit(1)->get() : collect();
+        // Numéro tapé sans indicatif par un membre d'un autre pays que le pays par défaut
+        if ($variantes = Pays::variantes($login)) {
+            $comptes = $comptes->concat(User::whereIn('phone', $variantes)->whereNotIn('id', $comptes->pluck('id'))->limit(4)->get());
+        }
+        if ($comptes->isNotEmpty()) return $comptes;
+
+        return User::where('username', ltrim($login, '@'))->limit(1)->get();
     }
 
     private function generateUsername(string $first, string $last): string

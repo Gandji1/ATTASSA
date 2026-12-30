@@ -637,6 +637,7 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::prefix('admin')->name('admin.')->middleware('role:super-admin|admin|moderator')->group(function () {
         Route::get('/', [Admin\DashboardController::class, 'index'])->name('dashboard');
         Route::get('/users', [Admin\UserManagerController::class, 'index'])->name('users.index');
+        Route::get('/users/{user}', [Admin\UserManagerController::class, 'show'])->middleware('role:super-admin|admin')->name('users.show');
         Route::post('/users/{user}/ban', [Admin\UserManagerController::class, 'ban'])->name('users.ban');
         Route::post('/users/{user}/unban', [Admin\UserManagerController::class, 'unban'])->name('users.unban');
         Route::post('/users/{user}/role', [Admin\UserManagerController::class, 'role'])->middleware('role:super-admin|admin')->name('users.role');

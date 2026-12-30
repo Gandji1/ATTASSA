@@ -106,4 +106,18 @@ class AdminRolesTest extends TestCase
         \App\Models\Report::create(['reporter_id' => $lanceur->id, 'reportable_type' => \App\Models\Post::class, 'reportable_id' => $post->id, 'reason' => 'spam', 'status' => 'pending']);
         $this->actingAs($mod)->get('/admin/moderation')->assertOk()->assertSee('Voir le contenu dans le site')->assertSee(route('posts.show', $post), false);
     }
+
+    public function test_la_fiche_et_le_numero_des_membres_sont_reserves_aux_administrateurs(): void
+    {
+        $admin = $this->compte('admin'); $modo = $this->compte('moderator'); $membre = $this->compte('user');
+        $membre->update(['phone' => '+2290197441542', 'country' => 'BJ', 'current_city' => 'Parakou']);
+
+        $this->actingAs($admin)->get('/admin/users')->assertOk()->assertSee('+2290197441542')->assertSee('Bénin')->assertSee('Borgou');
+        $this->actingAs($admin)->get('/admin/users?q=01+97+44&country=BJ')->assertOk()->assertSee('+2290197441542');
+        $this->actingAs($admin)->get("/admin/users/{$membre->id}")->assertOk()->assertSee('+2290197441542')->assertSee('Borgou')->assertDontSee($membre->password);
+
+        $this->actingAs($modo)->get('/admin/users')->assertOk()->assertDontSee('+2290197441542');
+        $this->actingAs($modo)->get("/admin/users/{$membre->id}")->assertForbidden();
+        $this->actingAs($membre)->get("/admin/users/{$membre->id}")->assertForbidden();
+    }
 }

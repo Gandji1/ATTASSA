@@ -36,6 +36,22 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2026-12-30 — Pays à l'inscription, sans adresse e-mail ; fiche des membres dans l'administration
+
+Demande du propriétaire : voir tous les membres et leurs informations (numéro, région) ; ajouter le pays ; retirer l'adresse
+e-mail de l'inscription (elle fait peur).
+- Inscription : liste « Pays » obligatoire (`app/Support/Pays.php`), son indicatif est ajouté au numéro tapé sans « + » ;
+  plus de champ e-mail. Le pays se modifie dans le profil. Colonne `users.country` (migration `2027_02_20`), déduite de
+  l'indicatif pour les comptes existants. Pas de choix de ville (le pays seulement, à la demande du propriétaire).
+- Connexion : un numéro tapé sans indicatif est cherché dans tous les pays ; le mot de passe désigne le compte.
+- Administration → Utilisateurs : total, numéro, pays / région, filtre par pays, recherche par numéro, fiche complète
+  (`/admin/users/{id}`). Numéro et fiche : administrateurs seulement, pas les modérateurs. La région est déduite de la
+  ville du profil (liste de `config/targeting.php`), donc vide tant que le membre n'a pas saisi sa ville.
+- **Conséquence à connaître** : sans adresse e-mail, « Mot de passe oublié » ne peut rien envoyer à un nouveau membre
+  (sauf s'il ajoute une adresse dans ses paramètres), et l'administration n'a pas encore de bouton pour redéfinir un mot
+  de passe.
+- Inchangé : envoi d'argent par numéro (un numéro sans indicatif y reçoit toujours +229).
+
 ### 2026-12-29 — Enregistrement des lives seulement à la demande, anciens enregistrements effacés
 
 Décision du propriétaire : rien n'est enregistré sans que l'hôte le demande (le serveur ne doit pas être chargé pour rien).

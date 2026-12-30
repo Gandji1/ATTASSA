@@ -42,6 +42,12 @@
     <div x-show="tab==='about'" x-cloak class="card card-body space-y-4">
         <form class="space-y-4" onsubmit="event.preventDefault();const fd=new FormData(this);fetch('/profile',{method:'POST',headers:{'X-CSRF-TOKEN':'{{ csrf_token() }}','X-HTTP-Method-Override':'PUT'},body:fd}).then(r=>r.json()).then(d=>window.toast(d.success?'Sauvegardé !':'Erreur',d.success?'success':'error'))">
             @csrf @method('PUT')
+            <div><label class="input-label">{{ __('Pays') }}</label>
+                <select name="country" class="select">
+                    <option value="">{{ __('Non précisé') }}</option>
+                    @foreach(\App\Support\Pays::liste() as $iso => $nom)<option value="{{ $iso }}" @selected(auth()->user()->country === $iso)>{{ $nom }}</option>@endforeach
+                </select>
+            </div>
             <div class="grid grid-cols-2 gap-4">
                 <div><label class="input-label">{{ __('Ville actuelle') }}</label><input type="text" name="current_city" value="{{ auth()->user()->current_city }}" class="input" placeholder="{{ __('Abidjan, Paris…') }}"></div>
                 <div><label class="input-label">{{ __('Ville natale') }}</label><input type="text" name="hometown" value="{{ auth()->user()->hometown }}" class="input"></div>

@@ -44,6 +44,7 @@ class ProfileController extends Controller
             'birth_date'          => 'nullable|date|before:today',
             'relationship_status' => 'nullable|string|max:30',
             'website'             => 'nullable|url|max:200',
+            'country'             => ['nullable', 'string', \Illuminate\Validation\Rule::in(array_keys(\App\Support\Pays::INDICATIFS))],
             'current_city'        => 'nullable|string|max:100',
             'hometown'            => 'nullable|string|max:100',
             'username'            => ['nullable', 'string', 'max:50', 'regex:/^[a-zA-Z0-9._]+$/', 'unique:users,username,'.$user->id, \Illuminate\Validation\Rule::notIn(\App\Support\MentionGroups::RESERVED)],

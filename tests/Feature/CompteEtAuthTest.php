@@ -508,6 +508,33 @@ class CompteEtAuthTest extends TestCase
         $this->post('/register', $base + ['phone' => '00229 0197441542'])->assertSessionHasErrors('phone');
     }
 
+    public function test_le_pays_choisi_donne_l_indicatif_et_la_connexion_retrouve_le_numero_sans_indicatif(): void
+    {
+        $base = ['first_name' => 'Awa', 'last_name' => 'K', 'password' => 'abcdefgh1', 'password_confirmation' => 'abcdefgh1'];
+        $this->get('/register')->assertOk()->assertSee('name="country"', false)->assertDontSee('name="email"', false);
+        $this->post('/register', $base + ['country' => 'CI', 'phone' => '07 07 12 34 56'])->assertRedirect(route('feed.index'));
+        $u = User::where('phone', '+2250707123456')->firstOrFail();
+        $this->assertSame('CI', $u->country);
+        \Illuminate\Support\Facades\Auth::logout();
+        // Le « 0 » national ne fait pas partie du numéro international dans certains pays
+        $this->post('/register', $base + ['country' => 'FR', 'phone' => '06 12 34 56 78'])->assertRedirect(route('feed.index'));
+        $this->assertSame('FR', User::where('phone', '+33612345678')->firstOrFail()->country);
+        \Illuminate\Support\Facades\Auth::logout();
+        $this->post('/register', $base + ['country' => 'ZZ', 'phone' => '0197441542'])->assertSessionHasErrors('country');
+
+        // Même numéro local au Togo et au Niger : le mot de passe désigne le compte
+        $tg = $this->membre(['email' => null, 'phone' => '+22890112233', 'password' => \Illuminate\Support\Facades\Hash::make('secret-togo')]);
+        $ne = $this->membre(['email' => null, 'phone' => '+22790112233', 'password' => \Illuminate\Support\Facades\Hash::make('secret-niger')]);
+        foreach ([[$tg, 'secret-togo'], [$ne, 'secret-niger']] as [$compte, $mot]) {
+            \Illuminate\Support\Facades\Auth::logout();
+            $this->post('/login', ['login' => '90 11 22 33', 'password' => $mot])->assertRedirect(route('feed.index'));
+            $this->assertAuthenticatedAs($compte);
+        }
+        \Illuminate\Support\Facades\Auth::logout();
+        $this->post('/login', ['login' => '90 11 22 33', 'password' => 'mauvais-mot'])->assertSessionHasErrors('login');
+        $this->assertGuest();
+    }
+
     public function test_connexion_par_numero_de_telephone_quel_que_soit_le_format_et_session_persistante(): void
     {
         $u = $this->membre(['email' => null, 'phone' => '+2290197441542', 'password' => \Illuminate\Support\Facades\Hash::make('secret-123')]);

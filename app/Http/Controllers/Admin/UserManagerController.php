@@ -3,8 +3,10 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\Ads\AudienceTargeting;
 use App\Services\ModerationService;
 use App\Support\Audit;
+use App\Support\Pays;
 use Illuminate\Http\Request;
 
 class UserManagerController extends Controller
@@ -28,7 +30,18 @@ class UserManagerController extends Controller
 
     public function index(Request $request) {
         $query = User::query()->withCount('warnings')->with('roles');
-        if ($request->filled('q')) $query->where(fn($qb)=>$qb->whereLike('first_name', "%{$request->q}%")->orWhereLike('last_name', "%{$request->q}%")->orWhereLike('email', "%{$request->q}%")->orWhereLike('username', "%{$request->q}%"));
+        // Coordonnées (numéro, e-mail en fiche) : administrateurs seulement, pas les modérateurs
+        $coordonnees = $request->user()->hasRole(['super-admin', 'admin']);
+        if ($request->filled('q')) {
+            $q = trim((string) $request->q);
+            $chiffres = ltrim(preg_replace('/\D+/', '', $q), '0');
+            $numero = $coordonnees && strlen($chiffres) >= 4 && preg_match('/^[0-9+\s().\-]+$/', $q);
+            $query->where(function ($qb) use ($q, $chiffres, $numero) {
+                $qb->whereLike('first_name', "%{$q}%")->orWhereLike('last_name', "%{$q}%")->orWhereLike('email', "%{$q}%")->orWhereLike('username', "%{$q}%");
+                if ($numero) $qb->orWhereLike('phone', "%{$chiffres}%");
+            });
+        }
+        if ($request->filled('country') && Pays::existe($request->country)) $query->where('country', $request->country);
         if ($request->filled('status')) {
             match($request->status) {
                 'banned'   => $query->where('is_banned',true),
@@ -41,7 +54,21 @@ class UserManagerController extends Controller
         }
         if ($request->filled('role') && in_array($request->role, self::ROLES, true)) $query->role($request->role);
         $users = $query->latest()->paginate(30)->withQueryString();
-        return view('admin.users.index', compact('users'));
+        // Pays représentés, avec le nombre de membres de chacun
+        $pays = User::query()->whereNotNull('country')->selectRaw('country, count(*) as total')->groupBy('country')->orderByDesc('total')->pluck('total', 'country');
+        $totalMembres = User::count();
+        return view('admin.users.index', compact('users', 'pays', 'totalMembres', 'coordonnees'));
+    }
+
+    /** Fiche complète d'un membre (administrateurs seulement). Jamais le mot de passe ni les secrets de connexion. */
+    public function show(User $user) {
+        $user->load(['roles', 'workEducation', 'warnings.issuedBy', 'socialAccounts', 'wallet']);
+        $user->loadCount(['posts', 'reels', 'lives', 'followers', 'following', 'marketplaceListings']);
+        return view('admin.users.show', [
+            'membre'  => $user,
+            'amis'    => $user->friends()->count(),
+            'regions' => array_map(fn ($k) => config("targeting.regions.$k.0"), AudienceTargeting::regionsDe($user->current_city)),
+        ]);
     }
 
     /** @param days : nombre de jours de suspension ; absent ou 0 = définitif (administrateurs seulement) */

@@ -5,15 +5,21 @@
 <div class="card card-body space-y-4">
     <div><h2 class="text-2xl font-bold">{{ __('Créer un compte') }}</h2><p class="text-muted text-sm">{{ __('C\'est rapide et facile.') }}</p></div>
     @if($errors->any())<div class="alert alert-error"><ul class="text-sm list-disc pl-4">@foreach($errors->all() as $e)<li>{{ $e }}</li>@endforeach</ul></div>@endif
-    <form method="POST" action="{{ route('auth.register.post') }}" class="space-y-3">
+    <form method="POST" action="{{ route('auth.register.post') }}" class="space-y-3" x-data="{ ind: '{{ \App\Support\Pays::indicatif(old('country')) }}' }">
         @csrf
         <div class="grid grid-cols-2 gap-2">
             <input name="first_name" value="{{ old('first_name') }}" class="input" placeholder="{{ __('Prénom') }}" required>
             <input name="last_name" value="{{ old('last_name') }}" class="input" placeholder="{{ __('Nom') }}" required>
         </div>
-        <input type="tel" name="phone" value="{{ old('phone') }}" class="input w-full" placeholder="{{ __('Numéro de téléphone (ex. +229 01 97 44 15 42)') }}" autocomplete="tel" inputmode="tel" required>
-        <p class="text-xs text-muted">{{ __('Votre numéro sera votre identifiant de connexion.') }}</p>
-        <input type="email" name="email" value="{{ old('email') }}" class="input w-full" placeholder="{{ __('Adresse e-mail (facultatif)') }}" autocomplete="email">
+        <select name="country" class="input w-full" aria-label="{{ __('Pays') }}" autocomplete="country" required x-on:change="ind = $event.target.selectedOptions[0].dataset.ind || ''">
+            <option value="">{{ __('Choisissez votre pays') }}</option>
+            @foreach(\App\Support\Pays::liste() as $iso => $nom)
+            <option value="{{ $iso }}" data-ind="{{ \App\Support\Pays::indicatif($iso) }}" @selected(old('country') === $iso)>{{ $nom }}</option>
+            @endforeach
+        </select>
+        <input type="tel" name="phone" value="{{ old('phone') }}" class="input w-full" placeholder="{{ __('Numéro de téléphone') }}" autocomplete="tel" inputmode="tel" required>
+        <p class="text-xs text-muted">{{ __('Votre numéro sera votre identifiant de connexion.') }}
+            <span x-show="ind" x-cloak>{{ __('L\'indicatif est ajouté tout seul :') }} <b x-text="'+' + ind"></b></span></p>
         <input type="password" name="password" class="input w-full" placeholder="{{ __('Nouveau mot de passe') }}" required>
         <input type="password" name="password_confirmation" class="input w-full" placeholder="{{ __('Confirmer le mot de passe') }}" required>
         <label class="input-label">{{ __('Date de naissance') }}</label>
