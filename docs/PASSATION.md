@@ -52,6 +52,9 @@ Pendant l'absence, les spectateurs voient maintenant une image figée ou saccad�
 
 **Déployé** : commit `74ed546` sur web, queue, scheduler (running:healthy, CI verte). 1 145 essais, 1 ignoré.
 
+**Vérifié ensuite** (Android imité, personne à l'image) : devant photo et vidéo, photo seule, moi en petit, musique
+en plus, caméra fermée par le téléphone puis rouverte, spectateur arrivé après, invité revenu d'une absence. Rien à corriger.
+
 **Reste** : essai sur un vrai téléphone.
 
 ### 2026-12-30 (6) — Lives fluides avec arrière-plan, reprise des coupures ; Studio créateur complet
