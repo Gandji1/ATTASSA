@@ -56,6 +56,8 @@ comme WhatsApp) ; ne plus avoir à tirer l'écran pour trouver l'icône d'envoi.
 - Hors connexion : stickers déjà vus proposés, envoi en attente comme un message.
 
 **Vérifié** : PHPUnit complet (1147 tests), navigateur en 320 à 412 px (clavier simulé) et paysage, envoi sans réseau.
+**Déployé** : `4243abd` puis `941163a` (couleurs) sur web, queue et scheduler (`running:healthy` le 2026-12-31, CI verte,
+migration passée).
 **Reste** : essai sur un vrai téléphone. Ensuite : dotation de 500 F aux nouveaux inscrits — **plan à faire valider
 par le propriétaire avant tout code** (demande du 2026-12-31).
 
