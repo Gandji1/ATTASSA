@@ -114,7 +114,29 @@ class Live extends Model {
 
     public function currentViewersCount(): int
     {
-        return $this->viewers()->whereNull('left_at')->count();
+        return $this->viewers()->whereNull('left_at')->distinct()->count('user_id');
+    }
+
+    /**
+     * Cette personne est dans le live : elle doit figurer dans la liste des présents (sinon l'hôte ne la retrouve pas pour lui
+     * offrir un cadeau). Renvoie null si elle y était déjà, true si elle revient après une courte coupure, false si elle arrive.
+     */
+    public function marquerPresent(User $user): ?bool
+    {
+        if ($user->id === $this->user_id) return null;
+
+        return \Illuminate\Support\Facades\DB::transaction(function () use ($user) {
+            $miennes = fn () => $this->viewers()->where('user_id', $user->id);
+            if ($miennes()->whereNull('left_at')->exists()) return null;
+            $deja = $miennes()->exists();
+            $retour = $deja && $miennes()->where('left_at', '>=', now()->subMinutes(3))->exists();
+            $this->viewers()->create(['user_id' => $user->id, 'joined_at' => now()]);
+            if (! $deja) $this->increment('total_viewers');
+            $presents = $this->currentViewersCount();
+            static::whereKey($this->id)->where('peak_viewers', '<', $presents)->update(['peak_viewers' => $presents]);
+
+            return $retour;
+        });
     }
 
     public function isModerator(User $user): bool

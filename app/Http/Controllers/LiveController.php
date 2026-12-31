@@ -67,8 +67,10 @@ class LiveController extends Controller
         return response()->json(['favorite' => ! $existing, 'count' => $count]);
     }
 
-    public function snapshot(Live $live) {
+    public function snapshot(Request $request, Live $live) {
         abort_unless($live->canBeWatchedBy(Auth::user()), 403);
+        // La page du live, reliée à la vidéo, signale sa présence : une personne retirée à tort de la liste y revient
+        if ($request->boolean('present') && $live->status === 'live') $live->marquerPresent(Auth::user());
         return response()->json($this->state->snapshot($live, Auth::user()));
     }
 
@@ -257,21 +259,9 @@ class LiveController extends Controller
     }
 
     private function trackViewer(Live $live, User $me): void {
-        $retour = false;
-        DB::transaction(function () use ($live, $me, &$retour) {
-            $open = LiveViewer::where('live_id', $live->id)->where('user_id', $me->id)->whereNull('left_at')->exists();
-            if ($open) return;
-            $deja = LiveViewer::where('live_id', $live->id)->where('user_id', $me->id)->exists();
-            // Reconnexion, ou montée sur scène : la personne n'a pas vraiment quitté le live, on ne la réannonce pas
-            $retour = LiveViewer::where('live_id', $live->id)->where('user_id', $me->id)->where('left_at', '>=', now()->subMinutes(3))->exists();
-            LiveViewer::create(['live_id' => $live->id, 'user_id' => $me->id, 'joined_at' => now()]);
-            if (! $deja) {
-                $live->increment('total_viewers');
-            }
-            $now = $live->viewers()->whereNull('left_at')->count();
-            Live::whereKey($live->id)->where('peak_viewers', '<', $now)->update(['peak_viewers' => $now]);
-        });
-        $this->signalAudience($live, $retour ? null : $me);
+        // Reconnexion, ou montée sur scène : la personne n'a pas vraiment quitté le live, on ne la réannonce pas
+        $retour = $live->marquerPresent($me);
+        if ($retour !== null) $this->signalAudience($live, $retour ? null : $me);
     }
 
     /** Compteur d'audience + « X a rejoint » (au plus un signal par seconde et par live, pour ne pas inonder le canal). */
@@ -412,6 +402,7 @@ class LiveController extends Controller
             // La personne a déjà demandé à monter : accepter la fait entrer tout de suite,
             // sans lui redemander d'accepter une invitation (c'était le double pas de trop).
             $g->update(['status' => 'joined', 'joined_at' => $g->joined_at ?? now()]);
+            $this->donnerLaParole($live, $g);
             $user->notify(new \App\Notifications\LiveInvited($live, $live->user));
             broadcast(new LiveStateChanged($live, 'guest_joined', $user->id));
         } else {
@@ -457,13 +448,23 @@ class LiveController extends Controller
         return response()->json(['users' => $list->take(600)->values(), 'friends' => $list->where('why', 'friend')->count()]);
     }
 
-    /** L'invité accepte : son prochain jeton l'autorise à émettre. */
+    /**
+     * La personne monte sur scène sans quitter la salle : sa connexion en cours reçoit le droit d'émettre, et le son qu'elle
+     * entend déjà ne s'interrompt pas. Si le serveur vidéo ne répond pas, son application se reconnecte avec un nouveau jeton.
+     */
+    private function donnerLaParole(Live $live, \App\Models\LiveGuest $g): void
+    {
+        if ($live->status === 'live') $this->livekit->setPublishSources($this->livekit->liveRoom($live->id), (int) $g->user_id, $g->publishSources());
+    }
+
+    /** L'invité accepte : il peut émettre tout de suite. */
     public function acceptGuest(Live $live) {
         $g = $live->guests()->where('user_id', Auth::id())->first();
         abort_unless($g, 403);
         abort_if(in_array($live->status, ['ended', 'cancelled'], true), 409, 'Ce live est terminé.');
         abort_unless(in_array($g->status, ['invited', 'joined'], true), 409, 'Invitation expirée.');
         $g->update(['status' => 'joined', 'joined_at' => $g->joined_at ?? now()]);
+        $this->donnerLaParole($live, $g);
         broadcast(new LiveStateChanged($live, 'guest_joined', Auth::id()));
         return response()->json(['accepted' => true]);
     }

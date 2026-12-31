@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Call;
+use App\Models\Live;
 use App\Models\LiveViewer;
 use App\Models\User;
 use App\Services\Calls\CallService;
@@ -28,7 +29,18 @@ class LiveKitWebhookController extends Controller
 
         if (preg_match('/^live-(\d+)$/', $room, $m)) {
             if ($event === 'participant_left' && $userId) {
-                LiveViewer::where('live_id', (int) $m[1])->where('user_id', $userId)->whereNull('left_at')->update(['left_at' => now()]);
+                // Le départ d'une ancienne connexion arrive parfois après que la personne s'est déjà reconnectée
+                // (montée sur scène, coupure de réseau, page rechargée) : elle est toujours là, on la garde dans la liste
+                if ($livekit->inRoom($room, $userId) !== true) {
+                    LiveViewer::where('live_id', (int) $m[1])->where('user_id', $userId)->whereNull('left_at')->update(['left_at' => now()]);
+                }
+            } elseif ($event === 'participant_joined' && $userId) {
+                // Retour après une coupure, sans repasser par l'application : la personne réapparaît dans la liste
+                $live = Live::find((int) $m[1]);
+                $user = User::find($userId);
+                if ($live && $user && $live->status === 'live' && $live->canBeWatchedBy($user)) {
+                    $live->marquerPresent($user);
+                }
             } elseif ($event === 'room_finished') {
                 LiveViewer::where('live_id', (int) $m[1])->whereNull('left_at')->update(['left_at' => now()]);
             }

@@ -14,7 +14,7 @@
     favorite: @js($isFavorite ?? false),
     record: @js($isHost && $live->record)
 })" @click="tap($event)" @pointerdown="holdStart($event)" @pointermove="holdMove($event)" @pointerup="holdEnd()" @pointercancel="holdEnd()" @contextmenu="if(!$event.target.closest('input,textarea')) $event.preventDefault()" @touchstart.passive="touchStart($event)" @touchmove.passive="touchMove($event)" @touchend.passive="touchEnd($event)" @wheel.passive="wheel($event)">
-  <div class="lv-stage {{ $isHost ? 'lv-is-host' : '' }}" :class="{ 'lv-ui-off': uiHidden, 'lv-multi': slotN > 1 || tiles > 1 }">
+  <div class="lv-stage {{ $isHost ? 'lv-is-host' : '' }}" :class="{ 'lv-ui-off': uiHidden, 'lv-multi': slotN > 1 || tiles > 1, 'lv-guest': role==='guest' }">
 
     {{-- Vidéo (LiveKit) --}}
     <div x-ref="stage" :data-no-swipe="showAll ? '' : null" class="lk-stage lk-stage-live lv-video" :data-n="slotN || tiles" :data-cols="gridCols" :data-layout="effLayout" :class="{ 'lv-battle-on': battle && battle.status==='active' }"></div>
@@ -70,7 +70,7 @@
             <a href="{{ route('lives.index') }}" class="lv-icon-btn" x-show="status!=='live'" aria-label="{{ __('Fermer') }}"><svg class="lv-i"><use href="#i-x"/></svg></a>
             @else
             <button class="lv-icon-btn" @click.stop="panel='more'" aria-label="{{ __('Plus') }}"><svg class="lv-i"><use href="#i-dots"/></svg></button>
-            <a href="{{ route('lives.index') }}" class="lv-icon-btn" aria-label="{{ __('Fermer') }}"><svg class="lv-i"><use href="#i-x"/></svg></a>
+            <a href="{{ route('lives.index') }}" class="lv-icon-btn" aria-label="{{ __('Fermer') }}" @click="if (role==='guest' && !window.confirm(trad('Quitter le live ? Vous descendrez de la scène.'))) $event.preventDefault()"><svg class="lv-i"><use href="#i-x"/></svg></a>
             @endif
         </div>
     </div>
@@ -196,10 +196,8 @@
         </div>
         @else
         <button class="lv-rb" x-show="canModerate" x-cloak @click.stop="openGuests()" aria-label="{{ __('Gérer les invités') }}" data-invite-btn><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-users"/></svg><b class="lv-badge" x-show="requests.length" x-text="requests.length"></b></span><em>{{ __('Invités') }}</em></button>
-        <button class="lv-rb" x-show="canAskToJoin" x-cloak @click.stop="askToJoin()" aria-label="{{ __('Demander à rejoindre le live') }}" data-join-btn><span class="lv-rb-ic lv-rb-join"><svg class="lv-i"><use href="#i-mic"/></svg></span><em>{{ __('Rejoindre') }}</em></button>
-        <button class="lv-rb on" x-show="invite && invite.status==='requested' && role==='viewer'" x-cloak @click.stop="cancelRequest()" aria-label="{{ __('Annuler ma demande') }}" data-join-pending><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-x"/></svg></span><em>{{ __('Demande envoyée') }}</em></button>
-        <button class="lv-rb" :class="{ on: isFavorite }" @click.stop="toggleFavorite()" aria-label="{{ __('Mettre en favori') }}"><span class="lv-rb-ic"><svg class="lv-i" :class="{ 'lv-i-fill lv-c-star': isFavorite }"><use href="#i-star"/></svg></span><em x-text="favorites>0 ? fmt(favorites) : trad('Favori')"></em></button>
-        <button class="lv-rb" @click.stop="share()" aria-label="{{ __('Partager') }}"><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-share"/></svg></span><em>{{ __('Partager') }}</em></button>
+        <button class="lv-rb" x-show="role!=='guest'" :class="{ on: isFavorite }" @click.stop="toggleFavorite()" aria-label="{{ __('Mettre en favori') }}"><span class="lv-rb-ic"><svg class="lv-i" :class="{ 'lv-i-fill lv-c-star': isFavorite }"><use href="#i-star"/></svg></span><em x-text="favorites>0 ? fmt(favorites) : trad('Favori')"></em></button>
+        <button class="lv-rb" x-show="role!=='guest'" @click.stop="share()" aria-label="{{ __('Partager') }}"><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-share"/></svg></span><em>{{ __('Partager') }}</em></button>
         <button class="lv-rb" @click.stop="openGifts()" aria-label="{{ __('Offrir un cadeau') }}"><span class="lv-rb-ic lv-rb-gift"><svg class="lv-i"><use href="#i-gift"/></svg></span><em>{{ __('Cadeau') }}</em></button>
         <button class="lv-rb lv-rb-like" data-hold-like aria-label="{{ __('Envoyer des cœurs (maintenez pour en envoyer plus)') }}"><span class="lv-rb-ic"><svg class="lv-i lv-i-fill"><use href="#i-heart"/></svg></span><em x-text="fmt(likes)"></em></button>
         @endif
@@ -227,7 +225,7 @@
         </div>
         @endif
         @unless($isHost)
-        <button type="button" class="lv-joinpill" x-show="canAskToJoin" x-cloak @click.stop="askToJoin()" data-join-pill><svg class="lv-i lv-i-sm"><use href="#i-users"/></svg> {{ __('Demander à rejoindre le live') }}</button>
+        <button type="button" class="lv-joinpill" x-show="canAskToJoin" x-cloak :disabled="reqBusy" @click.stop="askToJoin()" data-join-pill><svg class="lv-i lv-i-sm"><use href="#i-users"/></svg> {{ __('Demander à rejoindre le live') }}</button>
         <button type="button" class="lv-joinpill wait" x-show="invite && invite.status==='requested' && role==='viewer'" x-cloak @click.stop="cancelRequest()"><svg class="lv-i lv-i-sm"><use href="#i-x"/></svg> {{ __('Demande envoyée · annuler') }}</button>
         @endunless
         <template x-if="status==='live'">
@@ -241,12 +239,15 @@
             </div>
         </template>
         <div class="lv-actions-row" x-show="status==='scheduled' && {{ $isHost ? 'true' : 'false' }}"><button class="btn btn-ghost" @click.stop="panel='settings'"><svg class="lv-i"><use href="#i-sliders"/></svg> {{ __('Réglages') }}</button></div>
-        <div class="lv-stage-tools" x-show="room && role==='guest'" x-cloak data-stage-tools>
-            <button class="lv-chip" @click.stop="toggleMic()"><svg class="lv-i lv-i-sm"><use :href="micOn ? '#i-mic' : '#i-mic-off'"/></svg> <span x-text="micOn?trad('Micro'):trad('Micro coupé')"></span></button>
-            <button type="button" class="lv-chip" @click.stop="openMixer()" data-mixer-btn><svg class="lv-i lv-i-sm"><use href="#i-volume"/></svg> {{ __('Son') }}</button>
-            <button class="lv-chip" @click.stop="toggleCam()"><svg class="lv-i lv-i-sm"><use :href="camOn ? '#i-video' : '#i-video-off'"/></svg> <span x-text="camOn?trad('Caméra'):'Caméra coupée'"></span></button>
-            <button class="lv-chip" @click.stop="leaveStage()">{{ __('Quitter la scène') }}</button>
+        @unless($isHost)
+        <div class="lv-guestbar" x-show="room && role==='guest'" x-cloak data-stage-tools>
+            <button type="button" class="lv-gb" :class="{ off: !micOn }" @click.stop="toggleMic()" :aria-pressed="micOn" data-guest-mic><span class="lv-gb-ic"><svg class="lv-i"><use :href="micOn ? '#i-mic' : '#i-mic-off'"/></svg></span><em x-text="micOn ? trad('Micro') : trad('Coupé')"></em></button>
+            <button type="button" class="lv-gb" :class="{ off: !camOn }" @click.stop="toggleCam()" :aria-pressed="camOn" data-guest-cam><span class="lv-gb-ic"><svg class="lv-i"><use :href="camOn ? '#i-video' : '#i-video-off'"/></svg></span><em x-text="camOn ? trad('Caméra') : trad('Sans image')"></em></button>
+            <button type="button" class="lv-gb" @click.stop="flipCamera()" :disabled="!camOn" data-guest-flip><span class="lv-gb-ic"><svg class="lv-i"><use href="#i-flip-cam"/></svg></span><em>{{ __('Retourner') }}</em></button>
+            <button type="button" class="lv-gb" @click.stop="entendre()" data-guest-son><span class="lv-gb-ic"><svg class="lv-i"><use href="#i-volume"/></svg></span><em>{{ __('Son') }}</em></button>
+            <button type="button" class="lv-gb lv-gb-quit" @click.stop="leaveStage()" data-guest-leave><span class="lv-gb-ic"><svg class="lv-i"><use href="#i-x"/></svg></span><em>{{ __('Descendre') }}</em></button>
         </div>
+        @endunless
     </div>
 
     {{-- Son bloqué par le navigateur --}}
@@ -272,11 +273,15 @@
     {{-- Qui regarde : liste verticale à droite, ouverte et refermée par l'œil --}}
     <div class="lv-watchers" x-show="spectateurs !== null" x-cloak x-transition data-no-tap data-no-swipe @click.stop data-watchers>
         <div class="lv-watchers-head"><b>{{ __('Spectateurs') }}</b><button type="button" @click="basculerSpectateurs()" aria-label="{{ __('Fermer') }}">×</button></div>
+        <input type="search" class="lv-find lv-find-watch" x-model="watchQuery" x-show="(spectateurs || []).length > 4" placeholder="{{ __('Chercher…') }}" aria-label="{{ __('Chercher…') }}" autocomplete="off" data-find-watcher>
         <div class="lv-watchers-list">
-            <template x-for="v in (spectateurs || [])" :key="v.id">
-                <button type="button" class="lv-watcher" @click="inviterSpectateur(v)">
-                    <img :src="v.avatar" alt=""><span x-text="v.name"></span>
-                </button>
+            <template x-for="v in spectateursVisibles" :key="v.id">
+                <div class="lv-watcher-row">
+                    <button type="button" class="lv-watcher" @click="inviterSpectateur(v)">
+                        <img :src="v.avatar" alt=""><span x-text="v.name"></span>
+                    </button>
+                    @if($isHost)<button type="button" class="lv-watcher-gift" @click="offrirA(v.id)" aria-label="{{ __('Offrir un cadeau') }}" data-watcher-gift><svg class="lv-i lv-i-sm"><use href="#i-gift"/></svg></button>@endif
+                </div>
             </template>
             <p class="lv-watchers-note" x-show="spectateurs && !spectateurs.length">{{ __('Personne pour le moment') }}</p>
             <p class="lv-watchers-note" x-show="spectateurs && spectateurs.length && viewers > spectateurs.length" x-text="'+ ' + (viewers - (spectateurs || []).length)"></p>
@@ -304,12 +309,14 @@
         <div class="lv-sheet-head"><b x-text="isHost ? trad('Offrir un cadeau à un spectateur') : trad('Offrir un cadeau')"></b><span class="lv-balance"><svg class="lv-i lv-i-sm"><use href="#i-coins"/></svg> <span x-text="fmt(balance)"></span> {{ __('XOF') }}</span></div>
         @if($isHost)
         <div class="lv-audience" data-no-swipe>
-            <p class="lv-audience-t" x-text="audience.length ? 'Offrir à…' : 'Personne d\'autre n\'est dans votre live pour le moment.'"></p>
+            <input type="search" class="lv-find" x-model="audienceQuery" x-show="audience.length > 1" placeholder="{{ __('Chercher une personne présente…') }}" aria-label="{{ __('Chercher une personne présente…') }}" autocomplete="off" data-find-audience>
+            <p class="lv-audience-t" x-text="audience.length ? trad('Offrir à…') + ' (' + audience.length + ')' : trad('Personne d\'autre n\'est dans votre live pour le moment.')"></p>
             <div class="lv-audience-row">
-                <template x-for="a in audience" :key="a.id">
-                    <button class="lv-aud" :class="{ on: giftToUser===a.id }" @click="giftToUser=a.id"><img :src="a.avatar" alt=""><span x-text="a.name"></span></button>
+                <template x-for="a in audienceVisible" :key="a.id">
+                    <button type="button" class="lv-aud" :class="{ on: giftToUser===a.id }" @click="giftToUser=a.id"><img :src="a.avatar" alt=""><span x-text="a.name"></span><i x-show="a.scene">{{ __('Sur scène') }}</i></button>
                 </template>
             </div>
+            <p class="lv-audience-t" x-show="audience.length && !audienceVisible.length">{{ __('Aucun nom ne correspond.') }}</p>
         </div>
         @endif
         <div class="lv-battle-to" x-show="!{{ $isHost ? 'true' : 'false' }} && battle && battle.status==='active'">
@@ -377,6 +384,10 @@
             <button @click="panel='settings'"><svg class="lv-i"><use href="#i-sliders"/></svg> {{ __('Réglages du live') }}</button>
             <button @click="panel='shop'; loadSellable()"><svg class="lv-i"><use href="#i-bag"/></svg> {{ __('Vendre un article pendant le live') }}</button>
             @endif
+            @unless($isHost)
+            <button x-show="role==='guest'" @click="toggleFavorite(); panel=null"><svg class="lv-i"><use href="#i-star"/></svg> <span x-text="isFavorite ? trad('Retirer des favoris') : trad('Mettre en favori')"></span></button>
+            <button x-show="role==='guest'" @click="openMixer()" data-mixer-btn><svg class="lv-i"><use href="#i-sliders"/></svg> {{ __('Réglages de mon micro') }}</button>
+            @endunless
             <button @click="share(); panel=null"><svg class="lv-i"><use href="#i-share"/></svg> {{ __('Partager le live') }}</button>
             <button @click="uiHidden=!uiHidden; panel=null"><svg class="lv-i"><use :href="uiHidden ? '#i-eye' : '#i-eye-off'"/></svg> <span x-text="uiHidden ? 'Afficher l\'interface' : 'Masquer l\'interface'"></span></button>
             @unless($isHost)<button @click="report()"><svg class="lv-i"><use href="#i-flag"/></svg> {{ __('Signaler ce live') }}</button>@endunless
@@ -388,6 +399,7 @@
     <div class="lv-sheet" x-show="panel==='tile' && tileMenu" x-cloak data-no-tap data-no-swipe @click.stop data-tile-menu>
         <div class="lv-sheet-head"><b x-text="tileMenu?.name"></b><small class="opacity-70" x-text="tileMenu?.isHostTile ? 'Hôte du live' : (tileMenu?.isMod ? 'Modérateur' : 'Invité sur scène')"></small></div>
         <div class="lv-menu">
+            <button x-show="isHost && !tileMenu?.isHostTile" @click="offrirA(tileMenu.id)" data-tile-gift><svg class="lv-i"><use href="#i-gift"/></svg> {{ __('Offrir un cadeau') }}</button>
             <button x-show="isHost" @click="tileDo('focus')" data-tile-focus><svg class="lv-i"><use href="#i-eye"/></svg> <span x-text="tileMenu?.isFocus ? 'Retirer du grand format' : 'Mettre en grand format'"></span></button>
             <button x-show="tileMenu?.onStage && (isHost || !tileMenu?.isMod)" @click="tileDo('mic')" data-tile-mic><svg class="lv-i"><use :href="tileMenu?.micLocked ? '#i-mic' : '#i-mic-off'"/></svg> <span x-text="tileMenu?.micLocked ? 'Autoriser son micro' : 'Couper son micro'"></span></button>
             <button x-show="tileMenu?.onStage && (isHost || !tileMenu?.isMod)" @click="tileDo('cam')" data-tile-cam><svg class="lv-i"><use :href="tileMenu?.camLocked ? '#i-video' : '#i-video-off'"/></svg> <span x-text="tileMenu?.camLocked ? 'Autoriser sa caméra' : 'Couper sa caméra'"></span></button>

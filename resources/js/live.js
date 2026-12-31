@@ -125,7 +125,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
         authId: Number(window.authUserId || 0), role: cfg.isHost ? 'host' : 'viewer',
         invite: cfg.invite, guests: cfg.guests || [], canModerate: cfg.canModerate, following: cfg.following,
         room: null, connection: 'idle', tiles: 0, audioBlocked: false, micOn: true, camOn: true, error: '', mediaProblem: '',
-        recovering: false, elsewhere: false, _link: null, _leaving: false, _off: { mic: false, cam: false },
+        recovering: false, elsewhere: false, _veille: 0, _relance: null, _link: null, _leaving: false, _off: { mic: false, cam: false },
         // ── temps réel ───────────────────────────────────────────────
         viewers: 0, likes: 0, favorites: 0, commentsCount: 0, isFavorite: !!cfg.favorite, giftsTotal: 0, goal: null, pinned: null, topGifters: [], battle: null, battleAt: 0, now: Date.now(),
         slowMode: 0, allowComments: true, allowReactions: true, muted: false, slowUntil: 0,
@@ -135,7 +135,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
         // ── boutique en direct (article du Marketplace mis en avant par l'hôte) ──
         product: null, sellable: [], sellableLoaded: false, productBusy: false, productHidden: false,
         // ── cadeaux ──────────────────────────────────────────────────
-        gifts: cfg.gifts || {}, balance: cfg.balance || 0, panel: null, selGift: null, qty: 1, giftTo: 'host', sending: false, audience: [], giftToUser: null, spectateurs: null, _suiviSpectateurs: null,
+        gifts: cfg.gifts || {}, balance: cfg.balance || 0, panel: null, selGift: null, qty: 1, giftTo: 'host', sending: false, audience: [], audienceQuery: '', watchQuery: '', giftToUser: null, spectateurs: null, _suiviSpectateurs: null,
         cards: [], big: null, bigQueue: [], lastGift: null, comboLeft: 0, fanLevel: cfg.fanLevel || 0,
         // ── cœurs ────────────────────────────────────────────────────
         pendingLikes: 0, _likeTimer: null, _lastTap: 0, _hold: null, _burstTimer: null, _holdTimer: null, _suppressClick: false,
@@ -162,6 +162,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             this._tick = setInterval(() => {
                 this.now = Date.now();
                 if (this.comboLeft > 0) this.comboLeft--;
+                if (++this._veille % 3 === 0) this.veillerSon();
                 if (this.battle && this.battle.status === 'active' && this.battleLeft() <= 0 && !this._resolving) {
                     this._resolving = true; this.refresh().finally(() => setTimeout(() => { this._resolving = false; }, 3000));
                 }
@@ -187,7 +188,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
                 navigator.sendBeacon(`/live/${this.id}/leave`, fd);
             });
             window.addEventListener('keydown', (e) => {
-                if (this.isHost || /input|textarea|select/i.test(e.target.tagName) || this.panel) return;
+                if (this.isHost || this.role === 'guest' || /input|textarea|select/i.test(e.target.tagName) || this.panel) return;
                 if (e.key === 'ArrowDown') this.go('next'); else if (e.key === 'ArrowUp') this.go('prev');
             });
             if (this.status === 'live' && this.ready) await this.connect();
@@ -294,7 +295,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             catch { this.stage = before; this.layoutFocus = focusAvant; this.$nextTick(() => this.applyLayout()); window.toast?.(trad('Impossible de changer les places.'), 'error'); }
             this.slotBusy = false;
         },
-        async refresh() { const { ok, data } = await api(`/live/${this.id}/snapshot`); if (ok) this.applySnapshot(data); },
+        async refresh() { const { ok, data } = await api(`/live/${this.id}/snapshot${this.room && !this.isHost ? '?present=1' : ''}`); if (ok) this.applySnapshot(data); },
 
         setBattle(b) {
             // Le résultat affiché s'efface tout seul (minuterie ci-dessous) : un état sans match ne le coupe pas avant
@@ -427,6 +428,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
         onEnded() {
             if (this.status === 'ended' && this.ended) return;
             this.status = 'ended'; this.ended = true; this.media?.close(); this.media = null; this.studio = { visual: null, audio: null }; this.disconnect(); this.cam?.stop();
+            if (!this.isHost) this.role = 'viewer';
         },
 
         // ═════════════════════ chat ═════════════════════
@@ -549,8 +551,22 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
         },
 
         // ═════════════════════ cadeaux ═════════════════════
+        /** Recherche d'une personne présente : majuscules et accents sans importance. */
+        filtrer(liste, saisie) {
+            const net = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+            const q = net(saisie).trim();
+            return q ? liste.filter(p => net(p.name).includes(q)) : liste;
+        },
+        get audienceVisible() { return this.filtrer(this.audience, this.audienceQuery); },
+        get spectateursVisibles() { return this.filtrer(this.spectateurs || [], this.watchQuery); },
+        /** Depuis un cadre ou la liste des spectateurs : l'hôte offre directement à cette personne. */
+        offrirA(id) {
+            if (this.spectateurs !== null) this.basculerSpectateurs();
+            this.tileMenu = null;
+            this.openGifts(id);
+        },
         openGifts(toUser = null) {
-            this.panel = 'gifts'; if (!this.selGift) this.selGift = Object.keys(this.gifts)[1] || Object.keys(this.gifts)[0];
+            this.panel = 'gifts'; this.audienceQuery = ''; if (!this.selGift) this.selGift = Object.keys(this.gifts)[1] || Object.keys(this.gifts)[0];
             api('/live/badges').then(({ ok, data }) => { if (ok) { this.balance = data.balance; this.gifts = data.gifts; } });
             if (this.isHost) {
                 // L'hôte choisit parmi les personnes présentes dans son live
@@ -668,7 +684,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             if (this._pinch) { if (e.touches.length < 2) this._pinch = null; return; }
             const t = this.touch; if (!t) return;
             const c = e.changedTouches[0], dy = c.clientY - t.y, dx = c.clientX - t.x;
-            if (!this.isHost && !t.skip && Math.abs(dy) > 90 && Math.abs(dx) < 70 && !this.panel) this.go(dy < 0 ? 'next' : 'prev');
+            if (!this.isHost && this.role !== 'guest' && !t.skip && Math.abs(dy) > 90 && Math.abs(dx) < 70 && !this.panel) this.go(dy < 0 ? 'next' : 'prev');
             setTimeout(() => { this.touch = null; }, 30);
         },
         wheel(e) {
@@ -678,7 +694,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             this.go(e.deltaY > 0 ? 'next' : 'prev');
         },
         async go(dir) {
-            if (this.isHost || this.navLock) return; this.navLock = true;
+            if (this.isHost || this.role === 'guest' || this.navLock) return; this.navLock = true;
             try {
                 const { ok, data } = await api(`/live/next?current=${this.id}&dir=${dir}`);
                 if (ok && data.url) { this.flushLikes(); this.$root.classList.add(dir === 'next' ? 'lv-out-up' : 'lv-out-down'); setTimeout(() => { window.location.href = data.url; }, 220); return; }
@@ -758,6 +774,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             if (this._off.mic && this.micOn) this.micOn = await this.enableMic(false);
             if (this._off.cam && this.camOn) this.camOn = await this.enableCam(false);
             if (this.media) { await this.applyBackdrop(); this.mediaChanged(); }   // reconnexion : image et son du studio reprennent leur place
+            this.relancerSon();
         },
         /** Vignette et enregistrement de la rediffusion : démarrés dès que la caméra de l'hôte tourne (une seule fois). */
         async hostExtras() {
@@ -995,7 +1012,33 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             this.tiles = 0; this.connection = 'idle';
         },
         reconnect() { return this._queue(async () => { await this.disconnect(); await this._connect(); }); },
-        async enableAudio() { await this.room?.startAudio().catch(() => {}); this.audioBlocked = !!this.room && !this.room.canPlaybackAudio; },
+        async enableAudio() { await this.room?.startAudio().catch(() => {}); this.audioBlocked = !!this.room && !this.room.canPlaybackAudio; this.relancerSon(0); },
+        sons() { return [...(this.$refs.audio?.querySelectorAll('audio') || [])].filter(a => a.srcObject); },
+        /**
+         * Quand le micro s'ouvre, un téléphone passe en mode « appel » : les sons lancés avant peuvent rester sur l'ancienne
+         * sortie et devenir muets. On les relance sur la nouvelle.
+         */
+        relancerSon(delai = 700) {
+            clearTimeout(this._relance);
+            this._relance = setTimeout(() => {
+                this.room?.startAudio?.().catch(() => {});
+                this.sons().forEach((a) => {
+                    const flux = a.srcObject;
+                    a.srcObject = null; a.srcObject = flux; a.muted = false; a.volume = 1;
+                    a.play().catch(() => { this.audioBlocked = true; });
+                });
+            }, delai);
+        },
+        /** Le téléphone coupe parfois un son sans rien dire (appel, autre application) : on le reprend, sinon on le signale. */
+        veillerSon() {
+            if (!this.room || this.status !== 'live' || document.hidden) return;
+            this.sons().forEach((a) => { if (a.paused) a.play().catch(() => { this.audioBlocked = true; }); });
+        },
+        /** Bouton « Son » de l'invité : « je n'entends pas ». */
+        entendre() {
+            this.relancerSon(0);
+            window.toast?.(trad('Son relancé. Toujours rien ? Montez le volume du téléphone.'), 'info');
+        },
 
         // ═════════════════════ studio de l'hôte ═════════════════════
         async toggleMic() {
@@ -1008,7 +1051,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
                 return;
             }
             this.micBusy = true;
-            try { this.micOn = await this.enableMic(!this.micOn); this._off.mic = !this.micOn; } finally { this.micBusy = false; }
+            try { this.micOn = await this.enableMic(!this.micOn); this._off.mic = !this.micOn; if (this.micOn) this.relancerSon(); } finally { this.micBusy = false; }
         },
         async toggleCam() {
             if (!this.room || this.camBusy) return;
@@ -1210,20 +1253,46 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
         async joinStage() {
             if (this.isHost || this.role === 'guest' || this.invite?.status !== 'requested') return;
             this.invite = { status: 'joined' };
-            window.toast?.(trad('Vous êtes sur scène'), 'success');
-            await this.reconnect();
+            await this.passerSurScene();
         },
         async acceptInvite() {
             const { ok, data } = await postJson(`/live/${this.id}/guest/accept`);
             if (!ok) { this.error = data.message || trad('Invitation expirée.'); return; }
-            this.invite = { status: 'joined' }; await this.reconnect();
+            this.invite = { status: 'joined' }; await this.passerSurScene();
+        },
+        /**
+         * Je monte sur scène sans quitter la salle : ce que j'entends continue, sans coupure ni écran noir. Si le serveur
+         * vidéo ne m'a pas donné la parole à temps, on se reconnecte.
+         */
+        passerSurScene() {
+            window.toast?.(trad('Vous êtes sur scène. Si vous n\'entendez plus, touchez « Son ».'), 'success');
+            return this._queue(async () => {
+                const room = this.room;
+                if (room && this.role === 'guest') return;      // la connexion en cours publie déjà
+                if (room && await this.droitDeParler(room) && this.room === room) {
+                    this.role = 'guest';
+                    try { await this.startPublishing(); return; } catch (e) { console.warn('Scène', e); }
+                }
+                await this.disconnect(); await this._connect();
+            });
+        },
+        droitDeParler(room) {
+            const ok = () => !!room.localParticipant.permissions?.canPublish;
+            if (room.state !== 'connected') return false;
+            if (ok()) return true;
+            return new Promise((resolve) => {
+                const fin = () => { clearTimeout(delai); room.off('participantPermissionsChanged', voir); resolve(ok()); };
+                const voir = () => { if (ok()) fin(); };
+                const delai = setTimeout(fin, 4000);
+                room.on('participantPermissionsChanged', voir);
+            });
         },
         async declineInvite() {
             await postJson(`/live/${this.id}/guest/decline`);
             const wasGuest = this.role === 'guest'; this.invite = null;
             if (wasGuest) { this.role = 'viewer'; await this.reconnect(); }
         },
-        async leaveStage() { await this.declineInvite(); },
+        async leaveStage() { if (window.confirm(trad('Descendre de la scène ?'))) await this.declineInvite(); },
 
         // ── Monter sur scène : demandes, invitations, disposition ──
         get requests() { return this.guests.filter(g => g.status === 'requested'); },

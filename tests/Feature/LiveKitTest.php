@@ -453,6 +453,47 @@ class LiveKitTest extends TestCase
         $this->assertSame('ended', Call::find($id)->status);
     }
 
+    public function test_une_personne_toujours_dans_la_salle_reste_dans_la_liste_des_presents(): void
+    {
+        [$host, $spec] = [User::factory()->create(), User::factory()->create()];
+        $live = $this->live($host);
+        $dedans = [['identity' => 'u'.$spec->id]];
+        Http::fake(['*ListRooms' => Http::response(['rooms' => [['name' => 'live-'.$live->id]]]),
+            '*ListParticipants' => function () use (&$dedans) { return Http::response(['participants' => $dedans]); }]);
+        $evenement = fn (string $nom) => $this->webhook(['event' => $nom, 'room' => ['name' => 'live-'.$live->id], 'participant' => ['identity' => 'u'.$spec->id]])->assertOk();
+
+        // Départ d'une ancienne connexion alors que la personne s'est déjà reconnectée
+        $this->actingAs($spec)->postJson("/live/{$live->id}/token")->assertOk();
+        $evenement('participant_left');
+        $this->assertSame(1, $live->currentViewersCount());
+
+        // Retirée de la liste (page quittée puis retour) : la page reliée à la vidéo l'y remet
+        $this->postJson("/live/{$live->id}/leave")->assertOk();
+        $this->assertSame(0, $live->currentViewersCount());
+        $this->getJson("/live/{$live->id}/snapshot?present=1")->assertOk();
+        $this->assertSame(1, $live->currentViewersCount());
+
+        // Retour après une coupure, signalé par le serveur vidéo
+        $this->postJson("/live/{$live->id}/leave")->assertOk();
+        $evenement('participant_joined');
+        $this->assertSame(1, $live->currentViewersCount());
+        $this->assertSame(1, (int) $live->fresh()->total_viewers);
+
+        // Dans la salle mais absente de la liste : l'hôte la retrouve quand même
+        $live->viewers()->update(['left_at' => now()]);
+        $this->actingAs($host)->getJson("/live/{$live->id}/audience")->assertOk()->assertJsonCount(1)->assertJsonPath('0.id', $spec->id);
+    }
+
+    public function test_monter_sur_scene_donne_la_parole_a_la_connexion_ouverte(): void
+    {
+        Http::fake(['*' => Http::response([], 200)]);
+        [$host, $spec] = [User::factory()->create(), User::factory()->create()];
+        $live = $this->live($host);
+        $this->actingAs($spec)->postJson("/live/{$live->id}/guest/request")->assertSuccessful();
+        $this->actingAs($host)->postJson("/live/{$live->id}/guests/{$spec->id}/answer", ['action' => 'accept'])->assertOk();
+        Http::assertSent(fn ($r) => str_ends_with($r->url(), 'UpdateParticipant') && $r['identity'] === 'u'.$spec->id && $r['permission']['canPublish'] === true);
+    }
+
     public function test_service_jeton_et_verification_unitaire(): void
     {
         $svc = app(LiveKitService::class);

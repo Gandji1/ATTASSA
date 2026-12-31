@@ -348,6 +348,6 @@ class LiveDemandesDispositionsTest extends TestCase
         // L'hôte et les modérateurs ont les boutons « couper » (micro / caméra, un par un ou tous) ; les autres non
         $mod = User::factory()->create(); LiveModerator::create(['live_id' => $live->id, 'user_id' => $mod->id]);
         $this->actingAs($mod)->get("/live/{$live->id}")->assertOk()->assertSee('data-mute-all', false)->assertSee('data-quick-mic', false)->assertSee('data-more-btn', false);
-        $this->actingAs($fan)->get("/live/{$live->id}")->assertOk()->assertSee('data-join-btn', false)->assertSee('data-join-pill', false)->assertSee('Demander à rejoindre le live');
+        $this->actingAs($fan)->get("/live/{$live->id}")->assertOk()->assertSee('data-join-pill', false)->assertSee('Demander à rejoindre le live');
     }
 }

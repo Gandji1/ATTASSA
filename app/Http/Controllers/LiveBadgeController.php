@@ -6,8 +6,10 @@ use App\Models\Live;
 use App\Models\LiveBadge;
 use App\Models\LiveBattle;
 use App\Models\Wallet;
+use App\Services\LiveKit\LiveKitService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -22,15 +24,31 @@ class LiveBadgeController extends Controller
     }
 
     /** Spectateurs présents dans le live (l'hôte et les modérateurs choisissent à qui offrir un cadeau). */
-    public function audience(Live $live)
+    public function audience(Live $live, LiveKitService $livekit)
     {
         // Toute personne qui peut regarder ce live peut voir qui le regarde (les arrivées sont déjà annoncées dans la discussion)
         abort_unless($live->canModerate(Auth::user()) || $live->canBeWatchedBy(Auth::user()), 403);
+        $this->rattraper($live, $livekit);
         $rows = \App\Models\LiveViewer::where('live_id', $live->id)->whereNull('left_at')->where('user_id', '!=', $live->user_id)
-            ->with('user:id,first_name,last_name,username,avatar')->orderByDesc('joined_at')->limit(100)->get();
+            ->with('user:id,first_name,last_name,username,avatar')->orderByDesc('joined_at')->limit(500)->get()->unique('user_id');
+        $scene = $live->guests()->where('status', 'joined')->pluck('user_id')->flip();
+
+        // Les personnes sur scène d'abord, puis les dernières arrivées
         return response()->json($rows->filter(fn ($r) => $r->user)->map(fn ($r) => [
-            'id' => $r->user->id, 'name' => $r->user->full_name, 'avatar' => $r->user->avatar_url,
-        ])->values());
+            'id' => $r->user->id, 'name' => $r->user->full_name, 'avatar' => $r->user->avatar_url, 'scene' => isset($scene[$r->user_id]),
+        ])->sortByDesc('scene')->values());
+    }
+
+    /** Le serveur vidéo fait foi : une personne qui est dans la salle mais absente de la liste y est remise. */
+    private function rattraper(Live $live, LiveKitService $livekit): void
+    {
+        if ($live->status !== 'live' || ! Cache::add('live:'.$live->id.':presents', 1, 5)) return;
+        $dedans = $livekit->membresPresents($livekit->liveRoom($live->id));
+        if (! $dedans) return;
+        $listes = \App\Models\LiveViewer::where('live_id', $live->id)->whereNull('left_at')->pluck('user_id')->push($live->user_id);
+        foreach (\App\Models\User::whereIn('id', collect($dedans)->diff($listes)->values())->get() as $user) {
+            if ($live->canBeWatchedBy($user)) $live->marquerPresent($user);
+        }
     }
 
     public function buy(Request $request, Live $live)
@@ -53,8 +71,10 @@ class LiveBadgeController extends Controller
             // L'hôte offre un cadeau à quelqu'un qui est dans son live (jamais compté dans l'objectif ni dans le duel : ce n'est pas un cadeau reçu)
             abort_if(empty($data['to_user']), 422, 'Choisissez la personne à qui offrir ce cadeau.');
             abort_if((int) $data['to_user'] === $me->id, 422, 'Vous ne pouvez pas vous offrir un cadeau.');
-            abort_unless(\App\Models\LiveViewer::where('live_id', $live->id)->where('user_id', $data['to_user'])->whereNull('left_at')->exists(), 422, 'Cette personne n\'est plus dans votre live.');
             $recipient = \App\Models\User::findOrFail($data['to_user']);
+            $livekit = app(LiveKitService::class);
+            abort_unless(\App\Models\LiveViewer::where('live_id', $live->id)->where('user_id', $recipient->id)->whereNull('left_at')->exists()
+                || $livekit->inRoom($livekit->liveRoom($live->id), $recipient) === true, 422, 'Cette personne n\'est plus dans votre live.');
             $battle = null; $toOpponent = false;
         } else {
             $battle = $live->activeBattle();

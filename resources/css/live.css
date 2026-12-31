@@ -130,7 +130,15 @@
 .lv-round-heart { background:linear-gradient(135deg,#ff2d55,#ff5c8a); border:0; width:46px; height:46px; }
 .lv-round-end { background:#dc2626; border:0; } .lv-off { background:rgba(220,38,38,.75); }
 @keyframes lv-wiggle { 0%,86%,100% { transform:rotate(0); } 90% { transform:rotate(-14deg) scale(1.12); } 94% { transform:rotate(12deg) scale(1.12); } 97% { transform:rotate(-6deg); } }
-.lv-stage-tools { display:flex; gap:.4rem; flex-wrap:wrap; margin-top:.5rem; }
+/* Barre de l'invité sur scène : cinq boutons grands et nommés */
+.lv-guestbar { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:.2rem; margin-top:.5rem; padding:.4rem .2rem .3rem; border-radius:1.1rem; background:rgba(10,10,16,.82); border:1px solid rgba(255,255,255,.14); }
+.lv-gb { display:flex; flex-direction:column; align-items:center; gap:.18rem; min-width:0; padding:0; background:none; border:0; color:#fff; touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
+.lv-gb-ic { width:46px; height:46px; border-radius:50%; display:flex; align-items:center; justify-content:center; background:rgba(255,255,255,.14); transition:transform .12s; }
+.lv-gb:active .lv-gb-ic { transform:scale(.88); }
+.lv-gb em { font-style:normal; font-size:.66rem; font-weight:700; line-height:1.15; max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.lv-gb.off .lv-gb-ic { background:#dc2626; }
+.lv-gb:disabled { opacity:.45; }
+.lv-gb-quit .lv-gb-ic { background:transparent; border:2px solid #f87171; color:#fca5a5; }
 .lv-chip { background:rgba(0,0,0,.55); color:#fff; border:1px solid rgba(255,255,255,.25); border-radius:999px; font-size:.78rem; padding:.35rem .75rem; }
 .lv-audio { position:absolute; left:50%; transform:translateX(-50%); top:44%; z-index:12; background:#ff2d55; color:#fff; border:0; border-radius:999px; padding:.85rem 1.3rem; font-weight:800; white-space:nowrap; box-shadow:0 6px 24px rgba(0,0,0,.45); animation:lv-pulse-son 1.2s ease-in-out infinite; }
 @keyframes lv-pulse-son { 0%,100% { transform:translateX(-50%) scale(1); } 50% { transform:translateX(-50%) scale(1.06); } }
@@ -323,7 +331,10 @@
 /* Cadeau de l'hôte : choix du spectateur */
 .lv-audience { padding:.3rem .8rem 0; }
 .lv-audience-t { font-size:.75rem; opacity:.75; margin-bottom:.3rem; }
-.lv-audience-row { display:flex; gap:.5rem; overflow-x:auto; padding-bottom:.3rem; -webkit-overflow-scrolling:touch; }
+.lv-audience-row { display:flex; flex-wrap:wrap; gap:.4rem; max-height:10.2rem; overflow-y:auto; overscroll-behavior:contain; padding-bottom:.3rem; -webkit-overflow-scrolling:touch; }
+.lv-aud i { font-style:normal; font-size:.52rem; font-weight:800; color:#ffb703; line-height:1; }
+.lv-find { width:100%; margin-bottom:.4rem; padding:.5rem .85rem; border-radius:999px; border:1px solid rgba(255,255,255,.22); background:#0f0f16; color:#fff; font-size:16px; outline:none; }
+.lv-find:focus { border-color:#ff2d55; }
 .lv-aud { flex:0 0 auto; width:4.2rem; display:flex; flex-direction:column; align-items:center; gap:.2rem; background:rgba(255,255,255,.06); border:2px solid transparent; border-radius:.8rem; padding:.4rem .2rem; color:#fff; }
 .lv-aud img { width:2.4rem; height:2.4rem; border-radius:50%; object-fit:cover; }
 .lv-aud span { font-size:.62rem; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -434,8 +445,6 @@
 .lv-multi .lv-rb-ic { width:36px; height:36px; }
 .lv-multi .lv-rb-like .lv-rb-ic { width:44px; height:44px; }
 .lv-multi .lv-rb-ic .lv-i { width:1.05rem; height:1.05rem; }
-.lv-multi .lv-stage-tools .lv-chip:not(:last-child) span { display:none; }
-.lv-multi .lv-stage-tools .lv-chip { padding:.35rem .6rem; }
 
 .lv-mini { position:relative; display:grid; gap:4px; width:100%; max-width:12.5rem; margin:0 auto; aspect-ratio:9/11; background:#0b0b11; border-radius:.7rem; padding:4px; }
 .lv-mini-cell { position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; min-width:0; min-height:0; overflow:hidden; border-radius:.45rem; background:#262634; color:#fff; border:2px solid transparent; font-size:.6rem; padding:2px; text-align:center; }
@@ -558,7 +567,7 @@
 
 /* ═══ Qui regarde : colonne à droite ═══ */
 button.lv-viewers, button.lv-stat { cursor:pointer; border:0; color:inherit; font:inherit; }
-.lv-watchers { position:absolute; right:.4rem; top:calc(env(safe-area-inset-top) + 7.4rem); bottom:calc(env(safe-area-inset-bottom) + 5rem); width:10.5rem; z-index:9; display:flex; flex-direction:column; border-radius:1rem; background:rgba(10,10,16,.82); color:#fff; overflow:hidden; }
+.lv-watchers { position:absolute; right:.4rem; top:calc(env(safe-area-inset-top) + 7.4rem); bottom:calc(env(safe-area-inset-bottom) + 5rem); width:13rem; z-index:9; display:flex; flex-direction:column; border-radius:1rem; background:rgba(10,10,16,.82); color:#fff; overflow:hidden; }
 .lv-watchers-head { display:flex; justify-content:space-between; align-items:center; padding:.45rem .6rem; font-size:.78rem; border-bottom:1px solid rgba(255,255,255,.12); }
 .lv-watchers-head button { font-size:1.3rem; line-height:1; color:#fff; padding:0 .2rem; }
 .lv-watchers-list { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; touch-action:pan-y; padding:.35rem; }
@@ -566,9 +575,11 @@ button.lv-viewers, button.lv-stat { cursor:pointer; border:0; color:inherit; fon
 .lv-watcher img { width:2rem; height:2rem; border-radius:50%; object-fit:cover; flex:none; }
 .lv-watcher span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .lv-watchers-note { font-size:.72rem; opacity:.7; text-align:center; padding:.4rem; }
+.lv-watcher-row { display:flex; align-items:center; gap:.2rem; }
+.lv-watcher-row .lv-watcher { flex:1; min-width:0; }
+.lv-watcher-gift { flex:none; width:2.3rem; height:2.3rem; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; border:0; padding:0; color:#fff; background:linear-gradient(135deg,#ffb703,#ff2d55); }
+.lv-find-watch { flex:none; width:auto; margin:.35rem .35rem 0; padding:.35rem .7rem; }
 
-/* Invité sur scène : sa barre a une ligne de plus (micro, caméra, quitter), la discussion se place au-dessus */
-.lv-root:has(.lv-stage-tools:not([style*="display: none"])) .lv-bottom-left { bottom:calc(env(safe-area-inset-bottom) + 7.4rem + var(--kb, 0px)); }
 /* La discussion reste au-dessus des boutons « Match » et « Demander à rejoindre » */
 .lv-root:has(.lv-joinpill:not([style*="display: none"])) .lv-bottom-left { bottom:calc(env(safe-area-inset-bottom) + 7.4rem + var(--kb, 0px)); }
 
@@ -614,3 +625,16 @@ button.lv-viewers, button.lv-stat { cursor:pointer; border:0; color:inherit; fon
 .lv-rec-ask > b { font-size:.85rem; }
 .lv-rec-details { display:flex; flex-direction:column; gap:.35rem; }
 .lv-rb.lv-rb-rec .lv-rb-ic { background:#e11d48; }
+
+/* ═══ Invité sur scène : tout reste au-dessus de sa barre, rien ne se chevauche ═══ */
+.lv-guest .lv-rail { bottom:calc(env(safe-area-inset-bottom) + 9.8rem + var(--kb, 0px)); max-height:calc(100% - 15rem); }
+.lv-root .lv-guest .lv-bottom-left { bottom:calc(env(safe-area-inset-bottom) + 9.8rem + var(--kb, 0px)); }
+.lv-guest .lv-chat { max-height:9dvh !important; }
+.lv-guest .lv-combo { bottom:calc(env(safe-area-inset-bottom) + 10rem); }
+.lv-guest .lv-watchers { bottom:calc(env(safe-area-inset-bottom) + 9.8rem); }
+.lv-guest .lv-nav { display:none; }
+.lv-guest.lv-multi .lv-video:not(.lv-battle-on), .lv-guest .lv-video[data-sq="stage"]:not(.lv-battle-on) { bottom:calc(env(safe-area-inset-bottom) + 9.4rem + 10dvh); }
+.lv-guest .lv-video[data-sq="stage"]:not(.lv-battle-on) .lk-tile { height:calc((100% - 44dvh) / var(--sr,1) - 3px); }
+.lv-guest .lv-video[data-sq="stage"]:not(.lv-battle-on) .lk-tile.lk-focus { height:44dvh; }
+/* Dans un live, les messages d'information s'affichent en haut : ils ne recouvrent jamais les boutons du bas */
+body:has(.lv-root) .toast-container { top:calc(env(safe-area-inset-top) + 4rem); bottom:auto; }

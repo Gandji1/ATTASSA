@@ -144,6 +144,27 @@ class LiveKitService
         return in_array($this->identity($user), array_column($list['participants'], 'identity'), true);
     }
 
+    /** Identifiants des membres présents dans la salle ; null quand le serveur vidéo ne sait pas répondre. */
+    public function membresPresents(string $room): ?array
+    {
+        if (! $this->isConfigured()) {
+            return null;
+        }
+        $rooms = $this->twirpJson('ListRooms', ['names' => [$room]], ['roomList' => true]);
+        if (! isset($rooms['rooms'])) {
+            return null;
+        }
+        if (! $rooms['rooms']) {
+            return [];
+        }
+        $list = $this->twirpJson('ListParticipants', ['room' => $room], ['roomAdmin' => true, 'room' => $room]);
+        if (! isset($list['participants'])) {
+            return null;
+        }
+
+        return array_values(array_unique(array_filter(array_map(fn ($p) => $this->userIdFromIdentity($p['identity'] ?? null), $list['participants']))));
+    }
+
     /**
      * Jeton d'un VISITEUR sans compte : il regarde et écoute, c'est tout (ni caméra, ni micro, ni canal de données).
      * Identité « g… » aléatoire : elle n'est jamais confondue avec un membre (« u42 »).
