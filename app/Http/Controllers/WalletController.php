@@ -17,7 +17,8 @@ class WalletController extends Controller
         $methods      = $user->paymentMethods()->whereIn('type', ['mobile_money', 'bank', 'paypal'])->get();
         $topupProviders = app(\App\Services\Payments\TopupService::class)->providersFor($user);
         $topupDisponible = $topupProviders !== [];
-        return view('wallet.index', compact('wallet','transactions','withdrawals','methods','topupDisponible','topupProviders'));
+        $dotation = app(\App\Services\Dotation::class)->bloquee($user);
+        return view('wallet.index', compact('wallet','transactions','withdrawals','methods','topupDisponible','topupProviders','dotation'));
     }
 
     /**
@@ -142,7 +143,8 @@ class WalletController extends Controller
 
         $ref = 'SEND-'.Str::upper(Str::random(10));
         Wallet::transfer($wallet, $to, $data['amount'], $data['amount'],
-            "Envoi à {$receiver->full_name}", "Reçu de {$sender->full_name}", $ref);
+            "Envoi à {$receiver->full_name}", "Reçu de {$sender->full_name}", $ref,
+            sansDotation: app(\App\Services\Dotation::class)->bloquee($sender) > 0, dotationSuit: false);
         $receiver->notify(new \App\Notifications\MoneyReceived($sender, $data['amount']));
         return response()->json(['success'=>true,'balance'=>$wallet->fresh()->balance,'reference'=>$ref,'receiver'=>$receiver->full_name]);
     }

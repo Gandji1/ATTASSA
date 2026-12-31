@@ -28,7 +28,7 @@ class AccountEraser
         $out = [];
 
         $w = DB::table('wallets')->where('user_id', $user->id)->first();
-        if ($w && ((float) $w->balance > 0 || (float) $w->pending_balance > 0)) {
+        if ($w && ((float) $w->balance - app(Dotation::class)->bloquee($user) > 0 || (float) $w->pending_balance > 0)) {
             $out[] = 'Votre portefeuille contient encore un solde : retirez-le (ou dépensez-le) avant de supprimer votre compte.';
         }
         if (DB::table('withdrawal_requests')->where('user_id', $user->id)->where('status', 'pending')->exists()) {
@@ -187,6 +187,8 @@ class AccountEraser
                 'two_factor_secret' => null, 'two_factor_recovery_codes' => null, 'two_factor_confirmed_at' => null,
                 'two_factor_last_step' => null, 'remember_token' => null, 'notification_preferences' => null,
             ])->save();
+            // Il ne reste que de la dotation de bienvenue (sinon la suppression est refusée plus haut)
+            app(Dotation::class)->reprendre($user);
             DB::table('wallets')->where('user_id', $id)->update(['pin_hash' => null]);
             $user->delete(); // suppression logique : horodatage deleted_at
         });

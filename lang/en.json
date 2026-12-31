@@ -3135,5 +3135,22 @@
     "image(s)": "image(s)",
     "achat(s)": "purchase(s)",
     "Retirer cette image du pack ?": "Remove this image from the pack?",
-    "Ajouter des images": "Add images"
+    "Ajouter des images": "Add images",
+    "Dotation de bienvenue": "Welcome bonus",
+    "dont dotation de bienvenue": "including welcome bonus",
+    "Pour vos cadeaux, stickers et boosts. Retirable à partir de": "For your gifts, stickers and boosts. Withdrawable from",
+    "abonnés et": "followers and",
+    "minutes de visionnage.": "watch minutes.",
+    "La dotation de bienvenue ne se retire pas encore.": "The welcome bonus cannot be withdrawn yet.",
+    "non retirable pour l'instant": "not withdrawable for now",
+    "Somme offerte automatiquement à chaque nouvel inscrit. Mettez 0 pour ne plus rien donner ; les sommes déjà offertes restent aux membres.": "Amount automatically given to every new member. Set 0 to stop giving; amounts already given stay with members.",
+    "Montant par nouvel inscrit (XOF)": "Amount per new member (XOF)",
+    "membres dotés": "members rewarded",
+    "XOF offerts": "XOF given",
+    "XOF pas encore dépensés": "XOF not yet spent",
+    "Ce que la dotation permet": "What the bonus allows",
+    "Oui : cadeaux (lives, pourboires, étoiles), stickers, boost et publicité.": "Yes: gifts (lives, tips, stars), stickers, boosts and ads.",
+    "Non : retrait, envoi d'argent, Marketplace, billets d'événements, abonnements de pages.": "No: withdrawal, sending money, Marketplace, event tickets, page subscriptions.",
+    "Offerte en cadeau, elle reste de la dotation chez celui qui la reçoit.": "When given as a gift, it stays a bonus for whoever receives it.",
+    "Elle devient de l'argent ordinaire pour un membre qui atteint les seuils créateur (abonnés et visionnage), réglés dans Finances.": "It becomes ordinary money for a member who reaches the creator thresholds (followers and watch time), set in Finance."
 }

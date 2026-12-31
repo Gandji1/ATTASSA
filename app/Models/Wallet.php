@@ -9,12 +9,13 @@ class Wallet extends Model
 {
     protected $fillable = [
         'user_id','balance','pending_balance','total_earned','total_withdrawn',
-        'currency','pin_hash','pin_attempts','pin_locked_until','is_active',
+        'currency','pin_hash','pin_attempts','pin_locked_until','is_active','dotation_balance',
     ];
 
     protected $casts = [
         'balance'         => 'decimal:2',
         'pending_balance' => 'decimal:2',
+        'dotation_balance' => 'decimal:2',
         'total_earned'    => 'decimal:2',
         'total_withdrawn' => 'decimal:2',
         'is_active'       => 'boolean',
@@ -35,48 +36,73 @@ class Wallet extends Model
     /**
      * Crédit atomique. Sécurisé : incrément SQL + écriture de la transaction
      * dans la même transaction de base de données.
+     *
+     * $dotation : part du montant qui reste de la dotation de bienvenue chez celui qui la reçoit (voir Services\Dotation).
      */
-    public function credit(float $amount, string $description, ?string $reference = null): WalletTransaction
+    public function credit(float $amount, string $description, ?string $reference = null, float $dotation = 0.0): WalletTransaction
     {
         abort_if($amount <= 0, 400, 'Montant invalide.');
-        return DB::transaction(function () use ($amount, $description, $reference) {
+        $dotation = round(max(0.0, min($dotation, $amount)), 2);
+
+        return DB::transaction(function () use ($amount, $description, $reference, $dotation) {
             static::whereKey($this->id)->update([
-                'balance'      => DB::raw('balance + '.(float) $amount),
-                'total_earned' => DB::raw('total_earned + '.(float) $amount),
+                'balance'          => DB::raw('balance + '.(float) $amount),
+                'dotation_balance' => DB::raw('dotation_balance + '.$dotation),
+                'total_earned'     => DB::raw('total_earned + '.round($amount - $dotation, 2)),
             ]);
             $this->refresh();
             return $this->transactions()->create([
-                'type'          => 'credit',
-                'amount'        => $amount,
-                'balance_after' => $this->balance,
-                'description'   => $description,
-                'reference'     => $reference ?? 'CR-'.Str::upper(Str::random(10)),
+                'type'            => 'credit',
+                'amount'          => $amount,
+                'dotation_amount' => $dotation,
+                'balance_after'   => $this->balance,
+                'description'     => $description,
+                'reference'       => $reference ?? 'CR-'.Str::upper(Str::random(10)),
             ]);
         });
     }
 
     /**
-     * Débit atomique. Sécurisé : le solde est vérifié ET décrémenté dans une
-     * seule requête (UPDATE ... WHERE balance >= montant). Deux requêtes
-     * simultanées ne peuvent plus dépenser deux fois le même solde.
+     * Débit atomique. Sécurisé : la ligne est verrouillée, puis le solde est vérifié ET décrémenté dans la même
+     * requête (UPDATE ... WHERE balance >= montant). Deux requêtes simultanées ne peuvent plus dépenser deux fois
+     * le même solde. La dotation de bienvenue est dépensée en premier.
+     *
+     * $sansDotation : paiement à un autre membre (vente, envoi) ou retrait — seule l'autre part du solde peut servir.
      */
-    public function debit(float $amount, string $description, ?string $reference = null): WalletTransaction
+    public function debit(float $amount, string $description, ?string $reference = null, bool $sansDotation = false): WalletTransaction
     {
         abort_if($amount <= 0, 400, 'Montant invalide.');
-        return DB::transaction(function () use ($amount, $description, $reference) {
+
+        return DB::transaction(function () use ($amount, $description, $reference, $sansDotation) {
+            $ligne = static::whereKey($this->id)->lockForUpdate()->first(['id', 'balance', 'dotation_balance']);
+            $solde = (float) $ligne->balance;
+            $offert = min((float) $ligne->dotation_balance, $solde);
+            abort_if($sansDotation && $solde >= $amount && round($solde - $offert, 2) < $amount, 400,
+                'Votre dotation de bienvenue ne peut pas servir ici : elle est réservée aux cadeaux et aux services Attasa. Rechargez votre portefeuille.');
+
+            $dotation = $sansDotation ? 0.0 : round(min($offert, $amount), 2);
             $ok = static::whereKey($this->id)
                 ->where('balance', '>=', $amount)
-                ->update(['balance' => DB::raw('balance - '.(float) $amount)]);
+                ->update(['balance' => DB::raw('balance - '.(float) $amount), 'dotation_balance' => DB::raw('dotation_balance - '.$dotation)]);
             abort_if($ok === 0, 400, 'Solde insuffisant.');
             $this->refresh();
             return $this->transactions()->create([
-                'type'          => 'debit',
-                'amount'        => $amount,
-                'balance_after' => $this->balance,
-                'description'   => $description,
-                'reference'     => $reference ?? 'DB-'.Str::upper(Str::random(10)),
+                'type'            => 'debit',
+                'amount'          => $amount,
+                'dotation_amount' => $dotation,
+                'balance_after'   => $this->balance,
+                'description'     => $description,
+                'reference'       => $reference ?? 'DB-'.Str::upper(Str::random(10)),
             ]);
         });
+    }
+
+    /** Dotation dépensée par ce portefeuille sous ces références : c'est elle qu'un remboursement rend en premier. */
+    public function dotationDepensee(string $reference, ?string $suites = null): float
+    {
+        return (float) $this->transactions()->where('type', 'debit')
+            ->where(fn ($q) => $q->where('reference', $reference)->when($suites, fn ($w) => $w->orWhere('reference', 'like', $suites.'%')))
+            ->sum('dotation_amount');
     }
 
     /**
@@ -84,12 +110,15 @@ class Wallet extends Model
      * Chaque opération est inscrite au registre comptable dans la MÊME transaction, de sorte que chaque franc
      * débité reste retrouvable (acheteur → bénéficiaire + plateforme), sans écart possible. La différence entre
      * le débit et le crédit est la part gardée par la plateforme ; elle peut être nulle.
+     *
+     * La dotation suit le cadeau : la part reçue reste bloquée chez le bénéficiaire, au prorata.
+     * Pour une vente ($dotationSuit = false) le vendeur est toujours payé en argent ordinaire.
      */
-    public static function transfer(self $from, self $to, float $debit, float $credit, string $descOut, string $descIn, string $ref, string $source = 'transfert'): void
+    public static function transfer(self $from, self $to, float $debit, float $credit, string $descOut, string $descIn, string $ref, string $source = 'transfert', bool $sansDotation = false, bool $dotationSuit = true): void
     {
-        DB::transaction(function () use ($from, $to, $debit, $credit, $descOut, $descIn, $ref, $source) {
-            $from->debit($debit, $descOut, $ref);
-            if ($credit > 0) $to->credit($credit, $descIn, $ref.'-CR');
+        DB::transaction(function () use ($from, $to, $debit, $credit, $descOut, $descIn, $ref, $source, $sansDotation, $dotationSuit) {
+            $sortie = $from->debit($debit, $descOut, $ref, $sansDotation);
+            if ($credit > 0) $to->credit($credit, $descIn, $ref.'-CR', $dotationSuit ? round($credit * (float) $sortie->dotation_amount / $debit, 2) : 0.0);
             // Écriture comptable systématique, même quand la plateforme ne garde rien : le registre doit
             // contenir TOUT ce qu'un membre a payé, pas seulement ce qui a produit une commission.
             PlatformRevenue::inscrire($source, $ref, [

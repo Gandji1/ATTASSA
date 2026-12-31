@@ -75,6 +75,7 @@ class AuthController extends Controller
         // L'e-mail est facultatif : le lien de confirmation n'est envoyé que si l'administration l'exige (réglage « Vérification email »).
         if ($user->email && Setting::enabled('require_email_verification', false)) $user->sendEmailVerificationNotification();
 
+        app(\App\Services\Dotation::class)->attribuer($user);
         app(\App\Services\Bienvenue::class)->envoyer($user);
 
         $request->session()->regenerate();
@@ -341,6 +342,7 @@ class AuthController extends Controller
                 $user->assignRole('user');
                 return $user;
             });
+            app(\App\Services\Dotation::class)->attribuer($user);
             app(\App\Services\Bienvenue::class)->envoyer($user);
         }
         $this->storeSocialAccount($user, $provider, $socialUser);

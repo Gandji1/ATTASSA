@@ -269,7 +269,9 @@ class AdService
 
             if (!$c->refunded_at) {
                 if ($reste > 0) {
-                    Wallet::forUser($c->user)->credit($reste, 'Remboursement budget publicitaire « '.$c->name.' »', 'ADREFUND-C'.$c->id);
+                    $portefeuille = Wallet::forUser($c->user);
+                    $portefeuille->credit($reste, 'Remboursement budget publicitaire « '.$c->name.' »', 'ADREFUND-C'.$c->id,
+                        $portefeuille->dotationDepensee('ADHOLD-C'.$c->id));
                 }
                 $c->refunded_at = now();
             }
@@ -290,7 +292,9 @@ class AdService
 
             if (!$b->refunded_at) {
                 if ($reste > 0) {
-                    Wallet::forUser($b->user)->credit($reste, 'Remboursement boost #'.$b->id, 'ADREFUND-B'.$b->id);
+                    $portefeuille = Wallet::forUser($b->user);
+                    $portefeuille->credit($reste, 'Remboursement boost #'.$b->id, 'ADREFUND-B'.$b->id,
+                        $portefeuille->dotationDepensee('ADHOLD-B'.$b->id, 'ADHOLD-B'.$b->id.'-R'));
                 }
                 $b->refunded_at = now();
             }

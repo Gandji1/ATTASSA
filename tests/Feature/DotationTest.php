@@ -1,0 +1,102 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\MarketplaceListing;
+use App\Models\Setting;
+use App\Models\StickerPack;
+use App\Models\User;
+use App\Models\Wallet;
+use App\Services\Dotation;
+use Database\Seeders\RolesSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
+use Tests\TestCase;
+
+class DotationTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(RolesSeeder::class);
+        Cache::flush();
+    }
+
+    private function inscrire(string $tel): User
+    {
+        auth()->logout();
+        $this->post('/register', ['first_name' => 'Awa', 'last_name' => 'Koné', 'phone' => $tel, 'password' => 'abcdefgh1', 'password_confirmation' => 'abcdefgh1'])
+            ->assertRedirect(route('feed.index'));
+
+        return User::latest('id')->firstOrFail();
+    }
+
+    private function portefeuille(User $u): Wallet { return Wallet::forUser($u)->fresh(); }
+
+    public function test_dotation_a_l_inscription_reglable_par_l_administration(): void
+    {
+        $premier = $this->inscrire('01 97 44 15 01');
+        $this->assertEquals([500, 500], [$this->portefeuille($premier)->balance, $this->portefeuille($premier)->dotation_balance]);
+        $this->assertDatabaseHas('platform_revenues', ['source' => 'dotation', 'payee_id' => $premier->id, 'commission' => -500]);
+        app(Dotation::class)->attribuer($premier);                       // jamais deux fois
+        $this->assertEquals(500, $this->portefeuille($premier)->balance);
+
+        $membre = User::factory()->create();
+        $membre->assignRole('user');
+        $this->actingAs($membre)->put('/admin/dotation', ['amount' => 9000])->assertForbidden();
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
+        $this->actingAs($admin)->put('/admin/dotation', ['amount' => 0])->assertRedirect();
+        $this->actingAs($admin)->get('/admin/dotation')->assertOk()->assertSee('membres dotés');
+
+        $second = $this->inscrire('01 97 44 15 02');                     // à 0 : plus rien
+        $this->assertEquals(0, $this->portefeuille($second)->balance);
+    }
+
+    public function test_la_dotation_reste_bloquee_meme_offerte_jusqu_aux_seuils(): void
+    {
+        $moi = $this->inscrire('01 97 44 15 03');
+        Setting::set(Dotation::REGLAGE, '0');
+        $createur = $this->inscrire('01 97 44 15 04');
+        $this->portefeuille($moi)->update(['pin_hash' => bcrypt('1234')]);
+        $annonce = MarketplaceListing::create(['user_id' => $createur->id, 'title' => 'Vélo', 'description' => 'Bon état', 'category' => 'other', 'price' => 500, 'status' => 'active']);
+
+        // Ni achat Marketplace ni envoi d'argent avec la dotation
+        $this->actingAs($moi)->postJson("/marketplace/{$annonce->id}/pay", ['pin' => '1234'])->assertStatus(400);
+        $this->actingAs($moi)->postJson('/wallet/send', ['receiver_identifier' => $createur->username, 'amount' => 100, 'pin' => '1234'])->assertStatus(400);
+        $this->assertEquals(500, $this->portefeuille($moi)->balance);
+
+        // Cadeau : la part reçue reste de la dotation ; service d'Attasa : autorisé
+        $this->actingAs($moi)->postJson('/tips', ['receiver_id' => $createur->id, 'amount' => 200])->assertSuccessful();
+        $recu = $this->portefeuille($createur);
+        $this->assertTrue((float) $recu->balance > 0);
+        $this->assertEquals($recu->balance, $recu->dotation_balance);
+        $pack = StickerPack::where('price', '>', 0)->firstOrFail();
+        $this->actingAs($moi)->postJson("/stickers/packs/{$pack->id}/acheter")->assertOk();
+        $this->assertEquals(300 - $pack->price, $this->portefeuille($moi)->dotation_balance);
+
+        // De l'argent rechargé s'ajoute : lui seul peut payer un vendeur
+        $this->portefeuille($moi)->credit(1000, 'Recharge', 'TOPUP-T');
+        $this->actingAs($moi)->postJson("/marketplace/{$annonce->id}/pay", ['pin' => '1234'])->assertOk();
+        $this->assertEquals(300 - $pack->price, $this->portefeuille($moi)->dotation_balance);
+
+        // Aux seuils créateur, la dotation devient de l'argent ordinaire
+        $this->assertEquals($recu->dotation_balance, app(Dotation::class)->bloquee($createur));
+        config(['monetization.creator.follower_min' => 0, 'monetization.creator.follower_min_minutes' => 0]);
+        $this->assertEquals(0, app(Dotation::class)->bloquee($createur));
+    }
+
+    public function test_une_dotation_non_depensee_n_empeche_pas_de_supprimer_son_compte(): void
+    {
+        $moi = $this->inscrire('01 97 44 15 05');
+        $eraser = app(\App\Services\AccountEraser::class);
+        $this->assertSame([], $eraser->blockers($moi));
+
+        $this->actingAs($moi)->deleteJson('/settings/account', ['password' => 'abcdefgh1', 'confirm' => 'SUPPRIMER'])->assertOk();
+        $this->assertSoftDeleted($moi);
+        $this->assertEquals(0, $this->portefeuille($moi)->balance);
+        $this->assertEquals(0, \App\Models\PlatformRevenue::where('source', 'dotation')->sum('commission'));
+    }
+}

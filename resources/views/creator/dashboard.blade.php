@@ -97,6 +97,7 @@
                 <p class="text-sm opacity-80 mb-1">{{ __('Disponible au virement') }}</p>
                 <p class="text-3xl font-bold">{{ $nb($balance) }} <span class="text-lg">{{ __('XOF') }}</span></p>
                 <p class="text-xs opacity-70 mt-1">{{ __('Min.') }} {{ $nb(config('monetization.withdrawal.min')) }} {{ __('XOF pour retirer ·') }} {{ $nb(config('monetization.creator.rate_per_1000_views')) }} {{ __('XOF / 1000 vues') }}</p>
+                @if($dotation > 0)<p class="text-xs mt-1">{{ __('dont dotation de bienvenue') }} : {{ $nb($dotation) }} XOF, {{ __('non retirable pour l\'instant') }}</p>@endif
             </div>
             @if(!$actif)
                 <a class="btn-primary w-full text-center" href="{{ route('wallet.index') }}">{{ __('Ouvrir Attasa Pay') }}</a>

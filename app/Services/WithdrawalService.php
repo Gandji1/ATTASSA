@@ -34,7 +34,7 @@ class WithdrawalService
 
         $retrait = DB::transaction(function () use ($user, $amount, $fee, $method, $ref) {
             // Débit atomique : refuse si le solde est insuffisant.
-            Wallet::forUser($user)->debit($amount, 'Demande de retrait '.$ref, $ref);
+            Wallet::forUser($user)->debit($amount, 'Demande de retrait '.$ref, $ref, app(Dotation::class)->bloquee($user) > 0);
 
             return WithdrawalRequest::create([
                 'user_id'           => $user->id,
@@ -69,7 +69,7 @@ class WithdrawalService
 
     public function withdrawable(User $user): float
     {
-        return max(0.0, (float) Wallet::forUser($user)->balance - $this->heldBalance($user));
+        return max(0.0, (float) Wallet::forUser($user)->balance - $this->heldBalance($user) - app(Dotation::class)->bloquee($user));
     }
 
     /** Retraits des 24 dernières heures (les refusés ont été remboursés : ils ne comptent pas). */
@@ -104,6 +104,12 @@ class WithdrawalService
 
         $held = $this->heldBalance($user);
         $solde = (float) Wallet::forUser($user)->balance;
+        $offert = app(Dotation::class)->bloquee($user);
+        if ($offert > 0 && $amount > $solde - $offert) {
+            $seuils = config('monetization.creator');
+            abort(422, 'Votre dotation de bienvenue ('.$f($offert).') ne se retire pas avant '.number_format($seuils['follower_min'], 0, ',', ' ')
+                .' abonnés et '.number_format($seuils['follower_min_minutes'], 0, ',', ' ').' minutes de visionnage. Retirable maintenant : '.$f($this->withdrawable($user)).'.');
+        }
         if ($held > 0 && $amount > $solde - $held) {
             abort(422, 'Vos recharges des dernières '.config('monetization.withdrawal.topup_hold_hours').' h ('.$f($held).') ne sont pas encore retirables. Retirable maintenant : '.$f(max(0, $solde - $held)).'.');
         }
@@ -128,7 +134,7 @@ class WithdrawalService
                 $this->inscrireFrais($r);
                 $r->user->notify(new \App\Notifications\WithdrawalProcessed($r));
             } elseif ($status === 'failed') {
-                Wallet::forUser($r->user)->credit((float) $r->amount, 'Retrait refusé par l\'opérateur, remboursement '.$r->reference, 'REFUND-'.$r->reference);
+                $this->rembourser($r, 'Retrait refusé par l\'opérateur, remboursement ');
                 $r->update(['status' => 'rejected', 'reviewed_at' => now(), 'rejection_reason' => 'Transfert refusé par l\'opérateur Mobile Money (numéro invalide ou compte non éligible).']);
                 $r->user->notify(new \App\Notifications\WithdrawalProcessed($r));
             }
@@ -157,6 +163,12 @@ class WithdrawalService
         });
     }
 
+    private function rembourser(WithdrawalRequest $r, string $libelle): void
+    {
+        $portefeuille = Wallet::forUser($r->user);
+        $portefeuille->credit((float) $r->amount, $libelle.$r->reference, 'REFUND-'.$r->reference, $portefeuille->dotationDepensee($r->reference));
+    }
+
     /**
      * Les frais prélevés sur un retrait sont une recette de la plateforme : ils ne sont inscrits qu'une fois
      * le retrait réellement payé, jamais à la demande (une demande refusée est intégralement remboursée).
@@ -179,7 +191,7 @@ class WithdrawalService
             abort_unless($request->status === 'pending', 409, 'Cette demande a déjà été traitée.');
 
             // Remboursement intégral, frais compris.
-            Wallet::forUser($request->user)->credit((float) $request->amount, 'Retrait refusé, remboursement '.$request->reference, 'REFUND-'.$request->reference);
+            $this->rembourser($request, 'Retrait refusé, remboursement ');
 
             $request->update([
                 'status'           => 'rejected',

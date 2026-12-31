@@ -35,7 +35,7 @@ class EventTicketService
 
             $price = (float) $locked->ticket_price;
             $ref = sprintf('EVT-%d-%d-%s', $locked->id, $buyer->id, now()->format('YmdHisv'));
-            Wallet::forUser($buyer)->debit($price, "Billet : {$locked->title}", $ref);
+            Wallet::forUser($buyer)->debit($price, "Billet : {$locked->title}", $ref, app(Dotation::class)->bloquee($buyer) > 0);
 
             $guest = EventGuest::updateOrCreate(
                 ['event_id' => $locked->id, 'user_id' => $buyer->id],
@@ -53,7 +53,8 @@ class EventTicketService
             $g = EventGuest::whereKey($guest->id)->lockForUpdate()->first();
             if (! $g || ! $g->ticket_paid || $g->ticket_settled_at || $g->ticket_refunded_at || ! $g->ticket_amount) return 0.0;
             $amount = (float) $g->ticket_amount;
-            Wallet::forUser($g->user)->credit($amount, "Remboursement du billet : {$g->event->title}", $g->ticket_reference.'-RF');
+            $acheteur = Wallet::forUser($g->user);
+            $acheteur->credit($amount, "Remboursement du billet : {$g->event->title}", $g->ticket_reference.'-RF', $acheteur->dotationDepensee((string) $g->ticket_reference));
             // Billet remboursé : payé puis entièrement rendu, la plateforme ne garde rien.
             \App\Models\PlatformRevenue::inscrire('billet_evenement', (string) $g->ticket_reference, [
                 'gross' => $amount, 'payee_amount' => $amount, 'commission' => 0.0,

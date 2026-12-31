@@ -703,6 +703,8 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
         Route::post('/sound-library', [Admin\SoundLibraryController::class, 'store'])->middleware('throttle:20,1')->name('sound-library.store');
         Route::delete('/sound-library/{sound}', [Admin\SoundLibraryController::class, 'destroy'])->name('sound-library.destroy');
         // Stickers et GIF proposés aux membres
+        Route::get('/dotation', [Admin\DotationController::class, 'index'])->name('dotation.index');
+        Route::put('/dotation', [Admin\DotationController::class, 'update'])->name('dotation.update');
         Route::get('/stickers', [Admin\StickerController::class, 'index'])->name('stickers.index');
         Route::post('/stickers', [Admin\StickerController::class, 'store'])->name('stickers.store');
         Route::put('/stickers/packs/{pack}', [Admin\StickerController::class, 'update'])->name('stickers.update');

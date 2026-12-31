@@ -70,7 +70,8 @@ class MarketplaceOrderService
             $amount = $this->priceFor($locked, $buyer);
             $fee = self::fee($amount);
             $ref = sprintf('MKT-%d-%d-%s', $locked->id, $buyer->id, now()->format('YmdHisv'));
-            Wallet::forUser($buyer)->debit($amount, "Achat sécurisé : {$locked->title}", $ref);
+            Wallet::forUser($buyer)->debit($amount, "Achat sécurisé : {$locked->title}", $ref,
+                app(Dotation::class)->bloquee($buyer) > 0);
 
             $order = MarketplaceOrder::create([
                 'reference' => $ref, 'listing_id' => $locked->id, 'buyer_id' => $buyer->id, 'seller_id' => $locked->user_id,
@@ -211,7 +212,8 @@ class MarketplaceOrderService
     {
         $o = $this->transition($order, function (MarketplaceOrder $o) use ($reason, $guard, $extra) {
             $guard($o);
-            Wallet::forUser($o->buyer)->credit((float) $o->amount, "Remboursement : {$o->listing->title}", $o->reference.'-RF');
+            $acheteur = Wallet::forUser($o->buyer);
+            $acheteur->credit((float) $o->amount, "Remboursement : {$o->listing->title}", $o->reference.'-RF', $acheteur->dotationDepensee($o->reference));
             // Achat annulé : l'acheteur a bien payé puis tout récupéré. La plateforme ne garde rien.
             PlatformRevenue::inscrire('vente_marketplace', $o->reference, [
                 'gross' => (float) $o->amount, 'payee_amount' => (float) $o->amount, 'commission' => 0.0,

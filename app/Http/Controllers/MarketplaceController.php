@@ -152,7 +152,7 @@ class MarketplaceController extends Controller
             $myOrder = \App\Models\MarketplaceOrder::where('listing_id', $listing->id)->where('buyer_id', $me->id)->whereIn('status', \App\Models\MarketplaceOrder::HELD)->latest('id')->first();
             $amount = $orders->priceFor($listing, $me);
             $secure = ['order' => $myOrder, 'blocked' => $myOrder ? null : $orders->cannotPay($listing, $me), 'amount' => $amount,
-                       'balance' => (float) \App\Models\Wallet::forUser($me)->balance];
+                       'balance' => (float) \App\Models\Wallet::forUser($me)->balance - app(\App\Services\Dotation::class)->bloquee($me)];
         }
         return view('marketplace.show', [
             'secure'     => $secure,

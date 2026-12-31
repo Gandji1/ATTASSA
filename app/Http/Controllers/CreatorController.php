@@ -83,7 +83,9 @@ class CreatorController extends Controller
                 ->orWhere('reference', 'like', 'TIP-%-CR')->orWhere('reference', 'like', 'STAR-%-CR'))
             ->latest('id')->limit(10)->get();
 
-        return view('creator.dashboard', compact('program', 'earnings', 'balance', 'stats', 'pin_defined', 'methods', 'abonnes', 'criteres', 'contenus', 'vuesReels', 'secondes', 'historique'));
+        $dotation = app(\App\Services\Dotation::class)->bloquee($user);
+
+        return view('creator.dashboard', compact('dotation', 'program', 'earnings', 'balance', 'stats', 'pin_defined', 'methods', 'abonnes', 'criteres', 'contenus', 'vuesReels', 'secondes', 'historique'));
     }
 
     public function apply()

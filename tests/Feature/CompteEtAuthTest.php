@@ -478,7 +478,7 @@ class CompteEtAuthTest extends TestCase
         $this->assertTrue($u->hasRole('user'));
         // Aucun blocage : le fil s'ouvre tout de suite
         $this->actingAs($u)->get('/')->assertOk();
-        \Illuminate\Support\Facades\Notification::assertNothingSent();
+        \Illuminate\Support\Facades\Notification::assertNotSentTo($u, \App\Notifications\VerifyEmailQueued::class);
     }
 
     public function test_e_mail_facultatif_a_l_inscription_et_verification_seulement_si_exigee(): void
@@ -486,7 +486,7 @@ class CompteEtAuthTest extends TestCase
         \Illuminate\Support\Facades\Notification::fake();
         $this->post('/register', ['first_name' => 'Awa', 'last_name' => 'Koné', 'phone' => '+22507000111', 'email' => 'Awa2@Example.com', 'password' => 'abcdefgh1', 'password_confirmation' => 'abcdefgh1'])->assertRedirect(route('feed.index'));
         $u = User::where('email', 'awa2@example.com')->firstOrFail();
-        \Illuminate\Support\Facades\Notification::assertNothingSent();
+        \Illuminate\Support\Facades\Notification::assertNotSentTo($u, \App\Notifications\VerifyEmailQueued::class);
 
         // Exigée dans l'administration : le lien est envoyé
         \Illuminate\Support\Facades\Auth::logout();
