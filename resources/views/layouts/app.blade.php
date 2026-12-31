@@ -54,6 +54,7 @@
 @php
 // Demandes d'amis reçues et en attente : pastille sur l'icône Amis (une requête indexée par page)
 $pendingFriends = (int) \App\Models\Friendship::where('receiver_id', auth()->id())->where('status', 'pending')->count();
+$maDotation = (float) \App\Models\Wallet::where('user_id', auth()->id())->value('dotation_balance');
 $navLinks = [
     ['route'=>'friends.*',     'href'=>route('friends.index'),      'icon'=>'users', 'label'=>__('app.friends')],
     ['route'=>'feed.saved',    'href'=>route('feed.saved'),         'icon'=>'star', 'label'=>__('Favoris')],
@@ -69,7 +70,8 @@ $navLinks = [
     ['route'=>'watch.*',       'href'=>route('watch.index'),        'icon'=>'play-circle',  'label'=>__('app.watch')],
     ['route'=>'birthdays.*',   'href'=>route('birthdays.index'),    'icon'=>'cake', 'label'=>__('app.birthdays')],
     ['route'=>'games.*',       'href'=>route('games.index'),        'icon'=>'gamepad', 'label'=>__('app.games')],
-    ['route'=>'wallet.*',      'href'=>route('wallet.index'),       'icon'=>'wallet', 'label'=>__('Attasa Pay')],
+    ['route'=>'wallet.index',  'href'=>route('wallet.index'),       'icon'=>'wallet', 'label'=>__('Attasa Pay')],
+    ['route'=>'wallet.dotation','href'=>route('wallet.dotation'),   'icon'=>'gift', 'label'=>__('Dotation').' : '.number_format($maDotation, 0, ',', "\u{00A0}")."\u{00A0}F"],
     ['route'=>'ads.*',         'href'=>route('ads.dashboard'),      'icon'=>'megaphone', 'label'=>__('app.ads')],
 ];
 @endphp
@@ -315,6 +317,7 @@ $navLinks = [
                 @foreach([
                     ['href'=>route('settings.index'),    'icon'=>'settings', 'label'=>__('app.settings')],
                     ['href'=>route('wallet.index'),      'icon'=>'wallet', 'label'=>'Attasa Pay', 'route'=>'wallet.*'],
+                    ['href'=>route('wallet.dotation'),   'icon'=>'gift', 'label'=>__('Dotation').' : '.number_format($maDotation, 0, ',', "\u{00A0}")."\u{00A0}F", 'route'=>'wallet.*'],
                     ['href'=>route('creator.dashboard'), 'icon'=>'star', 'label'=>__('app.creator_studio'), 'route'=>'creator.*'],
                     ['href'=>route('ads.dashboard'),     'icon'=>'megaphone', 'label'=>__('app.ads_manager'), 'route'=>'ads.*'],
                     ['href'=>route('birthdays.index'),   'icon'=>'cake', 'label'=>__('app.birthdays')],

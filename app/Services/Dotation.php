@@ -112,6 +112,19 @@ class Dotation
             && (bool) app(CreatorEarningsService::class)->followerProgress($user->id, $abonnes)['payable'];
     }
 
+    /** Ce que le membre doit voir : sa dotation, et où il en est des seuils qui la rendent retirable. */
+    public function etat(User $user): array
+    {
+        $abonnes = $user->followers()->count();
+        $suivi = app(CreatorEarningsService::class)->followerProgress($user->id, $abonnes);
+
+        return [
+            'montant' => Wallet::forUser($user)->partDotation(), 'retirable' => (bool) $suivi['payable'],
+            'abonnes' => $abonnes, 'abonnes_requis' => (int) $suivi['min_followers'],
+            'minutes' => (int) $suivi['minutes'], 'minutes_requises' => (int) $suivi['min_minutes'],
+        ];
+    }
+
     /** Part du solde qui reste de la dotation pour ce membre : ni retirable, ni utilisable pour payer un autre membre. */
     public function bloquee(User $user): float
     {

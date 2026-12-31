@@ -87,18 +87,21 @@
         </div>
         @endforeach
     </div>
-    <p class="text-sm font-semibold mb-6" data-total-recu>{{ __('Total reçu : :montant XOF', ['montant' => $nb($totalRecu)]) }}</p>
+    <p class="text-sm font-semibold mb-6" data-total-recu>{{ __('Total reçu : :montant XOF', ['montant' => $nb($totalRecu)]) }}@if($recuDotation > 0) <span class="text-amber-700">· 🎁 {{ __('dont :montant XOF de dotation', ['montant' => $nb($recuDotation)]) }}</span>@endif</p>
 
     <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
         {{-- Solde & virement --}}
         <div class="card card-body">
             <h3 class="font-bold mb-4">{{ __('Solde créateur') }}</h3>
             <div class="rounded-xl p-5 text-white mb-4" style="background:linear-gradient(135deg,var(--c-primary) 0%,var(--c-primary-d) 55%,var(--c-grad-b) 100%)">
-                <p class="text-sm opacity-80 mb-1">{{ __('Disponible au virement') }}</p>
+                <p class="text-sm opacity-80 mb-1">💵 {{ __('Mon argent') }}</p>
                 <p class="text-3xl font-bold">{{ $nb($balance) }} <span class="text-lg">{{ __('XOF') }}</span></p>
                 <p class="text-xs opacity-70 mt-1">{{ __('Min.') }} {{ $nb(config('monetization.withdrawal.min')) }} {{ __('XOF pour retirer ·') }} {{ $nb(config('monetization.creator.rate_per_1000_views')) }} {{ __('XOF / 1000 vues') }}</p>
-                @if($dotation > 0)<p class="text-xs mt-1">{{ __('dont dotation de bienvenue') }} : {{ $nb($dotation) }} XOF, {{ __('non retirable pour l\'instant') }}</p>@endif
             </div>
+            <a href="{{ route('wallet.dotation') }}" class="block rounded-xl p-4 mb-4 bg-amber-100 text-amber-900" data-dotation>
+                <p class="text-sm font-bold">🎁 {{ __('Ma dotation') }} : {{ $nb($maDotation) }} XOF ›</p>
+                <div class="text-xs mt-1">@include('wallet._etat-dotation')</div>
+            </a>
             @if(!$actif)
                 <a class="btn-primary w-full text-center" href="{{ route('wallet.index') }}">{{ __('Ouvrir Attasa Pay') }}</a>
             @elseif(!$pin_defined)
@@ -124,6 +127,7 @@
                 <div class="min-w-0">
                     <p class="truncate">{{ $t->description }}</p>
                     <p class="text-xs text-muted">{{ $t->created_at->translatedFormat('j M Y, H:i') }}</p>
+                    @include('wallet._mouvement-dotation', ['tx' => $t])
                 </div>
                 <p class="font-semibold shrink-0" style="color:#16a34a">+{{ $nb($t->amount) }} XOF</p>
             </div>

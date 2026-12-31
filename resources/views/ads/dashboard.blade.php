@@ -17,7 +17,7 @@
     </div>
     <div x-show="showForm" x-cloak class="card card-body mb-6" x-data="{err:'',busy:false}">
         <h3 class="font-bold mb-1">{{ __('Créer une campagne') }}</h3>
-        <p class="text-sm text-muted mb-4">Le budget total est retenu sur votre portefeuille ({{ number_format($wallet->balance,0,',',' ') }} XOF disponibles) et le reste non dépensé vous est remboursé à la fin. <a href="{{ route('ads.billing') }}" class="underline">{{ __('Centre de facturation') }}</a></p>
+        <p class="text-sm text-muted mb-4">Le budget total est retenu sur votre portefeuille (argent : {{ number_format($wallet->partArgent(),0,',',' ') }} XOF · 🎁 dotation : {{ number_format($wallet->partDotation(),0,',',' ') }} XOF) et le reste non dépensé vous est remboursé à la fin. <a href="{{ route('ads.billing') }}" class="underline">{{ __('Centre de facturation') }}</a></p>
         <form class="grid grid-cols-2 gap-3" enctype="multipart/form-data"
               @submit.prevent="busy=true;err='';fetch('{{ route('ads.campaigns.store') }}',{method:'POST',headers:{'Accept':'application/json','X-CSRF-TOKEN':'{{ csrf_token() }}'},body:new FormData($event.target)}).then(async r=>{const d=await r.json();if(r.ok){location.reload()}else{err=d.message||(d.errors?Object.values(d.errors)[0][0]:'Erreur');busy=false}}).catch(()=>{err=trad('Réseau indisponible');busy=false})">
             <input type="text" name="name" placeholder="{{ __('Nom de la campagne') }}" class="input-field col-span-2" required>

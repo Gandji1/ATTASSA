@@ -638,3 +638,7 @@ button.lv-viewers, button.lv-stat { cursor:pointer; border:0; color:inherit; fon
 .lv-guest .lv-video[data-sq="stage"]:not(.lv-battle-on) .lk-tile.lk-focus { height:44dvh; }
 /* Dans un live, les messages d'information s'affichent en haut : ils ne recouvrent jamais les boutons du bas */
 body:has(.lv-root) .toast-container { top:calc(env(safe-area-inset-top) + 4rem); bottom:auto; }
+/* Cadeaux : « Mon argent » et « Dotation » côte à côte, jamais additionnés */
+.lv-soldes { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:.3rem; }
+.lv-balance-dot { background:#fde68a !important; color:#78350f !important; }
+.lv-dot-note { font-size:.7rem; color:#fde68a; padding:0 1rem .3rem; }

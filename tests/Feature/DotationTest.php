@@ -70,6 +70,29 @@ class DotationTest extends TestCase
         $this->assertEquals(0, $this->portefeuille($banni)->balance);
     }
 
+    public function test_la_dotation_se_voit_a_part_de_l_argent_pour_soi_et_pour_qui_la_recoit_en_cadeau(): void
+    {
+        Setting::set(Dotation::REGLAGE, '200');
+        $moi = $this->inscrire('01 97 44 15 07');
+        $autre = $this->inscrire('01 97 44 15 08');
+        $this->portefeuille($moi)->credit(1000, 'Recharge', 'TOPUP-TEST');
+
+        // Accueil et menus : « Ma dotation » avec son montant, sans l'additionner à l'argent
+        $this->actingAs($moi)->get('/')->assertOk()->assertSee('data-carte-dotation', false)->assertSee(route('wallet.dotation'), false)->assertSee("Dotation : 200\u{00A0}F");
+        $page = $this->actingAs($moi)->get('/wallet')->assertOk();
+        $page->assertSee('data-mon-argent', false)->assertSee('Ma dotation')->assertDontSee('1 200');
+        $this->assertEquals([1000, 200], [$this->portefeuille($moi)->partArgent(), $this->portefeuille($moi)->partDotation()]);
+
+        // Offerte : elle arrive comme dotation chez la personne, qui le voit
+        $this->actingAs($moi)->postJson('/tips', ['receiver_id' => $autre->id, 'amount' => 100])->assertOk();
+        $recu = $this->portefeuille($autre);
+        $this->assertEquals(0, $recu->partArgent());
+        $this->assertGreaterThan(200, $recu->partDotation());
+        $this->actingAs($autre)->get('/wallet/dotation')->assertOk()->assertSee('Cadeau de dotation');
+        $this->assertStringContainsString('dotation', $autre->notifications()->latest()->get()->pluck('data.message')->implode(' '));
+        $this->assertEquals([1000, 100], [$this->portefeuille($moi)->partArgent(), $this->portefeuille($moi)->partDotation()]);
+    }
+
     public function test_la_dotation_reste_bloquee_meme_offerte_jusqu_aux_seuils(): void
     {
         $moi = $this->inscrire('01 97 44 15 03');

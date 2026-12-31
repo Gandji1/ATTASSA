@@ -17,8 +17,18 @@ class WalletController extends Controller
         $methods      = $user->paymentMethods()->whereIn('type', ['mobile_money', 'bank', 'paypal'])->get();
         $topupProviders = app(\App\Services\Payments\TopupService::class)->providersFor($user);
         $topupDisponible = $topupProviders !== [];
-        $dotation = app(\App\Services\Dotation::class)->bloquee($user);
-        return view('wallet.index', compact('wallet','transactions','withdrawals','methods','topupDisponible','topupProviders','dotation'));
+        $suiviDotation = app(\App\Services\Dotation::class)->etat($user);
+        return view('wallet.index', compact('wallet','transactions','withdrawals','methods','topupDisponible','topupProviders','suiviDotation'));
+    }
+
+    /** « Ma dotation » : son montant, ce qu'elle permet, et uniquement les mouvements qui la concernent. */
+    public function dotation(\App\Services\Dotation $service)
+    {
+        $user = Auth::user();
+        $suiviDotation = $service->etat($user);
+        $mouvements = Wallet::forUser($user)->transactions()->where('dotation_amount', '>', 0)->latest('id')->paginate(20);
+
+        return view('wallet.dotation', compact('suiviDotation', 'mouvements'));
     }
 
     /**

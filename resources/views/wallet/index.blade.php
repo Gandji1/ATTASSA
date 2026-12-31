@@ -4,10 +4,18 @@
 <div class="max-w-2xl mx-auto px-4 py-6" x-data="{tab:'overview'}">
     <h1 class="text-2xl font-bold mb-6"><x-icon name="wallet" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ __('Attasa Pay') }}</h1>
     <div class="rounded-3xl p-6 text-white mb-6 shadow-lg relative overflow-hidden" style="background:linear-gradient(135deg,var(--c-primary) 0%,var(--c-primary-d) 55%,var(--c-grad-b) 100%)"><span class="absolute -right-8 -top-8 w-36 h-36 rounded-full bg-white/10"></span><span class="absolute right-10 -bottom-10 w-28 h-28 rounded-full bg-white/10"></span>
-        <p class="text-sm opacity-90 mb-1 relative">{{ __('Solde disponible') }}</p>
-        <p class="text-4xl font-bold">{{ number_format($wallet->balance,0,',',' ') }} <span class="text-xl">{{ __('XOF') }}</span></p>
+        <div class="grid grid-cols-2 gap-3 relative">
+            <div class="rounded-2xl bg-white/15 p-3 min-w-0" data-mon-argent>
+                <p class="text-xs font-bold opacity-90">💵 {{ __('Mon argent') }}</p>
+                <p class="text-2xl sm:text-3xl font-bold">{{ number_format($wallet->partArgent(),0,',',' ') }} <span class="text-sm">{{ __('XOF') }}</span></p>
+            </div>
+            <a href="{{ route('wallet.dotation') }}" class="rounded-2xl bg-amber-100 text-amber-900 p-3 min-w-0 block" data-dotation>
+                <p class="text-xs font-bold">🎁 {{ __('Ma dotation') }} ›</p>
+                <p class="text-2xl sm:text-3xl font-bold">{{ number_format($suiviDotation['montant'],0,',',' ') }} <span class="text-sm">{{ __('XOF') }}</span></p>
+            </a>
+        </div>
+        <div class="text-xs mt-3 relative">@include('wallet._etat-dotation')</div>
         <p class="text-sm opacity-70 mt-1">{{ __('En attente') }} : {{ number_format($wallet->pending_balance,0,',',' ') }} XOF</p>
-        @if($dotation > 0)<p class="text-sm mt-2 relative bg-white/15 rounded-xl px-3 py-2" data-dotation><b>{{ __('dont dotation de bienvenue') }} : {{ number_format($dotation,0,',',' ') }} XOF</b><br><span class="text-xs">{{ __('Pour vos cadeaux, stickers et boosts. Retirable à partir de') }} {{ number_format(config('monetization.creator.follower_min'),0,',',' ') }} {{ __('abonnés et') }} {{ number_format(config('monetization.creator.follower_min_minutes'),0,',',' ') }} {{ __('minutes de visionnage.') }}</span></p>@endif
     </div>
     @if(session('success'))<div class="mb-4 p-3 rounded-xl bg-green-50 text-green-800 text-sm">{{ session('success') }}</div>@endif
     @if(session('error'))<div class="mb-4 p-3 rounded-xl bg-red-50 text-red-800 text-sm">{{ session('error') }}</div>@endif
@@ -46,9 +54,9 @@
     <div x-show="tab==='withdraw'" x-cloak class="card card-body mb-6" x-data="{busy:false, err:'', ok:''}">
         <h3 class="font-bold mb-2">Demander un retrait @if($wallet->pin_hash)<button type="button" @click="tab='pin'" class="text-xs text-primary underline font-normal ml-2">{{ __('Changer mon PIN') }}</button>@endif</h3>
         @php($wd = app(\App\Services\WithdrawalService::class)) @php($wl = config('monetization.withdrawal')) @php($wday = $wd->last24h(auth()->user())) @php($wheld = $wd->heldBalance(auth()->user()))
-        @if($dotation > 0)<p class="text-sm p-3 rounded-xl bg-amber-50 text-amber-800 mb-3">{{ __('Retirable maintenant :') }} <b>{{ number_format($wd->withdrawable(auth()->user()),0,',',' ') }} XOF</b>. {{ __('La dotation de bienvenue ne se retire pas encore.') }}</p>@endif
+        @if($suiviDotation['montant'] > 0 && ! $suiviDotation['retirable'])<p class="text-sm p-3 rounded-xl bg-amber-50 text-amber-800 mb-3">{{ __('Retirable maintenant :') }} <b>{{ number_format($wd->withdrawable(auth()->user()),0,',',' ') }} XOF</b>. {{ __('Votre dotation ne se retire pas encore.') }}</p>@endif
         <p class="text-sm text-muted mb-2">{{ __('Minimum') }} {{ number_format($wl['min'],0,',',' ') }} {{ __('XOF, maximum') }} {{ number_format($wl['max'],0,',',' ') }} {{ __('XOF par demande,') }} {{ number_format($wl['daily_max'],0,',',' ') }} {{ __('XOF par 24 h (déjà demandé :') }} {{ number_format($wday['total'],0,',',' ') }} {{ __('XOF). Le montant est réservé immédiatement et versé sur votre Mobile Money ; en cas de refus de l\'opérateur, vous êtes remboursé.') }}</p>
-        @if($wheld > 0 && $dotation <= 0)<p class="text-sm p-3 rounded-xl bg-amber-50 text-amber-800 mb-3">{{ __('Retirable maintenant :') }} <b>{{ number_format($wd->withdrawable(auth()->user()),0,',',' ') }} XOF</b>{{ __('. Vos recharges des') }} {{ $wl['topup_hold_hours'] }} {{ __('dernières heures (') }}{{ number_format($wheld,0,',',' ') }} {{ __('XOF) restent dépensables dans Attasa, mais ne sont pas encore retirables (protection contre la fraude).') }}</p>@endif
+        @if($wheld > 0 && ($suiviDotation['montant'] <= 0 || $suiviDotation['retirable']))<p class="text-sm p-3 rounded-xl bg-amber-50 text-amber-800 mb-3">{{ __('Retirable maintenant :') }} <b>{{ number_format($wd->withdrawable(auth()->user()),0,',',' ') }} XOF</b>{{ __('. Vos recharges des') }} {{ $wl['topup_hold_hours'] }} {{ __('dernières heures (') }}{{ number_format($wheld,0,',',' ') }} {{ __('XOF) restent dépensables dans Attasa, mais ne sont pas encore retirables (protection contre la fraude).') }}</p>@endif
         @if($wl['auto_max'] > 0)<p class="text-xs text-muted mb-3">{{ __('Au-dessus de') }} {{ number_format($wl['auto_max'],0,',',' ') }} {{ __('XOF, la demande est contrôlée par l\'équipe avant l\'envoi (quelques heures).') }}</p>@endif
         @if(!$wallet->pin_hash)
         <p class="text-sm p-3 rounded-xl bg-surface mb-4">{{ __('Vous devez d\'abord') }} <button type="button" @click="tab='pin'" class="text-primary underline">{{ __('choisir un code PIN à 4 chiffres') }}</button>.</p>
@@ -78,6 +86,7 @@
     </div>
     <div x-show="tab==='send'" x-cloak class="card card-body mb-6" x-data="{busy:false, err:'', ok:''}">
         <h3 class="font-bold mb-2">{{ __('Envoyer de l\'argent') }}</h3>
+        @if($suiviDotation['montant'] > 0 && ! $suiviDotation['retirable'])<p class="text-sm p-3 rounded-xl bg-amber-50 text-amber-800 mb-3">{{ __('Seul « Mon argent » peut être envoyé : la dotation ne s\'envoie pas.') }}</p>@endif
         <p class="text-sm text-muted mb-3">De {{ number_format(config('monetization.transfer.min'),0,',',' ') }} à {{ number_format(config('monetization.transfer.max'),0,',',' ') }} XOF par envoi, à un membre identifié par son e-mail, son téléphone ou son @pseudo. L'envoi est immédiat et ne peut pas être annulé.</p>
         @if(!$wallet->pin_hash)
         <p class="text-sm p-3 rounded-xl bg-surface">{{ __('Vous devez d\'abord') }} <button type="button" @click="tab='pin'" class="text-primary underline">{{ __('choisir un code PIN à 4 chiffres') }}</button>.</p>
@@ -109,11 +118,10 @@
             <div class="flex items-center justify-between py-2.5 border-b last:border-0" style="border-color:var(--c-border)">
                 <div class="flex items-center gap-3">
                     <div class="w-9 h-9 rounded-full flex items-center justify-center text-white {{ $tx->type==='credit'?'bg-green-500':'bg-red-500' }}">{{ $tx->type==='credit'?'↓':'↑' }}</div>
-                    <div><p class="text-sm font-medium">{{ $tx->description }}</p><p class="text-xs text-muted">{{ $tx->created_at->format('d M Y · H:i') }}</p></div>
+                    <div><p class="text-sm font-medium">{{ $tx->description }}</p><p class="text-xs text-muted">{{ $tx->created_at->format('d M Y · H:i') }}</p>@include('wallet._mouvement-dotation')</div>
                 </div>
                 <div class="text-right">
                     <p class="font-bold {{ $tx->type==='credit'?'text-green-600':'text-red-600' }}">{{ $tx->type==='credit'?'+':'-' }}{{ number_format($tx->amount,0,',',' ') }} XOF</p>
-                    <p class="text-xs text-muted">Solde : {{ number_format($tx->balance_after,0,',',' ') }}</p>
                 </div>
             </div>
             @empty

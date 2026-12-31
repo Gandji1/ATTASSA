@@ -42,8 +42,8 @@
             'Publications' => $membre->posts_count, 'Vidéos courtes' => $membre->reels_count, 'Lives' => $membre->lives_count,
             'Amis' => $amis, 'Abonnés' => $membre->followers_count, 'Abonnements' => $membre->following_count,
             'Annonces Marketplace' => $membre->marketplace_listings_count,
-            'Solde du portefeuille' => number_format((float) ($membre->wallet?->balance ?? 0), 0, ',', ' ').' XOF',
-            'dont dotation de bienvenue' => number_format((float) ($membre->wallet?->dotation_balance ?? 0), 0, ',', ' ').' XOF',
+            'Argent du portefeuille' => number_format((float) ($membre->wallet?->partArgent() ?? 0), 0, ',', ' ').' XOF',
+            '🎁 Dotation' => number_format((float) ($membre->wallet?->partDotation() ?? 0), 0, ',', ' ').' XOF',
         ],
     ];
 @endphp

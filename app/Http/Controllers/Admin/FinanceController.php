@@ -21,7 +21,8 @@ class FinanceController extends Controller
         $stats = [
             'topups_today' => $topups($today), 'topups_month' => $topups($month),
             'active_wallets'      => Wallet::where('balance','>',0)->count(),
-            'total_balance_held'  => (float) Wallet::sum('balance'),
+            'total_balance_held'  => round((float) Wallet::sum('balance') - (float) Wallet::sum('dotation_balance'), 2),
+            'dotation_held'       => (float) Wallet::sum('dotation_balance'),
             'withdrawn_month'     => (float) WithdrawalRequest::where('status', 'paid')->where('reviewed_at', '>=', $month)->sum('net_amount'),
         ];
         $integrity = $this->integrity();
@@ -192,11 +193,11 @@ class FinanceController extends Controller
         return response()->streamDownload(function () use ($rows) {
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF");
-            fputcsv($out, ['Date', 'Membre', 'Type', 'Montant', 'Devise', 'Solde après', 'Description', 'Référence'], ';');
+            fputcsv($out, ['Date', 'Membre', 'Type', 'Montant', 'Dont dotation', 'Devise', 'Solde après (argent + dotation)', 'Description', 'Référence'], ';');
             $cell = fn ($v) => preg_match('/^[=+\-@\t\r]/', (string) $v) ? "'".$v : $v;
             foreach ($rows as $t) {
                 fputcsv($out, [$t->created_at->format('Y-m-d H:i:s'), $cell($t->wallet?->user?->full_name ?? ''), $t->type === 'credit' ? 'Crédit' : 'Débit',
-                    ($t->type === 'credit' ? '' : '-').$t->amount, $t->currency, $t->balance_after, $cell($t->description), $t->reference], ';');
+                    ($t->type === 'credit' ? '' : '-').$t->amount, $t->dotation_amount, $t->currency, $t->balance_after, $cell($t->description), $t->reference], ';');
             }
             fclose($out);
         }, 'transactions-'.now()->format('Ymd-His').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);

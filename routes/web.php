@@ -580,6 +580,7 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::post('/stars', [StarController::class, 'send'])->middleware('throttle:wallet')->name('stars.send');
     Route::post('/tips', [TipController::class, 'store'])->middleware('throttle:wallet')->name('tips.store');
     Route::get('/wallet', [WalletController::class, 'index'])->name('wallet.index');
+    Route::get('/wallet/dotation', [WalletController::class, 'dotation'])->name('wallet.dotation');
     Route::match(['get', 'post'], '/wallet/topup/return', [WalletController::class, 'topupReturn'])->name('wallet.topup.return');
     Route::get('/wallet/topup/pay/{reference}', [WalletController::class, 'topupPay'])->name('wallet.topup.pay');
     Route::post('/wallet/withdraw', [WalletController::class, 'withdraw'])->middleware('throttle:wallet')->name('wallet.withdraw');

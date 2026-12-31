@@ -32,7 +32,7 @@ class TipController extends Controller
         $ref = 'TIP-'.Str::upper(Str::random(10));
         $commission = $request->amount * (float) config('monetization.tip_commission');
         $net        = $request->amount - $commission;
-        Wallet::transfer($wallet, Wallet::forUser($receiver), $request->amount, $net,
+        $offert = Wallet::transfer($wallet, Wallet::forUser($receiver), $request->amount, $net,
             "Pourboire à {$receiver->full_name}", "Pourboire de {$sender->full_name}", $ref, 'pourboire');
 
         $tip = Tip::create([
@@ -46,7 +46,7 @@ class TipController extends Controller
             'payment_reference' => $ref,
         ]);
 
-        $receiver->notify(new \App\Notifications\MoneyReceived($sender, $net, 'tip'));
+        $receiver->notify((new \App\Notifications\MoneyReceived($sender, $net, 'tip'))->deDotation($offert));
 
         return response()->json([
             'success'  => true,

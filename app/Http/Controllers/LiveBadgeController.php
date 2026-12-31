@@ -20,7 +20,7 @@ class LiveBadgeController extends Controller
     public function catalog()
     {
         $wallet = Wallet::forUser(Auth::user());
-        return response()->json(['gifts' => config('live.gifts'), 'balance' => (float) $wallet->balance, 'max_quantity' => (int) config('live.max_gift_quantity')]);
+        return response()->json(['gifts' => config('live.gifts'), 'balance' => (float) $wallet->balance, 'dotation' => $wallet->partDotation(), 'max_quantity' => (int) config('live.max_gift_quantity')]);
     }
 
     /** Spectateurs présents dans le live (l'hôte et les modérateurs choisissent à qui offrir un cadeau). */
@@ -97,7 +97,7 @@ class LiveBadgeController extends Controller
             $wallet = Wallet::forUser($me);   // relu en base : un solde déjà chargé peut être périmé
             $avant = (float) LiveBadge::where('sender_id', $me->id)->where('receiver_id', $recipient->id)->sum('amount');
 
-            Wallet::transfer($wallet, Wallet::forUser($recipient), $total, $share,
+            $offert = Wallet::transfer($wallet, Wallet::forUser($recipient), $total, $share,
                 "Cadeau {$gift['label']} × {$qty} (live #{$live->id})", "Cadeau reçu pendant le live #{$live->id}", 'BADGE-'.Str::upper(Str::random(8)), 'cadeau_live');
 
             $lb = LiveBadge::create([
@@ -113,9 +113,9 @@ class LiveBadgeController extends Controller
                 if ($recipient->id === $live->user_id) LiveBattle::whereKey($battle->id)->where('status', 'active')->increment('host_score', (int) $total);
                 elseif ($recipient->id === $battle->opponent_id) LiveBattle::whereKey($battle->id)->where('status', 'active')->increment('opponent_score', (int) $total);
             }
-            return [$lb, $wallet->refresh(), $avant, $goalBefore];
+            return [$lb, $wallet->refresh(), $avant, $goalBefore, $offert];
         });
-        [$lb, $wallet, $avant, $goalBefore] = $result;
+        [$lb, $wallet, $avant, $goalBefore, $offert] = $result;
 
         $live->refresh();
         $state = app(\App\Services\Live\LiveStateService::class);
@@ -136,12 +136,12 @@ class LiveBadgeController extends Controller
         broadcast(new LiveGiftEvent($live, $payload))->toOthers();
         if ($hostGives) {
             try {
-                $recipient->notify(new \App\Notifications\MoneyReceived($me, $share, 'live_gift'));
+                $recipient->notify((new \App\Notifications\MoneyReceived($me, $share, 'live_gift'))->deDotation($offert));
             } catch (\Throwable $e) {
                 report($e); // l'argent est déjà transféré : une notification ratée ne doit jamais faire échouer le cadeau
             }
         }
 
-        return response()->json(['success' => true, 'gift' => $payload, 'balance' => (float) $wallet->balance]);
+        return response()->json(['success' => true, 'gift' => $payload, 'balance' => (float) $wallet->balance, 'dotation' => $wallet->partDotation()]);
     }
 }

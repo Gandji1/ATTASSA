@@ -33,6 +33,17 @@ class Wallet extends Model
         return $wallet->wasRecentlyCreated ? $wallet->refresh() : $wallet;
     }
 
+    /** « Mon argent » : tout sauf la dotation. Les deux sommes sont toujours présentées séparément, jamais additionnées. */
+    public function partArgent(): float
+    {
+        return round(max(0.0, (float) $this->balance - $this->partDotation()), 2);
+    }
+
+    public function partDotation(): float
+    {
+        return round(max(0.0, min((float) $this->dotation_balance, (float) $this->balance)), 2);
+    }
+
     /**
      * Crédit atomique. Sécurisé : incrément SQL + écriture de la transaction
      * dans la même transaction de base de données.
@@ -114,16 +125,19 @@ class Wallet extends Model
      * La dotation suit le cadeau : la part reçue reste bloquée chez le bénéficiaire, au prorata.
      * Pour une vente ($dotationSuit = false) le vendeur est toujours payé en argent ordinaire.
      */
-    public static function transfer(self $from, self $to, float $debit, float $credit, string $descOut, string $descIn, string $ref, string $source = 'transfert', bool $sansDotation = false, bool $dotationSuit = true): void
+    public static function transfer(self $from, self $to, float $debit, float $credit, string $descOut, string $descIn, string $ref, string $source = 'transfert', bool $sansDotation = false, bool $dotationSuit = true): float
     {
-        DB::transaction(function () use ($from, $to, $debit, $credit, $descOut, $descIn, $ref, $source, $sansDotation, $dotationSuit) {
+        return DB::transaction(function () use ($from, $to, $debit, $credit, $descOut, $descIn, $ref, $source, $sansDotation, $dotationSuit) {
             $sortie = $from->debit($debit, $descOut, $ref, $sansDotation);
-            if ($credit > 0) $to->credit($credit, $descIn, $ref.'-CR', $dotationSuit ? round($credit * (float) $sortie->dotation_amount / $debit, 2) : 0.0);
+            $offert = $dotationSuit ? round($credit * (float) $sortie->dotation_amount / $debit, 2) : 0.0;   // part qui reste de la dotation
+            if ($credit > 0) $to->credit($credit, $descIn, $ref.'-CR', $offert);
             // Écriture comptable systématique, même quand la plateforme ne garde rien : le registre doit
             // contenir TOUT ce qu'un membre a payé, pas seulement ce qui a produit une commission.
             PlatformRevenue::inscrire($source, $ref, [
                 'gross' => $debit, 'payee_amount' => $credit, 'commission' => round($debit - $credit, 2),
             ], $from->user_id, $to->user_id);
+
+            return $offert;
         });
     }
 

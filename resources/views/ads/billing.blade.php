@@ -7,7 +7,7 @@
         <a href="{{ route('ads.dashboard') }}" class="btn-ghost text-sm">{{ __('← Campagnes') }}</a>
     </div>
     <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-        <div class="card card-body text-center"><p class="text-2xl font-bold text-primary">{{ number_format($wallet->balance,0,',',' ') }}</p><p class="text-xs text-muted">{{ __('XOF disponibles (portefeuille)') }}</p></div>
+        <div class="card card-body text-center"><p class="text-2xl font-bold text-primary">{{ number_format($wallet->partArgent(),0,',',' ') }}</p><p class="text-xs font-bold text-amber-700">🎁 {{ __('Dotation') }} : {{ number_format($wallet->partDotation(),0,',',' ') }}</p><p class="text-xs text-muted">{{ __('XOF disponibles (portefeuille)') }}</p></div>
         <div class="card card-body text-center"><p class="text-2xl font-bold">{{ number_format($enCours,0,',',' ') }}</p><p class="text-xs text-muted">{{ __('XOF réservés en cours') }}</p></div>
         <div class="card card-body text-center"><p class="text-2xl font-bold text-green-600">{{ number_format($account->total_spent,0,',',' ') }}</p><p class="text-xs text-muted">{{ __('XOF dépensés au total') }}</p></div>
         <div class="card card-body text-center"><p class="text-2xl font-bold">{{ $account->spending_limit ? number_format($account->spending_limit,0,',',' ').' XOF' : 'Illimitée' }}</p><p class="text-xs text-muted">{{ __('Limite de dépenses') }}</p></div>

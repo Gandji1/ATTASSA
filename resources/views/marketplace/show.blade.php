@@ -152,7 +152,7 @@
                 </div>
                 <button type="button" class="btn btn-primary w-full" x-show="!open" x-on:click="open=true">{{ __('Payer') }} {{ $fmt($secure['amount']) }} XOF</button>
                 <form x-show="open" x-cloak class="space-y-2" x-on:submit.prevent="busy=true;err='';window.act('/marketplace/{{ $listing->id }}/pay','POST',{pin:pin},{silent:true}).then(d=>location.href=d.url).catch(e=>{err=e.message;busy=false})">
-                    <p class="text-sm">{{ __('Solde :') }} <b>{{ $fmt($secure['balance']) }} XOF</b>@if($secure['balance'] < $secure['amount']) — <a href="{{ route('wallet.index') }}" class="text-primary">{{ __('recharger mon portefeuille') }}</a>@endif</p>
+                    <p class="text-sm">{{ __('Utilisable pour cet achat :') }} <b>{{ $fmt($secure['balance']) }} XOF</b>@if($secure['balance'] < $secure['amount']) — <a href="{{ route('wallet.index') }}" class="text-primary">{{ __('recharger mon portefeuille') }}</a>@endif</p>
                     <input type="password" inputmode="numeric" autocomplete="off" x-model="pin" class="input w-full" placeholder="{{ __('Votre code PIN Attasa Pay') }}" required maxlength="12">
                     <p class="text-sm" style="color:#dc2626" x-text="err" x-show="err"></p>
                     <button class="btn btn-primary w-full" :disabled="busy" x-text="busy ? 'Paiement…' : 'Confirmer le paiement de {{ $fmt($secure['amount']) }} XOF'"></button>

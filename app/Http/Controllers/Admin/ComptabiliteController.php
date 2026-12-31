@@ -159,7 +159,8 @@ class ComptabiliteController extends Controller
         $campsVivantes = AdCampaign::whereIn('status', ['active', 'paused', 'pending_review']);
 
         return [
-            'portefeuilles' => (float) Wallet::sum('balance'),
+            'portefeuilles' => round((float) Wallet::sum('balance') - (float) Wallet::sum('dotation_balance'), 2),
+            'dotation'      => (float) Wallet::sum('dotation_balance'),
             'sequestre'     => (float) MarketplaceOrder::whereIn('status', MarketplaceOrder::HELD)->sum('amount'),
             'budgets_pub'   => round(
                 (float) (clone $boostsVivants)->selectRaw('COALESCE(SUM(GREATEST(budget_held - spent, 0)), 0) as t')->value('t')
@@ -171,7 +172,7 @@ class ComptabiliteController extends Controller
     /** Somme réellement due aux membres : les budgets de boost encaissés n'en font pas partie. */
     private function dette(array $e): float
     {
-        return round($e['portefeuilles'] + $e['sequestre'] + $e['retraits_en_attente'], 2);
+        return round($e['portefeuilles'] + $e['dotation'] + $e['sequestre'] + $e['retraits_en_attente'], 2);
     }
 
     /**

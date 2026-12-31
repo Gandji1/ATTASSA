@@ -153,6 +153,7 @@ class LiveController extends Controller
             'snapshot' => $this->state->snapshot($live, $me), 'recent' => $recent,
             'canModerate' => $live->canModerate($me), 'gifts' => config('live.gifts'),
             'balance' => (float) \App\Models\Wallet::forUser($me)->balance,
+            'dotation' => \App\Models\Wallet::forUser($me)->partDotation(),
             'isFollowing' => ! $isHost && $me->following()->where('users.id', $live->user_id)->exists(),
             'moderatorIds' => $live->moderators()->pluck('user_id'),
             'isFavorite' => ! $isHost && $live->isFavoriteOf($me),

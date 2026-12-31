@@ -40,7 +40,11 @@ class CreatorController extends Controller
             'followers' => (float) ($parSource['followers'] ?? 0),
         ];
 
-        $balance = $wallet?->balance ?? 0;   // les gains sont versés sur le portefeuille
+        $balance = $wallet?->partArgent() ?? 0;   // les gains sont versés sur le portefeuille ; la dotation est comptée à part
+        $maDotation = $wallet?->partDotation() ?? 0;
+        $recuDotation = (float) WalletTransaction::where('wallet_id', $wallet?->id ?? 0)->where('type', 'credit')
+            ->where(fn ($q) => $q->where('reference', 'like', 'BADGE-%-CR')->orWhere('reference', 'like', 'TIP-%-CR')->orWhere('reference', 'like', 'STAR-%-CR'))
+            ->sum('dotation_amount');
         $pin_defined = (bool) $wallet?->pin_hash;
         $methods = $user->paymentMethods()->whereIn('type', ['mobile_money', 'bank', 'paypal'])->get();
 
@@ -83,9 +87,9 @@ class CreatorController extends Controller
                 ->orWhere('reference', 'like', 'TIP-%-CR')->orWhere('reference', 'like', 'STAR-%-CR'))
             ->latest('id')->limit(10)->get();
 
-        $dotation = app(\App\Services\Dotation::class)->bloquee($user);
+        $suiviDotation = app(\App\Services\Dotation::class)->etat($user);
 
-        return view('creator.dashboard', compact('dotation', 'program', 'earnings', 'balance', 'stats', 'pin_defined', 'methods', 'abonnes', 'criteres', 'contenus', 'vuesReels', 'secondes', 'historique'));
+        return view('creator.dashboard', compact('suiviDotation', 'maDotation', 'recuDotation', 'program', 'earnings', 'balance', 'stats', 'pin_defined', 'methods', 'abonnes', 'criteres', 'contenus', 'vuesReels', 'secondes', 'historique'));
     }
 
     public function apply()

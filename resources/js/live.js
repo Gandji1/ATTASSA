@@ -135,7 +135,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
         // ── boutique en direct (article du Marketplace mis en avant par l'hôte) ──
         product: null, sellable: [], sellableLoaded: false, productBusy: false, productHidden: false,
         // ── cadeaux ──────────────────────────────────────────────────
-        gifts: cfg.gifts || {}, balance: cfg.balance || 0, panel: null, selGift: null, qty: 1, giftTo: 'host', sending: false, audience: [], audienceQuery: '', watchQuery: '', giftToUser: null, spectateurs: null, _suiviSpectateurs: null,
+        gifts: cfg.gifts || {}, balance: cfg.balance || 0, dotation: cfg.dotation || 0, panel: null, selGift: null, qty: 1, giftTo: 'host', sending: false, audience: [], audienceQuery: '', watchQuery: '', giftToUser: null, spectateurs: null, _suiviSpectateurs: null,
         cards: [], big: null, bigQueue: [], lastGift: null, comboLeft: 0, fanLevel: cfg.fanLevel || 0,
         // ── cœurs ────────────────────────────────────────────────────
         pendingLikes: 0, _likeTimer: null, _lastTap: 0, _hold: null, _burstTimer: null, _holdTimer: null, _suppressClick: false,
@@ -567,7 +567,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
         },
         openGifts(toUser = null) {
             this.panel = 'gifts'; this.audienceQuery = ''; if (!this.selGift) this.selGift = Object.keys(this.gifts)[1] || Object.keys(this.gifts)[0];
-            api('/live/badges').then(({ ok, data }) => { if (ok) { this.balance = data.balance; this.gifts = data.gifts; } });
+            api('/live/badges').then(({ ok, data }) => { if (ok) { this.balance = data.balance; this.dotation = data.dotation || 0; this.gifts = data.gifts; } });
             if (this.isHost) {
                 // L'hôte choisit parmi les personnes présentes dans son live
                 if (toUser) this.giftToUser = toUser;
@@ -594,7 +594,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
                     if (data.message === 'Solde insuffisant.') this.panel = 'topup';
                     return;
                 }
-                this.balance = data.balance; this.fanLevel = data.gift.sender.level;
+                this.balance = data.balance; this.dotation = data.dotation || 0; this.fanLevel = data.gift.sender.level;
                 this.comboTotal = (this.comboLeft > 0 && this.lastGift?.key === key ? this.comboTotal : 0) + qty;
                 this.lastGift = { key, qty }; this.comboLeft = 6;
                 this.onGift(data.gift, true);

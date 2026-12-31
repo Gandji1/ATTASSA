@@ -11,7 +11,7 @@
     <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
         <div class="card card-body text-center"><p class="text-2xl font-bold text-primary">{{ number_format($stats['topups_month'],0,',',' ') }}</p><p class="text-xs text-muted">{{ __('XOF rechargés ce mois') }}<br>({{ number_format($stats['topups_today'],0,',',' ') }} {{ __('aujourd\'hui)') }}</p></div>
         <div class="card card-body text-center"><p class="text-2xl font-bold text-green-600">{{ number_format($stats['commission_month'],0,',',' ') }}</p><p class="text-xs text-muted">{{ __('XOF de commissions ce mois') }}<br>({{ number_format($stats['commission_today'],0,',',' ') }} {{ __('aujourd\'hui)') }}</p></div>
-        <div class="card card-body text-center"><p class="text-2xl font-bold">{{ number_format($stats['total_balance_held'],0,',',' ') }}</p><p class="text-xs text-muted">{{ __('XOF dus aux membres') }}<br>({{ number_format($stats['active_wallets'],0,',',' ') }} {{ __('portefeuilles non vides)') }}</p></div>
+        <div class="card card-body text-center"><p class="text-2xl font-bold">{{ number_format($stats['total_balance_held'],0,',',' ') }}</p><p class="text-xs font-bold text-amber-700" data-dotation-detenue>🎁 {{ __('Dotation') }} : {{ number_format($stats['dotation_held'],0,',',' ') }}</p><p class="text-xs text-muted">{{ __('XOF d\'argent des membres') }}<br>({{ number_format($stats['active_wallets'],0,',',' ') }} {{ __('portefeuilles non vides)') }}</p></div>
         <div class="card card-body text-center"><p class="text-2xl font-bold {{ $stats['pending_withdrawals_total'] > 0 ? 'text-amber-600' : '' }}">{{ number_format($stats['pending_withdrawals_total'],0,',',' ') }}</p><p class="text-xs text-muted">{{ __('XOF de retraits à envoyer') }}<br>({{ number_format($stats['withdrawn_month'],0,',',' ') }} {{ __('versés ce mois)') }}</p></div>
     </div>
     <div class="card card-body mb-6" style="border-left:4px solid {{ $integrity['ok'] ? '#16a34a' : '#dc2626' }}">
@@ -65,7 +65,7 @@
         <p class="text-xs text-muted mb-3">{{ __('L\'argent des recharges arrive sur le compte marchand de chaque prestataire de paiement (') }}<a href="{{ route('admin.payment-providers.index') }}" class="text-accent hover:underline">{{ __('Passerelles de paiement') }}</a>{{ __(') ; les soldes des membres sont ce que vous leur devez.') }}</p>
         <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-center">
             <div><p class="text-xl font-bold">{{ number_format($stats['topups_total'],0,',',' ') }}</p><p class="text-xs text-muted">{{ __('XOF rechargés (confirmés)') }}</p></div>
-            <div><p class="text-xl font-bold">{{ number_format($stats['total_balance_held'],0,',',' ') }}</p><p class="text-xs text-muted">{{ __('XOF dus aux membres (portefeuilles)') }}</p></div>
+            <div><p class="text-xl font-bold">{{ number_format($stats['total_balance_held'],0,',',' ') }}</p><p class="text-xs text-muted">{{ __('XOF d\'argent des membres (portefeuilles)') }}</p><p class="text-xs font-bold text-amber-700">🎁 {{ __('Dotation') }} : {{ number_format($stats['dotation_held'],0,',',' ') }} XOF</p></div>
             <div><p class="text-xl font-bold text-primary">{{ number_format($stats['pending_withdrawals_total'],0,',',' ') }}</p><p class="text-xs text-muted">{{ __('XOF de retraits à envoyer') }}</p></div>
             <div><p class="text-xl font-bold">{{ number_format($stats['withdrawn_total'],0,',',' ') }}</p><p class="text-xs text-muted">{{ __('XOF déjà versés aux membres') }}</p></div>
             <div><p class="text-xl font-bold">{{ number_format($stats['marketplace_escrow'],0,',',' ') }}</p><p class="text-xs text-muted">{{ __('XOF en séquestre (ventes sécurisées) —') }} <a class="text-primary" href="{{ route('admin.marketplace-orders.index') }}">{{ __('voir') }}</a></p></div>
@@ -222,7 +222,7 @@
                     <td class="p-3">{{ $tx->wallet->user->full_name ?? '—' }}</td>
                     <td class="p-3"><span class="px-2 py-0.5 text-xs rounded-full {{ $tx->type==='credit'?'bg-green-100 text-green-800':'bg-red-100 text-red-800' }}">{{ $tx->type==='credit' ? 'Crédit' : 'Débit' }}</span></td>
                     <td class="p-3 font-bold {{ $tx->type==='credit'?'text-green-600':'text-red-600' }}">{{ $tx->type==='credit'?'+':'-' }}{{ number_format($tx->amount,0,',',' ') }} XOF</td>
-                    <td class="p-3 text-muted">{{ $tx->description }}</td>
+                    <td class="p-3 text-muted">{{ $tx->description }}<br>@include('wallet._mouvement-dotation')</td>
                     <td class="p-3 text-muted">{{ $tx->created_at->format('d/m/Y H:i') }}</td>
                 </tr>
                 @empty

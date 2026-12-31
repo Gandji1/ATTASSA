@@ -8,7 +8,7 @@
     id: {{ $live->id }}, isHost: @js($isHost), status: @js($live->status), ready: @js($livekitReady),
     hostId: {{ $live->user_id }}, hostName: @js($live->user->full_name), title: @js($live->title),
     canModerate: @js($canModerate), following: @js($isFollowing), fanLevel: {{ $fanLevel }},
-    snapshot: @js($snapshot), recent: @js($recent), gifts: @js($gifts), balance: {{ $balance }},
+    snapshot: @js($snapshot), recent: @js($recent), gifts: @js($gifts), balance: {{ $balance }}, dotation: {{ $dotation }},
     invite: @js($invite && in_array($invite->status, ['requested', 'invited', 'joined'], true) ? ['status' => $invite->status] : null),
     guests: @js($guests->map(fn($g) => ['id' => $g->user_id, 'name' => $g->user->full_name, 'status' => $g->status])->values()),
     favorite: @js($isFavorite ?? false),
@@ -306,7 +306,8 @@
 
     {{-- Cadeaux --}}
     <div class="lv-sheet" x-show="panel==='gifts'" x-cloak data-no-tap data-no-swipe @click.stop>
-        <div class="lv-sheet-head"><b x-text="isHost ? trad('Offrir un cadeau à un spectateur') : trad('Offrir un cadeau')"></b><span class="lv-balance"><svg class="lv-i lv-i-sm"><use href="#i-coins"/></svg> <span x-text="fmt(balance)"></span> {{ __('XOF') }}</span></div>
+        <div class="lv-sheet-head"><b x-text="isHost ? trad('Offrir un cadeau à un spectateur') : trad('Offrir un cadeau')"></b><span class="lv-soldes"><span class="lv-balance" data-mon-argent>{{ __('Mon argent') }} <b x-text="fmt(balance - dotation)"></b></span><span class="lv-balance lv-balance-dot" x-show="dotation > 0" x-cloak data-dotation>🎁 {{ __('Dotation') }} <b x-text="fmt(dotation)"></b></span></span></div>
+        <p class="lv-dot-note" x-show="dotation > 0" x-cloak>{{ __('Votre dotation est utilisée en premier : le cadeau arrive comme dotation chez la personne.') }}</p>
         @if($isHost)
         <div class="lv-audience" data-no-swipe>
             <input type="search" class="lv-find" x-model="audienceQuery" x-show="audience.length > 1" placeholder="{{ __('Chercher une personne présente…') }}" aria-label="{{ __('Chercher une personne présente…') }}" autocomplete="off" data-find-audience>

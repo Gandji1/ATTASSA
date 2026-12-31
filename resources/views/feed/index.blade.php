@@ -14,6 +14,8 @@
 
     <x-meilleur-membre />
 
+    <x-carte-dotation />
+
     {{-- Recherche par mot-clé : publications, personnes, pages, groupes --}}
     <form action="{{ route('search.index') }}" method="GET" role="search" class="relative mb-4">
         <input type="hidden" name="type" value="posts">

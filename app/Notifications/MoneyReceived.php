@@ -10,6 +10,16 @@ class MoneyReceived extends Notification implements ShouldQueue
 {
     use Queueable;
 
+    /** Part de la somme qui provient d'une dotation (déclarée hors constructeur : les envois déjà en file restent lisibles). */
+    public float $dotation = 0.0;
+
+    public function deDotation(float $part): static
+    {
+        $this->dotation = $part;
+
+        return $this;
+    }
+
     public function __construct(
         public User $sender,
         public float $amount,
@@ -32,6 +42,10 @@ class MoneyReceived extends Notification implements ShouldQueue
             'page_subscription' => "📰 {$this->sender->full_name} s'est abonné(e) à votre page : +" . number_format($this->amount, 0, ',', ' ') . " XOF",
             default  => "💳 {$this->sender->full_name} vous a envoyé " . number_format($this->amount, 0, ',', ' ') . " XOF",
         };
+        if ($this->dotation > 0) {
+            $msg .= $this->dotation >= $this->amount ? ' · 🎁 Provient d\'une dotation' : ' · 🎁 dont '.number_format($this->dotation, 0, ',', ' ').' XOF de dotation';
+        }
+
         return [
             'type'          => 'money_received',
             'message'       => $msg,

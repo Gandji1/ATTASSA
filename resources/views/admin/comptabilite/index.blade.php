@@ -124,7 +124,8 @@
             <h3 class="font-bold mb-1">{{ __('Argent détenu pour les membres') }}</h3>
             <p class="text-xs text-muted mb-3">{{ __('Ces sommes ne sont pas des recettes : la plateforme les garde en dépôt et devra les rendre ou les verser.') }}</p>
             <div class="space-y-1.5 text-sm">
-                <div class="flex justify-between"><span class="text-muted">{{ __('Soldes des portefeuilles') }}</span><b>{{ $xof($engagements['portefeuilles']) }}</b></div>
+                <div class="flex justify-between"><span class="text-muted">{{ __('Argent des membres (portefeuilles)') }}</span><b>{{ $xof($engagements['portefeuilles']) }}</b></div>
+                <div class="flex justify-between text-amber-700"><span>🎁 {{ __('Dotation détenue (offerte par Attasa)') }}</span><b>{{ $xof($engagements['dotation']) }}</b></div>
                 <div class="flex justify-between"><span class="text-muted">{{ __('Séquestre des ventes Marketplace') }}</span><b>{{ $xof($engagements['sequestre']) }}</b></div>
 
                 <div class="flex justify-between"><span class="text-muted">{{ __('Retraits demandés, pas encore payés') }}</span><b>{{ $xof($engagements['retraits_en_attente']) }}</b></div>

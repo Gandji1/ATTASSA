@@ -36,6 +36,17 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2026-12-31 (6) — La dotation s'affiche à part de l'argent, partout
+
+**Demande du propriétaire** : la dotation totalement séparée ; « on doit voir dotation », dans les menus et les comptes, pour les nouveaux comme pour les anciens ; un cadeau payé avec la dotation arrive comme dotation.
+
+**Fait** (affichage seulement : le calcul du registre était déjà séparé, rien n'y change) :
+- « Ma dotation » : page `/wallet/dotation` (montant, seuils et progression, mouvements de dotation seuls), entrée de menu avec le montant (menu mobile, barre latérale, menu du profil), carte sur l'accueil.
+- Attasa Pay : deux cases « Mon argent » et « Ma dotation », plus de total ; les lignes d'historique qui touchent la dotation portent « 🎁 Dotation » ou « Cadeau de dotation ».
+- Feuille des cadeaux du live, studio créateur, pages publicité, achat Marketplace : les deux sommes à part. Notifications de cadeau / pourboire / étoiles : « provient d'une dotation ».
+- Administration (finances, comptabilité, fiche membre, export CSV) : argent des membres d'un côté, dotation de l'autre. Le contrôle d'intégrité reste sur le total.
+- `Wallet::partArgent()` / `partDotation()` : à utiliser pour tout nouvel affichage d'un solde. Le catalogue d'autocollants et les réponses JSON des pourboires / étoiles / virements renvoient encore le total (non affiché comme solde à part).
+
 ### 2026-12-31 (5) — Dotation versée aux membres déjà inscrits
 
 **Demande** : appliquer la dotation de bienvenue à tous les membres actuels.

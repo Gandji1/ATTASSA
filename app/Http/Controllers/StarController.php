@@ -33,7 +33,7 @@ class StarController extends Controller
 
         $ref = 'STAR-'.Str::upper(Str::random(10));
         $net = $totalPrice * $this->creatorShare();
-        Wallet::transfer($wallet, Wallet::forUser($receiver), $totalPrice, $net,
+        $offert = Wallet::transfer($wallet, Wallet::forUser($receiver), $totalPrice, $net,
             "⭐ {$request->amount} étoiles → {$receiver->full_name}", "⭐ {$request->amount} étoiles reçues de {$sender->full_name}", $ref, 'etoiles');
 
         Star::create([
@@ -48,7 +48,7 @@ class StarController extends Controller
             'payment_reference' => $ref,
         ]);
 
-        $receiver->notify(new \App\Notifications\MoneyReceived($sender, $net, 'stars', $request->amount));
+        $receiver->notify((new \App\Notifications\MoneyReceived($sender, $net, 'stars', $request->amount))->deDotation($offert));
 
         return response()->json([
             'success' => true,
