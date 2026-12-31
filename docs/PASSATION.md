@@ -36,6 +36,26 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2026-12-31 (4) — Lives : son après la montée sur scène, interface de l'invité, cadeaux
+
+**Demande** : ceux qui rejoignent un live n'entendent plus rien ; leur écran est difficile à manier ; des personnes présentes
+sont introuvables au moment de leur offrir un cadeau.
+
+**Fait** (commit `6054da6`)
+- Montée sur scène **sans reconnexion** : `acceptGuest` / `answerRequest` appellent `setPublishSources`, le navigateur attend
+  `participantPermissionsChanged` (4 s, sinon il se reconnecte comme avant). Après l'ouverture du micro les sons sont
+  relancés (`relancerSon`), surveillés toutes les 3 s (`veillerSon`), et le bouton « Son » les relance à la main.
+- Invité : barre `.lv-guestbar` (micro, caméra, retourner, son, descendre), un seul bouton « rejoindre », pas de glissement
+  vers un autre live sur scène, confirmations avant de descendre ou de fermer. Dans un live, les messages sont en haut.
+- Présence (cause prouvée) : `participant_left` d'une ancienne connexion fermait la ligne `live_viewers` d'une personne
+  encore là. Il est ignoré si elle est dans la salle ; `participant_joined`, `snapshot?present=1` et `audience` (qui compare
+  avec la salle) la remettent. Recherche par nom, bouton cadeau dans la liste des spectateurs et dans le menu d'un cadre.
+
+**Non vérifié** : le silence n'a pas pu être reproduit ici (Chromium de bureau seulement ; les journaux montrent des
+Android). La coupure de la connexion est supprimée et le son est relancé, mais **il faut un essai sur de vrais téléphones**.
+Si le silence persiste : noter le modèle du téléphone, si « Son » ou des écouteurs le rétablissent, et regarder
+`echoCancellation` / le mode « appel » d'Android (`live-sound.js`, `micCapture`).
+
 ### 2026-12-31 (3) — Dotation de bienvenue
 
 **Demande** : chaque nouvel inscrit reçoit 500 F, utilisables sur Attasa mais non retirables ; montant réglable (ou 0)
