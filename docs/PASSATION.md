@@ -48,7 +48,9 @@ comme WhatsApp) ; ne plus avoir à tirer l'écran pour trouver l'icône d'envoi.
   il masquerait la route `/stickers`.
 - Packs : « Fête » et « Amour » à 100 F, les autres offerts. Achat unique avec le portefeuille, recette
   `autocollants` dans les comptes de la plateforme. Administration → **Stickers et GIF** : prix, packs, images.
-- Bulles : envoyées en orange (texte blanc), reçues en blanc (ardoise en mode sombre).
+- Messagerie aux **couleurs de WhatsApp** (demande expresse du propriétaire, qui a refusé les bulles orange foncé) :
+  envoyées `#d9fdd3` / reçues blanc (sombre : `#005c4b` / `#202c33`), appels et envoi en vert, rouge réservé à l'appel
+  manqué. Variables en tête du bloc `.wa` de `app.css` ; l'orange reste la couleur du reste de l'application.
 - Petit écran : hauteur du champ et du panneau calculée sur l'écran réel (`--ecran`, `clavier.js`) ; les invitations
   (installation, notifications, économie de données) ne se posent plus sur le champ d'une discussion.
 - Hors connexion : stickers déjà vus proposés, envoi en attente comme un message.

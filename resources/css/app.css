@@ -1788,8 +1788,20 @@ body:has(.wa-saisie) .toast-container { top: calc(var(--navbar-h) + .5rem); bott
 .adm-btn:hover { background: var(--c-hover); }
 .adm-role { position: relative; cursor: pointer; }
 .adm-role select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: .8rem; }
-.wa { display: flex; height: calc(100vh - var(--navbar-h)); height: calc(100dvh - var(--navbar-h) - var(--kb, 0px)); height: calc(var(--ecran, 100dvh) - var(--navbar-h) - var(--kb, 0px)); overflow: hidden; background: var(--c-card); --wa-lu: #34b7f1; --wa-bulle-moi: #c2410c; --wa-bulle-autre: #fff; --wa-fond: #efe7de; }
-[data-theme^="dark"] .wa, [data-theme^="dark"] .wa-voile, [data-theme^="dark"] .wa-infos { --wa-bulle-moi: #9a3b0c; --wa-bulle-autre: #262b33; --wa-fond: #12100e; }
+.wa { display: flex; height: calc(100vh - var(--navbar-h)); height: calc(100dvh - var(--navbar-h) - var(--kb, 0px)); height: calc(var(--ecran, 100dvh) - var(--navbar-h) - var(--kb, 0px)); overflow: hidden; background: var(--c-card); }
+/* La messagerie reprend les couleurs de WhatsApp (clair et sombre), quel que soit le thème de l'application */
+.wa, .wa-voile, .wa-infos {
+  --c-primary: #00a884; --c-primary-rgb: 0,168,132; --c-accent: #027eb5; --c-text: #111b21; --c-muted: #667781; --c-card: #fff; --c-bar: #fff; --c-hover: #f0f2f5; --c-border: #e9edef;
+  --wa-fond: #efeae2; --wa-bulle-moi: #d9fdd3; --wa-bulle-autre: #fff; --wa-cite-moi: #d1f4cc; --wa-cite-autre: #f5f6f6; --wa-lu: #53bdeb;
+  --wa-teal: #008069; --wa-pastille: #25d366; --wa-pastille-texte: #fff; --wa-heure-neuve: #1fa855; --wa-puce: #d9fdd3; --wa-puce-texte: #008069;
+  --wa-pied: #f0f2f5; --wa-champ: #fff; --wa-icone: #54656f; --wa-onde: rgba(84,101,111,.35); --wa-manque: #ea0038; color: var(--c-text);
+}
+[data-theme^="dark"] :is(.wa, .wa-voile, .wa-infos) {
+  --c-accent: #53bdeb; --c-text: #e9edef; --c-muted: #8696a0; --c-card: #111b21; --c-bar: #202c33; --c-hover: #202c33; --c-border: #222d34;
+  --wa-fond: #0b141a; --wa-bulle-moi: #005c4b; --wa-bulle-autre: #202c33; --wa-cite-moi: #025144; --wa-cite-autre: #1d282f;
+  --wa-teal: #00a884; --wa-pastille: #00a884; --wa-pastille-texte: #111b21; --wa-heure-neuve: #00a884; --wa-puce: #103629; --wa-puce-texte: #d9fdd3;
+  --wa-pied: #202c33; --wa-champ: #2a3942; --wa-icone: #aebac1; --wa-onde: rgba(174,186,193,.4); --wa-manque: #f15c6d;
+}
 .wa-liste { display: flex; flex-direction: column; flex-shrink: 0; min-width: 0; border-right: 1px solid var(--c-border); }
 .wa-ouverte > .wa-liste { display: none; }
 .wa-accueil { flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: .75rem; text-align: center; padding: 2rem; }
@@ -1803,6 +1815,7 @@ body:has(.wa-saisie) .toast-container { top: calc(var(--navbar-h) + .5rem); bott
 .wa-filtres::-webkit-scrollbar { display: none; }
 .wa-filtre { flex-shrink: 0; border-radius: 9999px; padding: .25rem .75rem; font-size: .78rem; font-weight: 600; background: var(--c-hover); color: var(--c-muted); white-space: nowrap; }
 .wa-filtre.est-choisi { background: var(--c-primary); color: #fff; }
+:is(.wa, .wa-voile, .wa-infos) .wa-filtre.est-choisi { background: var(--wa-puce); color: var(--wa-puce-texte); }
 .wa-bouton { display: inline-flex; align-items: center; justify-content: center; width: 2.4rem; height: 2.4rem; flex-shrink: 0; border-radius: 9999px; color: inherit; }
 .wa-bouton:hover { background: var(--c-hover); text-decoration: none; }
 
@@ -1815,11 +1828,11 @@ body:has(.wa-saisie) .toast-container { top: calc(var(--navbar-h) + .5rem); bott
 .wa-nom { flex: 1; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wa-quand { font-size: .72rem; color: var(--c-muted); flex-shrink: 0; }
 .wa-apercu { flex: 1; min-width: 0; font-size: .86rem; color: var(--c-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.wa-ecrit { color: var(--c-primary); font-style: italic; }
+.wa-ecrit { color: var(--wa-teal, var(--c-primary)); font-style: italic; }
 .wa-marques { display: flex; align-items: center; gap: .25rem; color: var(--c-muted); flex-shrink: 0; }
-.wa-pastille { display: inline-flex; align-items: center; justify-content: center; min-width: 1.25rem; height: 1.25rem; padding: 0 .35rem; border-radius: 9999px; background: var(--c-primary); color: #fff; font-size: .7rem; font-weight: 700; }
+.wa-pastille { display: inline-flex; align-items: center; justify-content: center; min-width: 1.25rem; height: 1.25rem; padding: 0 .35rem; border-radius: 9999px; background: var(--wa-pastille, var(--c-primary)); color: var(--wa-pastille-texte, #fff); font-size: .7rem; font-weight: 700; }
 .wa-ligne.est-non-lue .wa-nom, .wa-ligne.est-non-lue .wa-apercu { font-weight: 700; color: var(--c-text); }
-.wa-ligne.est-non-lue .wa-quand { color: var(--c-primary); font-weight: 700; }
+.wa-ligne.est-non-lue .wa-quand { color: var(--wa-heure-neuve, var(--c-primary)); font-weight: 700; }
 .wa-ligne-menu { display: none; position: absolute; right: .35rem; top: .25rem; padding: .1rem; border-radius: 9999px; color: var(--c-muted); background: var(--c-hover); }
 @media (hover: hover) { .wa-ligne:hover .wa-ligne-menu { display: inline-flex; } .wa-ligne:hover .wa-quand { visibility: hidden; } }
 
@@ -1833,7 +1846,7 @@ body:has(.wa-saisie) .toast-container { top: calc(var(--navbar-h) + .5rem); bott
 @media (min-width: 1024px) { .wa-fond { padding-left: 4%; padding-right: 4%; } }
 .wa-jour { display: flex; justify-content: center; margin: .6rem 0; }
 .wa-info { display: inline-block; max-width: 90%; border-radius: .6rem; padding: .25rem .7rem; font-size: .76rem; text-align: center; background: var(--c-card); color: var(--c-muted); box-shadow: var(--shadow-sm); }
-.wa-non-lus { font-weight: 700; color: var(--c-primary); }
+.wa-non-lus { font-weight: 700; color: var(--wa-teal, var(--c-primary)); }
 
 .wa-rang { display: flex; position: relative; margin-top: .5rem; transition: transform .15s ease, background .3s; border-radius: .5rem; }
 .wa-rang.est-suite { margin-top: .12rem; }
@@ -1844,20 +1857,19 @@ body:has(.wa-saisie) .toast-container { top: calc(var(--navbar-h) + .5rem); bott
 .wa-reponse-repere { position: absolute; left: -2.2rem; top: 50%; transform: translateY(-50%); opacity: 0; pointer-events: none; }
 .wa-rang.glisse .wa-reponse-repere { opacity: .6; }
 .wa-bulle { position: relative; max-width: min(30rem, 82%); min-width: 5rem; padding: .35rem .55rem .25rem; border-radius: .65rem; background: var(--c-card); color: var(--c-text); box-shadow: 0 1px .5px rgba(0,0,0,.13); font-size: .93rem; line-height: 1.4; overflow-wrap: anywhere; }
-.wa-rang:not(.est-mien) .wa-bulle { background: var(--wa-bulle-autre); border: 1px solid rgba(127,127,127,.18); }
-/* Mes messages : tout ce qu'ils contiennent passe en clair sur l'orange */
-.wa-rang.est-mien .wa-bulle { background: var(--wa-bulle-moi); color: #fff; --c-text: #fff; --c-muted: rgba(255,255,255,.82); --c-primary: #fff; --c-accent: #fff; --wa-lu: #7dd3fc; }
-.wa-rang.est-mien .wa-bulle .wa-coches { stroke: rgba(255,255,255,.75); }
-.wa-rang.est-mien .wa-bulle .wa-coches.est-lu { stroke: var(--wa-lu); }
-.wa-rang.est-mien .wa-bulle :is(.wa-citation, .wa-lien, .wa-carte, .wa-texte code, .wa-vitesse) { background: rgba(0,0,0,.2); color: #fff; }
-.wa-rang.est-mien .wa-bulle .wa-citation { border-left-color: #fff; }
-.wa-rang.est-mien .wa-bulle .wa-lecture { background: #fff; color: #c2410c; }
-.wa-rang.est-mien .wa-bulle .wa-onde i { background: rgba(255,255,255,.45); }
-.wa-rang.est-mien .wa-bulle .wa-onde i.est-joue { background: #fff; }
-.wa-rang.est-mien .wa-bulle .wa-jauge { background: rgba(0,0,0,.25); }
-.wa-rang.est-mien .wa-bulle :is(.wa-echec, .wa-appel.est-manque) { background: #fff; color: #dc2626; }
+.wa-rang:not(.est-mien) .wa-bulle { background: var(--wa-bulle-autre); }
+.wa-rang.est-mien .wa-bulle { background: var(--wa-bulle-moi); }
 .wa-rang.est-mien .wa-bulle .wa-chevron { background: var(--wa-bulle-moi); }
-.wa-rang.est-mien .wa-bulle .wa-reactions { --c-text: #334155; --c-muted: #64748b; color: var(--c-text); }
+/* Citations, cartes (appels, fichiers, contacts) et liens : un encart un peu plus soutenu que la bulle */
+.wa-rang .wa-bulle :is(.wa-citation, .wa-carte, .wa-lien) { background: var(--wa-cite-autre); }
+.wa-rang.est-mien .wa-bulle :is(.wa-citation, .wa-carte, .wa-lien) { background: var(--wa-cite-moi); }
+.wa-rang .wa-bulle .wa-citation { border-left-color: #06cf9c; }
+.wa-rang .wa-bulle .wa-citation strong { color: var(--wa-teal); }
+/* Message vocal : bouton et onde gris, comme WhatsApp */
+.wa-bulle .wa-lecture { background: transparent; color: var(--wa-icone); }
+.wa-bulle .wa-onde i { background: var(--wa-onde); }
+.wa-bulle .wa-onde i.est-joue { background: var(--wa-icone); }
+.wa-rang.est-mien .wa-bulle .wa-jauge { background: rgba(0,0,0,.12); }
 .wa-rang:not(.est-suite):not(.est-mien) .wa-bulle { border-top-left-radius: 0; }
 .wa-rang:not(.est-suite).est-mien .wa-bulle { border-top-right-radius: 0; }
 .wa-bulle.wa-media { padding: .2rem .2rem .25rem; }
@@ -1886,8 +1898,8 @@ body:has(.wa-saisie) .toast-container { top: calc(var(--navbar-h) + .5rem); bott
 .wa-image { display: block; max-width: 100%; max-height: 20rem; min-width: 10rem; border-radius: .5rem; object-fit: cover; cursor: pointer; }
 .wa-carte { display: flex; align-items: center; gap: .6rem; width: 100%; min-width: 13rem; padding: .5rem .6rem; border-radius: .5rem; background: rgba(0,0,0,.05); color: inherit; }
 .wa-carte:hover { text-decoration: none; }
-.wa-appel { display: inline-flex; align-items: center; justify-content: center; width: 2.4rem; height: 2.4rem; border-radius: 9999px; background: rgba(34,197,94,.18); color: #16a34a; flex-shrink: 0; }
-.wa-appel.est-manque { background: rgba(239,68,68,.16); color: #ef4444; }
+.wa-appel { display: inline-flex; align-items: center; justify-content: center; width: 2.4rem; height: 2.4rem; border-radius: 9999px; background: rgba(134,150,160,.2); color: #00a884; flex-shrink: 0; }
+.wa-appel.est-manque { color: var(--wa-manque, #ea0038); }
 .wa-lien { display: block; border-radius: .5rem; background: rgba(0,0,0,.06); padding: .4rem .55rem; margin-bottom: .25rem; color: inherit; font-size: .8rem; }
 .wa-lien:hover { text-decoration: none; }
 .wa-lien strong, .wa-lien span, .wa-lien em { display: block; overflow: hidden; }
@@ -1912,7 +1924,7 @@ body:has(.wa-saisie) .toast-container { top: calc(var(--navbar-h) + .5rem); bott
 .wa-contact-actions { display: flex; justify-content: space-around; border-top: 1px solid rgba(0,0,0,.1); margin-top: .4rem; padding-top: .3rem; font-weight: 600; font-size: .85rem; color: var(--c-primary); }
 
 .wa-reactions { position: absolute; bottom: -.95rem; left: .5rem; z-index: 3; display: inline-flex; align-items: center; gap: .1rem; padding: .05rem .35rem; border-radius: 9999px; background: var(--c-card); border: 1px solid var(--c-border); font-size: .8rem; box-shadow: var(--shadow-sm); }
-.wa-rang.est-mien .wa-reactions { left: auto; right: .5rem; background: var(--wa-bulle-autre); }
+.wa-rang.est-mien .wa-reactions { left: auto; right: .5rem; }
 .wa-reactions b { font-size: .68rem; color: var(--c-muted); margin-left: .15rem; }
 
 .wa-points { display: inline-flex; gap: .25rem; padding: .6rem .7rem; min-width: 0; }
@@ -1925,6 +1937,8 @@ body:has(.wa-saisie) .toast-container { top: calc(var(--navbar-h) + .5rem); bott
 
 .wa-pied { position: relative; padding: .4rem .5rem calc(.4rem + env(safe-area-inset-bottom)); background: linear-gradient(to top, var(--c-bar) env(safe-area-inset-bottom, 0px), var(--c-card) env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--c-border); text-align: center; }
 .wa-pied > div { text-align: left; }
+.wa .wa-pied { background: var(--wa-pied); border-top-color: transparent; }
+.wa .wa-pied .wa-saisie { background: var(--wa-champ); }
 .wa-saisie { flex: 1; min-width: 0; display: flex; align-items: flex-end; border-radius: 1.4rem; background: var(--c-hover); color: var(--c-muted); padding: .1rem .2rem; }
 .wa-saisie textarea { flex: 1; min-width: 0; resize: none; border: 0; background: transparent; box-shadow: none; color: var(--c-text); padding: .55rem .25rem; font-size: 1rem; line-height: 1.35; max-height: 8rem; max-height: max(2.6rem, min(8rem, calc((var(--ecran, 100vh) - var(--kb, 0px)) * .2))); }
 .wa-saisie textarea:focus { outline: none; box-shadow: none; }

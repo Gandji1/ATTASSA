@@ -188,7 +188,7 @@
                                 {{-- Appel --}}
                                 <template x-if="msg.type==='call_log'">
                                     <button type="button" class="wa-carte" @click.stop="appeler(msg.meta?.call_type || 'audio')">
-                                        <span class="wa-appel" :class="msg.meta?.status!=='ended' && 'est-manque'"><x-icon name="phone" class="w-5 h-5" x-show="msg.meta?.call_type!=='video'" /><x-icon name="video" class="w-5 h-5" x-show="msg.meta?.call_type==='video'" /></span>
+                                        <span class="wa-appel" :class="!mien(msg) && msg.meta?.status!=='ended' && 'est-manque'"><x-icon name="phone" class="w-5 h-5" x-show="msg.meta?.call_type!=='video'" /><x-icon name="video" class="w-5 h-5" x-show="msg.meta?.call_type==='video'" /></span>
                                         <span class="text-left"><strong class="block" x-text="titreAppel(msg)"></strong><span class="text-xs text-muted" x-text="msg.meta?.duration ? duree(msg.meta.duration) : trad('Toucher pour rappeler')"></span></span>
                                     </button>
                                 </template>
