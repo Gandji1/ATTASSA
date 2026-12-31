@@ -56,7 +56,11 @@ déjà été vu ; un site plus léger (« je touche, ça s'ouvre »).
 **Pièges** : le serveur PHP de développement ignore les demandes partielles (Range) — tester la vidéo hors ligne derrière
 nginx. Toute page préparée d'avance envoie `X-Attasa-Prefetch` : elle ne doit rien marquer comme lu.
 
-**Déployé** : voir la ligne suivante (commit et état des applications).
+**Déployé** : commit `99ae623` sur web, queue et scheduler (`running:healthy` le 2026-12-31). La construction a pris
+environ 30 min (cache Docker vide, PHP recompilé). La CI GitHub a signalé un échec : `InstallationApplicationTest` exige
+la ligne exacte `k.startsWith('attasa-v') && k !== STATIC` dans `public/sw.js` (protection des applications installées) ;
+la variable avait été renommée. Corrigé dans le commit suivant, sans changement de comportement : il partira en
+production avec la prochaine livraison.
 
 **Reste** : essai sur un vrai téléphone (mode avion). En cours : stickers, GIF, couleurs des bulles, mise en page du champ
 de message (demande du 2026-12-31).

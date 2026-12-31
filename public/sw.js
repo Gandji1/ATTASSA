@@ -46,7 +46,7 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil((async () => {
     const keys = await caches.keys();
-    for (const k of keys.filter((n) => n.startsWith('attasa-v') && n !== STATIC)) {
+    for (const k of keys.filter((k) => k.startsWith('attasa-v') && k !== STATIC)) {
       // L'habillage des pages déjà gardées hors ligne est conservé : sans lui, elles s'afficheraient toutes nues
       try {
         const ancien = await caches.open(k), neuf = await caches.open(STATIC);
