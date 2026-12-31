@@ -36,6 +36,30 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2026-12-31 (3) — Dotation de bienvenue
+
+**Demande** : chaque nouvel inscrit reçoit 500 F, utilisables sur Attasa mais non retirables ; montant réglable (ou 0)
+depuis un menu à part, hors Finances. Précisions du propriétaire : offerte en cadeau, elle reste bloquée jusqu'aux seuils
+créateur de celui qui la détient ; elle ne doit **pas** servir à acheter sur le Marketplace (faux comptes).
+
+**Fait** (commit `517d9cd`)
+- Administration → **Dotation de bienvenue** (`Admin/DotationController`, réglage `welcome_bonus_amount`, défaut 500).
+  Versée aux deux inscriptions (formulaire et réseau social), une fois par membre (`welcome_bonuses`). Les membres déjà
+  inscrits ne reçoivent rien.
+- Deux poches dans un seul solde : `wallets.dotation_balance`, `wallet_transactions.dotation_amount`. La dotation est
+  dépensée en premier.
+- Autorisé : cadeaux, pourboires, étoiles (la part reste de la dotation chez le destinataire), stickers, boost, publicité.
+  Refusé tant que les seuils ne sont pas atteints : retrait, envoi d'argent, Marketplace, billets, abonnements de pages.
+- Seuils = ceux des gains d'abonnés (`monetization.creator.follower_min` et `follower_min_minutes`), réglés dans Finances.
+- Comptabilité : source `dotation` classée en dépense. Suppression de compte : la dotation restante est reprise.
+
+**Règle pour tout nouveau paiement** : s'il paie un autre membre pour une vente, débiter avec
+`sansDotation: app(Dotation::class)->bloquee($membre) > 0` ; un remboursement doit rendre `dotationDepensee($reference)`.
+
+**À savoir** (dit au propriétaire) : un membre déjà au-dessus des seuils pourrait créer de faux comptes pour s'offrir leur
+dotation puis la retirer (inscription sans vérification du numéro, limitée à 10 par heure et par adresse). Parade
+actuelle : baisser le montant ou le mettre à 0.
+
 ### 2026-12-31 (2) — Stickers et GIF (messages, commentaires, réponses), couleurs des bulles, champ toujours visible
 
 **Demande** : couleurs distinctes entre envoyé et reçu ; stickers, emojis et GIF partout (acheter, garder, réutiliser,
