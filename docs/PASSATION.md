@@ -36,6 +36,16 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2026-12-31 (5) — Dotation versée aux membres déjà inscrits
+
+**Demande** : appliquer la dotation de bienvenue à tous les membres actuels.
+
+**Fait**
+- `Dotation::rattraper()` + migration `2027_02_24_090000_dotation_aux_membres_deja_inscrits` : versement unique, au montant
+  réglé, à chaque membre ni banni ni désactivé qui ne l'avait pas. Mêmes règles que pour les nouveaux (non retirable avant
+  les seuils créateur). Bilan dans les journaux du web au démarrage : ligne `[dotation]`.
+- La notification ne dit plus « Bienvenue ! ».
+
 ### 2026-12-31 (4) — Lives : son après la montée sur scène, interface de l'invité, cadeaux
 
 **Demande** : ceux qui rejoignent un live n'entendent plus rien ; leur écran est difficile à manier ; des personnes présentes

@@ -56,6 +56,33 @@ class Dotation
         }
     }
 
+    /**
+     * Membres déjà inscrits (ni bannis ni désactivés) qui ne l'ont pas encore reçue : chacun la reçoit une fois.
+     * « retirables » : ceux qui ont déjà atteint les seuils créateur et peuvent donc la retirer.
+     */
+    public function rattraper(): array
+    {
+        $bilan = ['credites' => 0, 'retirables' => 0, 'restants' => 0];
+        if ($this->montant() <= 0) {
+            return $bilan;
+        }
+        $sans = fn () => User::where('is_active', true)->where('is_banned', false)
+            ->whereNotIn('id', DB::table('welcome_bonuses')->select('user_id'));
+
+        $sans()->chunkById(200, function ($membres) use (&$bilan) {
+            foreach ($membres as $membre) {
+                $this->attribuer($membre);
+                if (DB::table('welcome_bonuses')->where('user_id', $membre->id)->exists()) {
+                    $bilan['credites']++;
+                    $bilan['retirables'] += $this->debloquee($membre) ? 1 : 0;
+                }
+            }
+        });
+        $bilan['restants'] = $sans()->count();
+
+        return $bilan;
+    }
+
     /** Compte supprimé : la dotation restante revient à Attasa. */
     public function reprendre(User $user): void
     {

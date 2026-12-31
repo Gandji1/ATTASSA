@@ -20,7 +20,7 @@ class DotationRecue extends Notification implements ShouldQueue
     {
         return [
             'type'    => 'money_received',
-            'message' => '🎁 Bienvenue ! Attasa vous offre '.number_format($this->amount, 0, ',', ' ').' XOF pour vos cadeaux, stickers et boosts.',
+            'message' => '🎁 Attasa vous offre '.number_format($this->amount, 0, ',', ' ').' XOF pour vos cadeaux, stickers et boosts.',
             'amount'  => $this->amount,
             'url'     => '/wallet',
         ];

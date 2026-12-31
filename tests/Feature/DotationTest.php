@@ -55,6 +55,21 @@ class DotationTest extends TestCase
         $this->assertEquals(0, $this->portefeuille($second)->balance);
     }
 
+    public function test_les_membres_deja_inscrits_la_recoivent_une_seule_fois(): void
+    {
+        $nouveau = $this->inscrire('01 97 44 15 09');                     // déjà dotée à l'inscription
+        $ancien = User::factory()->create();
+        $banni = User::factory()->create(['is_banned' => true]);
+        $migration = require database_path('migrations/2027_02_24_090000_dotation_aux_membres_deja_inscrits.php');
+
+        $migration->up();
+        $migration->up();
+
+        $this->assertEquals([500, 500], [$this->portefeuille($ancien)->balance, $this->portefeuille($ancien)->dotation_balance]);
+        $this->assertEquals(500, $this->portefeuille($nouveau)->balance);
+        $this->assertEquals(0, $this->portefeuille($banni)->balance);
+    }
+
     public function test_la_dotation_reste_bloquee_meme_offerte_jusqu_aux_seuils(): void
     {
         $moi = $this->inscrire('01 97 44 15 03');
