@@ -11,6 +11,7 @@
         <button type="button" x-show="menu?.content && !menu?.is_deleted_for_all" @click="copier([menu])"><x-icon name="copy" class="w-5 h-5" /> {{ __('Copier') }}</button>
         <button type="button" x-show="menu && !menu.is_deleted_for_all" @click="important(menu)"><x-icon name="star" class="w-5 h-5" /> <span x-text="menu?.starred ? trad('Retirer des importants') : trad('Marquer important')"></span></button>
         <button type="button" x-show="menu && !menu.is_deleted_for_all && (!cfg.group || cfg.admin)" @click="epingler(menu)"><x-icon name="pin" class="w-5 h-5" /> <span x-text="estEpingle(menu) ? trad('Désépingler') : trad('Épingler')"></span></button>
+        <button type="button" x-show="menu && !menu.is_deleted_for_all && (menu.type==='sticker' || menu.type==='gif')" @click="mettreDeCote(menu)"><x-icon name="smile" class="w-5 h-5" /> {{ __('Garder ce sticker') }}</button>
         <button type="button" x-show="menu && modifiable(menu)" @click="modifier(menu)"><x-icon name="pencil" class="w-5 h-5" /> {{ __('Modifier') }}</button>
         <button type="button" x-show="menu && mien(menu) && !menu.is_deleted_for_all && menu.type!=='call_log'" @click="infosMessage(menu)"><x-icon name="info" class="w-5 h-5" /> {{ __('Infos') }}</button>
         <button type="button" @click="selection=[menu.id]; menu=null"><x-icon name="check" class="w-5 h-5" /> {{ __('Sélectionner') }}</button>

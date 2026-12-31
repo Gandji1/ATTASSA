@@ -87,6 +87,8 @@ class AccountEraser
             array_push($files, ...$this->paths(DB::table('reels')->where('user_id', $id)->get(['video_path', 'thumbnail'])->flatMap(fn ($m) => [$m->video_path, $m->thumbnail])->all()));
             array_push($files, ...$this->paths(DB::table('stories')->where('user_id', $id)->get(['media_path', 'thumbnail'])->flatMap(fn ($m) => [$m->media_path, $m->thumbnail])->all()));
             array_push($files, ...$this->paths(DB::table('comments')->where('user_id', $id)->pluck('attachment')->all()));
+            // Stickers et GIF créés par le membre (les lignes partent avec le compte, les fichiers ici)
+            array_push($files, ...array_filter($this->paths(DB::table('stickers')->where('owner_id', $id)->pluck('path')->all()), fn ($p) => ! str_starts_with($p, '/')));
             array_push($files, ...$this->paths(DB::table('lives')->where('user_id', $id)->pluck('thumbnail')->all()));
             array_push($files, ...$this->paths(DB::table('events')->where('user_id', $id)->pluck('cover_photo')->all()));
             array_push($files, ...$this->paths(DB::table('video_playlists')->where('user_id', $id)->pluck('cover')->all()));

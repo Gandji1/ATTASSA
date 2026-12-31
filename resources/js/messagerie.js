@@ -3,6 +3,7 @@
  * Les accusés (envoyé, distribué, lu), l'envoi qui survit aux coupures de réseau, les réponses, réactions,
  * transferts, vocaux, sondages… sont regroupés ici.
  */
+import { PALETTE } from './expressions.js';
 
 const jeton = () => document.querySelector('meta[name=csrf-token]')?.content || window.csrfToken;
 
@@ -61,9 +62,6 @@ const jour = (iso) => {
 const quand = (iso) => iso ? `${jour(iso)} ${heure(iso)}` : '';
 const duree = (s) => s ? `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}` : '';
 const COULEURS = ['#0ea5e9', '#8b5cf6', '#f97316', '#10b981', '#ec4899', '#eab308', '#ef4444', '#6366f1'];
-const PALETTE = ('😀 😃 😄 😁 😆 😅 🤣 😂 🙂 😉 😊 😇 🥰 😍 🤩 😘 😋 😛 😜 🤪 🤗 🤭 🤫 🤔 🤐 😐 😏 🙄 😬 😴 🤒 🤢 🥵 🥶 😵 🤯 🥳 😎 🤓 🧐 😕 😟 🙁 😮 😲 😳 🥺 😢 😭 😱 😤 😡 🤬 😈 💀 💩 🤡 '
-    + '👋 🤚 ✋ 👌 🤌 🤏 ✌️ 🤞 🤟 🤘 🤙 👈 👉 👆 👇 👍 👎 ✊ 👊 👏 🙌 👐 🤲 🤝 🙏 💪 '
-    + '❤️ 🧡 💛 💚 💙 💜 🖤 🤍 💔 💕 💞 💯 💢 💥 💫 ✨ ⭐ 🔥 🎉 🎊 🎁 🎂 🏆 ⚽ 🏀 🎮 🎵 🎤 📷 📞 💻 💡 💰 💵 ⏰ ✅ ❌ ❓ ❗ ➡️ 🌍 🌞 🌙 🌧️ 🍚 🍗 🍌 🥑 ☕ 🍺 🚗 🏠 🕌 ⛪').split(' ');
 
 function discussions(cfg) {
     return {
@@ -227,6 +225,14 @@ function messenger(cfg) {
 
         async init() {
             this.newMessage = localStorage.getItem(cleBrouillon) || '';
+            // Le panneau emojis / stickers / GIF prend la place du clavier, comme sur WhatsApp
+            this.$watch('emojisOuverts', (ouvert) => {
+                const place = this.$refs.expressions;
+                if (!ouvert) return window.attasaExpressions.fermer(place);
+                this.$refs.input?.blur();
+                window.attasaExpressions.ouvrir(place);
+                if (this.enBas) setTimeout(() => this.toutEnBas(), 120);
+            });
             await this.charger();
             this.reperNonLus();
             this.reprendreFile();
@@ -355,7 +361,7 @@ function messenger(cfg) {
             if (k === 'location') return '📍 ' + trad('Position');
             if (k === 'contact') return '👤 ' + m.meta.name;
             if (m.content) return m.content.slice(0, 120);
-            return { image: '📷 ' + trad('Photo'), video: '🎬 ' + trad('Vidéo'), audio: '🎤 ' + trad('Message vocal'), gif: 'GIF', file: '📎 ' + (m.attachment_name || trad('Fichier')) }[m.type] || '';
+            return { image: '📷 ' + trad('Photo'), video: '🎬 ' + trad('Vidéo'), audio: '🎤 ' + trad('Message vocal'), gif: 'GIF', sticker: '💟 ' + trad('Sticker'), file: '📎 ' + (m.attachment_name || trad('Fichier')) }[m.type] || '';
         },
         seulEmoji(m) {
             const t = m.content;
@@ -443,7 +449,7 @@ function messenger(cfg) {
         },
         marquerSupprime(id) {
             const m = this.messages.find((x) => x.id === id);
-            if (m) Object.assign(m, { is_deleted_for_all: true, content: null, meta: null, attachment_url: null, gif_url: null, reactions: [], reply_to: null, type: 'text' });
+            if (m) Object.assign(m, { is_deleted_for_all: true, content: null, meta: null, attachment_url: null, gif_url: null, sticker_url: null, reactions: [], reply_to: null, type: 'text' });
         },
 
         /* ── Présence ── */
@@ -532,6 +538,19 @@ function messenger(cfg) {
             this.$nextTick(() => { this.ajusterSaisie(); this.toutEnBas(); });
         },
         envoyerTexte(t) { this.newMessage = t; this.send(); },
+        /** Un sticker ou un GIF part tout seul : le texte en cours d'écriture reste dans le champ. */
+        envoyerSticker(s) {
+            const extras = { sticker_id: s.id };
+            if (this.reponse) extras.reply_to_id = this.reponse.id;
+            this.envoyer({ extras, local: s.kind === 'gif' ? { type: 'gif', gif_url: s.url } : { type: 'sticker', sticker_url: s.url } });
+            this.reponse = null;
+            this.$nextTick(() => this.toutEnBas());
+        },
+        async mettreDeCote(m) {
+            this.menu = null;
+            const d = await tenter(() => api('/stickers/garder', 'POST', { url: m.sticker_url || m.gif_url }));
+            if (d) dire(trad('Ajouté à vos favoris'), 'success');
+        },
         envoyer({ content = '', file = null, extras = {}, local = {} }) {
             const cid = Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
             const bulle = {
@@ -701,7 +720,7 @@ function messenger(cfg) {
         toucheAnnule() { if (this._touche) { clearTimeout(this._touche.long); this._touche.el.style.transform = ''; this._touche.el.classList.remove('glisse'); } this._touche = null; },
         repondre(m) { this.reponse = m; this.modification = null; this.menu = null; this.$nextTick(() => this.$refs.input?.focus()); },
         transferable(m) { return !!m && !m.etat && !m.is_deleted_for_all && m.meta?.kind !== 'unique' && !['call_log', 'system'].includes(m.type); },
-        modifiable(m) { return !!m && this.mien(m) && !m.etat && !m.is_deleted_for_all && !m.meta?.kind && !!m.content && !['call_log', 'gif'].includes(m.type) && Date.now() - new Date(m.created_at) < 15 * 60000; },
+        modifiable(m) { return !!m && this.mien(m) && !m.etat && !m.is_deleted_for_all && !m.meta?.kind && !!m.content && !['call_log', 'gif', 'sticker'].includes(m.type) && Date.now() - new Date(m.created_at) < 15 * 60000; },
         modifier(m) { this.modification = m; this.reponse = null; this.newMessage = m.content; this.menu = null; this.$nextTick(() => { this.ajusterSaisie(); this.$refs.input.focus(); }); },
         async copier(msgs) {
             const texte = msgs.length === 1 ? (msgs[0].content || '') : msgs.map((m) => `[${quand(m.created_at)}] ${this.nomDe(m.sender_id, m.sender)} : ${this.apercu(m)}`).join('\n');

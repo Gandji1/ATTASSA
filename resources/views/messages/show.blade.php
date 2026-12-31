@@ -92,7 +92,7 @@
                          :data-msg="msg.id" @click="rangClic(msg, $event)" @contextmenu.prevent="menuOuvrir(msg)"
                          @touchstart.passive="toucheDebut(msg, $event)" @touchmove.passive="toucheBouge(msg, $event)" @touchend="toucheFin(msg, $event)" @touchcancel="toucheAnnule($event)">
                         <span class="wa-reponse-repere" aria-hidden="true"><x-icon name="reply" class="w-4 h-4" /></span>
-                        <div class="wa-bulle" :class="{ 'wa-seul-emoji': seulEmoji(msg), 'wa-media': ['image','video','gif'].includes(msg.type) && !msg.is_deleted_for_all && msg.meta?.kind!=='unique' }">
+                        <div class="wa-bulle" :class="{ 'wa-seul-emoji': seulEmoji(msg), 'wa-autocollant': msg.type==='sticker' && !msg.is_deleted_for_all, 'wa-media': ['image','video','gif'].includes(msg.type) && !msg.is_deleted_for_all && msg.meta?.kind!=='unique' }">
                             <button type="button" class="wa-chevron" @click.stop="menuOuvrir(msg)" aria-label="{{ __('Options du message') }}"><x-icon name="chevron-down" class="w-4 h-4" /></button>
                             <div class="wa-auteur" x-show="cfg.group && !mien(msg) && !suite(i)" :style="{ color: couleur(msg.sender_id) }" x-text="nomDe(msg.sender_id, msg.sender)"></div>
 
@@ -112,6 +112,7 @@
                                 <template x-if="msg.type==='image' && !msg.meta?.kind"><img :src="msg.attachment_url" alt="" class="wa-image" loading="lazy" @click.stop="voir(msg)"></template>
                                 <template x-if="msg.type==='video' && !msg.meta?.kind"><video :src="msg.attachment_url" class="wa-image" controls playsinline preload="metadata" @click.stop></video></template>
                                 <template x-if="msg.type==='gif'"><img :src="msg.gif_url" alt="GIF" class="wa-image" loading="lazy"></template>
+                                <template x-if="msg.type==='sticker'"><img :src="msg.sticker_url" alt="Sticker" class="wa-sticker" loading="lazy" draggable="false"></template>
 
                                 {{-- Vue unique --}}
                                 <template x-if="msg.meta?.kind==='unique'">
@@ -262,13 +263,10 @@
                         <button type="button" @click="mentionner(u)"><img :src="u.avatar_url" alt="" class="avatar avatar-sm"> <span x-text="u.name"></span></button>
                     </template>
                 </div>
-                <div class="wa-emojis" x-show="emojisOuverts" x-cloak>
-                    <template x-for="e in palette" :key="e"><button type="button" @click="inserer(e)" x-text="e"></button></template>
-                </div>
                 <div class="flex items-end gap-1" x-show="!voc.on">
                     <div class="wa-saisie">
-                        <button type="button" class="wa-bouton" @click="emojisOuverts=!emojisOuverts; joindreOuvert=false" aria-label="{{ __('Emojis') }}"><x-icon name="smile" class="w-5 h-5" /></button>
-                        <textarea x-ref="input" x-model="newMessage" @input="saisie()" @keydown="touche($event)" @paste="coller($event)" placeholder="{{ __('Message') }}" rows="1" maxlength="20000"></textarea>
+                        <button type="button" class="wa-bouton" @click="emojisOuverts=!emojisOuverts; joindreOuvert=false" aria-label="{{ __('Emojis, stickers et GIF') }}" :aria-expanded="emojisOuverts"><x-icon name="smile" class="w-5 h-5" /></button>
+                        <textarea x-ref="input" x-model="newMessage" @focus="emojisOuverts=false" @input="saisie()" @keydown="touche($event)" @paste="coller($event)" placeholder="{{ __('Message') }}" rows="1" maxlength="20000"></textarea>
                         <button type="button" class="wa-bouton" @click="joindreOuvert=!joindreOuvert; emojisOuverts=false" aria-label="{{ __('Joindre') }}"><x-icon name="paperclip" class="w-5 h-5" /></button>
                         <label class="wa-bouton cursor-pointer" x-show="!newMessage.trim()" title="{{ __('Appareil photo') }}">
                             <input type="file" accept="image/*,video/*" capture="environment" class="hidden" @change="choisirFichiers($event)"><x-icon name="camera" class="w-5 h-5" />
@@ -278,6 +276,7 @@
                     <button type="button" class="wa-envoyer" x-show="!newMessage.trim() && !modification" @click="vocDemarrer()" @pointerdown="vocAppui($event)" title="{{ __('Enregistrer un message vocal') }}" aria-label="{{ __('Enregistrer un message vocal') }}"><x-icon name="mic" class="w-5 h-5" /></button>
                     <button type="button" class="wa-envoyer" x-show="newMessage.trim() || modification" x-cloak @click="send()" aria-label="{{ __('Envoyer') }}"><x-icon name="send" class="w-5 h-5" /></button>
                 </div>
+                <div class="expr-place" x-ref="expressions" @expr-emoji="inserer($event.detail)" @expr-sticker="envoyerSticker($event.detail)"></div>
                 <div class="wa-enregistre" x-show="voc.on" x-cloak>
                     <button type="button" class="wa-bouton text-red-500" @click="vocAnnuler()" aria-label="{{ __('Annuler') }}"><x-icon name="trash" class="w-5 h-5" /></button>
                     <span class="wa-voyant" :class="voc.pause && 'est-en-pause'"></span>

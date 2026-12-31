@@ -36,6 +36,27 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2026-12-31 (2) — Stickers et GIF (messages, commentaires, réponses), couleurs des bulles, champ toujours visible
+
+**Demande** : couleurs distinctes entre envoyé et reçu ; stickers, emojis et GIF partout (acheter, garder, réutiliser,
+comme WhatsApp) ; ne plus avoir à tirer l'écran pour trouver l'icône d'envoi.
+
+**Fait**
+- Panneau unique « Emojis, stickers, GIF » (`resources/js/expressions.js`, `partials/expressions`) : messagerie,
+  commentaires, réponses. Favoris, récents, « Les miens » (image du téléphone), « Garder ce sticker » sur un message reçu.
+- Images originales dans `public/expressions` (34 stickers, 12 GIF). Le dossier ne doit pas s'appeler `public/stickers` :
+  il masquerait la route `/stickers`.
+- Packs : « Fête » et « Amour » à 100 F, les autres offerts. Achat unique avec le portefeuille, recette
+  `autocollants` dans les comptes de la plateforme. Administration → **Stickers et GIF** : prix, packs, images.
+- Bulles : envoyées en orange (texte blanc), reçues en blanc (ardoise en mode sombre).
+- Petit écran : hauteur du champ et du panneau calculée sur l'écran réel (`--ecran`, `clavier.js`) ; les invitations
+  (installation, notifications, économie de données) ne se posent plus sur le champ d'une discussion.
+- Hors connexion : stickers déjà vus proposés, envoi en attente comme un message.
+
+**Vérifié** : PHPUnit complet (1147 tests), navigateur en 320 à 412 px (clavier simulé) et paysage, envoi sans réseau.
+**Reste** : essai sur un vrai téléphone. Ensuite : dotation de 500 F aux nouveaux inscrits — **plan à faire valider
+par le propriétaire avant tout code** (demande du 2026-12-31).
+
 ### 2026-12-31 — Plateforme en direct, hors connexion (messages, images et vidéos vues), ouverture plus rapide
 
 **Demande** : tout doit s'actualiser sans tirer l'écran ; envoyer des messages sans connexion ; revoir hors ligne ce qui a
@@ -62,8 +83,7 @@ la ligne exacte `k.startsWith('attasa-v') && k !== STATIC` dans `public/sw.js` (
 la variable avait été renommée. Corrigé dans le commit suivant, sans changement de comportement : il partira en
 production avec la prochaine livraison.
 
-**Reste** : essai sur un vrai téléphone (mode avion). En cours : stickers, GIF, couleurs des bulles, mise en page du champ
-de message (demande du 2026-12-31).
+**Reste** : essai sur un vrai téléphone (mode avion).
 
 ### 2026-12-30 (8) — Guide de présentation en PDF (aucun changement de l'application)
 

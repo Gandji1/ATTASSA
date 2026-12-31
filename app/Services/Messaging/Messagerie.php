@@ -140,6 +140,7 @@ class Messagerie
             $m->type === 'video'    => '🎬 '.($m->content ?: 'Vidéo'),
             $m->type === 'audio'    => '🎤 Message vocal'.$duree,
             $m->type === 'gif'      => 'GIF',
+            $m->type === 'sticker'  => '💟 Sticker',
             $m->type === 'file'     => '📎 '.($m->content ?: ($m->attachment_name ?: 'Fichier')),
             default                 => (string) $m->content,
         };

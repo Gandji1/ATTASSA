@@ -12,6 +12,8 @@ export function registerClavier() {
     let avant = 0;
 
     const ajuster = () => {
+        // Hauteur réellement affichée : sur les téléphones un peu anciens, 100vh passe sous la barre du navigateur
+        document.documentElement.style.setProperty('--ecran', window.innerHeight + 'px');
         const champ = document.activeElement;
         const cache = Math.round(window.innerHeight - vv.height - vv.offsetTop);
         const hauteur = estChamp(champ) && cache > 80 ? cache : 0;
@@ -20,6 +22,8 @@ export function registerClavier() {
         avant = hauteur;
     };
 
+    ajuster();
+    window.addEventListener('resize', ajuster);
     vv.addEventListener('resize', ajuster);
     vv.addEventListener('scroll', ajuster);
     document.addEventListener('focusout', () => setTimeout(ajuster, 150));

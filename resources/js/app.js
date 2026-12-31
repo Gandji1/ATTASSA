@@ -26,6 +26,7 @@ import { registerPwa } from './pwa.js';
 import './profile-images.js';
 import { aPreparer, preparer, publier, retenirLaPage, libelleEtape } from './televersement.js';
 import { registerMessagerie } from './messagerie.js';
+import { registerExpressions } from './expressions.js';
 import { registerAppel } from './appel.js';
 import Alpine from 'alpinejs';
 import persist  from '@alpinejs/persist';
@@ -2027,6 +2028,7 @@ Alpine.data('commentThread', (postId, meId, total, canComment) => ({
     text: '', sending: false,
     replyTo: null, replyText: '',
     editing: null, editText: '',
+    panneau: null,   // champ pour lequel le panneau emojis / stickers / GIF est ouvert : 'text' ou 'replyText'
     reactionTypes: [['like','👍'],['love','❤️'],['haha','😂'],['wow','😮'],['sad','😢'],['angry','😡']],
     pickerFor: null,
 
@@ -2072,6 +2074,25 @@ Alpine.data('commentThread', (postId, meId, total, canComment) => ({
         this[f] = this[f].slice(0, this.mention.start) + '@' + item.word + ' ' + this[f].slice(fin);
         this.mention.open = false;
     },
+
+    /* ── Emojis, stickers et GIF : le panneau s'ouvre sous le champ concerné ── */
+    basculerPanneau(champ) {
+        const fermer = this.panneau === champ;
+        this.$root.querySelectorAll('[data-expr]').forEach((p) => window.attasaExpressions.fermer(p));
+        this.panneau = fermer ? null : champ;
+        if (fermer) return;
+        document.activeElement?.blur?.();
+        this.$nextTick(() => {
+            const cible = champ === 'text' ? '[data-expr="text"]' : `[data-expr="${this.replyTo}"]`;
+            window.attasaExpressions.ouvrir(this.$root.querySelector(cible));
+        });
+    },
+    fermerPanneau() {
+        if (!this.panneau) return;
+        this.panneau = null;
+        this.$root.querySelectorAll('[data-expr]').forEach((p) => window.attasaExpressions.fermer(p));
+    },
+    emojiDans(champ, emoji) { this[champ] = (this[champ] + emoji).slice(0, 8000); },
 
     async open() {
         if (!this.loaded) await this.load();
@@ -2123,7 +2144,7 @@ Alpine.data('commentThread', (postId, meId, total, canComment) => ({
             // Commentaires écrits hors ligne et pas encore partis : ils restent visibles en tête
             if (!more && window.outbox) {
                 const waiting = await window.outbox.pendingComments(this.postId).catch(() => []);
-                for (const w of waiting.reverse()) this.items.unshift(this.pendingRow(w.content, w.id));
+                for (const w of waiting.reverse()) this.items.unshift(this.pendingRow(w.content, w.id, w.sticker));
             }
             this.loaded = true;
         } catch { /* sans réseau et jamais ouverts : ils se chargeront au retour de la connexion */
@@ -2139,55 +2160,60 @@ Alpine.data('commentThread', (postId, meId, total, canComment) => ({
         return null;
     },
 
-    async submit() {
-        const content = this.text.trim();
-        if (!content || this.sending) return;
+    /* Un sticker ou un GIF part tout seul : le texte en cours d'écriture reste dans le champ. */
+    async submit(sticker = null) {
+        const content = sticker ? '' : this.text.trim();
+        if ((!content && !sticker) || this.sending) return;
         this.sending = true;
+        const corps = sticker ? { sticker_id: sticker.id } : { content };
         try {
             if (!navigator.onLine && window.outbox) {
                 // Hors ligne : le commentaire s'affiche tout de suite, marqué « en attente », et part au retour du réseau
-                await window.outbox.enqueue({ url: `/posts/${this.postId}/comments`, method: 'POST', json: { content },
-                    kind: 'comment', label: 'Commentaire', meta: { postId: this.postId } });
-                this.items.unshift(this.pendingRow(content, 'pending-' + Date.now()));
-                this.text = ''; this.total++;
+                await window.outbox.enqueue({ url: `/posts/${this.postId}/comments`, method: 'POST', json: corps,
+                    kind: 'comment', label: 'Commentaire', meta: { postId: this.postId, sticker: sticker ? { url: sticker.url, kind: sticker.kind } : null } });
+                this.items.unshift(this.pendingRow(content, 'pending-' + Date.now(), sticker));
+                if (!sticker) this.text = '';
+                this.total++; this.fermerPanneau();
                 this.$dispatch('comments-changed', { postId: this.postId, total: this.total });
                 window.toast?.(trad('Hors ligne : votre commentaire partira dès le retour de la connexion.'), 'info');
                 return;
             }
-            const c = await window.act(`/posts/${this.postId}/comments`, 'POST', { content });
+            const c = await window.act(`/posts/${this.postId}/comments`, 'POST', corps);
             this.items.unshift({ ...c, replies: [], showReplies: false, repliesLoaded: true });
-            this.text = ''; this.total++;
+            if (!sticker) this.text = '';
+            this.total++; this.fermerPanneau();
             this.$dispatch('comments-changed', { postId: this.postId, total: this.total });
         } finally { this.sending = false; }
     },
 
     /** Commentaire écrit hors ligne, affiché en attendant son envoi. */
-    pendingRow(content, id) {
+    pendingRow(content, id, sticker = null) {
         const me = document.querySelector('meta[name="auth-user-name"]')?.content || 'Vous';
-        return { id, content, pending: true, replies: [], showReplies: false, repliesLoaded: true, reactions_total: 0, my_reaction: null,
+        return { id, content, pending: true, gif_url: sticker?.kind === 'gif' ? sticker.url : null, sticker_url: sticker?.kind === 'sticker' ? sticker.url : null, replies: [], showReplies: false, repliesLoaded: true, reactions_total: 0, my_reaction: null,
             user: { id: this.meId, name: me, url: '#', avatar: document.querySelector('[data-me-avatar]')?.getAttribute('src') || '/images/default-avatar.svg' },
             created_human: 'à l\'instant', can_edit: false, can_delete: false, can_pin: false, can_video_reply: false };
     },
 
     startReply(c, mention = null) {
+        this.fermerPanneau();
         this.replyTo = c.parent_id || c.id;
         this.replyText = mention ? `@${mention} ` : '';
         this.$nextTick(() => document.getElementById(`reply-input-${this.postId}`)?.focus());
     },
 
-    async submitReply() {
-        const content = this.replyText.trim();
-        if (!content || this.sending) return;
+    async submitReply(sticker = null) {
+        const content = sticker ? '' : this.replyText.trim();
+        if ((!content && !sticker) || this.sending) return;
         this.sending = true;
         try {
             const parent = this.items.find(c => c.id === this.replyTo);
-            const r = await window.act(`/posts/${this.postId}/comments`, 'POST', { content, parent_id: this.replyTo });
+            const r = await window.act(`/posts/${this.postId}/comments`, 'POST', { ...(sticker ? { sticker_id: sticker.id } : { content }), parent_id: this.replyTo });
             if (parent) {
                 if (!parent.repliesLoaded) await this.toggleReplies(parent, true);
                 if (!parent.replies.find(x => x.id === r.id)) parent.replies.push(r);
                 parent.replies_count = parent.replies.length; parent.showReplies = true;
             }
-            this.replyTo = null; this.replyText = ''; this.total++;
+            this.fermerPanneau(); this.replyTo = null; this.replyText = ''; this.total++;
             this.$dispatch('comments-changed', { postId: this.postId, total: this.total });
         } finally { this.sending = false; }
     },
@@ -2338,6 +2364,7 @@ Alpine.data('postManager', (init) => ({
 }));
 
 registerMessagerie(Alpine);
+registerExpressions(Alpine);
 
 /* ─────────────────────────────────────────────────────────────
    COMPOSANT : ÉDITEUR DE PHOTO (profil / couverture de page ou de groupe)

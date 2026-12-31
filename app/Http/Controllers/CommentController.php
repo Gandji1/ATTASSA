@@ -41,7 +41,8 @@ class CommentController extends Controller
         $this->authorize('comment', $post);
         $viewer = Auth::user();
         $validated = $request->validate([
-            'content'   => 'required_without:gif_url|nullable|string|max:8000',
+            'content'   => 'required_without_all:gif_url,sticker_id|nullable|string|max:8000',
+            'sticker_id' => 'nullable|integer',
             'parent_id' => 'nullable|integer',
             'gif_url'   => 'nullable|url:https|max:500',
         ]);
@@ -55,6 +56,7 @@ class CommentController extends Controller
             abort_if(Comment::visibleTo($viewer, $post)->whereKey($parent->id)->doesntExist(), 403);
         }
 
+        $sticker = empty($validated['sticker_id']) ? null : app(\App\Services\Autocollants::class)->pourEnvoi($viewer, (int) $validated['sticker_id']);
         $mentioned = collect(app(MentionService::class)->resolve($validated['content'] ?? null, $viewer))->pluck('id')->all();
         $contenu = app(\App\Services\WordFilterService::class)->apply($validated['content'] ?? null);
         $comment = $post->allComments()->create([
@@ -62,7 +64,8 @@ class CommentController extends Controller
             'parent_id'       => $parent?->id,
             'content'         => $contenu,
             'heat'            => \App\Services\Ranking\CommentHeat::score($contenu),
-            'gif_url'         => $validated['gif_url'] ?? null,
+            'gif_url'         => $sticker?->kind === 'gif' ? $sticker->url : ($validated['gif_url'] ?? null),
+            'sticker_url'     => $sticker?->kind === 'sticker' ? $sticker->url : null,
             'mentioned_users' => $mentioned ?: null,
         ]);
         if ($parent) $parent->increment('replies_count');
@@ -183,6 +186,7 @@ class CommentController extends Controller
             'parent_id'    => $c->parent_id,
             'content'      => $c->content,
             'gif_url'      => $c->gif_url,
+            'sticker_url'  => $c->sticker_url,
             'is_pinned'    => (bool) $c->is_pinned,
             'is_hot'       => ! $c->parent_id && (float) $c->heat >= 0.5 && (int) $c->replies_count >= 1,
             'replies_count'=> (int) $c->replies_count,

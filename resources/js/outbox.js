@@ -149,7 +149,7 @@ async function pendingReaction(postId) {
 }
 async function pendingComments(postId) {
     return (await allJobs()).filter((j) => j.kind === 'comment' && Number(j.meta?.postId) === Number(postId))
-        .map((j) => ({ id: 'pending-' + j.id, pending: true, content: j.json?.content || '', created_human: 'à l\'instant' }));
+        .map((j) => ({ id: 'pending-' + j.id, pending: true, content: j.json?.content || '', sticker: j.meta?.sticker || null, created_human: 'à l\'instant' }));
 }
 
 export const outbox = {

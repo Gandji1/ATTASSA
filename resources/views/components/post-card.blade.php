@@ -485,7 +485,8 @@ $carteVideo = ! $hideMedia && ($aVideo || ($isShared && $sharedPost && collect(d
                                             <div class="flex gap-2 mt-1 text-xs"><button class="text-primary font-semibold" @click="saveEdit(c)">{{ __('Enregistrer') }}</button><button class="text-muted" @click="editing=null">{{ __('Annuler') }}</button></div>
                                         </div>
                                     </template>
-                                    <img x-show="c.gif_url" :src="c.gif_url" class="rounded-lg mt-1 max-h-40" alt="" loading="lazy">
+                                    <template x-if="c.gif_url"><img :src="c.gif_url" class="rounded-lg mt-1 max-h-40 max-w-full" alt="GIF" loading="lazy"></template>
+                                    <template x-if="c.sticker_url"><img :src="c.sticker_url" class="cmt-sticker" alt="Sticker" loading="lazy"></template>
                                 </div>
                                 <div class="flex items-center gap-3 text-xs text-muted mt-0.5 px-1 relative" :class="c.pending ? 'pending-send' : ''">
                                     <span x-text="c.created_human"></span>
@@ -521,6 +522,8 @@ $carteVideo = ! $hideMedia && ($aVideo || ($isShared && $sharedPost && collect(d
                                                 <div class="inline-block max-w-full bg-hover rounded-2xl px-3 py-1.5">
                                                     <a :href="r.user.url" class="font-semibold text-sm hover:underline" x-text="r.user.name"></a>
                                                     <template x-if="editing !== r.id"><p class="text-sm break-words" x-html="rich(r.content)"></p></template>
+                                                    <template x-if="r.gif_url"><img :src="r.gif_url" class="rounded-lg mt-1 max-h-32 max-w-full" alt="GIF" loading="lazy"></template>
+                                                    <template x-if="r.sticker_url"><img :src="r.sticker_url" class="cmt-sticker" alt="Sticker" loading="lazy"></template>
                                                     <template x-if="editing === r.id">
                                                         <div>
                                                             <textarea x-model="editText" class="input text-sm w-full" rows="2" maxlength="8000" @keydown.enter.prevent="if(!$event.shiftKey) saveEdit(r)" @keydown.escape="editing=null"></textarea>
@@ -545,9 +548,11 @@ $carteVideo = ! $hideMedia && ($aVideo || ($isShared && $sharedPost && collect(d
                                 </div>
 
                                 {{-- Zone de réponse --}}
-                                <div x-show="replyTo === c.id" x-cloak class="flex gap-2 mt-2">
-                                    <div class="flex-1 relative">
-                                        <input :id="'reply-input-{{ $postId }}'" type="text" x-model="replyText" maxlength="8000" placeholder="{{ __('Écrire une réponse…') }}" class="input text-sm w-full" style="border-radius:var(--r-full)" @input="detectMention($el, 'replyText')" @keydown="mentionKey($event)" @keydown.enter.prevent="mention.open || submitReply()" @keydown.escape="replyTo=null" @blur="setTimeout(() => mention.open = false, 150)">
+                                <div x-show="replyTo === c.id" x-cloak class="mt-2" @expr-emoji="emojiDans('replyText', $event.detail)" @expr-sticker="submitReply($event.detail)">
+                                    <div class="flex items-center gap-1">
+                                    <div class="flex-1 min-w-0 relative">
+                                        <input :id="'reply-input-{{ $postId }}'" type="text" x-model="replyText" maxlength="8000" placeholder="{{ __('Écrire une réponse…') }}" class="input text-sm w-full pr-10" style="border-radius:var(--r-full)" @focus="fermerPanneau()" @input="detectMention($el, 'replyText')" @keydown="mentionKey($event)" @keydown.enter.prevent="mention.open || submitReply()" @keydown.escape="replyTo=null" @blur="setTimeout(() => mention.open = false, 150)">
+                                        <button type="button" class="cmt-expr" @click="basculerPanneau('replyText')" aria-label="{{ __('Emojis, stickers et GIF') }}"><x-icon name="smile" class="w-5 h-5" /></button>
                                         <div x-show="mention.open && mention.field === 'replyText'" x-cloak class="absolute left-0 right-0 mt-1 rounded-xl border shadow-lg overflow-hidden text-left text-sm z-20" style="background:var(--c-card);border-color:var(--c-border)">
                                             <template x-for="(it, i) in mention.items" :key="it.word">
                                                 <button type="button" class="w-full flex items-center gap-2 px-3 py-2 text-left hover:bg-hover" :class="i === mention.idx ? 'bg-primary/10' : ''" @mousedown.prevent="pickMention(it)">
@@ -556,7 +561,9 @@ $carteVideo = ! $hideMedia && ($aVideo || ($isShared && $sharedPost && collect(d
                                             </template>
                                         </div>
                                     </div>
-                                    <button class="btn-primary text-xs px-3" :disabled="sending" @click="submitReply()">{{ __('Envoyer') }}</button>
+                                    <button type="button" class="cmt-envoyer" :disabled="!replyText.trim() || sending" @click="submitReply()" aria-label="{{ __('Envoyer') }}" title="{{ __('Envoyer') }}"><x-icon name="send" class="w-4 h-4" /></button>
+                                    </div>
+                                    <div class="expr-place" :data-expr="c.id"></div>
                                 </div>
                             </div>
                         </div>
@@ -567,10 +574,11 @@ $carteVideo = ! $hideMedia && ($aVideo || ($isShared && $sharedPost && collect(d
 
             {{-- Nouveau commentaire --}}
             @auth
-            <div x-show="canComment" class="flex gap-2 items-start mb-3">
-                <img src="{{ auth()->user()->avatar_url }}" class="avatar avatar-sm flex-shrink-0 mt-0.5" alt="">
-                <div class="flex-1 relative">
-                    <input type="text" data-comment-input x-model="text" maxlength="8000" placeholder="Écrire un commentaire… (@ pour mentionner)" class="input pr-16 text-sm" style="border-radius:var(--r-full)" @input="detectMention($el, 'text')" @keydown="mentionKey($event)" @keydown.enter.prevent="mention.open || submit()" @blur="setTimeout(() => mention.open = false, 150)" data-comment-input>
+            <div x-show="canComment" class="mb-3" @expr-emoji="emojiDans('text', $event.detail)" @expr-sticker="submit($event.detail)">
+                <div class="flex items-center gap-2">
+                <img src="{{ auth()->user()->avatar_url }}" class="avatar avatar-sm flex-shrink-0" alt="">
+                <div class="flex-1 min-w-0 relative">
+                    <input type="text" data-comment-input x-model="text" maxlength="8000" placeholder="{{ __('Écrire un commentaire…') }}" class="input pr-10 text-sm w-full" @focus="fermerPanneau()" style="border-radius:var(--r-full)" @input="detectMention($el, 'text')" @keydown="mentionKey($event)" @keydown.enter.prevent="mention.open || submit()" @blur="setTimeout(() => mention.open = false, 150)" data-comment-input>
                     <div x-show="mention.open && mention.field === 'text'" x-cloak class="absolute left-0 right-0 mt-1 rounded-xl border shadow-lg overflow-hidden text-left text-sm z-20" style="background:var(--c-card);border-color:var(--c-border)">
                         <template x-for="(it, i) in mention.items" :key="it.word">
                             <button type="button" class="w-full flex items-center gap-2 px-3 py-2 text-left hover:bg-hover" :class="i === mention.idx ? 'bg-primary/10' : ''" @mousedown.prevent="pickMention(it)">
@@ -578,8 +586,11 @@ $carteVideo = ! $hideMedia && ($aVideo || ($isShared && $sharedPost && collect(d
                             </button>
                         </template>
                     </div>
-                    <button class="absolute right-3 top-1/2 -translate-y-1/2 text-primary font-semibold text-sm disabled:opacity-40" :disabled="!text.trim() || sending" @click="submit()">{{ __('Envoyer') }}</button>
+                    <button type="button" class="cmt-expr" @click="basculerPanneau('text')" aria-label="{{ __('Emojis, stickers et GIF') }}"><x-icon name="smile" class="w-5 h-5" /></button>
                 </div>
+                <button type="button" class="cmt-envoyer" :disabled="!text.trim() || sending" @click="submit()" aria-label="{{ __('Envoyer') }}" title="{{ __('Envoyer') }}"><x-icon name="send" class="w-4 h-4" /></button>
+                </div>
+                <div class="expr-place" data-expr="text"></div>
             </div>
             <p x-show="!canComment && loaded" x-cloak class="text-xs text-muted text-center pb-3">{{ __('Vous ne pouvez pas commenter cette publication.') }}</p>
             @endauth

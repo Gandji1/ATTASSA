@@ -104,7 +104,8 @@ class MessageController extends Controller
             // Types autorisés : jamais de HTML, SVG, JavaScript ni exécutable (XSS stocké depuis le domaine du site).
             'attachments.*'   => ['file', 'max:102400', 'mimetypes:'.implode(',', self::ATTACHMENT_MIMES)],
             'gif_url'         => 'nullable|url:https|max:500',
-            'type'            => 'in:text,image,video,audio,file,gif',
+            'sticker_id'      => 'nullable|integer',
+            'type'            => 'in:text,image,video,audio,file,gif,sticker',
             'duration'        => 'nullable|integer|min:1|max:600',   // message vocal : durée en secondes
             'client_id'       => 'nullable|string|max:40|regex:/^[A-Za-z0-9_-]+$/',
             'kind'            => 'nullable|in:poll,location,contact',
@@ -138,7 +139,8 @@ class MessageController extends Controller
         }
 
         $kind = $request->input('kind');
-        abort_if(! $kind && ! $request->hasFile('attachments') && ! $request->gif_url && trim((string) $request->content) === '', 422, 'Le message est vide.');
+        $sticker = $request->filled('sticker_id') ? app(\App\Services\Autocollants::class)->pourEnvoi($me, $request->integer('sticker_id')) : null;
+        abort_if(! $kind && ! $sticker && ! $request->hasFile('attachments') && ! $request->gif_url && trim((string) $request->content) === '', 422, 'Le message est vide.');
 
         $filtre = app(\App\Services\WordFilterService::class);
         $contenu = $filtre->apply($request->content);
@@ -181,6 +183,7 @@ class MessageController extends Controller
         $type = match (true) {
             ($meta['kind'] ?? null) === 'unique' => $meta['media'],
             (bool) $attachment => $this->detectType($attachmentName, $attachmentMime),
+            (bool) $sticker => $sticker->kind,
             (bool) $request->gif_url => 'gif',
             default => 'text',
         };
@@ -207,7 +210,8 @@ class MessageController extends Controller
             'attachment'      => $attachment,
             'attachment_name' => $attachmentName,
             'attachment_size' => $attachmentSize,
-            'gif_url'         => $request->gif_url,
+            'gif_url'         => $sticker?->kind === 'gif' ? $sticker->url : $request->gif_url,
+            'sticker_url'     => $sticker?->kind === 'sticker' ? $sticker->url : null,
             'duration'        => $request->integer('duration') ?: null,
             'sent_at'         => now(),
         ]);
@@ -268,7 +272,7 @@ class MessageController extends Controller
                 Storage::disk(media_disk())->delete($message->attachment);
             }
             if (($message->meta['kind'] ?? null) === 'unique') Storage::disk(private_disk())->delete($message->meta['path']);
-            $message->update(['is_deleted_for_all' => true, 'content' => null, 'attachment' => null, 'attachment_name' => null, 'attachment_size' => null, 'gif_url' => null, 'meta' => null]);
+            $message->update(['is_deleted_for_all' => true, 'content' => null, 'attachment' => null, 'attachment_name' => null, 'attachment_size' => null, 'gif_url' => null, 'sticker_url' => null, 'meta' => null]);
             PinnedMessage::where('message_id', $message->id)->delete();
             broadcast(new \App\Events\MessageDeleted($message))->toOthers();
         } else {
@@ -490,6 +494,7 @@ class MessageController extends Controller
                 'attachment_size'     => $message->attachment_size,
                 'duration'            => $message->duration,
                 'gif_url'             => $message->gif_url,
+                'sticker_url'         => $message->sticker_url,
                 'forwarded_from_id'   => $message->id,
                 'sent_at'             => now(),
             ]);

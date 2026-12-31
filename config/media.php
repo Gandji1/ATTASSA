@@ -14,6 +14,7 @@ return [
         'listing'  => 1600,
         'story'    => 1440,
         'message'  => 1600,
+        'sticker'  => 512,
         'ad'       => 1600,
         'event'    => 1600,
         'thumb'    => 480,

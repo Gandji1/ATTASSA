@@ -32,7 +32,7 @@ const PRECACHE = ['/offline', '/favicon.svg', '/icons/icon-192.png', '/icons/ico
 // Pages qui ne sont JAMAIS conservées hors ligne (argent, réglages, administration, authentification, liens d'invitation)
 const DENY = /^\/(settings|wallet|ads|admin|logout|login|register|auth|payments?|verification|appeals?|messages\/(join|search)|calls|webhooks|broadcasting|installer|push|offline|forgot-password|reset-password|two-factor|password|sw\.js)(\/|$)/;
 // Données JSON de lecture rejouables hors ligne (défilement du fil, commentaires, discussions)
-const JSON_OK = /^\/(feed\/(more|chronological)|decouvrir\/plus|posts\/\d+\/comments|comments\/\d+\/replies|messages\/\d+\/messages|messages\/liste|conversations\/\d+\/info)$/;
+const JSON_OK = /^\/(feed\/(more|chronological)|decouvrir\/plus|posts\/\d+\/comments|comments\/\d+\/replies|messages\/\d+\/messages|messages\/liste|conversations\/\d+\/info|stickers)$/;
 // Envois sans effet sur ce qu'affichent les pages (compteurs de vues…)
 const SANS_EFFET = /^\/(posts\/(views|impressions)|posts\/\d+\/view|temps-de-lecture|live\/\d+\/(visiteur|ecoute))$/;
 
@@ -531,7 +531,7 @@ async function enforceBudget() {
 }
 
 /* ───────────── Interception ───────────── */
-const isStatic = (url) => url.origin === self.location.origin && (/^\/(build|icons|images)\//.test(url.pathname) || url.pathname === '/favicon.svg' || url.pathname === '/manifest.webmanifest' || url.pathname === '/file-messages.js');
+const isStatic = (url) => url.origin === self.location.origin && (/^\/(build|icons|images|expressions)\//.test(url.pathname) || url.pathname === '/favicon.svg' || url.pathname === '/manifest.webmanifest' || url.pathname === '/file-messages.js');
 
 self.addEventListener('fetch', (event) => {
   const req = event.request;

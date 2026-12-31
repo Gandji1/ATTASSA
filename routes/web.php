@@ -202,6 +202,13 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::post('/posts/{post}/pin', [PostController::class, 'pin'])->name('posts.pin');
     Route::post('/posts/{post}/unpin', [PostController::class, 'unpin'])->name('posts.unpin');
     Route::post('/posts/{post}/boost', [AdController::class, 'boostPost'])->middleware('throttle:wallet')->name('posts.boost');
+
+    // ── Stickers et GIF ──
+    Route::get('/stickers', [\App\Http\Controllers\StickerController::class, 'index'])->name('stickers.index');
+    Route::post('/stickers', [\App\Http\Controllers\StickerController::class, 'store'])->middleware('throttle:20,1')->name('stickers.store');
+    Route::post('/stickers/garder', [\App\Http\Controllers\StickerController::class, 'keep'])->name('stickers.keep');
+    Route::delete('/stickers/{sticker}', [\App\Http\Controllers\StickerController::class, 'destroy'])->whereNumber('sticker')->name('stickers.destroy');
+    Route::post('/stickers/packs/{pack}/acheter', [\App\Http\Controllers\StickerController::class, 'buy'])->middleware('throttle:wallet')->whereNumber('pack')->name('stickers.buy');
     Route::post('/marketplace/{listing}/boost', [AdController::class, 'boostListing'])->middleware('throttle:wallet')->whereNumber('listing')->name('marketplace.boost');
 
     // ─── Commentaires ─────────────────────────────────────────────────────
@@ -695,6 +702,12 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
             Route::get('/sound-library', [Admin\SoundLibraryController::class, 'index'])->name('sound-library.index');
         Route::post('/sound-library', [Admin\SoundLibraryController::class, 'store'])->middleware('throttle:20,1')->name('sound-library.store');
         Route::delete('/sound-library/{sound}', [Admin\SoundLibraryController::class, 'destroy'])->name('sound-library.destroy');
+        // Stickers et GIF proposés aux membres
+        Route::get('/stickers', [Admin\StickerController::class, 'index'])->name('stickers.index');
+        Route::post('/stickers', [Admin\StickerController::class, 'store'])->name('stickers.store');
+        Route::put('/stickers/packs/{pack}', [Admin\StickerController::class, 'update'])->name('stickers.update');
+        Route::post('/stickers/packs/{pack}/images', [Admin\StickerController::class, 'addStickers'])->middleware('throttle:20,1')->name('stickers.add');
+        Route::delete('/stickers/{sticker}', [Admin\StickerController::class, 'destroySticker'])->name('stickers.destroy');
         Route::get('/payment-providers', [Admin\PaymentProviderController::class, 'index'])->name('payment-providers.index');
             Route::put('/payment-providers/{provider}', [Admin\PaymentProviderController::class, 'update'])->name('payment-providers.update');
             Route::post('/payment-providers/{provider}/test', [Admin\PaymentProviderController::class, 'test'])->middleware('throttle:wallet')->name('payment-providers.test');

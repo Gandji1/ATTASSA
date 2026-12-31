@@ -506,6 +506,7 @@ $navLinks = [
 @stack('modals')
 @stack('scripts')
 
+@auth @include('partials.expressions') @endauth
 @include('partials.icon-sprite')
 </body>
 </html>

@@ -4,7 +4,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 class Comment extends Model {
     use SoftDeletes;
-    protected $fillable = ['post_id','user_id','parent_id','content','attachment','attachment_type','gif_url','mentioned_users','is_pinned','replies_count','edited_at','heat'];
+    protected $fillable = ['post_id','user_id','parent_id','content','attachment','attachment_type','gif_url','sticker_url','mentioned_users','is_pinned','replies_count','edited_at','heat'];
     protected $casts = ['mentioned_users'=>'array','is_pinned'=>'boolean','edited_at'=>'datetime'];
     protected static function booted(): void
     {
