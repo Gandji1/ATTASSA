@@ -60,6 +60,9 @@ créateur de celui qui la détient ; elle ne doit **pas** servir à acheter sur 
 dotation puis la retirer (inscription sans vérification du numéro, limitée à 10 par heure et par adresse). Parade
 actuelle : baisser le montant ou le mettre à 0.
 
+**Déployé** : web, queue, scheduler sur `517d9cd` (migration passée, services `running:healthy`) ; CI verte sur `4751f60`
+(même code). Non essayé sur un vrai téléphone ni sur le site en ligne (inaccessible depuis l'environnement de travail).
+
 ### 2026-12-31 (2) — Stickers et GIF (messages, commentaires, réponses), couleurs des bulles, champ toujours visible
 
 **Demande** : couleurs distinctes entre envoyé et reçu ; stickers, emojis et GIF partout (acheter, garder, réutiliser,
