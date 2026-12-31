@@ -36,6 +36,31 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2026-12-31 — Plateforme en direct, hors connexion (messages, images et vidéos vues), ouverture plus rapide
+
+**Demande** : tout doit s'actualiser sans tirer l'écran ; envoyer des messages sans connexion ; revoir hors ligne ce qui a
+déjà été vu ; un site plus léger (« je touche, ça s'ouvre »).
+
+**Lenteur — cause trouvée** : à l'affichage, les miniatures manquantes interrogeaient le stockage distant (Neon), 0,3 à
+0,6 s par image. `media_apercu` ne l'interroge plus ; `/apercu/…` rapatrie la miniature sur le serveur.
+
+**Fait**
+- En direct (`direct.js`, `Services/Direct/CompteursDirects`, évènement `PostUpdated`) : j'aime, commentaires, partages,
+  vues ; stories, lives, notifications, amis (zones `data-direct`). Sondage de secours si le temps réel est coupé.
+- Hors connexion (`public/sw.js` v8) : images gardées au passage ; vidéos et audios gardés par morceaux de 512 Ko pendant
+  la lecture (rien n'est téléchargé deux fois) ; discussions lisibles, les 10 dernières préparées sans les marquer lues.
+- Messages écrits sans réseau (`public/file-messages.js`, IndexedDB, partagé avec le service worker) : envoi au retour du
+  réseau depuis n'importe quelle page, et application fermée là où « Background Sync » existe (pas sur iPhone).
+- La préparation hors ligne visait `/lives` (404) au lieu de `/live`.
+
+**Pièges** : le serveur PHP de développement ignore les demandes partielles (Range) — tester la vidéo hors ligne derrière
+nginx. Toute page préparée d'avance envoie `X-Attasa-Prefetch` : elle ne doit rien marquer comme lu.
+
+**Déployé** : voir la ligne suivante (commit et état des applications).
+
+**Reste** : essai sur un vrai téléphone (mode avion). En cours : stickers, GIF, couleurs des bulles, mise en page du champ
+de message (demande du 2026-12-31).
+
 ### 2026-12-30 (8) — Guide de présentation en PDF (aucun changement de l'application)
 
 - Remis au propriétaire : un guide PDF en français (fonctions, mode d'emploi, scripts vidéo, captures faites sur une base

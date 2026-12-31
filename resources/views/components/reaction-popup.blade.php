@@ -3,6 +3,7 @@
 
 <div x-data="reactions({{ $postId }}, '{{ $initialType }}', {{ $initialCount }})"
      class="relative inline-flex"
+     x-on:post-compteurs.window="compteurs($event.detail)"
      @mouseleave="showBar=false">
 
     {{-- Bouton J'aime principal --}}

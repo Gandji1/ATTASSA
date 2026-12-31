@@ -21,13 +21,13 @@
 
             <div x-show="$store.offline.enabled" class="space-y-5">
                 <div>
-                    <label class="font-medium block mb-1" for="offline-videos">{{ __('Vidéos') }}</label>
+                    <label class="font-medium block mb-1" for="offline-videos">{{ __('Vidéos à garder') }}</label>
                     <select id="offline-videos" class="input-field" :value="$store.offline.videos" @change="$store.offline.setVideos($event.target.value)">
-                        <option value="wifi">{{ __('Garder les vidéos seulement en Wi-Fi / connexion rapide (recommandé)') }}</option>
-                        <option value="always">{{ __('Toujours garder les vidéos (consomme des données mobiles)') }}</option>
-                        <option value="never">{{ __('Ne pas garder les vidéos') }}</option>
+                        <option value="wifi">{{ __('Celles que je regarde, et préparer les nouvelles en Wi-Fi (recommandé)') }}</option>
+                        <option value="always">{{ __('Celles que je regarde, et préparer les nouvelles tout le temps (consomme des données mobiles)') }}</option>
+                        <option value="never">{{ __('Ne garder aucune vidéo') }}</option>
                     </select>
-                    <p class="text-xs text-muted mt-1">{{ __('Les images et les publications sont toujours gardées. Une vidéo de plus de 150 Mo n\'est pas conservée ; si la place manque, le préchargé part en premier, puis le plus ancien.') }}</p>
+                    <p class="text-xs text-muted mt-1">{{ __('Les images et les vidéos que vous regardez sont gardées au passage, sans consommer de données en plus. Une vidéo de plus de 150 Mo n\'est pas conservée ; si la place manque, le préchargé part en premier, puis le plus ancien.') }}</p>
                 </div>
 
                 <div class="grid grid-cols-3 gap-3 text-center">
@@ -44,8 +44,8 @@
 
             <ul class="text-xs text-muted space-y-1 list-disc ml-5">
                 <li><strong>{{ __('Lives en direct') }}</strong> {{ __(': un direct se regarde en temps réel, il nécessite donc une connexion. Hors ligne, vous voyez la liste des lives et leurs vignettes telles qu\'elles étaient.') }}</li>
-                <li>{{ __('Publier, aimer, commenter, envoyer un message ou payer demandent une connexion : ces actions sont refusées avec un message clair.') }}</li>
-                <li>{{ __('Les pages de paiement (Attasa Pay), de réglages, de messagerie privée et d\'administration ne sont jamais conservées.') }}</li>
+                <li>{{ __('Messages, photos et vocaux écrits sans réseau, ainsi que les j\'aime, commentaires et publications, partent tout seuls dès que la connexion revient. Les paiements demandent une connexion.') }}</li>
+                <li>{{ __('Les pages de paiement (Attasa Pay), de réglages et d\'administration ne sont jamais conservées.') }}</li>
                 <li>{{ __('Tout est effacé automatiquement quand vous vous déconnectez.') }}</li>
             </ul>
         </div>

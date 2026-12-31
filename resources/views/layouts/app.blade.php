@@ -42,6 +42,7 @@
     {{-- Traduction côté navigateur --}}
     <script>window.trad=function(s){return (window.__LANG&&window.__LANG[s])||s;};</script>
     @if(app()->getLocale() !== 'fr')<script src="{{ route('i18n.js', app()->getLocale()) }}"></script>@endif
+    @auth<script src="/file-messages.js?v={{ @filemtime(public_path('file-messages.js')) }}" defer></script>@endauth
     @vite(['resources/css/app.css','resources/js/app.js'])
     <script>window.__mediaLimits=@js(\App\Services\MediaService::limits());</script>
     @auth<script>window.__defaultPrivacy=@js(auth()->user()->privacy_posts_default ?: 'public');</script>@endauth

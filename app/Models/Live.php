@@ -7,6 +7,12 @@ class Live extends Model {
 
     protected static function booted(): void
     {
+        // Un live qui commence ou s'arrête apparaît / disparaît chez les autres sans recharger
+        static::saved(function (Live $live) {
+            $bouge = $live->wasRecentlyCreated ? $live->status === 'live' : $live->wasChanged('status');
+            if ($bouge && $live->privacy !== 'only_me') \App\Events\FeedUpdated::signaler('live', $live->id, $live->user_id);
+        });
+
         // Fin du live (par n'importe quel chemin) : on assemble la rediffusion quand les derniers morceaux sont arrivés
         static::updated(function (Live $live) {
             if ($live->wasChanged('status') && $live->status === 'ended' && $live->rec_key && $live->replay_status === 'recording') {

@@ -10,7 +10,13 @@ const ICONE = (on) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 
     : '<path d="m16 9 5 6M21 9l-5 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'}</svg>`;
 
 export function registerLivePreview() {
-    const demarrer = () => { if ('IntersectionObserver' in window && document.querySelector(CARTES)) piloter(); };
+    // Un live peut commencer après l'ouverture de la page : on attend alors sa carte
+    const demarrer = () => {
+        if (!('IntersectionObserver' in window)) return;
+        if (document.querySelector(CARTES)) return piloter();
+        const guet = new MutationObserver(() => { if (document.querySelector(CARTES)) { guet.disconnect(); piloter(); } });
+        guet.observe(document.body, { childList: true, subtree: true });
+    };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', demarrer);
     else demarrer();
 }
@@ -131,7 +137,16 @@ function piloter() {
         entrees.forEach((e) => parts.set(e.target, e.intersectionRatio));
         choisir();
     }, { threshold: [0, 0.6, 1] });
-    document.querySelectorAll(CARTES).forEach((c) => io.observe(c));
+    const suivre = () => document.querySelectorAll(CARTES).forEach((c) => io.observe(c));     // déjà suivie : sans effet
+    suivre();
+    let resuivre = null;
+    new MutationObserver(() => {
+        clearTimeout(resuivre);
+        resuivre = setTimeout(() => {
+            [...parts.keys()].forEach((c) => { if (!c.isConnected) { parts.delete(c); io.unobserve(c); } });
+            suivre(); choisir();
+        }, 300);
+    }).observe(document.body, { childList: true, subtree: true });
 
     ['pointerup', 'touchend', 'click', 'keydown'].forEach((ev) => document.addEventListener(ev, () => {
         if (actuel?.bloque) { actuel.room?.startAudio().catch(() => {}); jouer(); }

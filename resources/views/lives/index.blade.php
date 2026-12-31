@@ -37,7 +37,7 @@
     </div>
     @endif
 
-    <div x-show="tab!=='replay'">
+    <div x-show="tab!=='replay'" data-direct="lives" data-direct-quand="live" data-signature="{{ md5($lives->pluck('id')->implode(',')) }}">
     @if($lives->count())
     <div class="lv-grid">
         @foreach($lives as $live)

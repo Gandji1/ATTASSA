@@ -3098,5 +3098,14 @@
     "Vous n'avez pas encore publié de vidéo ni d'audio.": "You have not posted any video or audio yet.",
     "Cadeaux de live": "Live gifts",
     "Pourboires": "Tips",
-    "Regardé": "Watched"
+    "Regardé": "Watched",
+    "Vidéos à garder": "Videos to keep",
+    "Celles que je regarde, et préparer les nouvelles en Wi-Fi (recommandé)": "Those I watch, and prepare new ones on Wi-Fi (recommended)",
+    "Celles que je regarde, et préparer les nouvelles tout le temps (consomme des données mobiles)": "Those I watch, and prepare new ones at all times (uses mobile data)",
+    "Ne garder aucune vidéo": "Keep no videos",
+    "Les images et les vidéos que vous regardez sont gardées au passage, sans consommer de données en plus. Une vidéo de plus de 150 Mo n'est pas conservée ; si la place manque, le préchargé part en premier, puis le plus ancien.": "Images and videos you watch are kept as they play, using no extra data. A video over 150 MB is not kept; when space runs out, preloaded content goes first, then the oldest.",
+    "Messages, photos et vocaux écrits sans réseau, ainsi que les j'aime, commentaires et publications, partent tout seuls dès que la connexion revient. Les paiements demandent une connexion.": "Messages, photos and voice notes written without a network, as well as likes, comments and posts, are sent automatically when the connection returns. Payments need a connection.",
+    "Les pages de paiement (Attasa Pay), de réglages et d'administration ne sont jamais conservées.": "Payment (Attasa Pay), settings and administration pages are never kept.",
+    "En attente d'envoi": "Waiting to be sent",
+    "Espace insuffisant sur l'appareil : ce message n'a pas pu être gardé.": "Not enough space on the device: this message could not be kept."
 }

@@ -83,7 +83,10 @@ class ConversationController extends Controller
         // La date de la dernière visite sert à placer le repère « messages non lus »
         $vu = $conversation->participants()->where('users.id', $user->id)->first()?->pivot;
         $nonLus = (int) ($this->messagerie->nonLus($user->id, [$conversation->id])[$conversation->id] ?? 0);
-        $conversation->participants()->updateExistingPivot($user->id, ['last_read_at' => now(), 'marked_unread' => false]);
+        // Préparation pour le hors ligne : la discussion n'est pas considérée comme lue tant qu'elle n'est pas ouverte
+        if (! request()->headers->has('X-Attasa-Prefetch')) {
+            $conversation->participants()->updateExistingPivot($user->id, ['last_read_at' => now(), 'marked_unread' => false]);
+        }
 
         $conversation->load('participants', 'listing.images');
         $membres = $conversation->participants->filter(fn ($u) => ! $u->pivot->left_at)->map(fn ($u) => [

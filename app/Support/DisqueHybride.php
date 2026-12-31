@@ -46,6 +46,23 @@ class DisqueHybride implements FilesystemAdapter
         return $this->serveur->fileExists($path);
     }
 
+    /** Copie sur le serveur un fichier resté en ligne : les demandes suivantes se font sur place. */
+    public function rapatrier(string $path): bool
+    {
+        if ($this->surServeur($path)) return true;
+        if (! $this->serveurDisponible()) return false;
+        try {
+            $this->serveur->write($path, $this->distant()->read($path), new Config(['visibility' => Visibility::PUBLIC]));
+
+            return true;
+        } catch (Throwable $e) {
+            try { $this->serveur->delete($path); } catch (Throwable) {}     // pas de fichier à moitié écrit
+            Log::warning('Rapatriement impossible : '.mb_substr($e->getMessage(), 0, 200));
+
+            return false;
+        }
+    }
+
     private function ou(string $path): FilesystemAdapter
     {
         return $this->surServeur($path) ? $this->serveur : $this->distant();

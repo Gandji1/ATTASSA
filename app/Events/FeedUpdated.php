@@ -15,8 +15,14 @@ class FeedUpdated implements ShouldBroadcast
 {
     use Dispatchable, InteractsWithSockets;
 
-    /** @param string $kind post|listing   @param string|null $scope group:ID | page:ID | user:ID */
+    /** @param string $kind post|listing|story|live   @param string|null $scope group:ID | page:ID | user:ID */
     public function __construct(public string $kind, public int $id, public int $authorId, public ?string $scope = null) {}
+
+    /** Annonce sans jamais faire échouer ce qui l'a provoquée. */
+    public static function signaler(string $kind, int $id, int $authorId): void
+    {
+        try { event(new self($kind, $id, (int) $authorId)); } catch (\Throwable $e) { report($e); }
+    }
 
     public function broadcastOn(): array { return [new PrivateChannel('feed')]; }
     public function broadcastAs(): string { return 'FeedUpdated'; }

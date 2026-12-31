@@ -19,7 +19,8 @@ class NotificationController extends Controller
         }
         $notifications = $user->notifications()->latest()->paginate(30);
         // Ouvrir la page = les avoir vues : le compteur de la cloche retombe à zéro. Les lignes déjà chargées gardent leur repère « non lu » pour cet affichage.
-        $user->unreadNotifications()->update(['read_at' => now()]);
+        // Sauf quand l'application prépare la page pour le hors ligne : personne ne l'a encore regardée
+        if (! $request->headers->has('X-Attasa-Prefetch')) $user->unreadNotifications()->update(['read_at' => now()]);
         return view('notifications.index', compact('notifications'));
     }
 

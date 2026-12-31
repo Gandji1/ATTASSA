@@ -6,7 +6,7 @@
         <h1 class="text-2xl font-bold">{{ __('Notifications') }}</h1>
         <button onclick="act('/notifications/mark-all-read','POST').then(()=>location.reload()).catch(()=>{})" class="btn-ghost text-sm">{{ __('Tout marquer comme lu') }}</button>
     </div>
-    <div class="space-y-2">
+    <div class="space-y-2" data-direct="notifications" data-direct-quand="notification" data-signature="{{ md5($notifications->map(fn ($n) => $n->id.($n->read_at ? 1 : 0))->implode(',')) }}">
         @forelse($notifications as $notif)
         <a href="{{ $notif->data['url'] ?? '#' }}" class="card flex items-start gap-3 hover:bg-hover {{ $notif->read_at ? '' : 'border-l-4' }}" style="text-decoration:none;color:inherit;{{ $notif->read_at ? '' : 'border-left-color:var(--c-primary)' }}">
             <img src="{{ $notif->data['sender_avatar'] ?? asset('images/default-avatar.svg') }}" class="avatar avatar-md flex-shrink-0">

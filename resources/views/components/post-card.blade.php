@@ -87,6 +87,7 @@ $carteVideo = ! $hideMedia && ($aVideo || ($isShared && $sharedPost && collect(d
          x-on:reactions-changed="rxnTotal=$event.detail.total"
          x-on:comments-changed="cmtTotal=$event.detail.total"
          x-on:post-views.window="if ($event.detail.id === {{ $postId }}) views = Math.max(views, $event.detail.total)"
+         x-on:post-compteurs.window="if ($event.detail.id === {{ $postId }}) { rxnTotal = $event.detail.r ?? rxnTotal; cmtTotal = $event.detail.c ?? cmtTotal; shares = $event.detail.s ?? shares; views = Math.max(views, $event.detail.v ?? 0) }"
          itemscope itemtype="https://schema.org/SocialMediaPosting">
 
     {{-- Badge épinglé / sponsorisé --}}
@@ -456,7 +457,8 @@ $carteVideo = ! $hideMedia && ($aVideo || ($isShared && $sharedPost && collect(d
         {{-- Zone de commentaires --}}
         @if(! $commentsOff)
         <div x-show="showComments" x-cloak x-collapse class="pt-3 border-t" style="border-color:var(--c-border)"
-             x-data="commentThread({{ $postId }}, {{ $me?->id ?? 0 }}, {{ $cmtCount }}, @js($canComment))" x-effect="if (showComments) open()">
+             x-data="commentThread({{ $postId }}, {{ $me?->id ?? 0 }}, {{ $cmtCount }}, @js($canComment))" x-effect="if (showComments) open()"
+             x-on:post-compteurs.window="compteurs($event.detail)">
             <div x-show="loading && !loaded" class="text-sm text-muted text-center py-3">{{ __('Chargement…') }}</div>
             <div x-show="loaded && !items.length" x-cloak class="text-sm text-muted text-center py-3">{{ __('Aucun commentaire pour l\'instant.') }}</div>
 

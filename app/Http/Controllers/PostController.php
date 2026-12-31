@@ -167,6 +167,7 @@ class PostController extends Controller
 
         $shared = $this->postService->sharePost($user, $original, $request->message, $request->privacy ?? $user->privacy_posts_default ?? 'public');
         $original->increment('shares_count');
+        app(\App\Services\Direct\CompteursDirects::class)->signaler($original->id);
         \App\Services\Ranking\EngagementRanker::touch($original->id);
         if ($original->user_id !== $user->id) {
             $original->user->notify(new \App\Notifications\PostShared($original, $user));

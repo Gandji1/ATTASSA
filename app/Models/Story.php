@@ -32,6 +32,12 @@ class Story extends Model
                 $story->storiable_id   = $story->user_id;
             }
         });
+        // La barre des stories des autres se met à jour toute seule (aucun contenu ne part : seulement le numéro)
+        $signaler = function (Story $story) {
+            if ($story->privacy !== 'only_me') \App\Events\FeedUpdated::signaler('story', $story->id, $story->user_id);
+        };
+        static::created($signaler);
+        static::deleted($signaler);
     }
 
     public function storiable()    { return $this->morphTo(); }

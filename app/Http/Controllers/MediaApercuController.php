@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\DisqueHybride;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Intervention\Image\Drivers\Gd\Driver;
 use Intervention\Image\Encoders\WebpEncoder;
@@ -31,6 +33,9 @@ class MediaApercuController extends Controller
         $disque = Storage::disk(media_disk());
         $derive = 'apercus/'.$taille.'/'.preg_replace('/\.[A-Za-z0-9]+$/', '', $chemin).'.webp';
 
+        // Déjà sur place : aucune question au stockage en ligne
+        if (media_sur_place($derive)) return $this->vers($derive);
+
         if (! $disque->exists($derive)) {
             abort_unless($disque->exists($chemin), 404);
             try {
@@ -43,6 +48,17 @@ class MediaApercuController extends Controller
             }
         }
 
-        return redirect()->away(media_url($derive), 302)->header('Cache-Control', 'public, max-age=86400');
+        // Fabriqué autrefois et resté en ligne : on le garde désormais sur le serveur
+        $adaptateur = $disque->getAdapter();
+        if ($adaptateur instanceof DisqueHybride) $adaptateur->rapatrier($derive);
+        Cache::forever('apercu:'.$derive, true);
+
+        return $this->vers($derive);
+    }
+
+    /** Le nom d'un aperçu découle d'un nom de fichier jamais réutilisé : la redirection peut être gardée longtemps. */
+    private function vers(string $derive)
+    {
+        return redirect()->away(media_url($derive), 302)->header('Cache-Control', 'public, max-age=2592000');
     }
 }

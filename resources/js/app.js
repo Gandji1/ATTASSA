@@ -16,6 +16,7 @@ window.addEventListener('load', () => setTimeout(() => sessionStorage.removeItem
 import './bootstrap.js';
 import { registerLive } from './live.js';
 import { registerLiveFeed } from './live-feed.js';
+import { registerDirect } from './direct.js';
 import { registerVideoFeed } from './video-feed.js';
 import { registerLivePreview } from './live-preview.js';
 import { registerWatchTime } from './watch-time.js';
@@ -141,6 +142,7 @@ Alpine.store('notifications', {
         if (window.Echo && window.authUserId) {
             window.Echo.private(`App.Models.User.${window.authUserId}`)
                 .notification((notif) => {
+                    window.dispatchEvent(new CustomEvent('attasa:notification', { detail: notif }));
                     this.count++;
                     this.items.unshift({
                         id:            notif.id || Date.now(),
@@ -1920,6 +1922,7 @@ Alpine.data('reactions', (postId, initialType, initialCount) => ({
     postId,
     myReaction:    initialType,
     counts:        { total: initialCount },
+    compteurs(d) { if (d.id === this.postId && d.r !== undefined) this.counts = { ...this.counts, total: d.r }; },
     showBar:       false,
     pressTimer:    null,
     // Écran tactile : pas de survol (le « mouseenter » émulé par le toucher refermerait aussitôt la barre)
@@ -2075,12 +2078,44 @@ Alpine.data('commentThread', (postId, meId, total, canComment) => ({
         if (window._commenter === this.postId) { window._commenter = null; window.attasaVoirCommentaire?.(this.$root); }
     },
 
+    /* En direct : le nombre de commentaires a bougé ailleurs, le fil ouvert se complète tout seul */
+    vu: total, _direct: null,
+    compteurs(d) {
+        if (d.id !== this.postId || d.c === undefined || d.c === this.vu) return;
+        this.vu = d.c;
+        if (!this.loaded) return;
+        clearTimeout(this._direct);
+        this._direct = setTimeout(() => this.rafraichir(), 400);
+    },
+    async rafraichir() {
+        if (this.loading || this.sending) return;
+        try {
+            const d = await window.act(`/posts/${this.postId}/comments?page=1`, 'GET', null, { silent: true });
+            const connus = new Map(this.items.map((c) => [c.id, c]));
+            const neufs = [];
+            const presents = new Set(d.data.map((c) => c.id));
+            const plusAncien = Math.min(...d.data.filter((c) => !c.is_pinned).map((c) => c.id), Infinity);
+            for (const c of d.data) {
+                const ici = connus.get(c.id);
+                if (!ici) { neufs.push({ ...c, replies: [], showReplies: false, repliesLoaded: false }); continue; }
+                const reponses = ici.replies_count;
+                Object.assign(ici, { content: c.content, edited: c.edited, reactions_total: c.reactions_total, reactions: c.reactions, replies_count: c.replies_count, is_pinned: c.is_pinned });
+                if (ici.showReplies && reponses !== c.replies_count) ici.replies = await window.act(`/comments/${c.id}/replies`, 'GET', null, { silent: true });
+                else if (reponses !== c.replies_count) ici.repliesLoaded = false;
+            }
+            // Supprimé ailleurs : ce qui devrait figurer dans cette première page et n'y est plus
+            this.items = this.items.filter((c) => c.pending || presents.has(c.id) || (d.last_page > 1 && c.id < plusAncien));
+            if (neufs.length) this.items.unshift(...neufs);
+            this.last = d.last_page; this.total = d.total ?? this.total;
+        } catch { /* le prochain changement réessaiera */ }
+    },
+
     async load(more = false) {
         if (this.loading) return;
         this.loading = true;
         try {
             const page = more ? this.page + 1 : 1;
-            const d = await window.act(`/posts/${this.postId}/comments?page=${page}`, 'GET');
+            const d = await window.act(`/posts/${this.postId}/comments?page=${page}`, 'GET', null, { silent: !navigator.onLine });
             const rows = d.data.map(c => ({ ...c, replies: [], showReplies: false, repliesLoaded: false }));
             this.items = more ? this.items.concat(rows) : rows;
             this.page = d.current_page; this.last = d.last_page; this.total = d.total ?? this.total;
@@ -2091,7 +2126,7 @@ Alpine.data('commentThread', (postId, meId, total, canComment) => ({
                 for (const w of waiting.reverse()) this.items.unshift(this.pendingRow(w.content, w.id));
             }
             this.loaded = true;
-            if (!more) this.$dispatch('comments-changed', { postId: this.postId, total: this.total });
+        } catch { /* sans réseau et jamais ouverts : ils se chargeront au retour de la connexion */
         } finally { this.loading = false; }
     },
 
@@ -2130,7 +2165,7 @@ Alpine.data('commentThread', (postId, meId, total, canComment) => ({
     pendingRow(content, id) {
         const me = document.querySelector('meta[name="auth-user-name"]')?.content || 'Vous';
         return { id, content, pending: true, replies: [], showReplies: false, repliesLoaded: true, reactions_total: 0, my_reaction: null,
-            user: { id: this.meId, name: me, avatar_url: document.querySelector('[data-me-avatar]')?.getAttribute('src') || '/images/default-avatar.svg' },
+            user: { id: this.meId, name: me, url: '#', avatar: document.querySelector('[data-me-avatar]')?.getAttribute('src') || '/images/default-avatar.svg' },
             created_human: 'à l\'instant', can_edit: false, can_delete: false, can_pin: false, can_video_reply: false };
     },
 
@@ -3451,6 +3486,7 @@ if ('IntersectionObserver' in window) {
 window.Alpine = Alpine;
 registerPwa(Alpine);
 registerLiveFeed();
+registerDirect();
 registerVideoFeed();
 registerLivePreview();
 registerWatchTime();

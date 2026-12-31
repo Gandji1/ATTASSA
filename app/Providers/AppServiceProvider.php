@@ -13,7 +13,11 @@ use Illuminate\Support\Facades\Blade;
 
 class AppServiceProvider extends ServiceProvider
 {
-    public function register(): void {}
+    public function register(): void
+    {
+        // Une seule instance par requête : les annonces d'une même publication se regroupent
+        $this->app->scoped(\App\Services\Direct\CompteursDirects::class);
+    }
 
     public function boot(): void
     {

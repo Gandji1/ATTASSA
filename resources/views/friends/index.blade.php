@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('title','Abonnés et amis')
 @section('content')
-<div class="max-w-4xl mx-auto px-4 py-6" x-data="{tab:'retour', tabs:['retour','abonnes','abonnements','friends','suggestions','muted','blocked'], fromHash(){ const h=location.hash.slice(1); this.tab=this.tabs.includes(h)?h:this.tab; }}" x-init="fromHash()" @hashchange.window="fromHash()">
+<div class="max-w-4xl mx-auto px-4 py-6" x-data="{tab:'retour', tabs:['retour','abonnes','abonnements','friends','suggestions','muted','blocked'], fromHash(){ const h=location.hash.slice(1); this.tab=this.tabs.includes(h)?h:this.tab; }}" x-init="fromHash()" @hashchange.window="fromHash()" data-direct="amis" data-direct-quand="notification" data-signature="{{ md5(collect([$retour, $abonnes, $abonnements, $friends])->map(fn ($l) => collect(method_exists($l, 'items') ? $l->items() : $l)->pluck('id')->implode(','))->implode('|')) }}">
     <div class="flex items-center justify-between mb-6">
         <h1 class="text-2xl font-bold">{{ __('Abonnés et amis') }}</h1>
         <a href="{{ route('friends.lists') }}" class="btn-ghost text-sm"><x-icon name="list" class="inline-block w-[1.1em] h-[1.1em] align-[-0.2em]" /> {{ __('Mes listes d\'amis') }}</a>

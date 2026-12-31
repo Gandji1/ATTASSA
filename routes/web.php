@@ -136,6 +136,7 @@ Route::middleware('throttle:global')->group(function () {
     Route::post('/posts/views', [PostViewController::class, 'batch'])->middleware('throttle:60,1')->name('posts.views');
     // Affichages réels d'une publication : les visiteurs sans compte comptent aussi dans les statistiques
     Route::post('/posts/impressions', [PostStatsController::class, 'impressions'])->middleware('throttle:60,1')->name('posts.impressions');
+    Route::get('/posts/compteurs', [PostViewController::class, 'compteurs'])->middleware('throttle:240,1')->name('posts.counts');
     Route::post('/posts/{post}/view', [PostViewController::class, 'store'])->whereNumber('post')->middleware('throttle:120,1')->name('posts.view');
     // Temps réellement regardé / écouté, envoyé par paquets pendant la lecture (visiteurs compris)
     Route::get('/posts/{post}/viewers', [\App\Http\Controllers\PostStatsController::class, 'viewers'])->whereNumber('post')->middleware('throttle:60,1')->name('posts.viewers');
@@ -173,6 +174,7 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
 
     // ─── Feed ─────────────────────────────────────────────────────────────
     Route::get('/feed/fresh', [FeedController::class, 'fresh'])->name('feed.fresh');
+    Route::get('/feed/barre', [FeedController::class, 'barre'])->middleware('throttle:60,1')->name('feed.barre');
     Route::get('/feed/more', [FeedController::class, 'loadMore'])->name('feed.more');
     Route::get('/feed/chronological', [FeedController::class, 'chronological'])->name('feed.chronological');
     Route::get('/saved', [FeedController::class, 'saved'])->name('feed.saved');
@@ -229,7 +231,7 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     Route::post('/profile/cover', [ProfileController::class, 'updateCover'])->middleware('throttle:uploads')->name('profile.cover');
     Route::get('/profile/activity', [ProfileController::class, 'activityLog'])->name('profile.activity');
     // Jeton CSRF frais : une page ouverte hors ligne garde l'ancien ; la file d'attente le renouvelle avant d'envoyer
-    Route::get('/session/jeton', fn () => response()->json(['token' => csrf_token()]))->name('session.token');
+    Route::get('/session/jeton', fn () => response()->json(['token' => csrf_token(), 'user' => auth()->id()])->header('Cache-Control', 'no-store'))->name('session.token');
     Route::post('/profile/work-education', [WorkEducationController::class, 'store'])->name('work-education.store');
     Route::put('/profile/work-education/{entry}', [WorkEducationController::class, 'update'])->name('work-education.update');
     Route::delete('/profile/work-education/{entry}', [WorkEducationController::class, 'destroy'])->name('work-education.destroy');

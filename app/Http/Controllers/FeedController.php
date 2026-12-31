@@ -43,6 +43,18 @@ class FeedController extends Controller
         ]);
     }
 
+    /** La barre des lives et des stories seule, pour qu'elle se mette à jour sans recharger le fil. */
+    public function barre()
+    {
+        $user = Auth::user();
+        FeedService::forgetStories($user->id);     // appelée parce qu'il y a du nouveau : pas de copie en cache
+
+        return response()->view('feed._barre', [
+            'stories'  => $this->feedService->getStories($user)->toArray(),
+            'livesNow' => $this->liveStrip($user),
+        ])->header('Cache-Control', 'no-store');
+    }
+
     private function liveStrip($user)
     {
         $amis = $this->feedService->friendIds($user)->flip();

@@ -54,6 +54,28 @@ if (!function_exists('private_disk')) {
     }
 }
 
+if (!function_exists('media_sur_place')) {
+    /**
+     * Sait-on, SANS interroger le stockage en ligne, que ce fichier est disponible ?
+     * Une question au stockage distant coûte 0,3 à 0,6 s : posée pour chaque image pendant la
+     * fabrication d'une page, elle faisait attendre plusieurs secondes avant d'afficher quoi que ce soit.
+     */
+    function media_sur_place(string $chemin): bool
+    {
+        try {
+            $disque = media_disk();
+            // Disque partagé : seul le volume du serveur est consulté (lecture locale, immédiate)
+            if ($disque === 'medias') return is_file(rtrim((string) config('filesystems.disks.medias.racine'), '/').'/'.$chemin);
+            if (config("filesystems.disks.{$disque}.driver") === 'local') return Storage::disk($disque)->exists($chemin);
+
+            // Stockage en ligne seul : ce que le contrôleur d'aperçu a déjà constaté
+            return (bool) \Illuminate\Support\Facades\Cache::get('apercu:'.$chemin, false);
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+}
+
 if (!function_exists('media_apercu')) {
     /**
      * URL d'une image à la taille réellement affichée, au lieu de l'original.
@@ -75,17 +97,11 @@ if (!function_exists('media_apercu')) {
         $ext = strtolower(pathinfo($chemin, PATHINFO_EXTENSION));
         if (! in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) return media_url($chemin);
 
-        // Déjà fabriqué : on sert le fichier statique (aucun passage par PHP).
+        // Déjà fabriqué et sur place : on sert le fichier statique (aucun passage par PHP).
         $derive = 'apercus/'.$taille.'/'.preg_replace('/\.[A-Za-z0-9]+$/', '', $chemin).'.webp';
-        try {
-            if (\Illuminate\Support\Facades\Cache::remember('apercu:'.$derive, now()->addHours(6),
-                fn () => Storage::disk(media_disk())->exists($derive))) {
-                return media_url($derive);
-            }
-        } catch (\Throwable) {
-            return media_url($chemin);
-        }
+        if (media_sur_place($derive)) return media_url($derive);
 
+        // Sinon le navigateur le demandera lui-même, image par image, sans retarder la page.
         return route('media.apercu', ['taille' => $taille, 'chemin' => $chemin]);
     }
 }

@@ -16,8 +16,9 @@ const USER_KEY = 'attasa_offline_user';
 const PAGES = 'attasa-offline-pages';
 const META = 'attasa-offline-meta';
 
-// Par défaut, les vidéos ne sont gardées hors ligne qu'en Wi-Fi : garder des vidéos sur le forfait mobile
-// coûtait très cher aux membres, pour des vidéos qu'ils n'ouvraient pas toujours.
+// Ce qui est REGARDÉ est toujours gardé (le service worker conserve les morceaux au passage, sans rien télécharger de plus).
+// Le réglage « vidéos » ne concerne que ce qui coûte des données en plus : préparer les nouvelles vidéos et compléter
+// celles qu'on n'a vues qu'en partie — par défaut en Wi-Fi seulement.
 const read = () => { try { return { enabled: true, videos: 'wifi', ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return { enabled: true, videos: 'wifi' }; } };
 const write = (v) => localStorage.setItem(KEY, JSON.stringify(v));
 const userId = () => document.querySelector('meta[name="auth-user-id"]')?.content || null;
@@ -25,7 +26,7 @@ const userId = () => document.querySelector('meta[name="auth-user-id"]')?.conten
 const isGuestPage = () => !!document.querySelector('meta[name="attasa-guest"]');
 
 // Sections préchargées pour pouvoir naviguer hors ligne même sans les avoir visitées
-const SECTIONS_MEMBER = ['/', '/reels', '/watch', '/marketplace', '/stories', '/lives', '/notifications'];
+const SECTIONS_MEMBER = ['/', '/messages', '/reels', '/watch', '/marketplace', '/stories', '/live', '/notifications'];
 const SECTIONS_GUEST = ['/', '/videos', '/annonces'];
 const PREFETCH_KEY = 'attasa_offline_prefetch';
 const PREFETCH_EVERY = 20 * 60 * 1000;
@@ -91,11 +92,11 @@ export function registerOffline(Alpine) {
         },
         async setEnabled(v) {
             this.enabled = !!v; write({ ...read(), enabled: this.enabled });
-            await send({ type: 'settings', enabled: this.enabled });
+            await send({ type: 'settings', enabled: this.enabled, videos: this.videos });
             if (this.enabled) scan(document); else { this.pages = this.media = this.sizeMb = 0; }
             setTimeout(() => this.refresh(), 800);
         },
-        setVideos(mode) { this.videos = mode; write({ ...read(), videos: mode }); if (mode !== 'never') scan(document); },
+        setVideos(mode) { this.videos = mode; write({ ...read(), videos: mode }); send({ type: 'settings', enabled: this.enabled, videos: mode }); if (mode !== 'never') scan(document); },
         async clear() { await send({ type: 'clear' }); this.pages = this.media = this.sizeMb = 0; this.minutesLeft = null; setTimeout(() => this.refresh(), 800); },
     });
     const store = () => Alpine.store('offline');
@@ -129,7 +130,7 @@ export function registerOffline(Alpine) {
     function prefetch(force = false) {
         const st = store();
         // Mode économie de données du compte, ou du navigateur : on ne précharge rien.
-        if (!active || !st.enabled || !navigator.onLine || (navigator.connection || {}).saveData) return;
+        if (!active || !st.enabled || !navigator.onLine || (navigator.connection || {}).saveData || window.attasaEconomie?.()) return;     // mode économie : rien en avance
         if (document.body?.dataset.econo === '1') return;
         const last = Number(localStorage.getItem(PREFETCH_KEY) || 0);
         if (!force && Date.now() - last < PREFETCH_EVERY) return;
@@ -153,7 +154,7 @@ export function registerOffline(Alpine) {
 
     // ── Compte : tout est vidé à la déconnexion, au changement de compte ou si la session a expiré ──
     document.addEventListener('submit', (e) => {
-        try { if (/\/logout\/?$/.test(new URL(e.target.action, location.href).pathname)) { send({ type: 'clear' }); localStorage.removeItem(USER_KEY); } } catch {}
+        try { if (/\/logout\/?$/.test(new URL(e.target.action, location.href).pathname)) { send({ type: 'clear' }); window.AttasaFile?.vider(); localStorage.removeItem(USER_KEY); } } catch {}
     }, true);
 
     window.addEventListener('load', async () => {
@@ -165,7 +166,7 @@ export function registerOffline(Alpine) {
             if (localStorage.getItem(USER_KEY) && localStorage.getItem(USER_KEY) !== userId()) await send({ type: 'clear' });
             localStorage.setItem(USER_KEY, userId());
         }
-        await send({ type: 'settings', enabled: store().enabled });
+        await send({ type: 'settings', enabled: store().enabled, videos: store().videos });
         await send({ type: 'maintain' });
         // Fichiers de l'interface de CETTE page (utile à la toute première visite, avant que le service worker ne contrôle la page)
         const urls = performance.getEntriesByType('resource').map((r) => r.name).filter((n) => { try { return new URL(n).origin === location.origin; } catch { return false; } });
@@ -179,11 +180,11 @@ export function registerOffline(Alpine) {
         const st = store();
         if (!active || !st.enabled || !navigator.onLine) return;
         const items = [];
-        // Une image affichée a été vue ; une vidéo n'est « vue » que si elle a été lancée (écouteur « play » plus bas)
         const add = (u, kind, portion) => { const c = clean(u); if (c && !seen.has(c)) { seen.add(c); items.push({ url: c, kind, seen: kind === 'image', ...(portion ? { portion } : {}) }); } };
-        const touch = (u, kind) => { const c = clean(u); if (c) items.push({ url: c, kind, seen: kind === 'image' }); };   // déjà envoyé : le worker prolonge juste sa validité
         const vids = videosAllowed(st.videos);
-        root.querySelectorAll('img[src]').forEach((el, i) => { if (i < 120) add(el.getAttribute('src'), 'image'); });
+        // Les images sont gardées par le service worker au moment où elles s'affichent. Seule la toute première visite
+        // (il n'est pas encore aux commandes) demande de les lui signaler.
+        if (!navigator.serviceWorker.controller) root.querySelectorAll('img[src]').forEach((el, i) => { if (i < 60) add(el.getAttribute('src'), 'image'); });
         root.querySelectorAll('video').forEach((v, i) => {
             if (v.poster) add(v.poster, 'image');
             const src = v.getAttribute('src') || v.querySelector('source[src]')?.getAttribute('src');
@@ -195,14 +196,10 @@ export function registerOffline(Alpine) {
             const src = a.getAttribute('src') || a.querySelector('source[src]')?.getAttribute('src');
             if (src && i < 12) add(src, 'audio');
         });
-        // Rafraîchit la durée de validité de ce qui est déjà conservé (cet écran est toujours consulté)
-        if (!items.length) {
-            root.querySelectorAll('img[src]').forEach((el, i) => { if (i < 60) touch(el.getAttribute('src'), 'image'); });
-        }
         if (items.length) send({ type: 'precache', items });
     }
-    // Vidéo ou audio réellement lancé : gardé 7 jours et téléchargé EN ENTIER (il doit rester jouable hors ligne),
-    // même au-delà de la limite des médias simplement préchargés.
+    // Vidéo ou audio réellement lancé : gardé 7 jours. Ce qui est lu est déjà conservé au passage ; là où la connexion
+    // n'est pas comptée (ou sur choix du membre), le reste du fichier est aussi récupéré.
     const played = new Set();
     document.addEventListener('play', (e) => {
         const v = e.target;
@@ -210,11 +207,13 @@ export function registerOffline(Alpine) {
         const isAudio = !isVideo && v instanceof HTMLAudioElement;
         if ((!isVideo && !isAudio) || !active || !navigator.onLine) return;
         const st = store();
-        if (!st.enabled || (isVideo && !videosAllowed(st.videos))) return;
+        if (!st.enabled) return;
         const src = v.currentSrc || v.getAttribute('src') || '';
         const c = src && !src.startsWith('blob:') ? clean(src) : null;
         if (!c || played.has(c)) return;
         played.add(c);
+        send({ type: 'seen', url: c });
+        if (isVideo && !videosAllowed(st.videos)) return;
         const items = [{ url: c, kind: isVideo ? 'video' : 'audio', seen: true }];
         if (isVideo && v.poster) { const p = clean(v.poster); if (p) items.push({ url: p, kind: 'image', seen: true }); }
         send({ type: 'precache', items });

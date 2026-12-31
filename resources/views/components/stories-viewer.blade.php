@@ -4,6 +4,7 @@
 <div x-data="storyViewer({{ json_encode($stories) }})"
      @open-story.window="open($event.detail.group, $event.detail.story || 0)"
      @open-highlight.window="openHighlight($event.detail.id)"
+     x-bind:data-story-ouverte="isOpen ? '1' : false"
      x-cloak>
 
     <div x-show="isOpen && group"

@@ -1323,7 +1323,7 @@ export function registerLive(Alpine, { postJson, lkOpen, lkErrorMessage }) {
             this._t = setInterval(() => { if (!document.hidden) this.load(); }, 20000);
             document.addEventListener('visibilitychange', () => { if (!document.hidden) this.load(); });
         },
-        async load() { const { ok, data } = await api('/live/invitations'); if (ok) this.items = data.invitations || []; },
+        async load() { try { const { ok, data } = await api('/live/invitations'); if (ok) this.items = data.invitations || []; } catch { /* sans réseau : au prochain passage */ } },
         async accept(i) {
             this.busy = true;
             const { ok, data } = await postJson(`/live/${i.live_id}/guest/accept`);

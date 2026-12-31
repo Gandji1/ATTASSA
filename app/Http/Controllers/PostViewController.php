@@ -3,6 +3,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Post;
 use App\Models\Reel;
+use App\Services\Direct\CompteursDirects;
 use App\Services\ViewCounter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -31,6 +32,21 @@ class PostViewController extends Controller
             $out[$post->id] = $post->fresh()->total_views;
         }
         return response()->json(['views' => (object) $out]);
+    }
+
+    /** Compteurs à jour des publications affichées (seulement celles que cette personne a le droit de voir). */
+    public function compteurs(Request $request, CompteursDirects $compteurs)
+    {
+        $ids = collect(explode(',', (string) $request->query('ids')))->map(fn ($i) => (int) $i)->filter()->unique()->take(40)->values()->all();
+        $viewer = Auth::user();
+        $visibles = $ids ? ($viewer ? Post::visibleTo($viewer, true) : Post::publicToAll())->whereIn('posts.id', $ids)->get(['posts.id', 'posts.views_count', 'posts.guest_views_count']) : collect();
+        $totaux = $compteurs->totaux($visibles->pluck('id')->all());
+        $out = [];
+        foreach ($visibles as $post) {
+            $out[$post->id] = ($totaux[$post->id] ?? []) + ['v' => $post->total_views];
+        }
+
+        return response()->json(['posts' => (object) $out])->header('Cache-Control', 'no-store');
     }
 
     /** Seules les publications que cette personne a le droit de voir comptent (publiques pour un visiteur). */

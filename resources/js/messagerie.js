@@ -21,6 +21,30 @@ async function api(url, methode = 'GET', corps) {
     return d;
 }
 const dire = (texte, type = 'error') => window.toast?.(texte, type);
+/* File d'envoi commune (public/file-messages.js) : survit à la fermeture, part depuis n'importe quelle page */
+const champsDe = (extras) => Object.entries(extras || {}).flatMap(([k, v]) => (Array.isArray(v) ? v.map((x) => [k, x]) : [[k, v]]));
+const enAttenteDe = async (moi) => (await window.AttasaFile?.tous() ?? []).filter((i) => String(i.moi) === String(moi));
+let dernierOrdre = 0;
+const prochainOrdre = () => (dernierOrdre = Math.max(Date.now(), dernierOrdre + 1));     // deux envois coup sur coup gardent leur ordre
+const annoncerEnvoi = (info) => window.dispatchEvent(new CustomEvent('message-file', { detail: info }));
+/** Sans réseau : on demande au système de prévenir le service worker au retour de la connexion (Android, ordinateur). */
+const relancerPlusTard = () => navigator.serviceWorker?.ready.then((r) => r.sync?.register('attasa-messages')).catch(() => {});
+async function envoyerEnAttente() {
+    if (!window.AttasaFile) return;
+    try {
+        const etat = await window.AttasaFile.envoyer(annoncerEnvoi, window.Echo?.socketId?.());
+        if (etat === 'reseau' || etat === 'plus-tard') relancerPlusTard();
+    } catch { /* prochaine occasion */ }
+}
+function registerEnvoiEnAttente() {
+    if (!document.querySelector('meta[name="auth-user-id"]')) return;
+    window.addEventListener('online', envoyerEnAttente);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) envoyerEnAttente(); });
+    window.addEventListener('load', envoyerEnAttente);
+    setInterval(() => { if (!document.hidden) envoyerEnAttente(); }, 15000);
+    navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.type === 'message-file') annoncerEnvoi(e.data.info); });
+    window.addEventListener('message-file', (e) => { if (e.detail?.message) window.dispatchEvent(new Event('discussions-changees')); });
+}
 const tenter = async (fn) => { try { return await fn(); } catch (e) { dire(e.message); return null; } };
 const echapper = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const langue = () => document.documentElement.lang || 'fr';
@@ -50,6 +74,8 @@ function discussions(cfg) {
         init() {
             window.addEventListener('message-alert', () => this.bientot());
             window.addEventListener('discussions-changees', () => this.bientot());
+            window.addEventListener('message-file', () => this.$nextTick(() => this.brouillons()));
+            navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.type === 'fraiche' && e.data.url.includes('/messages/liste')) this.bientot(); });
             window.addEventListener('nouvelle-conversation', () => this.ouvrirNouvelle());
             document.addEventListener('visibilitychange', () => { if (!document.hidden) this.bientot(); });
             window.addEventListener('pageshow', (e) => { if (e.persisted) this.bientot(); });
@@ -68,8 +94,12 @@ function discussions(cfg) {
             } catch { /* hors ligne : la liste reste telle quelle */ }
         },
 
-        /** Un message commencé et pas envoyé se voit dans la liste. */
+        /** Un message commencé et pas envoyé se voit dans la liste, ainsi qu'un message qui attend le réseau. */
         brouillons() {
+            enAttenteDe(this.cfg.moi).then((items) => items.forEach((i) => {
+                const apercu = this.$refs.lignes.querySelector(`.wa-ligne[data-id="${i.convId}"] [data-apercu]`);
+                if (apercu) apercu.innerHTML = `<b class="text-primary">🕓 ${echapper(trad('En attente d\'envoi'))} :</b> ${echapper((i.content || trad('Fichier')).slice(0, 80))}`;
+            })).catch(() => {});
             this.$refs.lignes.querySelectorAll('.wa-ligne').forEach((l) => {
                 if (Number(l.dataset.id) === this.cfg.active) return;
                 const b = localStorage.getItem(`brouillon:${this.cfg.moi}:${l.dataset.id}`);
@@ -193,7 +223,7 @@ function messenger(cfg) {
         voc: { on: false, secondes: 0, verrou: false, pause: false },
         lecture: { id: null, pause: true, part: 0, temps: 0, vitesse: 1 },
         emojis: ['👍', '❤️', '😂', '😮', '😢', '🙏'], palette: PALETTE,
-        _file: [], _occupe: false, _audio: null, _mr: null, _flux: null, _bouts: [], _tic: null, _touche: null,
+        _audio: null, _mr: null, _flux: null, _bouts: [], _tic: null, _touche: null,
 
         async init() {
             this.newMessage = localStorage.getItem(cleBrouillon) || '';
@@ -213,6 +243,9 @@ function messenger(cfg) {
             document.addEventListener('visibilitychange', () => { if (!document.hidden) { this.markRead(); this.rattraper(); } });
             window.addEventListener('focus', () => this.markRead());
             window.addEventListener('online', () => { this.traiter(); this.rattraper(); });
+            window.addEventListener('message-file', (e) => this.envoiTermine(e.detail));
+            // Réseau lent : la discussion s'est ouverte avec la copie gardée, la version à jour vient d'arriver
+            navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.type === 'fraiche' && e.data.url.includes(`/messages/${convId}/messages`)) this.rattraper(); });
             window.addEventListener('pins-changed', () => this.chargerInfos());
             setInterval(() => { if (!document.hidden) this.relevePresence(); }, 25000);
             setInterval(() => {
@@ -220,7 +253,6 @@ function messenger(cfg) {
                 this.messages = this.messages.filter((m) => !(m.is_ephemeral && m.expires_at && new Date(m.expires_at) <= t));
                 // Sans temps réel (réseau capricieux), la discussion se met à jour toute seule
                 if (!document.hidden && window.Echo?.connector?.pusher?.connection?.state !== 'connected') this.rattraper();
-                if (this._file.length) this.traiter();
             }, 10000);
             if (cfg.call) { history.replaceState(null, '', location.pathname); setTimeout(() => this.appeler(cfg.call), 600); }
         },
@@ -502,64 +534,58 @@ function messenger(cfg) {
         envoyerTexte(t) { this.newMessage = t; this.send(); },
         envoyer({ content = '', file = null, extras = {}, local = {} }) {
             const cid = Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
-            const item = { cid, content, file, extras };
-            this.messages.push({
+            const bulle = {
                 id: 'tmp-' + cid, client_key: cid, client_id: cid, sender_id: moi, type: 'text', content, created_at: new Date().toISOString(),
                 etat: 'attente', reactions: [], reads: [], deliveries: [], poll_votes: [],
                 reply_to: this.reponse, reply_to_id: this.reponse?.id, ...local,
-            });
-            this._file.push(item);
-            this.memoriserFile();
+            };
+            this.messages.push(bulle);
+            const copie = JSON.parse(JSON.stringify(bulle));
+            if (copie.attachment_url?.startsWith('blob:')) delete copie.attachment_url;     // lien valable seulement tant que la page est ouverte
+            const item = { cid, moi, convId, content, champs: champsDe(extras), fichier: file, nom: file?.name || null, bulle: copie, ordre: prochainOrdre() };
+            this.garder(item);
+        },
+        /** Gardé dans l'appareil AVANT de partir : ni une coupure ni une fermeture ne le font perdre. */
+        async garder(item) {
+            try { await window.AttasaFile.mettre(item); } catch {
+                const m = this.messages.find((x) => x.client_key === item.cid);
+                if (m) m.etat = 'echec';
+                return dire(trad('Espace insuffisant sur l\'appareil : ce message n\'a pas pu être gardé.'));
+            }
             this.traiter();
         },
-        memoriserFile() {
-            const textes = this._file.filter((i) => !i.file);
-            if (textes.length) localStorage.setItem(cleFile, JSON.stringify(textes)); else localStorage.removeItem(cleFile);
+        traiter() { envoyerEnAttente(); },
+        envoiTermine(info) {
+            if (!info || info.convId !== convId) return;
+            if (info.message) { this.ajouter(info.message); return; }
+            const m = this.messages.find((x) => x.client_key === info.cid);
+            if (m) { m.etat = 'echec'; dire(info.erreur); }
         },
-        reprendreFile() {
-            let gardes = [];
-            try { gardes = JSON.parse(localStorage.getItem(cleFile) || '[]'); } catch { localStorage.removeItem(cleFile); }
-            gardes.filter((i) => !this.messages.some((m) => m.client_id === i.cid)).forEach((i) => {
-                this.messages.push({ id: 'tmp-' + i.cid, client_key: i.cid, client_id: i.cid, sender_id: moi, type: 'text', content: i.content, created_at: new Date().toISOString(), etat: 'attente', reactions: [] });
-                this._file.push(i);
-            });
-            this.traiter();
-        },
-        async traiter() {
-            if (this._occupe) return;
-            this._occupe = true;
+        async reprendreFile() {
+            if (!window.AttasaFile) return;
+            // Messages restés en attente sous l'ancienne version
             try {
-                while (this._file.length) {
-                    const item = this._file[0];
-                    const f = new FormData();
-                    f.append('conversation_id', convId);
-                    f.append('client_id', item.cid);
-                    if (item.content) f.append('content', item.content);
-                    if (item.file) f.append('attachments[]', item.file);
-                    Object.entries(item.extras).forEach(([k, v]) => (Array.isArray(v) ? v.forEach((x) => f.append(k, x)) : f.append(k, v)));
-                    const tmp = () => this.messages.find((m) => m.client_key === item.cid);
-                    try {
-                        const d = await api('/messages', 'POST', f);
-                        this.ajouter(d);
-                        this._file.shift();
-                        window.dispatchEvent(new Event('discussions-changees'));
-                    } catch (e) {
-                        // Coupure de réseau ou serveur momentanément occupé : on garde le message et on réessaie
-                        if (e.statut === 0 || e.statut === 429 || e.statut >= 500) break;
-                        const m = tmp();
-                        if (m) { m.etat = 'echec'; m._item = item; }
-                        this._file.shift();
-                        dire(e.message);
-                    }
-                    this.memoriserFile();
+                for (const i of JSON.parse(localStorage.getItem(cleFile) || '[]')) {
+                    await window.AttasaFile.mettre({ cid: i.cid, moi, convId, content: i.content, champs: champsDe(i.extras), fichier: null, nom: null, ordre: prochainOrdre(),
+                        bulle: { id: 'tmp-' + i.cid, client_key: i.cid, client_id: i.cid, sender_id: moi, type: 'text', content: i.content, created_at: new Date().toISOString(), reactions: [] } });
                 }
-            } finally { this._occupe = false; }
+                localStorage.removeItem(cleFile);
+            } catch { localStorage.removeItem(cleFile); }
+            const items = (await enAttenteDe(moi)).filter((i) => i.convId === convId);
+            items.filter((i) => !this.messages.some((m) => m.client_id === i.cid)).forEach((i) => {
+                const bulle = { ...i.bulle, etat: i.echec ? 'echec' : 'attente' };
+                if (i.fichier && bulle.meta?.kind !== 'unique') bulle.attachment_url = URL.createObjectURL(i.fichier);
+                this.messages.push(bulle);
+            });
+            if (items.length) this.$nextTick(() => this.toutEnBas());
+            this.traiter();
         },
-        reessayer(m) {
-            if (!m._item) return;
+        async reessayer(m) {
+            const item = (await enAttenteDe(moi)).find((i) => i.cid === m.client_key);
+            if (!item) return;
+            delete item.echec;
             m.etat = 'attente';
-            this._file.push(m._item);
-            this.memoriserFile();
+            await window.AttasaFile.mettre(item);
             this.traiter();
         },
 
@@ -711,8 +737,7 @@ function messenger(cfg) {
             this.suppression = []; this.selection = [];
             for (const m of liste) {
                 if (m.etat) {
-                    this._file = this._file.filter((i) => i.cid !== m.client_key);
-                    this.memoriserFile();
+                    await window.AttasaFile?.retirer(m.client_key);
                 } else if (!await tenter(() => api(`/message/${m.id}?for_all=${pourTous ? 1 : 0}`, 'DELETE'))) continue;
                 if (pourTous) this.marquerSupprime(m.id); else this.messages = this.messages.filter((x) => x.id !== m.id);
             }
@@ -983,6 +1008,7 @@ function convPanel(id, isGroup) {
 }
 
 export function registerMessagerie(Alpine) {
+    registerEnvoiEnAttente();
     Alpine.data('discussions', discussions);
     Alpine.data('messenger', messenger);
     Alpine.data('convPanel', convPanel);
