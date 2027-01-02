@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="canal_ecran">Partage d\'écran</string>
+    <string name="ecran_titre">Partager votre écran</string>
+    <string name="ecran_connexion">Connexion au live…</string>
+    <string name="ecran_demarrage">Démarrage du partage…</string>
+    <string name="ecran_depuis_live">Ouvrez votre live, puis touchez « Écran » pour partager votre écran.</string>
+    <string name="ecran_erreur">Le partage d\'écran n\'a pas pu démarrer. Revenez au live et réessayez.</string>
+    <string name="ecran_reseau">Connexion impossible. Vérifiez votre réseau, revenez au live et réessayez.</string>
+    <string name="ecran_confirmer">Vous allez montrer l\'écran de ce téléphone dans le live « %1$s » de %2$s.</string>
+    <string name="ecran_attention">Tout ce qui s\'affiche sera vu par les spectateurs, y compris les notifications. Continuez seulement si c\'est bien VOTRE live.</string>
+    <string name="ecran_son">Avec le son de l\'application montrée</string>
+    <string name="ecran_son_ancien">Votre version d\'Android ne permet pas de reprendre le son des applications : montez le volume et laissez le micro activé.</string>
+    <string name="ecran_micro">Avec ma voix (micro)</string>
+    <string name="ecran_commencer">Choisir et commencer</string>
+    <string name="ecran_annuler">Annuler</string>
+    <string name="ecran_retour">Revenir</string>
+    <string name="ecran_en_cours">Partage d\'écran en cours</string>
+    <string name="ecran_choisir_appli">Ouvrez l\'application et le contenu à montrer. Pour couper le son ou arrêter, utilisez la notification.</string>
+    <string name="ecran_retour_live">Revenir au live</string>
+    <string name="ecran_arreter">Arrêter le partage</string>
+    <string name="ecran_applications">Ouvrir une application</string>
+    <string name="ecran_notification">Les spectateurs voient votre écran.</string>
+    <string name="ecran_arreter_court">Arrêter</string>
+    <string name="ecran_couper_son">Couper le son</string>
+    <string name="ecran_remettre_son">Remettre le son</string>
+    <string name="ecran_couper_micro">Couper le micro</string>
+    <string name="ecran_remettre_micro">Remettre le micro</string>
+</resources>

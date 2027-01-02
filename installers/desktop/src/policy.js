@@ -45,4 +45,24 @@ function unreadFromTitle(title) {
   return m ? Number(m[1]) : 0;
 }
 
-module.exports = { isInternal, canOpenExternally, isPermissionAllowed, resolveAppUrl, unreadFromTitle, ALLOWED_PERMISSIONS };
+const echapper = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/** Page du choix de l'écran à partager. Les titres de fenêtres viennent d'autres programmes : toujours échappés. */
+function pickerPage(sources) {
+  const cartes = sources.map((s, i) => `<a href="https://choix.invalid/${i}"><img src="${echapper(s.image)}" alt=""><span>${echapper(s.name)}</span></a>`).join('');
+  return `<!doctype html><html lang="fr"><meta charset="utf-8"><title>Partager votre écran</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'">
+<style>body{margin:0;padding:16px;font:14px system-ui,sans-serif;background:#111;color:#fff}h1{font-size:16px;margin:0 0 12px}
+div{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}a{color:#fff;text-decoration:none;border:1px solid #333;border-radius:10px;overflow:hidden;background:#1c1c1c}
+a:hover,a:focus{border-color:#1877f2}img{width:100%;aspect-ratio:16/9;object-fit:contain;background:#000;display:block}span{display:block;padding:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+p a{display:inline-block;padding:8px 14px;margin-top:14px}</style>
+<h1>Choisissez l'écran ou la fenêtre à montrer</h1><div>${cartes}</div><p><a href="https://choix.invalid/annuler">Annuler</a></p></html>`;
+}
+
+/** Numéro de la vignette touchée, ou null (annulation, adresse inconnue). */
+function pickedSource(url) {
+  const m = /^https:\/\/choix\.invalid\/(\d{1,3})$/.exec(url || '');
+  return m ? Number(m[1]) : null;
+}
+
+module.exports = { isInternal, canOpenExternally, isPermissionAllowed, resolveAppUrl, unreadFromTitle, pickerPage, pickedSource, ALLOWED_PERMISSIONS };

@@ -119,6 +119,12 @@
     "file": "assets/special-elite-latin-400-normal-YjDd9tmf.woff2",
     "src": "node_modules/@fontsource/special-elite/files/special-elite-latin-400-normal.woff2"
   },
+  "node_modules/hls.js/dist/hls.light.mjs": {
+    "file": "assets/hls.light-DsnxU80B.js",
+    "name": "hls.light",
+    "src": "node_modules/hls.js/dist/hls.light.mjs",
+    "isDynamicEntry": true
+  },
   "node_modules/livekit-client/dist/livekit-client.esm.mjs": {
     "file": "assets/livekit-client.esm-CKYVMMeI.js",
     "name": "livekit-client.esm",
@@ -132,12 +138,12 @@
     "isDynamicEntry": true
   },
   "resources/css/app.css": {
-    "file": "assets/app-DNyBSo_G.css",
+    "file": "assets/app-BHwlqtxG.css",
     "src": "resources/css/app.css",
     "isEntry": true
   },
   "resources/js/app.js": {
-    "file": "assets/app-QZu9YgwH.js",
+    "file": "assets/app-CcuLTcRU.js",
     "name": "app",
     "src": "resources/js/app.js",
     "isEntry": true,
@@ -146,6 +152,8 @@
       "_echo-C5fN8b2I.js"
     ],
     "dynamicImports": [
+      "node_modules/hls.js/dist/hls.light.mjs",
+      "node_modules/livekit-client/dist/livekit-client.esm.mjs",
       "node_modules/livekit-client/dist/livekit-client.esm.mjs",
       "node_modules/livekit-client/dist/livekit-client.esm.mjs",
       "node_modules/livekit-client/dist/livekit-client.esm.mjs",

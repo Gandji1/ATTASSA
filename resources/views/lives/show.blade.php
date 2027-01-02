@@ -14,7 +14,7 @@
     favorite: @js($isFavorite ?? false),
     record: @js($isHost && $live->record)
 })" @click="tap($event)" @pointerdown="holdStart($event)" @pointermove="holdMove($event)" @pointerup="holdEnd()" @pointercancel="holdEnd()" @contextmenu="if(!$event.target.closest('input,textarea')) $event.preventDefault()" @touchstart.passive="touchStart($event)" @touchmove.passive="touchMove($event)" @touchend.passive="touchEnd($event)" @wheel.passive="wheel($event)">
-  <div class="lv-stage {{ $isHost ? 'lv-is-host' : '' }}" :class="{ 'lv-ui-off': uiHidden, 'lv-multi': slotN > 1 || tiles > 1, 'lv-guest': role==='guest' }">
+  <div class="lv-stage {{ $isHost ? 'lv-is-host' : '' }}" :class="{ 'lv-ui-off': uiHidden, 'lv-multi': slotN > 1 || tiles > 1, 'lv-guest': role==='guest', 'lv-partage': (lien && !lienMasque) || ecranVisible(), 'lv-partage-haut': lienHaut() || (ecranVisible() && ecranHaut) }">
 
     {{-- Vidéo (LiveKit) --}}
     <div x-ref="stage" :data-no-swipe="showAll ? '' : null" class="lk-stage lk-stage-live lv-video" :data-n="slotN || tiles" :data-cols="gridCols" :data-layout="effLayout" :class="{ 'lv-battle-on': battle && battle.status==='active' }"></div>
@@ -46,6 +46,8 @@
         </div>
     </div>
     <div class="lv-shade-top"></div><div class="lv-shade-bottom"></div>
+    @include('partials.live-lien')
+    @include('partials.live-ecran')
 
     {{-- ═══ Barre du haut ═══ --}}
     <div class="lv-top" data-no-tap data-no-swipe>
@@ -179,12 +181,14 @@
         <button class="lv-rb" :class="{ off: !micOn }" x-show="room" @click.stop="toggleMic()" aria-label="{{ __('Micro') }}"><span class="lv-rb-ic"><svg class="lv-i"><use :href="micOn ? '#i-mic' : '#i-mic-off'"/></svg></span><em x-text="micOn ? trad('Micro') : 'Coupé'"></em></button>
         <button type="button" class="lv-rb" :class="{ on: panel==='mixer' }" x-show="room" @click.stop="openMixer()" aria-label="{{ __('Mixeur de son') }}" data-mixer-btn><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-volume"/></svg></span><em>{{ __('Son') }}</em></button>
         <button class="lv-rb" :class="{ off: !camOn }" x-show="room" @click.stop="toggleCam()" aria-label="{{ __('Caméra') }}"><span class="lv-rb-ic"><svg class="lv-i"><use :href="camOn ? '#i-video' : '#i-video-off'"/></svg></span><em x-text="camOn ? trad('Caméra') : 'Coupée'"></em></button>
+        <button type="button" class="lv-rb" :class="{ on: ecran || ecranNatif }" x-show="room" @click.stop="panel='ecran'; ecranPreparer()" aria-label="{{ __('Partager votre écran') }}" data-screen-btn><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-screen"/></svg></span><em>{{ __('Écran') }}</em></button>
+        <button type="button" class="lv-rb" :class="{ on: !!lien }" x-show="room" @click.stop="panel='lien'" aria-label="{{ __('Diffuser un lien') }}" data-lien-btn><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-link"/></svg></span><em>{{ __('Lien') }}</em></button>
         <button type="button" class="lv-rb" :class="{ 'lv-rb-rec': recWanted }" x-show="room" @click.stop="toggleRecord()" :disabled="recToggling" :aria-pressed="recWanted" aria-label="{{ __('Enregistrer le live') }}" data-record-btn><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-record"/></svg></span><em x-text="recWanted ? trad('Arrêter') : trad('Enregistrer')"></em></button>
         <button class="lv-rb" :class="{ on: panel==='layouts' }" @click.stop="panel='layouts'" aria-label="{{ __('Affichage du live et places des invités') }}" data-layouts-btn><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-layout"/></svg></span><em>{{ __('Affichage') }}</em></button>
         <button class="lv-rb" x-show="status==='live'" @click.stop="openGuests()" aria-label="{{ __('Inviter sur scène') }}" data-invite-btn><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-users"/></svg><b class="lv-badge" x-show="requests.length" x-text="requests.length"></b></span><em>{{ __('Inviter') }}</em></button>
         <button type="button" class="lv-rb" :class="{ on: studio.visual || studio.audio }" x-show="room" @click.stop="panel='studio'" aria-label="{{ __('Studio : arrière-plan, son et vidéo') }}" data-studio-btn><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-studio"/></svg></span><em>{{ __('Studio') }}</em></button>
-        <button class="lv-rb" x-show="slotN > 1" x-cloak :class="{ on: railOpen }" @click.stop="railOpen=!railOpen" aria-label="{{ __('Plus d\'outils') }}"><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-sliders"/></svg></span><em x-text="railOpen ? 'Moins' : 'Outils'"></em></button>
-        <div class="lv-rail-sec" x-show="railOpen || slotN <= 1">
+        <button class="lv-rb" x-show="slotN > 1 || lien || ecran || ecranNatif" x-cloak :class="{ on: railOpen }" @click.stop="railOpen=!railOpen" aria-label="{{ __('Plus d\'outils') }}"><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-sliders"/></svg></span><em x-text="railOpen ? 'Moins' : 'Outils'"></em></button>
+        <div class="lv-rail-sec" x-show="railOpen || (slotN <= 1 && !lien && !ecran && !ecranNatif)">
         <button class="lv-rb" x-show="room" @click.stop="flipCamera()" aria-label="{{ __('Retourner la caméra') }}"><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-flip-cam"/></svg></span><em>{{ __('Retourner') }}</em></button>
         <button type="button" class="lv-rb" :class="{ on: dual }" x-show="canDual && cam" @click.stop="toggleDual()" aria-label="{{ __('Utiliser les deux caméras') }}"><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-dual-cam"/></svg></span><em x-text="dual ? 'Solo' : '2 caméras'"></em></button>
         <button type="button" class="lv-rb" x-show="dual && cam" x-cloak @click.stop="swapCams()" aria-label="{{ __('Échanger les deux caméras') }}"><span class="lv-rb-ic"><svg class="lv-i"><use href="#i-flip-cam"/></svg></span><em>{{ __('Échanger') }}</em></button>
@@ -375,6 +379,46 @@
     </div>
     @endif
 
+    {{-- Partager votre écran (hôte) --}}
+    @if($isHost)
+    <div class="lv-sheet" x-show="panel==='ecran'" x-cloak data-no-tap data-no-swipe @click.stop data-ecran-panneau>
+        <div class="lv-sheet-head"><b class="inline-flex items-center gap-2"><svg class="lv-i lv-i-sm"><use href="#i-screen"/></svg> {{ __('Partager votre écran') }}</b></div>
+        <div class="p-3 space-y-2">
+            <div class="space-y-2" x-show="ecranNatif">
+                <button type="button" class="btn btn-primary w-full" @click="ecranArreterApp(); panel=null">{{ __('Arrêter le partage') }}</button>
+            </div>
+            <div class="space-y-2" x-show="ecran">
+                    <button type="button" class="btn btn-ghost w-full" @click="ecranSonBascule()" x-text="ecranMuet || !ecranAvecSon ? trad('Remettre le son de l\'application') : trad('Couper le son de l\'application')"></button>
+                    <button type="button" class="btn btn-primary w-full" @click="ecranArreter(); panel=null">{{ __('Arrêter le partage') }}</button>
+                </div>
+            <div class="space-y-2" x-show="!ecran && !ecranNatif && ecranMode()==='ordinateur'">
+                    <label class="flex items-center gap-2 text-sm"><input type="checkbox" x-model="ecranSon" data-ecran-option-son> {{ __('Avec le son de l\'application') }}</label>
+                    <button type="button" class="btn btn-primary w-full" :disabled="ecranBusy" @click="ecranDemarrer()" data-ecran-demarrer>{{ __('Choisir ce que je montre') }}</button>
+                    <p class="text-sm opacity-80">{{ __('Choisissez une fenêtre, un onglet ou tout l\'écran, puis lancez votre contenu. Pour le son, prenez un onglet du navigateur, ou tout l\'écran sous Windows. Mettez des écouteurs pour éviter l\'écho.') }}</p>
+                </div>
+            <div class="space-y-2" x-show="!ecran && !ecranNatif && ecranMode()==='android'">@include('partials.live-ecran-android')</div>
+            <p class="text-sm" x-show="!ecran && !ecranNatif && ecranMode()==='aucun'">{{ __('Cet appareil ne permet pas de partager l\'écran. Faites-le depuis un téléphone Android ou un ordinateur, ou diffusez un lien.') }}</p>
+        </div>
+    </div>
+    @endif
+
+    {{-- Diffuser un lien (hôte) --}}
+    @if($isHost)
+    <div class="lv-sheet" x-show="panel==='lien'" x-cloak data-no-tap data-no-swipe @click.stop data-lien-panneau>
+        <div class="lv-sheet-head"><b class="inline-flex items-center gap-2"><svg class="lv-i lv-i-sm"><use href="#i-link"/></svg> {{ __('Diffuser un lien') }}</b></div>
+        <form class="p-3 space-y-2" @submit.prevent="lienDiffuser()">
+            <div class="flex gap-2">
+                <input type="text" class="input flex-1" x-model="lienSaisie" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="{{ __('Collez le lien ici (https://…)') }}" aria-label="{{ __('Lien à diffuser') }}" data-lien-champ>
+                <button type="button" class="btn btn-ghost" @click="lienColler()">{{ __('Coller') }}</button>
+            </div>
+            <button type="submit" class="btn btn-primary w-full" :disabled="lienBusy || !lienSaisie.trim()" data-lien-diffuser><span x-text="lienBusy ? trad('Lecture du lien…') : trad('Diffuser dans le live')"></span></button>
+            <button type="button" class="btn btn-ghost w-full" x-show="lien" @click="lienRetirer()">{{ __('Arrêter la diffusion en cours') }}</button>
+            <p class="text-sm opacity-80">{{ __('YouTube, Facebook, TikTok, Instagram, Vimeo, vidéos, musique, pages web… Vos spectateurs le voient dans le live, avec les commentaires et les cadeaux en dessous.') }}</p>
+            <p class="text-sm opacity-70">{{ __('Ne diffusez que des contenus que vous avez le droit de montrer. Avec des écouteurs, votre voix reste nette.') }}</p>
+        </form>
+    </div>
+    @endif
+
     {{-- Plus --}}
     <div class="lv-sheet" x-show="panel==='more'" x-cloak data-no-tap @click.stop>
         <div class="lv-sheet-head"><b>{{ __('Options') }}</b></div>
@@ -384,6 +428,8 @@
             <button x-show="guests.some(g=>g.status==='joined')" @click="panel='battle'"><svg class="lv-i"><use href="#i-swords"/></svg> {{ __('Lancer un match de cadeaux (2 ou 4)') }}</button>
             <button @click="panel='settings'"><svg class="lv-i"><use href="#i-sliders"/></svg> {{ __('Réglages du live') }}</button>
             <button @click="panel='shop'; loadSellable()"><svg class="lv-i"><use href="#i-bag"/></svg> {{ __('Vendre un article pendant le live') }}</button>
+            <button x-show="status==='live'" @click="panel='ecran'; ecranPreparer()"><svg class="lv-i"><use href="#i-screen"/></svg> {{ __('Partager votre écran') }}</button>
+            <button x-show="status==='live'" @click="panel='lien'"><svg class="lv-i"><use href="#i-link"/></svg> {{ __('Diffuser un lien (YouTube, Facebook…)') }}</button>
             @endif
             @unless($isHost)
             <button x-show="role==='guest'" @click="toggleFavorite(); panel=null"><svg class="lv-i"><use href="#i-star"/></svg> <span x-text="isFavorite ? trad('Retirer des favoris') : trad('Mettre en favori')"></span></button>

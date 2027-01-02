@@ -2,6 +2,7 @@ import groovy.json.JsonOutput
 
 plugins {
     id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
 }
 
 def siteUrl = (findProperty('SITE_URL') ?: 'https://attasabook.com').toString().replaceAll('/+$', '')
@@ -18,6 +19,8 @@ android {
         targetSdk 35
         versionCode = (findProperty('VERSION_CODE') ?: '1').toString().toInteger()
         versionName = (findProperty('VERSION_NAME') ?: '1.0.0').toString()
+        // Les téléphones : inutile d'alourdir le téléchargement avec les processeurs d'ordinateur
+        ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }
 
         manifestPlaceholders = [
             siteUrl   : siteUrl,
@@ -26,6 +29,7 @@ android {
             // installée sur le téléphone et ne propose la mise à jour que lorsqu'elle est en retard.
             appVersion: (findProperty('VERSION_CODE') ?: '1').toString(),
         ]
+        resValue 'string', 'site_url', siteUrl
         resValue 'string', 'app_name', (findProperty('APP_NAME') ?: 'Attasa').toString()
         resValue 'color', 'theme_color', (findProperty('THEME_COLOR') ?: '#F97316').toString()
         resValue 'color', 'background_color', (findProperty('BACKGROUND_COLOR') ?: '#FFFFFF').toString()
@@ -63,11 +67,18 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
     buildFeatures { buildConfig false }
+    kotlinOptions { jvmTarget = '17' }
+    // Bibliothèques vidéo compressées dans l'APK : le téléchargement compte plus que la place sur le téléphone
+    packaging { jniLibs { useLegacyPackaging = true } }
     lint { abortOnError true; warningsAsErrors false }
 }
 
 dependencies {
-    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.6.0'
-    // La bibliothèque tire une version alpha d'androidx.browser qui exige l'API 36 : on fige la dernière stable.
+    // Ne pas passer en 2.6 sans androidx.browser 1.9 (API 36) : la 2.6 appelle une méthode absente de la 1.8,
+    // et l'application plantait à chaque ouverture (versions 27 à 29).
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
     implementation('androidx.browser:browser') { version { strictly '1.8.0' } }
+    // Partage de l'écran du téléphone dans un live
+    implementation 'io.livekit:livekit-android:2.32.0'
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0'
 }

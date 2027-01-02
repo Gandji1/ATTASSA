@@ -37,6 +37,39 @@ class LiveKitService
         return 'u'.($user instanceof User ? $user->id : $user);
     }
 
+    /** Seconde identité de l'animateur : l'application Android qui diffuse l'écran du téléphone (« u42:screen »). */
+    public function identiteEcran(User|int $user): string
+    {
+        return $this->identity($user).':screen';
+    }
+
+    /**
+     * Jeton de l'application Android qui partage l'écran : elle émet l'écran et le son, ne reçoit rien,
+     * et n'est comptée ni comme spectateur ni comme personne sur scène.
+     */
+    public function screenToken(User $user, string $room, int $ttl = 21600): string
+    {
+        $this->assertConfigured();
+        $now = time();
+
+        return JWT::encode([
+            'iss'   => config('services.livekit.api_key'),
+            'sub'   => $this->identiteEcran($user),
+            'name'  => $user->full_name,
+            'nbf'   => $now,
+            'exp'   => $now + $ttl,
+            'jti'   => $this->identiteEcran($user),
+            'video' => ['room' => $room, 'roomJoin' => true, 'canSubscribe' => false, 'canPublish' => true, 'canPublishData' => false,
+                'canPublishSources' => ['screen_share', 'screen_share_audio', 'microphone']],
+        ], (string) config('services.livekit.api_secret'), 'HS256');
+    }
+
+    /** Arrête le partage lancé depuis le téléphone. */
+    public function arreterEcran(string $room, User|int $user): bool
+    {
+        return $this->twirp('RemoveParticipant', ['room' => $room, 'identity' => $this->identiteEcran($user)], ['roomAdmin' => true, 'room' => $room]);
+    }
+
     /** Retrouve l'id utilisateur depuis une identité LiveKit ("u42"). */
     public function userIdFromIdentity(?string $identity): ?int
     {
@@ -141,7 +174,8 @@ class LiveKitService
             return null;
         }
 
-        return in_array($this->identity($user), array_column($list['participants'], 'identity'), true);
+        // Un animateur qui montre son téléphone est là par l'application, même si la page du live a été fermée par Android
+        return (bool) array_intersect([$this->identity($user), $this->identiteEcran($user)], array_column($list['participants'], 'identity'));
     }
 
     /** Identifiants des membres présents dans la salle ; null quand le serveur vidéo ne sait pas répondre. */

@@ -12,7 +12,7 @@
 @section('content')
 @include('partials.live-icons')
 <div class="lv-root" x-data="liveGuest({ id: {{ $live->id }}, hostId: {{ $live->user_id }}, status: @js($live->status), ready: @js($ready), snapshot: @js($snapshot), recent: @js($recent) })">
-  <div class="lv-stage" :class="{ 'lv-multi': slotN > 1 }">
+  <div class="lv-stage" :class="{ 'lv-multi': slotN > 1, 'lv-partage': (lien && !lienMasque) || ecranVisible(), 'lv-partage-haut': lienHaut() || (ecranVisible() && ecranHaut) }">
     <div x-ref="stage" :data-no-swipe="showAll ? '' : null" class="lk-stage lk-stage-live lv-video" :data-n="slotN || tiles" :data-cols="gridCols" :data-layout="effLayout"></div>
     <button type="button" class="lv-more" x-show="hiddenN > 0 || showAll" x-cloak data-no-tap data-no-swipe @click.stop="toggleAll()" data-more-btn>
       <svg class="lv-i lv-i-sm"><use :href="showAll ? '#i-chevron-up' : '#i-chevron-down'"/></svg>
@@ -36,6 +36,8 @@
         </div>
     </div>
     <div class="lv-shade-top"></div><div class="lv-shade-bottom"></div>
+    @include('partials.live-lien', ['isHost' => false])
+    @include('partials.live-ecran', ['isHost' => false])
 
     <div class="lv-top" data-no-tap>
         <div class="lv-host">

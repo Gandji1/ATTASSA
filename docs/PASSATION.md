@@ -36,6 +36,36 @@ vérifier la première sauvegarde nocturne `db:backup`.
 
 ## Journal (le plus récent en premier)
 
+### 2027-01-02 — Lives : partage d'écran et diffusion de liens ; application Android réparée
+
+**Demande** : montrer son écran dans un live, sur téléphone Android et sur ordinateur (on choisit l'application, on l'ouvre,
+avec ou sans le son) ; coller un lien (YouTube, Facebook et toute autre plateforme) et le voir dans le live.
+
+**Fait**
+- **Application Android réparée** : les APK 27 à 29 plantaient à chaque ouverture (`androidbrowserhelper` 2.6.0 exige
+  `androidx.browser` 1.9, figé en 1.8.0). Revenu en 2.5.0. Nouvel APK 1.2.0 (versionCode 30, même clé). Qui a une
+  ancienne version doit retélécharger l'APK depuis `/installer` et l'installer par-dessus (la bannière de mise à jour ne
+  peut pas s'afficher dans une application qui ne s'ouvre pas). Rien à désinstaller.
+- **Lien diffusé** : YouTube, Facebook, TikTok, Vimeo, fichiers vidéo / audio / HLS, images, pages ; un site qui refuse
+  l'intégration est montré en carte avec un bouton d'ouverture. L'animateur lance, met en pause, avance, retire ; les
+  spectateurs suivent ; la rediffusion liste les liens. (`app/Services/Live/LienDiffuse.php`, `resources/js/live-lien.js`,
+  migration `lives.lien` / `lives.liens`.)
+- **Écran, ordinateur** : navigateur (`resources/js/live-ecran.js`) et application de bureau 1.1.0 (choix de la fenêtre).
+  Le son d'une application entière n'existe que sous Windows ; ailleurs, un onglet du navigateur.
+- **Écran, Android** : la page donne à l'application un code à usage unique (`attasa://ecran`), échangé sur
+  `/ecran-android/echange` contre un jeton qui ne peut qu'émettre (identité `u{id}:screen`). Code natif `Ecran*.kt`.
+- Limites : pas de partage d'écran sur iPhone ; les applications protégées (banque, films) restent noires ;
+  l'écran d'un téléphone n'entre pas dans la rediffusion.
+
+**Pour construire l'APK** : `ANDROID_KEYSTORE_*`, `-PSITE_URL=… -PVERSION_CODE=… assembleRelease lintRelease`. Une
+dépendance (`com.github.davidliu:audioswitch`) ne vient que de JitPack.
+
+**Vérifié** : 1159 tests PHP ; navigateur (ordinateur, liens) ; Android 14 émulé (ouverture de l'application, écran reçu par
+un spectateur, page rouverte, arrêt depuis la page). Le son d'une autre application n'a pas été entendu sur l'émulateur.
+
+**Reste** : essai sur un vrai téléphone par le propriétaire (surtout le son de l'application partagée) ; application de bureau 1.1.0 à publier (créer la release
+GitHub `v1.1.0`, le workflow « Applications » la construit).
+
 ### 2026-12-31 (6) — La dotation s'affiche à part de l'argent, partout
 
 **Demande du propriétaire** : la dotation totalement séparée ; « on doit voir dotation », dans les menus et les comptes, pour les nouveaux comme pour les anciens ; un cadeau payé avec la dotation arrive comme dotation.

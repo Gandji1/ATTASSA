@@ -61,6 +61,18 @@
         <a class="btn btn-ghost" x-show="publie" target="_blank" rel="noopener" href="https://wa.me/?text={{ urlencode(($live->title ?: 'Live de '.$live->user->full_name).' – '.route('lives.replay', $live)) }}">{{ __('Partager sur WhatsApp') }}</a>
     </div>
 
+    @php $liens = collect($live->liens)->filter(fn ($l) => preg_match('#^https?://#i', $l['url'] ?? ''))->unique('url')->values(); @endphp
+    @if($liens->count())
+    <div class="card card-body mt-5" data-replay-liens>
+        <div class="font-semibold mb-2">{{ __('Liens montrés pendant le live') }}</div>
+        <ul class="space-y-2 text-sm">
+            @foreach($liens as $l)
+            <li><a href="{{ $l['url'] }}" target="_blank" rel="noopener noreferrer nofollow ugc" class="text-primary font-semibold break-all">{{ $l['title'] ?: $l['url'] }}</a> <span class="text-muted">· {{ $l['provider'] ?? '' }}</span></li>
+            @endforeach
+        </ul>
+    </div>
+    @endif
+
     @if($isHost)
     <div class="card card-body mt-5" data-replay-owner>
         <div class="font-semibold mb-2">{{ __('Votre enregistrement') }}</div>

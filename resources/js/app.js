@@ -2696,7 +2696,7 @@ function noReactive(obj) { Object.defineProperty(obj, '__v_skip', { value: true,
 window.noReactive = noReactive;
 
 /** Connexion à une salle LiveKit + gestion des tuiles vidéo/audio dans `stage`. */
-async function lkOpen({ url, token, stage, audioHost, onState, onRemote, onTrack, hostIdentity, tuning, duo, frames, onHold, canHold }) {
+async function lkOpen({ url, token, stage, audioHost, onState, onRemote, onTrack, hostIdentity, tuning, duo, frames, onHold, canHold, onScreen, ownScreen, onOwnScreen }) {
     const { Room, RoomEvent, Track, AudioPresets, VideoPresets } = await import('livekit-client');
 
     // Les réglages « conversation » ne valent que pour un appel : une voix, le plus vite
@@ -2746,12 +2746,18 @@ async function lkOpen({ url, token, stage, audioHost, onState, onRemote, onTrack
     // `frames` (lives) : chaque personne sur scène a son cadre dès qu'elle arrive, avec sa photo et son nom, même
     // sans caméra ; la caméra s'y affiche quand elle s'allume, un petit micro barré signale un micro coupé.
     const avatarOf = (participant) => { try { return JSON.parse(participant.metadata || '{}').avatar || ''; } catch { return ''; } };
-    const onStage = (participant) => !!participant.permissions?.canPublish;
+    // Écran partagé d'un live : il a son propre cadre (onScreen), jamais une place sur la scène. Depuis Android, c'est
+    // l'application installée qui le publie, sous sa propre identité « u12:screen » ; la mienne ne me revient pas
+    // (ni image en boucle, ni son repris par la capture).
+    const estEcran = (participant) => participant.identity.endsWith(':screen');
+    const onStage = (participant) => !estEcran(participant) && !!participant.permissions?.canPublish;
+    const pourEcran = (pub, participant) => !!onScreen && pub.kind === Track.Kind.Video && (pub.source === Track.Source.ScreenShare || estEcran(participant));
+    const aMoi = (participant) => !!ownScreen && participant.identity === ownScreen;
     const refreshTile = (participant) => {
         const t = tiles.get(participant.identity); if (!t) return;
         let cam = false, mic = false;
         participant.trackPublications.forEach((pub) => {
-            if (pub.kind === Track.Kind.Video && pub.track && !pub.isMuted) cam = true;
+            if (pub.kind === Track.Kind.Video && pub.source !== Track.Source.ScreenShare && pub.track && !pub.isMuted) cam = true;
             // Le son du studio d'un live n'est pas un micro : il ne doit ni masquer « micro coupé » ni changer mes boutons
             if (pub.kind === Track.Kind.Audio && pub.source !== Track.Source.ScreenShareAudio && !pub.isMuted && (participant.isLocal || pub.track)) mic = true;
         });
@@ -2811,7 +2817,9 @@ async function lkOpen({ url, token, stage, audioHost, onState, onRemote, onTrack
 
     // Aucune réserve de lecture n'est ajoutée : le son et l'image arrivent au plus tôt, le navigateur n'attend que ce
     // que le réseau impose.
-    room.on(RoomEvent.TrackSubscribed, (track, _pub, participant) => {
+    room.on(RoomEvent.TrackSubscribed, (track, pub, participant) => {
+        if (aMoi(participant)) { pub.setSubscribed(false); return; }
+        if (pourEcran(pub, participant)) { onScreen(track, true); return; }
         if (track.kind === Track.Kind.Video) {
             const el = track.attach(); el.playsInline = true;
             tileFor(participant).prepend(el);
@@ -2823,23 +2831,26 @@ async function lkOpen({ url, token, stage, audioHost, onState, onRemote, onTrack
         }
         if (frames) refreshTile(participant);
     });
-    room.on(RoomEvent.TrackUnsubscribed, (track, _pub, participant) => {
+    room.on(RoomEvent.TrackUnsubscribed, (track, pub, participant) => {
+        if (aMoi(participant)) return;
+        if (pourEcran(pub, participant)) { onScreen(track, false); return; }
         track.detach().forEach(el => el.remove());
         if (track.kind === Track.Kind.Audio) onTrack?.(track, participant, false);
         if (track.kind === Track.Kind.Video) tiles.get(participant.identity)?.querySelector('video')?.remove();
         if (frames) refreshTile(participant);
     });
     room.on(RoomEvent.ParticipantConnected, (p) => { if (frames && onStage(p)) { tileFor(p); refreshTile(p); } onRemote?.(p, true); });
-    room.on(RoomEvent.ParticipantDisconnected, (p) => { dropTile(p.identity); onRemote?.(p, false); });
+    room.on(RoomEvent.ParticipantDisconnected, (p) => { dropTile(p.identity); onRemote?.(p, false); if (aMoi(p)) onOwnScreen?.(false); });
+    if (ownScreen) room.on(RoomEvent.TrackPublished, (pub, p) => { if (aMoi(p)) { pub.setSubscribed(false); onOwnScreen?.(true); } });
     room.on(RoomEvent.LocalTrackPublished, (pub, participant) => {
-        if (pub.track && pub.track.kind === Track.Kind.Video) {
+        if (pub.track && pub.track.kind === Track.Kind.Video && !pourEcran(pub, participant)) {
             const el = pub.track.attach(); el.muted = true; el.playsInline = true;
             tileFor(participant).prepend(el);
         }
         if (frames) { tileFor(participant); refreshTile(participant); }
     });
     room.on(RoomEvent.LocalTrackUnpublished, (pub, participant) => {
-        pub.track?.detach().forEach(el => el.remove());
+        if (!pourEcran(pub, participant)) pub.track?.detach().forEach(el => el.remove());
         if (frames) refreshTile(participant);
     });
     if (frames) {
@@ -2873,6 +2884,8 @@ async function lkOpen({ url, token, stage, audioHost, onState, onRemote, onTrack
     onState?.('audio', room.canPlaybackAudio);
     // Participants déjà présents : leurs pistes arrivent par TrackSubscribed
     room.remoteParticipants.forEach(p => onRemote?.(p, true));
+    // Mon partage depuis l'application Android tourne déjà (page rechargée pendant le partage)
+    room.remoteParticipants.forEach(p => { if (aMoi(p)) { p.trackPublications.forEach(pub => pub.setSubscribed(false)); onOwnScreen?.(true); } });
     return noReactive(room);
 }
 

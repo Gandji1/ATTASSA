@@ -25,7 +25,8 @@ export class LiveCompositor {
      * @param getHost () => canvas|video de l'hôte ; @param getGuests () => vidéos prêtes des invités
      * @param getBattle () => null | { hostName, oppName, clock, pct, hostScore, oppScore, result } : duel affiché comme chez les spectateurs
      */
-    constructor({ getHost, getGuests, getBattle, width = 540, height = 960, fps = 20 }) {
+    constructor({ getHost, getGuests, getBattle, getScreen, width = 540, height = 960, fps = 20 }) {
+        this.getScreen = getScreen || (() => null);
         this.getHost = getHost; this.getGuests = getGuests; this.getBattle = getBattle || (() => null); this.W = width; this.H = height; this.fps = fps;
         this.canvas = document.createElement('canvas'); this.canvas.width = width; this.canvas.height = height;
         this.ctx = this.canvas.getContext('2d', { alpha: false });
@@ -44,6 +45,8 @@ export class LiveCompositor {
         const { ctx, W, H } = this;
         ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
         const sources = [this.getHost(), ...this.getGuests()].filter(Boolean);
+        const ecran = this.getScreen();
+        if (ecran?.videoWidth) { this.drawScreen(ecran, sources.slice(0, 4)); return; }
         const battle = sources.length === 2 ? this.getBattle() : null;
         if (battle) { this.drawBattle(sources, battle); return; }
         const cells = gridCells(sources.length, W, H);
@@ -58,6 +61,21 @@ export class LiveCompositor {
             if (sources.length === 2) ctx.fillRect(0, H / 2 - 1, W, 2);
             else { ctx.fillRect(W / 2 - 1, 0, 2, H); ctx.fillRect(0, H / 2 - 1, W, 2); }
         }
+    }
+
+    /** Écran partagé : entier en haut (sans rien rogner), les caméras côte à côte dessous. */
+    drawScreen(ecran, sources) {
+        const { ctx, W, H } = this;
+        const haut = sources.length ? Math.round(H * 0.62) : H;
+        const k = Math.min(W / ecran.videoWidth, haut / ecran.videoHeight);
+        const w = ecran.videoWidth * k, h = ecran.videoHeight * k;
+        try { ctx.drawImage(ecran, (W - w) / 2, (haut - h) / 2, w, h); } catch { /* pas encore prête */ }
+        sources.forEach((s, i) => {
+            const cellule = [i * W / sources.length, haut, W / sources.length, H - haut];
+            ctx.save(); ctx.beginPath(); ctx.rect(...cellule); ctx.clip();
+            try { drawCover(ctx, s, cellule); } catch { /* pas encore prête */ }
+            ctx.restore();
+        });
     }
 
     /** Duel : les deux caméras côte à côte dans une bande centrale, barre de score et chrono au-dessus (comme l'écran des spectateurs). */

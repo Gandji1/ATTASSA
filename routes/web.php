@@ -68,6 +68,9 @@ Route::get('/offline', [\App\Http\Controllers\InstallerController::class, 'offli
 Route::view('/community-standards', 'legal.community-standards')->name('community-standards');
 
 // ─── Notification du prestataire de paiement (sans session, sans CSRF) ───
+// L'application Android échange le code de partage d'écran contre son jeton (sans session : le code fait foi, une fois)
+Route::post('/ecran-android/echange', [\App\Http\Controllers\LiveEcranController::class, 'echange'])->middleware('throttle:20,1,ecran-echange')->name('lives.ecran.echange');
+
 Route::post('/webhooks/livekit', \App\Http\Controllers\LiveKitWebhookController::class)
     ->middleware('throttle:webhooks')->name('webhooks.livekit');
 Route::match(['get', 'post'], '/webhooks/cinetpay-transfer', [\App\Http\Controllers\PaymentWebhookController::class, 'cinetpayTransfer'])
@@ -419,6 +422,12 @@ Route::middleware(['auth', 'throttle:global'])->group(function () {
     // Boutique en direct : l'hôte met un de ses articles du Marketplace en avant pendant le live
     Route::get('/live/{live}/articles', [LiveModerationController::class, 'sellable'])->name('lives.sellable');
     Route::post('/live/{live}/article', [LiveModerationController::class, 'product'])->name('lives.product');
+    Route::post('/live/{live}/lien', [\App\Http\Controllers\LiveLienController::class, 'store'])->whereNumber('live')->middleware('throttle:20,1,lien')->name('lives.lien.store');
+    Route::patch('/live/{live}/lien', [\App\Http\Controllers\LiveLienController::class, 'update'])->whereNumber('live')->middleware('throttle:120,1,lien-etat')->name('lives.lien.update');
+    Route::delete('/live/{live}/lien', [\App\Http\Controllers\LiveLienController::class, 'destroy'])->whereNumber('live')->name('lives.lien.destroy');
+    // Écran d'un téléphone Android : code à usage unique pour l'application installée, et arrêt depuis la page du live
+    Route::post('/live/{live}/ecran/code', [\App\Http\Controllers\LiveEcranController::class, 'code'])->whereNumber('live')->middleware('throttle:30,1,ecran')->name('lives.ecran.code');
+    Route::delete('/live/{live}/ecran', [\App\Http\Controllers\LiveEcranController::class, 'destroy'])->whereNumber('live')->name('lives.ecran.destroy');
     Route::post('/live/{live}/pin/{message}', [LiveModerationController::class, 'pin'])->name('lives.pin');
     Route::delete('/live/{live}/pin', [LiveModerationController::class, 'unpin'])->name('lives.unpin');
     Route::delete('/live/{live}/messages/{message}', [LiveModerationController::class, 'deleteMessage'])->name('lives.messages.delete');

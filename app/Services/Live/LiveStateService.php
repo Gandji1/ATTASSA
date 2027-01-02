@@ -92,6 +92,7 @@ class LiveStateService
             'pinned' => $this->pinned($live),
             'top_gifters' => $this->topGifters($live),
             'product' => $this->product($live),
+            'lien' => $live->status === 'live' ? LienDiffuse::etat($live) : null,
             'battle' => $battle?->payload(),
             'slow_mode' => (int) $live->slow_mode_seconds,
             'allow_comments' => (bool) $live->allow_comments,

@@ -41,3 +41,12 @@ test('pastille de notifications', () => {
   assert.equal(p.unreadFromTitle('Attasa'), 0);
   assert.equal(p.unreadFromTitle(undefined), 0);
 });
+
+test('choix de l\'écran à partager : titres échappés, seules les vignettes sont reconnues', () => {
+  const page = p.pickerPage([{ name: '<img src=x onerror=1> "Film"', image: 'data:image/png;base64,AA' }]);
+  assert.ok(page.includes('&lt;img src=x onerror=1&gt; &quot;Film&quot;'));
+  assert.ok(!page.includes('<img src=x'));
+  assert.equal(p.pickedSource('https://choix.invalid/2'), 2);
+  assert.equal(p.pickedSource('https://choix.invalid/annuler'), null);
+  assert.equal(p.pickedSource('https://autre.invalid/2'), null);
+});

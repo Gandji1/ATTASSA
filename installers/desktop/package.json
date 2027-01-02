@@ -1,7 +1,7 @@
 {
   "name": "attasa-book-desktop",
   "productName": "Attasa",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Application de bureau Attasa (Windows, macOS, Linux) : le site complet dans une fenêtre dédiée.",
   "homepage": "https://attasabook.com",
   "main": "src/main.js",

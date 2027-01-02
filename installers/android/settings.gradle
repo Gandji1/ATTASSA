@@ -3,7 +3,11 @@ pluginManagement {
 }
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-    repositories { google(); mavenCentral() }
+    repositories {
+        google(); mavenCentral()
+        // Une seule dépendance de la bibliothèque vidéo n'est publiée que là (gestion du son)
+        maven { url = 'https://jitpack.io'; content { includeGroup 'com.github.davidliu' } }
+    }
 }
 rootProject.name = "attasa-book-android"
 include ':app'

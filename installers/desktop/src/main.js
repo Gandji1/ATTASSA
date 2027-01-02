@@ -132,16 +132,41 @@ function setupTray() {
   } catch { tray = null; /* pas de zone de notification (certains bureaux Linux) : la fenêtre se ferme normalement */ }
 }
 
+// Petite fenêtre de choix, sans script : chaque vignette est un lien que l'on intercepte
+function choisirSource(sources) {
+  return new Promise((resolve) => {
+    let choix = null;
+    const selecteur = new BrowserWindow({
+      parent: win ?? undefined, modal: !!win, width: 760, height: 580, title: 'Partager votre écran', icon: ICON, autoHideMenuBar: true, minimizable: false,
+      webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true, javascript: false },
+    });
+    selecteur.setMenu(null);
+    selecteur.webContents.on('will-navigate', (e, url) => {
+      e.preventDefault();
+      const i = policy.pickedSource(url);
+      if (i !== null) choix = sources[i] || null;
+      selecteur.close();
+    });
+    selecteur.on('closed', () => resolve(choix));
+    const page = policy.pickerPage(sources.map((s) => ({ name: s.name, image: s.thumbnail.toDataURL() })));
+    selecteur.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(page));
+  });
+}
+
 function setupPermissions() {
   const ses = session.defaultSession;
   ses.setPermissionRequestHandler((wc, permission, cb, details) => cb(policy.isPermissionAllowed(permission, details.requestingUrl || wc.getURL(), APP_URL)));
   ses.setPermissionCheckHandler((wc, permission, origin) => policy.isPermissionAllowed(permission, origin || wc?.getURL() || '', APP_URL));
-  // Partage d'écran (lives) : on propose le premier écran ; macOS affiche son propre sélecteur
+  // Partage d'écran (lives, appels) : la personne choisit l'écran ou la fenêtre ; macOS récent affiche son propre sélecteur
   ses.setDisplayMediaRequestHandler(async (request, cb) => {
     if (!policy.isPermissionAllowed('display-capture', request.securityOrigin || '', APP_URL)) return cb({});
     try {
-      const sources = await desktopCapturer.getSources({ types: ['screen', 'window'] });
-      cb(sources[0] ? { video: sources[0], audio: 'loopback' } : {});
+      const moi = win?.getMediaSourceId();
+      const sources = (await desktopCapturer.getSources({ types: ['screen', 'window'], thumbnailSize: { width: 320, height: 180 } }))
+        .filter((s) => s.id !== moi).slice(0, 30);
+      const source = await choisirSource(sources);
+      // Le son de l'ordinateur ne peut être repris que sous Windows
+      cb(source ? { video: source, ...(request.audioRequested && process.platform === 'win32' ? { audio: 'loopback' } : {}) } : {});
     } catch { cb({}); }
   }, { useSystemPicker: true });
 }
