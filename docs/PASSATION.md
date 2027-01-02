@@ -56,6 +56,10 @@ avec ou sans le son) ; coller un lien (YouTube, Facebook et toute autre platefor
   `/ecran-android/echange` contre un jeton qui ne peut qu'émettre (identité `u{id}:screen`). Code natif `Ecran*.kt`.
 - Limites : pas de partage d'écran sur iPhone ; les applications protégées (banque, films) restent noires ;
   l'écran d'un téléphone n'entre pas dans la rediffusion.
+- **Déployé** le 2027-01-02 : commit `56772ec` sur web, queue et scheduler (tous `running:healthy`, migration passée,
+  CI GitHub verte). Le site lui-même n'est pas joignable depuis le bac à sable : à regarder sur un vrai appareil.
+- **Release de bureau** : l'application 1.1.0 n'est proposée qu'après une release GitHub `v1.1.0` (à créer par le
+  propriétaire).
 
 **Pour construire l'APK** : `ANDROID_KEYSTORE_*`, `-PSITE_URL=… -PVERSION_CODE=… assembleRelease lintRelease`. Une
 dépendance (`com.github.davidliu:audioswitch`) ne vient que de JitPack.
